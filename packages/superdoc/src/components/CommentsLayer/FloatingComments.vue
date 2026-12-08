@@ -1,16 +1,16 @@
 <script lang="ts">
-// Module-level cache — survives component remounts caused by hasInitializedLocations toggle
 const _heightsCache: Record<string, number> = {};
 </script>
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
-import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, shallowRef, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
 import type { PropType, Ref } from 'vue';
 import { useCommentsStore } from '../../stores/comments-store';
 import { useSuperdocStore } from '../../stores/superdoc-store';
-import type { Document as SuperDocDocument } from '../../core/types/index.js';
+import type { RuntimeDocument as SuperDocDocument } from '../../core/types/index.js';
 import CommentDialog from './CommentDialog.vue';
+import type { PageMetricsSnapshot } from '../../public/ui/page-metrics.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import type { CommentModel } from './use-comment';
 import type {
@@ -23,6 +23,7 @@ import type {
   ViewportRange,
 } from '../../stores/helpers/review-presentation.js';
 import {
+  resolveFloatingCommentPageOffset,
   resolveRemovedReviewCardContinuityTarget,
   resolveOffscreenFloatingCardTop,
   shouldMountFloatingCommentDialog,
@@ -109,21 +110,16 @@ const ESTIMATED_HEIGHT = 110;
 const OBSERVER_MARGIN = 600;
 const SCROLL_OWNER_OVERFLOW_VALUES = new Set(['auto', 'scroll', 'hidden', 'clip']);
 
-// Layout algorithm: positions comments in a single column with collision avoidance.
-// When a comment is active it pins at its anchor; neighbors push up/down to avoid overlap.
-// Earlier neighbors may clip above the viewport; the selected anchor stays fixed.
 const resolveCollisions = (positions: FloatingPosition[], activeIndex: number, gap: number) => {
   if (activeIndex >= 0) {
     positions[activeIndex].top = positions[activeIndex].anchorTop;
 
-    // Below: push down from the active comment
     let cursor = positions[activeIndex].top + positions[activeIndex].height + gap;
     for (let i = activeIndex + 1; i < positions.length; i++) {
       positions[i].top = Math.max(positions[i].anchorTop, cursor);
       cursor = positions[i].top + positions[i].height + gap;
     }
 
-    // Above: push up from the active comment
     cursor = positions[activeIndex].top - gap;
     for (let i = activeIndex - 1; i >= 0; i--) {
       const bottomEdge = cursor - positions[i].height;
@@ -131,7 +127,6 @@ const resolveCollisions = (positions: FloatingPosition[], activeIndex: number, g
       cursor = positions[i].top - gap;
     }
   } else {
-    // No active comment: simple top-to-bottom collision avoidance
     for (let i = 1; i < positions.length; i++) {
       const prev = positions[i - 1];
       const minTop = prev.top + prev.height + gap;
@@ -147,11 +142,32 @@ const props = defineProps({
     type: Object as PropType<SuperDocDocument>,
     required: true,
   },
+  isWebLayout: { type: Boolean, default: false },
+  getDocumentPaintOrigin: {
+    type: Function as PropType<() => { top: number } | null>,
+    default: undefined,
+  },
   parent: {
     type: Object as PropType<HTMLElement>,
     required: true,
   },
 });
+
+const pageMetricsSnapshot = shallowRef<PageMetricsSnapshot | null>(null);
+watch(
+  () => [props.currentDocument, props.isWebLayout, props.currentDocument.getEditor?.()?.pageMetrics] as const,
+  ([document, isWebLayout, metrics], _previous, onCleanup) => {
+    pageMetricsSnapshot.value = null;
+    if (document.type === 'application/pdf' || isWebLayout || !metrics) return;
+    pageMetricsSnapshot.value = metrics.getSnapshot();
+    onCleanup(
+      metrics.subscribe((snapshot) => {
+        pageMetricsSnapshot.value = snapshot;
+      }),
+    );
+  },
+  { immediate: true },
+);
 
 const superdocStore = useSuperdocStore();
 const piniaCommentsStore = useCommentsStore();
@@ -171,12 +187,6 @@ const {
 } = commentsStoreRefs;
 const { activeZoom } = storeToRefs(superdocStore);
 
-// Access the Pinia getter directly instead of storeToRefs(). In this component
-// the getter-backed ref can lag behind the live store array during rapid
-// tracked-change updates, which collapses the virtualized sidebar to a stale subset.
-// Instances are scoped to the document this FloatingComments instance renders so
-// a multi-document session (e.g. a PDF plus a DOCX) does not paint another
-// document's comment cards into the wrong lane.
 const committedPresentation = computed(
   () => commentsStore.committedReviewPresentations?.[String(props.currentDocument?.id)] ?? null,
 );
@@ -321,19 +331,14 @@ const toFinitePdfCoordinate = (value: unknown) => {
   return Number.isFinite(number) ? number : null;
 };
 
-// Heights: measured (actual) or estimated. Seeded from module-level cache to
-// survive remounts triggered by hasInitializedLocations toggle in SuperDoc.vue.
 const measuredHeights = ref<Record<string, number>>({ ..._heightsCache });
 const measuredFontRevisions = ref<Record<string, number | undefined>>({});
 
-// Set of comment IDs that are near the viewport (should mount CommentDialog)
 const visibleIds = ref(new Set<string>());
 
-// Refs for placeholder elements keyed by comment ID
 const placeholderRefs = ref<Record<string, HTMLElement | undefined>>({});
 
 let observer: IntersectionObserver | null = null;
-// Track which DOM elements are currently being observed (avoids disconnect/re-observe cycle)
 const observedElements = new Set<HTMLElement>();
 let viewportFrame: number | null = null;
 const refreshViewportWindow = () => {
@@ -344,7 +349,6 @@ const refreshViewportWindow = () => {
   });
 };
 
-// Compute anchor position for a floating comment instance.
 const getAnchorTop = (instance: FloatingInstance) => {
   if (props.currentDocument.type === 'application/pdf') {
     const zoom = (activeZoom.value ?? 100) / 100;
@@ -366,9 +370,6 @@ const getAnchorBottom = (instance: FloatingInstance, anchorTop: number) => {
   return isFiniteNumber(bottom) ? bottom : anchorTop;
 };
 
-// Geometry changes are less frequent than scroll events. Cache the small set
-// of geometry-bearing rows so viewport refreshes never rescan the complete
-// logical tracked-change catalog.
 const geometryBearingInstances = computed(() => {
   const positioned: GeometryBearingInstance[] = [];
   for (const instance of floatingCommentInstances.value) {
@@ -387,9 +388,6 @@ const geometryBearingInstances = computed(() => {
   return positioned;
 });
 
-// Compute anchor position for the pending (new) comment.
-// For editor docs, uses the 'pending' mark position from editorCommentPositions.
-// For PDF docs, falls back to selection bounds (same as getAnchorTop).
 const getPendingAnchorTop = () => {
   const positionEntry = editorCommentPositions.value['pending'];
   if (typeof positionEntry?.bounds?.top === 'number' && !isNaN(positionEntry.bounds.top)) {
@@ -434,11 +432,6 @@ const getFloatingViewportRange = (): ViewportRange | null => {
   }
   if (visibleClientBottom <= visibleClientTop) return null;
 
-  // In the ordinary layout, the document layers define the visible vertical
-  // extent. During a deep outer scroll they move offscreen with the sidebar;
-  // intersect only when they actually overlap the client clip, otherwise the
-  // outer scroll viewport is the authoritative range for both row filtering
-  // and geometry-free transitional placement.
   const parentRect = props.parent?.getBoundingClientRect?.();
   if (parentRect && Number.isFinite(parentRect.top) && Number.isFinite(parentRect.bottom)) {
     const intersectedTop = Math.max(visibleClientTop, parentRect.top);
@@ -463,7 +456,6 @@ const instantAlignmentInstanceKey = computed(() => {
   return resolveFloatingInstanceId(instantSidebarAlignmentThreadId.value, instantSidebarAlignmentInstanceId.value);
 });
 
-// Pre-compute all positions with collision avoidance
 const allPositions = computed(() => {
   void viewportRevision.value;
   if (committedInstances.value)
@@ -557,12 +549,12 @@ const allPositions = computed(() => {
     });
   }
 
-  // Include pending (new) comment in the layout
   if (hasPending) {
     const pendingTop = getPendingAnchorTop();
     if (typeof pendingTop === 'number' && !isNaN(pendingTop)) {
       positions.push({
         id: 'pending',
+        pageIndex: editorCommentPositions.value.pending?.pageIndex ?? null,
         anchorTop: pendingTop,
         anchorBottom: pendingTop,
         hasAnchorGeometry: true,
@@ -575,11 +567,6 @@ const allPositions = computed(() => {
 
   positions.sort((a, b) => a.anchorTop - b.anchorTop);
 
-  // Review cards whose anchors are outside the viewport remain in
-  // the bounded output, but they cannot participate in visible-card collision
-  // layout. Otherwise they advance the collision cursor and are then restored
-  // offscreen, leaving downstream visible cards displaced by rows that no
-  // longer occupy those packed positions.
   const collisionPositions = [];
   for (const position of positions) {
     const offscreenTop = position.hasAnchorGeometry
@@ -599,7 +586,6 @@ const allPositions = computed(() => {
     }
   }
 
-  // Pending comment is always treated as active for collision avoidance
   const activeIndex = activeKey ? collisionPositions.findIndex((p) => p.id === activeKey) : -1;
   resolveCollisions(collisionPositions, activeIndex, 15);
   return positions;
@@ -613,8 +599,6 @@ const readReviewViewport = (): ReviewViewport | null => {
   const viewport = getFloatingViewportRange();
   if (!viewport) return null;
   const rail = container.getBoundingClientRect();
-  // A contained document can scroll without moving the outer layers or rail.
-  // Worker anchors start at the attached paint root, not those outer layers.
   const stage =
     typeof presentation.readPaintOrigin === 'function'
       ? presentation.readPaintOrigin()
@@ -628,6 +612,25 @@ const readReviewViewport = (): ReviewViewport | null => {
     stageOffsetY: stage.top - rail.top,
   };
 };
+const pageOffsets = computed(() => {
+  void viewportRevision.value;
+  const presentation = committedPresentation.value;
+  const origin = presentation?.readPaintOrigin?.() ?? props.getDocumentPaintOrigin?.();
+  const rail = floatingCommentsContainer.value?.getBoundingClientRect();
+  const stageOffsetY = origin && rail ? origin.top - rail.top : null;
+  return new Map(
+    allPositions.value.map((position) => {
+      const railTranslation = presentation || position.isOffscreenReviewCard ? 0 : sidebarOffsetY.value;
+      const card = isFiniteNumber(stageOffsetY)
+        ? {
+            top: position.top + railTranslation - stageOffsetY,
+            height: measuredHeights.value[position.id] || position.height,
+          }
+        : undefined;
+      return [position.id, resolveFloatingCommentPageOffset(pageMetricsSnapshot.value, position.pageIndex, card)];
+    }),
+  );
+});
 const measuredReviewContext = computed((): ReviewContextInput | null => {
   const presentation = committedPresentation.value;
   const viewport = readReviewViewport();
@@ -664,7 +667,11 @@ const measuredReviewContext = computed((): ReviewContextInput | null => {
     viewport,
     pending:
       pendingComment.value?.fileId === props.currentDocument.id && getPendingAnchorTop() != null
-        ? { anchorTop: getPendingAnchorTop(), height: measuredHeights.value.pending || ESTIMATED_HEIGHT }
+        ? {
+            anchorTop: getPendingAnchorTop(),
+            height: measuredHeights.value.pending || ESTIMATED_HEIGHT,
+            pageIndex: editorCommentPositions.value.pending?.pageIndex ?? null,
+          }
         : null,
     measurements: instances
       .filter((instance) => measuredHeights.value[instance.id] > 0)
@@ -684,14 +691,11 @@ watch(
   { immediate: true },
 );
 
-// The page surface, not review-card stacking, owns document height. Cards are
-// absolutely positioned and clipped/materialized by the bounded render window.
 const wrapperMinHeight = computed(() => {
   void viewportRevision.value;
   return Math.max(0, props.parent?.clientHeight || 0, props.parent?.scrollHeight || 0);
 });
 
-// Set up IntersectionObserver to track which placeholders are near the viewport
 const setupObserver = () => {
   if (observer) observer.disconnect();
 
@@ -715,9 +719,6 @@ const setupObserver = () => {
   );
 };
 
-// Observe/unobserve placeholder elements when positions change.
-// Uses differential observation to avoid disconnect() which cancels pending callbacks
-// and causes a gap where visibleIds is stale (comments flash in/out).
 const observePlaceholders = () => {
   if (!observer) return;
 
@@ -732,7 +733,6 @@ const observePlaceholders = () => {
     }
   }
 
-  // Unobserve elements that are no longer in allPositions
   for (const el of observedElements) {
     if (!currentElements.has(el)) {
       observer.unobserve(el);
@@ -741,8 +741,6 @@ const observePlaceholders = () => {
   }
 };
 
-// Store a measured height for a comment key. Deduplicates the update logic
-// shared between initial mount (handleDialog) and active-state remeasure.
 const storeHeight = (key: string, height: number) => {
   if (height <= 0) return;
   const fontRevision = committedPresentation.value?.readFontRevision?.();
@@ -769,7 +767,6 @@ watch(
   },
 );
 
-// When a CommentDialog mounts and reports its size, record the measured height.
 const handleDialog = (dialog: DialogReadyPayload | null | undefined) => {
   if (!dialog) return;
   const { elementRef, commentId: instanceId } = dialog;
@@ -782,7 +779,6 @@ const handleDialog = (dialog: DialogReadyPayload | null | undefined) => {
   });
 };
 
-// Re-measure a specific comment dialog when it signals a resize (e.g. text truncation toggle)
 const handleResize = (position: FloatingPosition) => {
   const key = position?.id;
   if (!key) return;
@@ -802,9 +798,6 @@ const handleResize = (position: FloatingPosition) => {
       String(position.threadId) === String(activeComment.value);
     if (!isActiveInstance && !isPending && !isEditingThread) return;
 
-    // Reflow nearby cards after size changes of the active/pending/editing thread.
-    // Avoid force-snapping to anchor here because it can over-shift the whole lane
-    // near viewport boundaries and make bottom clipping more frequent.
     remeasureCommentKeys(allPositions.value.map((pos) => pos.id));
     scheduleDeferredRemeasure(() => allPositions.value.map((pos) => pos.id));
   });
@@ -844,7 +837,6 @@ const alignCommentKeyToClientY = (key: string, targetY: number, onComplete?: (di
   onComplete?.(true);
 };
 
-// Store placeholder ref by comment ID
 const setPlaceholderRef = (id: string, el: HTMLElement | null) => {
   if (el) {
     placeholderRefs.value[id] = el;
@@ -862,12 +854,8 @@ const setPlaceholderRef = (id: string, el: HTMLElement | null) => {
   }
 };
 
-// Timer IDs for cancellation on rapid active-comment switching
 let remeasureTimers: ReturnType<typeof setTimeout>[] = [];
 let scrollTimer: ReturnType<typeof setTimeout> | null = null;
-// A decision removes the active row before clearing activeComment. Keep one
-// surviving row as a visual anchor so subsequent list reconciliation cannot
-// translate the entire review rail back to its unshifted origin.
 let renderedPositionOrder: string[] = [];
 let sidebarContinuityAnchor: ContinuityAnchor | null = null;
 let continuityAlignmentScheduled = false;
@@ -924,16 +912,9 @@ const remeasureCommentKeys = (keys: readonly (string | null | undefined)[]) => {
   }
 };
 
-// 50ms: after Vue nextTick + browser rAF settle the initial DOM change.
-// 350ms: after .comment-placeholder transition (300ms ease) completes.
 const REMEASURE_AFTER_DOM_SETTLE_MS = 50;
 const REMEASURE_AFTER_PLACEHOLDER_TRANSITION_MS = 350;
 
-/**
- * Cancels any pending delayed remeasure passes, then schedules two remeasure runs.
- * Pass an array of keys, or a getter so keys are resolved when each timeout fires
- * (e.g. when `allPositions` may have changed).
- */
 const scheduleDeferredRemeasure = (
   keysOrGetter: readonly (string | null | undefined)[] | (() => readonly (string | null | undefined)[]),
 ) => {
@@ -980,10 +961,6 @@ const releaseDecisionContinuityForOwnerScroll = () => {
   releaseDirectDecisionContinuity();
   clearSidebarContinuityAnchor();
 
-  // The continuity transform is screen-space state used only to keep the next
-  // review action stationary after a decision. Once the document owner moves,
-  // restore document-space ownership before the next paint. This is an O(1)
-  // state reset and deliberately performs no layout reads on the scroll path.
   setInstantLayoutTransitionsDisabled(true);
   sidebarOffsetY.value = 0;
   if (ownerScrollContinuityResetFrame != null) cancelAnimationFrame(ownerScrollContinuityResetFrame);
@@ -1000,9 +977,6 @@ const handleOwnerScroll = () => {
   refreshViewportWindow();
 };
 
-// Contained roots are siblings of the sidebar. Capture only their scrolls,
-// including roots replaced on document reload; nested editor controls do not
-// own document geometry or release review-action continuity.
 const handleDocumentScroll = (event: Event) => {
   if (event.target instanceof Element && event.target.matches('.superdoc__sub-document')) {
     handleOwnerScroll();
@@ -1016,9 +990,6 @@ const registerOwnerScrollListeners = () => {
     ownerScrollTargets.add(target);
   };
 
-  // `parent` is not necessarily the element that owns scrolling. Hosts often
-  // place SuperDoc inside an outer overflow container, so subscribe to the
-  // clipping ancestors that can move this rail as well as the page viewport.
   addTarget(props.parent);
   props.parent?.addEventListener?.('scroll', handleDocumentScroll, { passive: true, capture: true });
   for (let ancestor = floatingCommentsContainer.value?.parentElement; ancestor; ancestor = ancestor.parentElement) {
@@ -1093,18 +1064,12 @@ const preserveSidebarContinuityAfterRemoval = (removedKey: string, currentIds: R
   return true;
 };
 
-// A direct accept/reject click stops propagation before the card becomes
-// active. Capture the next card's client position before the async decision
-// removes the clicked row so the same continuity path used by active-card
-// decisions can keep the next visible action target stationary (SD-3855).
 const prepareSidebarContinuityForDirectDecision = (event: MouseEvent) => {
   const eventTarget = event?.target instanceof Element ? event.target : null;
   const actionElement = eventTarget?.closest?.('[data-comment-action]');
   const action = actionElement?.getAttribute?.('data-comment-action');
   if (!actionElement || (action !== 'resolve' && action !== 'reject')) return;
 
-  // The pointer already reached this action, so any previous target no longer
-  // needs its temporary hit area. A disabled action must not arm new state.
   releaseDirectDecisionContinuity();
   if (actionElement.getAttribute?.('aria-disabled') === 'true') return;
 
@@ -1172,15 +1137,11 @@ const prepareSidebarContinuityForDirectDecision = (event: MouseEvent) => {
         top: targetClientY - floatingCommentsContainer.value!.getBoundingClientRect().top,
       },
     };
-    // Capture precedes the action's async mutation, so its source-owned worker
-    // context must be ordered before that decision rather than a later watcher.
     const input = measuredReviewContext.value;
     if (input) presentation.updateContext(input);
   }
 };
 
-// Re-measure when active comment changes. The active dialog expands (reply input, thread)
-// and the previously active one collapses — both change height.
 watch(activeCommentInstanceId, (newKey, oldKey) => {
   clearDeferredRemeasureTimers();
   const directDecisionOwnsTransition =
@@ -1224,10 +1185,6 @@ watch(
   },
 );
 
-// Re-measure when editing state changes. Entering/exiting edit mode changes
-// the dialog height (CommentInput + action buttons vs static text).
-// We remeasure all visible dialogs because the editing comment's parent dialog
-// might not be the activeComment (e.g., dropdown interaction deactivated it).
 watch(editingCommentId, () => {
   clearDeferredRemeasureTimers();
 
@@ -1236,8 +1193,6 @@ watch(editingCommentId, () => {
   });
 });
 
-// Align the active comment bubble with the same on-screen Y position as its
-// document anchor by translating the inner sidebar layer.
 watch(activeComment, () => {
   if (scrollTimer) clearTimeout(scrollTimer);
 
@@ -1280,12 +1235,10 @@ watch(activeComment, () => {
       sidebarOffsetY.value += desiredTop - currentTop;
     };
 
-    // 400ms: wait for .comment-placeholder CSS transition (300ms) + buffer
     scrollTimer = setTimeout(applyAlignment, 400);
   });
 });
 
-// PDF zoom change: reset measurements
 watch(activeZoom, () => {
   if (props.currentDocument.type === 'application/pdf') {
     for (const k in _heightsCache) delete _heightsCache[k];
@@ -1294,13 +1247,11 @@ watch(activeZoom, () => {
   }
 });
 
-// Track positioned IDs so we can detect additions/removals
 let prevPositionIds = new Set<string>();
 let prevActiveInstanceId: string | null = null;
 let prevActiveAnchorTop: number | null = null;
 let prevActiveLayoutTop: number | null = null;
 
-// Re-observe when positions change; clean up stale heights and remeasure on add/remove
 watch(allPositions, (positions) => {
   const activePosition = activeCommentInstanceId.value
     ? positions.find((position) => position.id === activeCommentInstanceId.value)
@@ -1327,8 +1278,6 @@ watch(allPositions, (positions) => {
     !Number.isFinite(instantSidebarAlignmentTargetY.value) &&
     !sidebarContinuityAnchor
   ) {
-    // Preserve a translated active row when windowed geometry changes its
-    // offscreen placement without moving the same instance's anchor.
     setInstantLayoutTransitionsDisabled(true);
     sidebarOffsetY.value += prevActiveLayoutTop! - activeLayoutTop;
     if (activeLayoutContinuityFrame != null) cancelAnimationFrame(activeLayoutContinuityFrame);
@@ -1374,11 +1323,6 @@ watch(allPositions, (positions) => {
     }
   }
 
-  // Eagerly add new IDs near the viewport so they render immediately.
-  // The IntersectionObserver will asynchronously confirm/prune them.
-  // Without this, comments flash blank on initial load because the observer
-  // callback hasn't fired yet. We scope to nearby IDs to avoid mounting
-  // every dialog at once on documents with 100+ comments.
   const newVisible = new Set(visibleIds.value);
   let visibilityChanged = false;
 
@@ -1401,7 +1345,6 @@ watch(allPositions, (positions) => {
       }
     }
   }
-  // Remove IDs no longer in allPositions
   for (const id of newVisible) {
     if (!currentIds.has(id)) {
       newVisible.delete(id);
@@ -1414,23 +1357,17 @@ watch(allPositions, (positions) => {
 
   for (const id of resizeHandlers.keys()) if (!currentIds.has(id)) resizeHandlers.delete(id);
 
-  // Clean up cached heights for removed comments
   for (const id of prevPositionIds) {
     if (!currentIds.has(id)) {
       delete _heightsCache[id];
     }
   }
 
-  // If the set of IDs changed (comment added, deleted, or resolved), remeasure
-  // remaining comments — their heights may have changed (e.g. parent card after
-  // a child reply was deleted becomes shorter).
   const setChanged = prevPositionIds.size !== currentIds.size || [...prevPositionIds].some((id) => !currentIds.has(id));
   const orderChanged =
     renderedPositionOrder.length !== positionOrder.length ||
     renderedPositionOrder.some((id, index) => id !== positionOrder[index]);
   if (setChanged) {
-    // Remove stale heights so allPositions recomputes with ESTIMATED_HEIGHT
-    // for the next cycle, then measure actual heights after DOM settles.
     const cleaned: Record<string, number> = {};
     for (const id of currentIds) {
       if (_heightsCache[id]) cleaned[id] = _heightsCache[id];
@@ -1496,9 +1433,6 @@ onBeforeUnmount(() => {
     observer = null;
     observedElements.clear();
   }
-  // NOTE: Do NOT clear _heightsCache here. The module-level cache is designed to
-  // survive remounts caused by hasInitializedLocations toggle in SuperDoc.vue.
-  // Clearing it causes flickering because every remount starts with estimated heights.
 });
 </script>
 
@@ -1520,7 +1454,6 @@ onBeforeUnmount(() => {
         transition: committedPresentation || disableInstantLayoutTransitions ? 'none' : undefined,
       }"
     >
-      <!-- Only the bounded viewport window owns placeholders and dialogs. -->
       <div
         v-for="pos in allPositions"
         :key="pos.id"
@@ -1537,12 +1470,12 @@ onBeforeUnmount(() => {
           // Only the legacy translated rail needs compensation for excluded rows.
           top: (pos.isOffscreenReviewCard && !committedPresentation ? pos.top - sidebarOffsetY : pos.top) + 'px',
           height: pos.height + 'px',
+          left: pageOffsets.get(pos.id) + 'px',
           transition: committedPresentation || disableInstantLayoutTransitions ? 'none' : undefined,
           visibility: pos.instanceRef?.provisional ? 'hidden' : undefined,
         }"
         class="comment-placeholder"
       >
-        <!-- Only mount the heavy CommentDialog when near the viewport -->
         <CommentDialog
           v-if="shouldRenderDialog(pos)"
           :key="pos.id + commentsRenderKey"

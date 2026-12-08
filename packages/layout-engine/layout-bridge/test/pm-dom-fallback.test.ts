@@ -4,7 +4,6 @@
  * Validates PM DOM coordinate transformation to paginated space.
  * @vitest-environment jsdom
  */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { PmDomFallback } from '../src/pm-dom-fallback';
 import type { PmEditorView, PageTransform } from '../src/pm-dom-fallback';
@@ -15,7 +14,6 @@ describe('PmDomFallback', () => {
   let fallback: PmDomFallback;
 
   beforeEach(() => {
-    // Create mock editor DOM
     const editorDom = document.createElement('div');
     editorDom.style.position = 'absolute';
     editorDom.style.left = '100px';
@@ -24,7 +22,6 @@ describe('PmDomFallback', () => {
     editorDom.style.height = '1000px';
     document.body.appendChild(editorDom);
 
-    // Mock getBoundingClientRect to return consistent values
     editorDom.getBoundingClientRect = () => ({
       left: 100,
       top: 50,
@@ -37,21 +34,17 @@ describe('PmDomFallback', () => {
       toJSON: () => ({}),
     });
 
-    // Mock ProseMirror view
     mockPmView = {
       coordsAtPos: (pos: number) => {
-        // Simple mock: return coords based on position
-        // In real PM, this would be based on actual DOM rendering
         return {
-          left: 100 + pos * 5, // Mock: each position is 5px apart
-          top: 50 + Math.floor(pos / 20) * 20, // Mock: 20 positions per line, 20px line height
+          left: 100 + pos * 5,
+          top: 50 + Math.floor(pos / 20) * 20,
           bottom: 50 + Math.floor(pos / 20) * 20 + 20,
         };
       },
       dom: editorDom,
     };
 
-    // Mock page transforms for multi-page layout
     mockPageTransforms = [
       { pageIndex: 0, x: 0, y: 0, scale: 1 },
       { pageIndex: 1, x: 0, y: 1100, scale: 1 },
@@ -81,16 +74,14 @@ describe('PmDomFallback', () => {
       const rect = fallback.getCursorRect(0);
 
       expect(rect).toBeTruthy();
-      // Coordinates should be relative to page, not viewport
       expect(rect?.x).toBeGreaterThanOrEqual(0);
       expect(rect?.y).toBeGreaterThanOrEqual(0);
     });
 
     it('should handle different page indices', () => {
-      // Mock a position that would be on page 1
       mockPmView.coordsAtPos = () => ({
         left: 100,
-        top: 1150, // Within page 1's Y range (1100-2200)
+        top: 1150,
         bottom: 1170,
       });
 
@@ -100,18 +91,15 @@ describe('PmDomFallback', () => {
     });
 
     it('should handle scaled pages', () => {
-      // Set up page with 0.5 scale
       mockPageTransforms = [{ pageIndex: 0, x: 0, y: 0, scale: 0.5 }];
 
       const rect = fallback.getCursorRect(0);
 
       expect(rect).toBeTruthy();
-      // Height should be scaled
-      expect(rect?.height).toBe(40); // 20px / 0.5 scale = 40px
+      expect(rect?.height).toBe(40);
     });
 
     it('should return null when position is outside all pages (suppress incorrect rendering)', () => {
-      // Mock coordinates way below all pages
       mockPmView.coordsAtPos = () => ({
         left: 100,
         top: 5000,
@@ -120,7 +108,6 @@ describe('PmDomFallback', () => {
 
       const rect = fallback.getCursorRect(0);
 
-      // Should return null to suppress rendering at wrong offsets rather than guessing
       expect(rect).toBeNull();
     });
   });
@@ -150,11 +137,9 @@ describe('PmDomFallback', () => {
       const rect = fallback.mapToPageSpace(coords);
 
       expect(rect).toBeTruthy();
-      // X should be (200 - 100 - 50) / 2 = 25
-      // Y should be (200 - 50 - 100) / 2 = 25
       expect(rect?.x).toBeCloseTo(25, 0);
       expect(rect?.y).toBeCloseTo(25, 0);
-      expect(rect?.height).toBe(20); // (240 - 200) / 2
+      expect(rect?.height).toBe(20);
     });
 
     it('should return null when no page transforms available', () => {
@@ -173,8 +158,6 @@ describe('PmDomFallback', () => {
       const rect = fallback.mapToPageSpace(coords);
 
       expect(rect).toBeTruthy();
-      // X should be 250 - 100 - 100 = 50
-      // Y should be 350 - 50 - 200 = 100
       expect(rect?.x).toBeCloseTo(50, 0);
       expect(rect?.y).toBeCloseTo(100, 0);
     });
@@ -194,7 +177,6 @@ describe('PmDomFallback', () => {
     });
 
     it('should return false for position below viewport', () => {
-      // Mock position far below viewport
       mockPmView.coordsAtPos = () => ({
         left: 100,
         top: window.innerHeight + 100,
@@ -260,22 +242,19 @@ describe('PmDomFallback', () => {
     it('should sample intermediate positions for large selection', () => {
       const rects = fallback.getSelectionRects(0, 100);
 
-      // Should have start, end, and some intermediate points
       expect(rects.length).toBeGreaterThan(2);
     });
 
     it('should handle selection spanning pages', () => {
-      // Mock positions on different pages
       let callCount = 0;
       mockPmView.coordsAtPos = (pos: number) => {
-        const y = pos < 50 ? 100 : 1200; // First half on page 0, second half on page 1
+        const y = pos < 50 ? 100 : 1200;
         return { left: 100 + pos, top: y, bottom: y + 20 };
       };
 
       const rects = fallback.getSelectionRects(0, 100);
 
       expect(rects.length).toBeGreaterThan(0);
-      // Should have rects on multiple pages
       const pageIndices = new Set(rects.map((r) => r.pageIndex));
       expect(pageIndices.size).toBeGreaterThan(1);
     });
@@ -283,13 +262,11 @@ describe('PmDomFallback', () => {
     it('should filter out null rects', () => {
       let callCount = 0;
       mockPmView.coordsAtPos = (pos: number) => {
-        // Return null for some positions
         return pos % 3 === 0 ? null : { left: 100, top: 100, bottom: 120 };
       };
 
       const rects = fallback.getSelectionRects(0, 30);
 
-      // Should only include valid rects
       expect(rects.every((r) => r !== null)).toBe(true);
     });
   });

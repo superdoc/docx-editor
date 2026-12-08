@@ -24,3 +24,7 @@ declare module '*?raw' {
 declare module 'pdfjs-dist/build/pdf.mjs' {
   export * from 'pdfjs-dist';
 }
+
+declare module 'superdoc-pdfjs-runtime/build/pdf.mjs' {
+  export * from 'superdoc-pdfjs-runtime';
+}

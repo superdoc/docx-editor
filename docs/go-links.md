@@ -12,12 +12,10 @@ That route is permanent. If the React example moves, update its `path` in `go-li
 
 ## Add an example link
 
-Add the route and current destination to `go-links/links.json`, then record the route in `go-links/published-routes.json` in the same change:
+Add the route and current destination to `go-links/links.json`, record the route in `go-links/published-routes.json` in the same change, and run `pnpm check:go-links`:
 
 ```json
 "examples/my-example": { "path": "examples/my-example" }
 ```
-
-Run `pnpm check:go-links`. It verifies route syntax, local destinations, and compatibility aliases. CI and deployment also compare the permanent-route record with committed history. The deployment checks every destination over the network before publishing.
 
 Once published, never remove, rename, or reuse a route. A retired route should point to an honest retirement page until a real replacement exists.

@@ -33,9 +33,6 @@ export class EventEmitter<EventMap extends DefaultEventMap = DefaultEventMap> {
    */
   on<K extends keyof EventMap>(name: K, fn: EventCallback<EventMap[K]>): void {
     const callbacks = this.#events.get(name);
-    // Storage erases the per-event tuple type to `EventCallback` (default
-    // `unknown[]`); the typed `fn` is sound at runtime because `emit`
-    // re-narrows via `EventMap[K]` on the way out.
     if (callbacks) callbacks.push(fn as EventCallback);
     else this.#events.set(name, [fn as EventCallback]);
   }

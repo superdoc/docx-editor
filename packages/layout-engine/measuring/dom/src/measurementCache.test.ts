@@ -6,11 +6,9 @@ describe('measurementCache', () => {
   let ctx: CanvasRenderingContext2D;
 
   beforeEach(() => {
-    // Reset cache state before each test
     clearMeasurementCache();
     setCacheSize(5000);
 
-    // Create a canvas context for measurements
     canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     if (!context) {
@@ -26,11 +24,9 @@ describe('measurementCache', () => {
         const font = '16px Arial';
         const letterSpacing = 0;
 
-        // First call - cache miss
         const width1 = getMeasuredTextWidth(text, font, letterSpacing, ctx);
         expect(width1).toBeGreaterThan(0);
 
-        // Second call - cache hit
         const width2 = getMeasuredTextWidth(text, font, letterSpacing, ctx);
         expect(width2).toBe(width1);
       });
@@ -56,7 +52,7 @@ describe('measurementCache', () => {
 
         expect(width1).toBeGreaterThan(0);
         expect(width2).toBeGreaterThan(0);
-        expect(width2).toBeGreaterThan(width1); // Bold should be wider
+        expect(width2).toBeGreaterThan(width1);
       });
 
       it('should cache different values for different letter spacing', () => {
@@ -68,7 +64,7 @@ describe('measurementCache', () => {
 
         expect(width1).toBeGreaterThan(0);
         expect(width2).toBeGreaterThan(0);
-        expect(width2).toBeGreaterThan(width1); // Letter spacing should increase width
+        expect(width2).toBeGreaterThan(width1);
       });
 
       it('scopes identical text/font keys to the measuring context', () => {
@@ -89,24 +85,20 @@ describe('measurementCache', () => {
         const font = '16px Arial';
         const letterSpacing = 0;
 
-        // Fill cache with entries
         const text1 = 'First';
         const text2 = 'Second';
 
         getMeasuredTextWidth(text1, font, letterSpacing, ctx);
         getMeasuredTextWidth(text2, font, letterSpacing, ctx);
 
-        // Access first entry again - should move to end of LRU
         const width1 = getMeasuredTextWidth(text1, font, letterSpacing, ctx);
 
-        // Should still be cached
         expect(width1).toBeGreaterThan(0);
       });
     });
 
     describe('edge cases', () => {
       it('should handle width of 0 as a valid cached value', () => {
-        // Some text/font combinations might result in 0 width
         const text = '';
         const font = '16px Arial';
         const letterSpacing = 0;
@@ -115,7 +107,7 @@ describe('measurementCache', () => {
         const width2 = getMeasuredTextWidth(text, font, letterSpacing, ctx);
 
         expect(width1).toBe(0);
-        expect(width2).toBe(0); // Should be cached even though it's 0
+        expect(width2).toBe(0);
       });
 
       it('should truncate excessively long text to 32000 characters', () => {
@@ -127,7 +119,6 @@ describe('measurementCache', () => {
         const width1 = getMeasuredTextWidth(longText, font, letterSpacing, ctx);
         const width2 = getMeasuredTextWidth(truncatedText, font, letterSpacing, ctx);
 
-        // Both should produce the same result since longText is truncated
         expect(width1).toBe(width2);
         expect(width1).toBeGreaterThan(0);
       });
@@ -137,19 +128,17 @@ describe('measurementCache', () => {
         const invalidFont = 'not-a-valid-font-string';
         const letterSpacing = 0;
 
-        // Should not throw, should return 0
         const width = getMeasuredTextWidth(text, invalidFont, letterSpacing, ctx);
         expect(width).toBeGreaterThanOrEqual(0);
       });
 
       it('should include letter spacing in width calculations', () => {
-        const text = 'Hello'; // 5 chars = 4 gaps
+        const text = 'Hello';
         const font = '16px Arial';
 
         const widthNoSpacing = getMeasuredTextWidth(text, font, 0, ctx);
         const widthWithSpacing = getMeasuredTextWidth(text, font, 2, ctx);
 
-        // Should add 4 gaps × 2px = 8px
         expect(widthWithSpacing).toBeCloseTo(widthNoSpacing + 8, 1);
       });
 
@@ -160,7 +149,6 @@ describe('measurementCache', () => {
         const widthNoSpacing = getMeasuredTextWidth(text, font, 0, ctx);
         const widthWithSpacing = getMeasuredTextWidth(text, font, 5, ctx);
 
-        // Single character has 0 gaps, so letter spacing should not affect width
         expect(widthWithSpacing).toBeCloseTo(widthNoSpacing, 1);
       });
     });
@@ -168,27 +156,19 @@ describe('measurementCache', () => {
 
   describe('LRU eviction', () => {
     it('should evict oldest entries when cache size is exceeded', () => {
-      // Set small cache size
       setCacheSize(3);
 
       const font = '16px Arial';
       const letterSpacing = 0;
 
-      // Add 3 entries
       const width1 = getMeasuredTextWidth('Text1', font, letterSpacing, ctx);
       const width2 = getMeasuredTextWidth('Text2', font, letterSpacing, ctx);
       const width3 = getMeasuredTextWidth('Text3', font, letterSpacing, ctx);
 
-      // Add 4th entry - should evict Text1
       getMeasuredTextWidth('Text4', font, letterSpacing, ctx);
 
-      // Text2 and Text3 should still be cached (same width on re-access)
       expect(getMeasuredTextWidth('Text2', font, letterSpacing, ctx)).toBe(width2);
       expect(getMeasuredTextWidth('Text3', font, letterSpacing, ctx)).toBe(width3);
-
-      // Text1 might have been evicted, but we can't definitively test this without
-      // inspecting internal cache state. The important thing is that the cache
-      // doesn't grow unbounded.
     });
 
     it('should handle cache size of 1', () => {
@@ -200,7 +180,6 @@ describe('measurementCache', () => {
       getMeasuredTextWidth('First', font, letterSpacing, ctx);
       getMeasuredTextWidth('Second', font, letterSpacing, ctx);
 
-      // Should not crash and should still measure correctly
       const width = getMeasuredTextWidth('Third', font, letterSpacing, ctx);
       expect(width).toBeGreaterThan(0);
     });
@@ -209,16 +188,13 @@ describe('measurementCache', () => {
       const font = '16px Arial';
       const letterSpacing = 0;
 
-      // Add 10 entries with large cache
       setCacheSize(10);
       for (let i = 0; i < 10; i++) {
         getMeasuredTextWidth(`Text${i}`, font, letterSpacing, ctx);
       }
 
-      // Reduce cache size - should trigger eviction
       setCacheSize(5);
 
-      // Cache should still function correctly
       const width = getMeasuredTextWidth('NewText', font, letterSpacing, ctx);
       expect(width).toBeGreaterThan(0);
     });
@@ -232,13 +208,10 @@ describe('measurementCache', () => {
     });
 
     it('should reject zero', () => {
-      // Set to a known good size first
       setCacheSize(100);
 
-      // Try to set to 0
       setCacheSize(0);
 
-      // Should still work (size wasn't changed)
       const width = getMeasuredTextWidth('Test', '16px Arial', 0, ctx);
       expect(width).toBeGreaterThan(0);
     });
@@ -248,7 +221,6 @@ describe('measurementCache', () => {
       setCacheSize(-1);
       setCacheSize(-1000);
 
-      // Should still work
       const width = getMeasuredTextWidth('Test', '16px Arial', 0, ctx);
       expect(width).toBeGreaterThan(0);
     });
@@ -260,7 +232,6 @@ describe('measurementCache', () => {
       setCacheSize(-Infinity);
       setCacheSize(NaN);
 
-      // Should still work
       const width = getMeasuredTextWidth('Test', '16px Arial', 0, ctx);
       expect(width).toBeGreaterThan(0);
     });
@@ -272,17 +243,12 @@ describe('measurementCache', () => {
       const font = '16px Arial';
       const letterSpacing = 0;
 
-      // Cache a measurement
       const width1 = getMeasuredTextWidth(text, font, letterSpacing, ctx);
 
-      // Clear cache
       clearMeasurementCache();
 
-      // Next call should recalculate (we can't directly test if it's recalculated,
-      // but we can verify it still works)
       const width2 = getMeasuredTextWidth(text, font, letterSpacing, ctx);
 
-      // Should produce the same result
       expect(width2).toBeCloseTo(width1, 5);
     });
 
@@ -304,15 +270,12 @@ describe('measurementCache', () => {
       const font = '16px Arial';
       const letterSpacing = 0;
 
-      // Add many entries
       for (let i = 0; i < 1000; i++) {
         getMeasuredTextWidth(`Text${i}`, font, letterSpacing, ctx);
       }
 
-      // Clear should work quickly
       expect(() => clearMeasurementCache()).not.toThrow();
 
-      // Cache should still work
       const width = getMeasuredTextWidth('New', font, letterSpacing, ctx);
       expect(width).toBeGreaterThan(0);
     });
@@ -320,7 +283,6 @@ describe('measurementCache', () => {
 
   describe('error handling', () => {
     it('should return 0 when measurement throws an error', () => {
-      // Create a mock context that throws
       const errorCtx = {
         get font(): string {
           return '';
@@ -350,11 +312,9 @@ describe('measurementCache', () => {
         },
       } as unknown as CanvasRenderingContext2D;
 
-      // Fail with error context
       const width1 = getMeasuredTextWidth('Test', '16px Arial', 0, errorCtx);
       expect(width1).toBe(0);
 
-      // Should still work with valid context
       const width2 = getMeasuredTextWidth('Test', '16px Arial', 0, ctx);
       expect(width2).toBeGreaterThan(0);
     });

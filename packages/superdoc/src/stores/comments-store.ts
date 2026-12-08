@@ -13,22 +13,23 @@ import useComment, {
   COMMENT_RECONCILIATION_TOKEN,
   type CommentModel,
 } from '../components/CommentsLayer/use-comment.js';
-import type {
-  CommentInputParams,
-  CommentMention,
-  CommentIdentity,
-  CommentSelectionParams,
-  TrackedChangeDecision,
+import {
+  isCommentResolved,
+  type CommentInputParams,
+  type CommentMention,
+  type CommentIdentity,
+  type CommentSelectionParams,
+  type TrackedChangeDecision,
 } from '../components/CommentsLayer/comment-params.js';
 import type {
   BrowserDocumentApi,
+  Config,
   Editor,
-  EditorCommands,
   Modules,
   SuperDocCommentsUpdatePayload,
   User,
 } from '../core/types/index.js';
-import { isStoryLocator, type SelectionInfo } from '@superdoc/document-api';
+import { isStoryLocator, type SelectionInfo, type TrackedChangeCommentTarget } from '@superdoc/document-api';
 import { isPlainObject, isThenable } from '../helpers/object-guards.js';
 import { DOCUMENT_EDITOR_SELECTION_SOURCE } from '../helpers/selection-source.js';
 import { buildFloatingCommentInstances } from './helpers/floating-comment-instances.js';
@@ -53,6 +54,7 @@ import {
   waitForTrackedDecisionCanonicalPaint,
 } from './helpers/tracked-change-decision.js';
 import { normalizeV2CommentDraftText } from './helpers/comment-draft-text.js';
+import { commentBodyAsHtml, isBlankCommentBody } from '../components/CommentsLayer/comment-text-html.js';
 import { createCommentIdentity, trackedChangeThreadParentIdForComment } from './helpers/comment-identity.js';
 import type { TrackedChangeSideGroup } from './helpers/tracked-change-thread-index.js';
 import {
@@ -63,6 +65,8 @@ import {
   shallowEqual,
   trackedChangeCustomAttributesEqual,
   trackedChangeDetailLinesEqual,
+  normalizeTrackedChangeLabelMessage,
+  trackedChangeLabelMessageEqual,
 } from './helpers/tracked-change-row-values.js';
 import {
   BODY_TRACKED_CHANGE_STORY,
@@ -93,7 +97,7 @@ import {
 import type { CommentPositionEntry, CommentPositions } from './helpers/comment-identity.js';
 import type { CommittedReviewPresentation } from './helpers/review-presentation.js';
 
-type CommentId = string | number;
+export type CommentId = string | number;
 
 type CommentsSuperdocStore = {
   documents: StoreDocument[];
@@ -103,7 +107,7 @@ type CommentsSuperdocStore = {
   selectionPosition: SelectionPosition | null;
 };
 
-type CommentsUpdateEvent = SuperDocCommentsUpdatePayload & { type: CommentEvent };
+export type CommentsUpdateEvent = SuperDocCommentsUpdatePayload & { type: CommentEvent };
 
 type SyncedCommentsUpdateEvent = CommentsUpdateEvent & Required<Pick<CommentsUpdateEvent, 'comment'>>;
 
@@ -111,18 +115,9 @@ type CommentModelHost = Parameters<CommentModel['setIsInternal']>[0]['superdoc']
 
 type CommentModelEvent = Parameters<CommentModelHost['emit']>[1];
 
-type LegacyCommentCommands = EditorCommands & {
-  setActiveComment?: (input: { commentId: string | null | undefined }) => unknown;
-  insertComment?: (input: Record<string, unknown>) => unknown;
-  removeComment?: (input: { commentId: string | null | undefined; importedId?: string | null }) => unknown;
-  acceptTrackedChangeById?: (id: CommentId) => unknown;
-  rejectTrackedChangeById?: (id: CommentId) => unknown;
-};
-
 export type CommentsStoreEditor = Pick<Editor, 'editorVersion' | 'options'> & {
   [adapterKey: string]: unknown;
   documentId?: string | null;
-  commands?: LegacyCommentCommands | null;
   doc?: {
     comments?: Partial<Pick<BrowserDocumentApi['comments'], 'get'>>;
     trackChanges?: Partial<Pick<BrowserDocumentApi['trackChanges'], 'decide'>>;
@@ -132,10 +127,10 @@ export type CommentsStoreEditor = Pick<Editor, 'editorVersion' | 'options'> & {
   documentMutationReadiness?: { whenPainted?: (receipt: TrackedChangeDecisionReceipt) => unknown } | null;
 };
 
-type CommentsStoreHost = {
+export type CommentsStoreHost = {
   activeEditor?: CommentsStoreEditor | null;
   user?: { id?: string | null; name?: string | null; email?: string | null } | null;
-  config: { isInternal?: boolean; modules?: Modules; user?: User };
+  config: { isInternal?: boolean; modules?: Modules; ui?: Config['ui']; user?: User };
   interactionConfig?: { trackedChanges?: { allowDecisions?: boolean } };
   isCollaborative?: boolean;
   ydoc?: Y.Doc;
@@ -190,24 +185,21 @@ type AddCommentInput = {
   comment: CommentModel;
   skipEditorUpdate?: boolean;
   broadcastChanges?: boolean;
+  builtInAction?: boolean;
 };
 
-type StoreMutationOutcome = V2CommentMutationOutcome & { comment?: CommentModel | null };
+export type StoreMutationOutcome = V2CommentMutationOutcome & { comment?: CommentModel | null };
 
-type CommentsUpdateEventExtras = Partial<Pick<SuperDocCommentsUpdatePayload, 'comment' | 'changes'>>;
+export type ReconcileResult = { added: CommentModel | null; dropped?: string; lifecycleUpdated?: number };
 
-type ThreadLifecycle = NonNullable<V2CommentMutationOutcome['threadLifecycle']>;
-
-type ReconcileResult = { added: CommentModel | null; dropped?: string; lifecycleUpdated?: number };
-
-type ReconcileCommentsInput = {
+export type ReconcileCommentsInput = {
   superdoc?: CommentsStoreHost | null;
   adapter?: V2CommentsAdapter | null;
   documentId?: CommentId | null;
   items?: readonly unknown[] | null;
   preparedInputs?: CommentInputParams[] | null;
   completeThreadRoots?: ReadonlySet<string>;
-  pruneStale?: boolean;
+  pruneStale: boolean;
   hydrationGeneration?: unknown;
 };
 
@@ -245,8 +237,6 @@ type ApplyReviewWindowInput = {
 
 type RemappedPair = { from?: unknown; to?: unknown };
 
-type V2CommentInput = CommentInputParams & { resolvedTimeWasSynthesized?: boolean };
-
 type TrackedChangeReplyTarget = {
   kind?: 'trackedChange';
   trackedChangeId?: unknown;
@@ -280,20 +270,51 @@ const isPresent = <Value>(value: Value): value is NonNullable<Value> => Boolean(
 const errorDetail = (error: unknown): unknown =>
   (error == null ? undefined : Reflect.get(Object(error), 'message')) ?? String(error);
 
+const commentActionHandler = (owner: CommentsStoreHost | null | undefined) => {
+  const ui = owner?.config?.ui;
+  const comments = ui ? ui.comments : undefined;
+  return typeof comments === 'object' && typeof comments?.onAction === 'function' ? comments.onAction : undefined;
+};
+
+type CommentActionRunner = ReturnType<(typeof import('./helpers/comment-actions.js'))['createCommentActions']>;
+
 export const useCommentsStore = defineStore('comments', () => {
+  let commentActionRunner: Promise<CommentActionRunner> | undefined;
+  const loadCommentActions = () =>
+    (commentActionRunner ??= import('./helpers/comment-actions.js').then((module) => module.createCommentActions()));
+  const runBuiltInCommentAction = (
+    owner: CommentsStoreHost | null | undefined,
+    adapter: Parameters<CommentActionRunner['run']>[2],
+    proposal: Parameters<CommentActionRunner['run']>[3],
+    operation: Parameters<CommentActionRunner['run']>[4],
+    isCurrent: (() => boolean) | undefined,
+    draft?: object,
+  ) => {
+    const handler = commentActionHandler(owner);
+    if (!handler || !isCurrent) return operation();
+    return loadCommentActions().then(({ run }) =>
+      run(
+        handler,
+        owner,
+        adapter,
+        proposal,
+        operation,
+        () => commentActionHandler(owner) === handler && isCurrent(),
+        draft,
+      ),
+    );
+  };
   const superdocStore: CommentsSuperdocStore = useSuperdocStore();
   const findDocument = (documentId: unknown) =>
     typeof documentId === 'string' ? superdocStore.getDocument(documentId) : undefined;
-  const commentsConfig: CommentsStoreConfig = reactive({
+  const defaultCommentsConfig = (): CommentsStoreConfig => ({
     name: 'comments',
     readOnly: false,
     allowResolve: true,
     showResolved: false,
   });
+  const commentsConfig: CommentsStoreConfig = reactive(defaultCommentsConfig());
   const readOnlyMutationOutcome = () => ({ ok: false, reason: 'read-only-document' });
-  // `allowResolve: false` is a policy, not a presentation choice: the built-in
-  // dialog and header already hide the affordance, but a custom comment UI
-  // drives these same mutations directly and has to be refused too.
   const resolveDisabledOutcome = () => ({ ok: false, reason: 'resolve-disabled' });
   const resolveIsDisabled = () => commentsConfig.allowResolve === false;
   const commentsAreReadOnly = () => commentsConfig.readOnly === true;
@@ -355,8 +376,6 @@ export const useCommentsStore = defineStore('comments', () => {
   let commentDraftRevision = 0;
   watch([currentCommentText, currentCommentMentions], () => commentDraftRevision++, { deep: true, flush: 'sync' });
   const commentsList = ref<CommentModel[]>([]);
-  // Complete review inventory for the explicit document panel only. Floating
-  // presentation and geometry continue to consume the bounded commentsList.
   const reviewDirectoryList = shallowRef<CommentModel[]>([]);
   let priorTrackedChangeThreadIndex: ReturnType<typeof buildTrackedChangeThreadIndex<CommentModel>> = new Map();
   const trackedChangeThreadIndex = computed(() => {
@@ -383,7 +402,6 @@ export const useCommentsStore = defineStore('comments', () => {
   const editorCommentPositions = ref<CommentPositions>({});
   const isCommentHighlighted = ref(false);
 
-  // Floating comments
   const floatingCommentsOffset = ref(0);
   const committedReviewPresentations = shallowRef<Record<string, CommittedReviewPresentation | undefined>>({});
   const skipSelectionUpdate = ref(false);
@@ -409,28 +427,15 @@ export const useCommentsStore = defineStore('comments', () => {
     { deep: true, flush: 'sync' },
   );
   const pendingV2CommentTarget = shallowRef<unknown>(null);
+  let pendingActionSelection: SelectionInfo | null = null;
   let pendingCommentRequest = 0;
   const isViewingMode = computed(() => viewingVisibility.documentMode === 'viewing');
 
-  // Single reactive authority for whether review (comment / tracked-change)
-  // geometry should be emitted in the current mode. In viewing mode this is true
-  // only when comments or tracked changes are explicitly visible; in editing /
-  // suggesting it is always true. SuperDoc.vue consumes this instead of polling
-  // mutable `config` reads, so V2 geometry/layout decisions and the comments
-  // store stay on one source of truth across `setDocumentMode` transitions.
   const shouldRenderReviewInViewing = computed(() => {
     if (!isViewingMode.value) return true;
     return viewingVisibility.commentsVisible || viewingVisibility.trackChangesVisible;
   });
 
-  // ui-phase3-002: SuperDoc-facing v2 comments adapter. Populated by
-  // SuperDoc.vue on `v2-editor-ready` so the store can route create / reply
-  // / edit / resolve / delete through the v2 host APIs instead of v1
-  // `activeEditor.commands`.
-  // shallowRef: preserve object identity. Vue's `ref()` deep-wraps assigned
-  // objects via `reactive()`, which would break the stamping identity check
-  // (`v2CommentsAdapter.value === adapter`). The adapter is opaque to the
-  // store; we never read reactive properties off it.
   const v2CommentsAdapter = shallowRef<V2CommentsAdapter | null>(null);
   const setV2CommentsAdapter = (adapter: unknown) => {
     const next = isV2CommentsAdapter(adapter) ? adapter : null;
@@ -445,13 +450,6 @@ export const useCommentsStore = defineStore('comments', () => {
   const isV2EditorActive = (superdoc: CommentsStoreHost | null | undefined) =>
     superdoc?.activeEditor?.editorVersion === 2 || v2CommentsAdapter.value !== null;
 
-  // ui-phase3-003: SuperDoc-facing v2 tracked-change adapter. Populated by
-  // SuperDoc.vue on `v2-editor-ready` so the store can list / focus / decide
-  // tracked changes. Mutation-plane consolidation: sidebar accept/reject route
-  // through the adapter's temporary compatibility wrappers, which delegate to
-  // `activeEditor.doc.trackChanges.decide(...)` — not `host.dispatch(...)`.
-  // shallowRef: preserve object identity for stamping. See note on
-  // `v2CommentsAdapter` above.
   const v2TrackedChangesAdapter = shallowRef<V2TrackedChangesAdapter | null>(null);
   const setV2TrackedChangesAdapter = (adapter: unknown) => {
     cachedTrackedChangeBatchIdentityIndex = null;
@@ -464,16 +462,12 @@ export const useCommentsStore = defineStore('comments', () => {
     if (isV2TrackedChangesAdapter(fromFacade)) return fromFacade;
     return v2TrackedChangesAdapter.value;
   };
-  /**
-   * Initialize the store
-   */
   const init = (config: CommentsStoreConfig = {}) => {
     const updatedConfig = { ...commentsConfig, ...config };
     Object.assign(commentsConfig, updatedConfig);
 
     suppressInternalExternal.value = commentsConfig.suppressInternalExternal || false;
 
-    // Map initial comments state
     if (config.comments && config.comments.length) {
       commentsList.value = config.comments?.map((c) => useComment(c)) || [];
     }
@@ -502,7 +496,6 @@ export const useCommentsStore = defineStore('comments', () => {
         trackedChangeDecision: comment.trackedChangeDecision ?? null,
       });
     }
-    // Sets the resolved state to null so it can be restored in the comments sidebar
     comment.resolvedTime = null;
     comment.resolvedById = null;
     comment.resolvedByEmail = null;
@@ -523,10 +516,6 @@ export const useCommentsStore = defineStore('comments', () => {
     return commentId ? [{ key: 'deleted', commentId, fileId }] : [];
   };
 
-  /**
-   * Check if a comment originated from the document editor (or has no explicit source).
-   * Comments without a source are assumed to be editor-backed for backward compatibility.
-   */
   const isEditorBackedComment = (comment: CommentModel | null | undefined) => {
     const source = comment?.selection?.source;
     if (source == null) return true;
@@ -537,10 +526,6 @@ export const useCommentsStore = defineStore('comments', () => {
     Boolean(comment?.trackedChange) || Boolean(trackedChangeThreadParentIdForComment(comment));
 
   const syncResolvedCommentsWithDocument = () => {
-    // V2 comment lifecycle is owned by the browser Document API list refresh
-    // after a committed mutation. The legacy DOM/position heuristic can lag a
-    // paint behind and clear only the root, creating an open-root/resolved-reply
-    // split after a coherent v2 refresh.
     if (v2CommentsAdapter.value) return 0;
     const docPositions = editorCommentPositions.value || {};
     const activeKeys = new Set(Object.keys(docPositions));
@@ -563,9 +548,6 @@ export const useCommentsStore = defineStore('comments', () => {
     return changed;
   };
 
-  /* The watchers below are used to sync the resolved state of comments with the document.
-   *  This is especially useful for undo/redo operations that are not handled by the editor.
-   */
   watch(editorCommentPositions, () => {
     syncResolvedCommentsWithDocument();
   });
@@ -579,9 +561,6 @@ export const useCommentsStore = defineStore('comments', () => {
     { deep: false },
   );
 
-  /**
-   * Get the editor position data for a comment.
-   */
   const getCommentPosition = (commentOrId: CommentModel | string | null | undefined) => {
     return resolveCommentPositionEntry(commentOrId).entry ?? null;
   };
@@ -594,22 +573,13 @@ export const useCommentsStore = defineStore('comments', () => {
     return isTrackedChange ? viewingVisibility.trackChangesVisible : viewingVisibility.commentsVisible;
   };
 
-  /**
-   * Set the active comment or clear all active comments
-   */
   const setActiveComment = (superdoc: CommentsStoreHost | null | undefined, id: string | null | undefined) => {
     beginExplicitCommentActivation();
-    const activeEditor = superdoc?.activeEditor;
     const v2Adapter = getV2CommentsAdapter(superdoc);
 
-    // If no ID, we clear any focused comments
     if (id === undefined || id === null) {
       clearActiveCommentSelection();
-      if (v2Adapter) {
-        void v2Adapter.setActiveComment(null);
-        return;
-      }
-      activeEditor?.commands?.setActiveComment?.({ commentId: null });
+      if (v2Adapter) void v2Adapter.setActiveComment(null);
       return;
     }
 
@@ -620,18 +590,9 @@ export const useCommentsStore = defineStore('comments', () => {
 
     activeComment.value = comment.commentId;
     syncActiveFloatingInstanceWithComment(comment.commentId);
-    if (v2Adapter) {
-      // v2 mode: route through the review state target. Never touch v1 commands.
-      void v2Adapter.setActiveComment(comment.commentId);
-      return;
-    }
-    activeEditor?.commands?.setActiveComment?.({ commentId: activeComment.value });
+    if (v2Adapter) void v2Adapter.setActiveComment(comment.commentId);
   };
 
-  /**
-   * Called when a tracked change is updated. Creates a new comment if necessary,
-   * or updates an existing tracked-change comment.
-   */
   const handleTrackedChangeUpdate = ({
     superdoc,
     params,
@@ -661,6 +622,7 @@ export const useCommentsStore = defineStore('comments', () => {
         semanticColor,
         deletedText,
         trackedChangeLabel,
+        trackedChangeLabelMessage,
         trackedChangeDetailLines,
         trackedChangeImagePreview,
         customAttributes,
@@ -715,6 +677,7 @@ export const useCommentsStore = defineStore('comments', () => {
             : buildBodyTrackedChangeAnchorKey(normalizedChangeId);
       const normalizedTrackedChangeLabel =
         typeof trackedChangeLabel === 'string' && trackedChangeLabel.length > 0 ? trackedChangeLabel : null;
+      const normalizedTrackedChangeLabelMessage = normalizeTrackedChangeLabelMessage(trackedChangeLabelMessage);
       const normalizedTrackedChangeDetailLines = normalizeTrackedChangeDetailLines(trackedChangeDetailLines);
       const normalizedTrackedChangeImagePreview = normalizeTrackedChangeImagePreview(trackedChangeImagePreview);
 
@@ -733,6 +696,7 @@ export const useCommentsStore = defineStore('comments', () => {
         semanticColor,
         deletedText,
         trackedChangeLabel: normalizedTrackedChangeLabel,
+        trackedChangeLabelMessage: normalizedTrackedChangeLabelMessage,
         trackedChangeDetailLines: normalizedTrackedChangeDetailLines,
         trackedChangeImagePreview: normalizedTrackedChangeImagePreview,
         ...(hasCustomAttributes ? { customAttributes: normalizedCustomAttributes } : {}),
@@ -926,8 +890,13 @@ export const useCommentsStore = defineStore('comments', () => {
         for (const [key, value] of Object.entries(fields)) {
           didChange = setIfChanged(target, key, value) || didChange;
         }
-        // Detail lines are rebuilt arrays on every refresh pass; compare
-        // element-wise so unchanged payloads never rebroadcast the sidebar.
+        if (
+          target &&
+          !trackedChangeLabelMessageEqual(target.trackedChangeLabelMessage, normalizedTrackedChangeLabelMessage)
+        ) {
+          target.trackedChangeLabelMessage = normalizedTrackedChangeLabelMessage;
+          didChange = true;
+        }
         if (
           target &&
           !(target.trackedChangeDetailLines == null && normalizedTrackedChangeDetailLines == null) &&
@@ -949,7 +918,7 @@ export const useCommentsStore = defineStore('comments', () => {
 
       const updateExistingTrackedChange = (trackedComment: CommentModel) => {
         const wasResolved = Boolean(
-          trackedComment.resolvedTime ||
+          isCommentResolved(trackedComment) ||
           trackedComment.resolvedById ||
           trackedComment.resolvedByEmail ||
           trackedComment.resolvedByName,
@@ -980,7 +949,6 @@ export const useCommentsStore = defineStore('comments', () => {
         });
         trackedChangeIdentityIndex?.add(comment);
       } else if (event === 'update') {
-        // If we have an update event, simply update the composable comment
         const existingTrackedChange = findTrackedChangeById();
         if (!existingTrackedChange) return;
         if (!updateExistingTrackedChange(existingTrackedChange)) return;
@@ -1002,22 +970,13 @@ export const useCommentsStore = defineStore('comments', () => {
           superdoc,
         };
 
-        if (existingTrackedChange && !existingTrackedChange.resolvedTime) {
-          // Selection/toolbar reject emits tracked-change resolve events. Use the same
-          // resolution path as the comment dialog so one method owns state + sync + emit.
-          // This is canonical reconciliation, not a user mutation: read-only viewers
-          // must still reflect a decision authored by another client/API.
+        if (existingTrackedChange && !isCommentResolved(existingTrackedChange)) {
           existingTrackedChange.resolveComment({
             ...resolveArgs,
             superdoc: requireHost(superdoc, 'handleTrackedChangeUpdate'),
             reconciliationToken: COMMENT_RECONCILIATION_TOKEN,
           });
         }
-
-        // User comments linked to tracked content are no longer blanket-cascaded
-        // here. The decision engine emits explicit standard comment update/delete
-        // events for each affected thread so accepted insertions can keep their
-        // comments while rejected/removed coverage still deletes the right ones.
       }
     } finally {
       endInteractionSpan(span);
@@ -1082,15 +1041,15 @@ export const useCommentsStore = defineStore('comments', () => {
     };
 
     if (v2Adapter) {
-      // ui-phase3-002: v2 mode uses a Vue-only pending sidebar row backed by
-      // the v2 selection snapshot. We do not insert a fake 'pending' mark
-      // through v1 `insertComment`; commit later dispatches
-      // `comments.createFromSelection` after the user submits text.
       const cap = v2Adapter.getCapabilityState?.();
       if (cap && cap.canWrite === false) return { ok: false, reason: cap.reason };
+      const includeText = Boolean(commentActionHandler(superdoc));
+      let actionSelection: SelectionInfo | null = null;
       return Promise.resolve(
         v2Adapter.captureCurrentSelection?.({
+          ...(includeText ? { includeText } : {}),
           beforeReady: (snapshot: SelectionInfo) => {
+            if (includeText) actionSelection = structuredClone(snapshot);
             if (superdoc?.activeEditor === editor && getV2CommentsAdapter(superdoc) === v2Adapter)
               emitPending(snapshot);
           },
@@ -1103,6 +1062,7 @@ export const useCommentsStore = defineStore('comments', () => {
           if (!capture?.ok)
             return { ok: false, reason: capture?.reason ?? 'editing-range-required', detail: capture?.detail };
           pendingV2CommentTarget.value = capture.target ?? null;
+          pendingActionSelection = actionSelection;
           const docId = v2Adapter.documentId ?? superdoc?.activeEditor?.options?.documentId ?? null;
           pendingComment.value = getPendingComment({
             selection: {
@@ -1135,14 +1095,6 @@ export const useCommentsStore = defineStore('comments', () => {
 
       pendingComment.value = getPendingComment({ selection, documentId: selection.documentId, parentCommentId: null });
       if (!superdoc.config.isInternal) pendingComment.value.isInternal = false;
-
-      if (superdoc.activeEditor?.commands) {
-        superdoc.activeEditor.commands.insertComment?.({
-          ...pendingComment.value.getValues(),
-          commentId: 'pending',
-          skipEmit: true,
-        });
-      }
 
       if (
         pendingComment.value.selection.source === DOCUMENT_EDITOR_SELECTION_SOURCE &&
@@ -1188,16 +1140,10 @@ export const useCommentsStore = defineStore('comments', () => {
     return commentsConfig;
   });
 
-  /**
-   * Get a new pending comment
-   */
   const getPendingComment = ({ selection, documentId, parentCommentId, ...options }: NewCommentInput) => {
     return _getNewcomment({ selection, documentId, parentCommentId, ...options });
   };
 
-  /**
-   * Get the new comment object
-   */
   const _getNewcomment = ({ selection, documentId, parentCommentId, ...options }: NewCommentInput) => {
     let activeDocument;
     if (documentId) activeDocument = findDocument(documentId);
@@ -1219,47 +1165,35 @@ export const useCommentsStore = defineStore('comments', () => {
     });
   };
 
-  /**
-   * Remove the pending comment
-   */
   const resetPendingCommentState = (superdoc: CommentsStoreHost | null | undefined, clearViewingSelection = true) => {
     const hadPending = !!pendingComment.value;
     currentCommentText.value = '';
     currentCommentMentions.value = [];
     pendingComment.value = null;
     pendingV2CommentTarget.value = null;
+    pendingActionSelection = null;
     superdocStore.selectionPosition = null;
 
-    // Only clear active comment when removing an actual pending comment.
-    // Replies and edits also call this to reset currentCommentText, but
-    // clearing activeComment would deactivate the thread (SD-2035).
     if (hadPending) {
       clearActiveCommentSelection();
     }
 
-    // ui-phase3-002: in v2 mode the pending comment is Vue-only (no fake
-    // 'pending' document mark was inserted), so there is nothing to remove
-    // from the document. Calling v1 `removeComment` against the v2 facade
-    // would touch a null `commands` surface. Still clear the retained viewing
-    // selection so the host overlay does not linger under the new decoration.
     if (isV2EditorActive(superdoc)) {
-      // Editable selection belongs to native input. Creation may finish after
-      // the user has already selected another range for their next edit.
       if (hadPending && clearViewingSelection && isViewingMode.value) {
         try {
           superdoc?.activeEditor?.host?.getHandles?.()?.selection?.clear?.();
-        } catch {
-          /* host may already be torn down */
-        }
+        } catch {}
       }
-      return;
     }
-    superdoc?.activeEditor?.commands?.removeComment?.({ commentId: 'pending' });
   };
 
   const removePendingComment = (superdoc: CommentsStoreHost | null | undefined) => {
     pendingCommentRequest += 1;
     resetPendingCommentState(superdoc);
+  };
+
+  const cancelPendingCommentRequest = () => {
+    pendingCommentRequest += 1;
   };
 
   const getV2CreatedComment = ({
@@ -1281,9 +1215,6 @@ export const useCommentsStore = defineStore('comments', () => {
     );
   };
 
-  /**
-   * Add a new comment to the document
-   */
   const addCommentInternal = ({
     superdoc,
     comment,
@@ -1291,10 +1222,8 @@ export const useCommentsStore = defineStore('comments', () => {
     broadcastChanges = true,
     isHydration = false,
     preserveDraft = false,
+    builtInAction = false,
   }: AddCommentInput & { isHydration?: boolean; preserveDraft?: boolean }) => {
-    // Imported/collaboration hydration must remain visible in a read-only
-    // review surface. All user-originated store calls fail closed before the
-    // document, Vue rows, or public events are mutated.
     if (commentsAreReadOnly() && !isHydration) {
       return readOnlyMutationOutcome();
     }
@@ -1305,13 +1234,8 @@ export const useCommentsStore = defineStore('comments', () => {
       const draftRevision = commentDraftRevision;
       const draftActiveComment = activeComment.value;
       const draftActiveInstance = activeFloatingCommentInstanceId.value;
-      // ui-phase3-002: in v2 mode the create / reply path delegates to the
-      // Document API compatibility adapter. Vue state is not mutated until
-      // the synchronous receipt commits and we refresh from
-      // `host.getHandles().comments.list()`. This keeps the sidebar
-      // receipt-driven; rejected mutations never produce orphan sidebar rows.
       const submittedPendingRequest = pendingCommentRequest;
-      const text = normalizeV2CommentDraftText(pendingDraft ? currentCommentText.value : comment.commentText);
+      const text = normalizeV2CommentDraftText(pendingDraft ? currentCommentText.value : commentBodyAsHtml(comment));
       const mentions = pendingComment.value ? currentCommentMentions.value : (comment.mentions ?? []);
       const target = pendingComment.value ? pendingV2CommentTarget.value : null;
       const parentCommentId = comment.parentCommentId
@@ -1321,6 +1245,29 @@ export const useCommentsStore = defineStore('comments', () => {
           : null;
       const invocation = (async () => {
         try {
+          const handler =
+            builtInAction && pendingDraft && !parentCommentId ? commentActionHandler(superdoc) : undefined;
+          if (handler) {
+            const snapshot = pendingActionSelection;
+            const { create } = await loadCommentActions();
+            return await create(
+              handler,
+              superdoc,
+              v2Adapter,
+              snapshot,
+              target,
+              text,
+              mentions,
+              () =>
+                commentActionHandler(superdoc) === handler &&
+                !commentsAreReadOnly() &&
+                getV2CommentsAdapter(superdoc) === v2Adapter &&
+                pendingCommentRequest === submittedPendingRequest &&
+                pendingComment.value === pendingDraft &&
+                commentDraftRevision === draftRevision,
+              pendingDraft,
+            );
+          }
           return await (parentCommentId
             ? v2Adapter.reply({ parentCommentId, text, ...(mentions.length ? { mentions } : {}) })
             : v2Adapter.commitPendingComment({ text, target, ...(mentions.length ? { mentions } : {}) }));
@@ -1329,15 +1276,10 @@ export const useCommentsStore = defineStore('comments', () => {
         }
       })();
       return invocation.then((outcome) => {
-        // Stamped-adapter guard: drop late results after teardown/remount.
         if (!isCurrentV2CommentsAdapter(v2Adapter)) {
           return { ok: false, reason: 'adapter-stale' };
         }
         if (!outcome?.ok) {
-          // Receipt / rejection / refresh-failure / adapter-threw: preserve
-          // the pending row/text so the user can retry or cancel explicitly.
-          // Do not invent a durable sidebar row, and do not call the v1
-          // pending-mark remover.
           if (broadcastChanges) {
             superdoc.emit('comments-update', {
               type: COMMENT_EVENTS.PENDING,
@@ -1355,6 +1297,7 @@ export const useCommentsStore = defineStore('comments', () => {
           adapter: v2Adapter,
           documentId: v2Adapter.documentId,
           items: outcome.items,
+          pruneStale: outcome.complete !== false,
         });
         const created = getV2CreatedComment({ outcome, reconciled, documentId: v2Adapter.documentId });
         const createdId = created?.commentId ?? null;
@@ -1377,10 +1320,6 @@ export const useCommentsStore = defineStore('comments', () => {
           if (ownsSubmittedRequest) removePendingComment(superdoc);
           else resetPendingCommentState(superdoc, false);
         }
-        // Hand off activeComment/instance to the newly created comment instead
-        // of leaving it null, so the floating sidebar keeps treating this row
-        // as active (viewport exemption, dialog mount, collision pinning) and
-        // never observes an intermediate null in the same reactive flush.
         if (ownsPendingDraft && ownsSubmittedRequest && createdId) {
           setActiveComment(superdoc, createdId);
           setActiveFloatingCommentInstance(createdInstance ?? createdId);
@@ -1402,61 +1341,52 @@ export const useCommentsStore = defineStore('comments', () => {
 
     const newComment = useComment(comment.getValues());
 
-    const text = pendingComment.value && !preserveDraft ? currentCommentText.value : comment.commentText;
+    const usesDraft = Boolean(pendingComment.value) && !preserveDraft;
+    const text = usesDraft ? currentCommentText.value : comment.commentText;
     if (text === '') {
       newComment.commentText = '';
       newComment.mentions = [];
+    } else if (!usesDraft && newComment.commentFormat === 'text') {
+      newComment.commentText = text;
     } else {
       newComment.setText({ text, suppressUpdate: true });
     }
     if (!preserveDraft)
       newComment.selection.source = pendingComment.value?.selection?.source ?? newComment.selection.source;
 
-    // Set isInternal flag
     if (parentComment) {
       const isParentInternal = parentComment.isInternal;
       newComment.isInternal = isParentInternal;
     }
 
-    // If the current user is not internal, set the comment to external
     if (!superdoc.config.isInternal) newComment.isInternal = false;
 
-    // Add the new comments to our global list
     commentsList.value.push(newComment);
 
-    // Clean up the pending comment
     const hadPendingComment = !preserveDraft && !!pendingComment.value;
     if (!preserveDraft) removePendingComment(superdoc);
-    // Hand off activeComment/instance to the newly created comment instead of
-    // leaving it null, so the floating sidebar keeps treating this row as
-    // active (viewport exemption, dialog mount, collision pinning) and never
-    // observes an intermediate null in the same reactive flush.
     if (hadPendingComment) {
       activeComment.value = newComment.commentId;
       setActiveFloatingCommentInstance(newComment.commentId);
     }
 
-    // If this is not a tracked change, and it belongs to a Super Editor, and its not a child comment
-    // We need to let the editor know about the new comment
-    if (!skipEditorUpdate && !comment.trackedChange && superdoc.activeEditor?.commands && !comment.parentCommentId) {
-      // Add the comment to the active editor
-      superdoc.activeEditor.commands.insertComment?.({ ...newComment.getValues(), skipEmit: true });
-    }
-
     const event = { type: COMMENT_EVENTS.ADD, comment: newComment.getValues() };
 
     if (broadcastChanges) {
-      // If collaboration is enabled, sync the comments to all clients
       syncCommentsToClients(superdoc, event);
 
-      // Emit event for end users
       superdoc.emit('comments-update', event);
     }
     return { ok: true, comment: newComment };
   };
 
-  const addComment = ({ superdoc, comment, skipEditorUpdate = false, broadcastChanges = true }: AddCommentInput) =>
-    addCommentInternal({ superdoc, comment, skipEditorUpdate, broadcastChanges });
+  const addComment = ({
+    superdoc,
+    comment,
+    skipEditorUpdate = false,
+    broadcastChanges = true,
+    builtInAction,
+  }: AddCommentInput) => addCommentInternal({ superdoc, comment, skipEditorUpdate, broadcastChanges, builtInAction });
 
   const addHydratedComment = ({
     superdoc,
@@ -1470,9 +1400,11 @@ export const useCommentsStore = defineStore('comments', () => {
   const deleteComment = ({
     commentId: commentIdToDelete,
     superdoc,
+    builtInAction = false,
   }: {
     commentId: string | null | undefined;
     superdoc: CommentsStoreHost;
+    builtInAction?: boolean;
   }) => {
     if (commentsAreReadOnly()) return Promise.resolve(readOnlyMutationOutcome());
 
@@ -1486,17 +1418,23 @@ export const useCommentsStore = defineStore('comments', () => {
 
     const v2Adapter = getV2CommentsAdapter(superdoc);
     if (v2Adapter && !comment.trackedChange) {
-      // ui-phase3-002: route delete through the v2 host. Vue state is not
-      // mutated until the receipt commits and we refresh from the v2 list.
       const invocation = (async () => {
         try {
+          if (builtInAction && commentId != null) {
+            return await runBuiltInCommentAction(
+              superdoc,
+              v2Adapter,
+              { type: 'delete', commentId: String(commentId) },
+              () => v2Adapter.delete({ commentId }),
+              () => !commentsAreReadOnly() && getV2CommentsAdapter(superdoc) === v2Adapter,
+            );
+          }
           return await v2Adapter.delete({ commentId });
         } catch (err) {
           return { ok: false, reason: 'adapter-threw', detail: errorDetail(err) };
         }
       })();
-      return invocation.then((outcome) => {
-        // Stamped-adapter guard.
+      return invocation.then(async (outcome) => {
         if (!isCurrentV2CommentsAdapter(v2Adapter)) {
           return { ok: false, reason: 'adapter-stale' };
         }
@@ -1512,31 +1450,18 @@ export const useCommentsStore = defineStore('comments', () => {
           });
           return outcome;
         }
-        const removedIds = new Set(
-          (Array.isArray(outcome.removedCommentIds) ? outcome.removedCommentIds : [])
-            .map(normalizeCommentId)
-            .filter(isPresent),
+        const { pruneRemovedCommentThread } = await import('./helpers/comment-mutation.js');
+        if (!isCurrentV2CommentsAdapter(v2Adapter)) return { ok: false, reason: 'adapter-stale' };
+        const pruned = pruneRemovedCommentThread(
+          commentsList.value,
+          outcome.removedCommentIds,
+          commentId,
+          importedId,
+          normalizeCommentId,
         );
-        if (removedIds.has(normalizeCommentId(commentId) ?? '')) {
-          if (importedId != null) removedIds.add(String(importedId));
-          let addedChild = true;
-          while (addedChild) {
-            addedChild = false;
-            for (const row of commentsList.value) {
-              const parentId = normalizeCommentId(row?.parentCommentId);
-              if (!parentId || !removedIds.has(parentId)) continue;
-              for (const alias of [row?.commentId, row?.importedId].map(normalizeCommentId).filter(isPresent)) {
-                if (removedIds.has(alias)) continue;
-                removedIds.add(alias);
-                addedChild = true;
-              }
-            }
-          }
-          commentsList.value = commentsList.value.filter((row) => {
-            const aliases = [row?.commentId, row?.importedId].map(normalizeCommentId).filter(isPresent);
-            return !aliases.some((alias) => removedIds.has(alias));
-          });
-          if (removedIds.has(normalizeCommentId(activeComment.value) ?? '')) clearActiveCommentSelection();
+        if (pruned) {
+          commentsList.value = pruned.rows;
+          if (pruned.ids.has(normalizeCommentId(activeComment.value) ?? '')) clearActiveCommentSelection();
         } else {
           reconcileCommentsFromV2({
             superdoc,
@@ -1556,18 +1481,13 @@ export const useCommentsStore = defineStore('comments', () => {
       });
     }
 
-    superdoc.activeEditor?.commands?.removeComment?.({ commentId, importedId });
-
-    // Remove the current comment
     commentsList.value.splice(commentIndex, 1);
 
-    // Remove any child comments of the removed comment
     const childCommentIds = commentsList.value
       .filter((c) => c.parentCommentId === commentId)
       .map((c) => c.commentId || c.importedId);
     commentsList.value = commentsList.value.filter((c) => !childCommentIds.includes(c.commentId));
 
-    // Clear active state so floating layout doesn't reference a deleted comment
     if (activeComment.value === commentId || childCommentIds.includes(activeComment.value)) {
       clearActiveCommentSelection();
     }
@@ -1584,11 +1504,6 @@ export const useCommentsStore = defineStore('comments', () => {
     return Promise.resolve({ ok: true });
   };
 
-  /**
-   * Drop comment cards retired by a document mutation (cut of a fully covered
-   * comment). Visible-window hydration does not prune, so the sidebar would
-   * otherwise keep the source bubble after the document comment is gone.
-   */
   const dropCommentsFromMutationImpact = ({
     superdoc,
     documentId,
@@ -1651,8 +1566,6 @@ export const useCommentsStore = defineStore('comments', () => {
     const adapter = getV2CommentsAdapter(superdoc);
     removedComments.forEach((comment) => {
       const payload = typeof comment.getValues === 'function' ? comment.getValues() : comment;
-      // The pending creation owns its public outcome; canonical removal still
-      // retires the hydrated row immediately when undo invalidates its receipt.
       if (isCurrentV2CommentsAdapter(adapter) && adapter.isPendingCommentCreation?.(payload?.commentId)) return;
       const event = {
         type: COMMENT_EVENTS.DELETED,
@@ -1664,121 +1577,11 @@ export const useCommentsStore = defineStore('comments', () => {
     return { ok: true, removedIds: [...droppedIds] };
   };
 
-  // TCS Phase 0 / 004: store-owned v2 comment mutation helpers for reply,
-  // edit, and resolve. The store owns: adapter identity stamping, capability
-  // gating, success/rejection event emission, active-row clearing semantics,
-  // and reconciliation from v2 list results. Dialog code only owns transient
-  // input state (`isReplying`, `editingCommentId`, `currentCommentText`) and
-  // clears that state on success outcomes; rejected outcomes preserve it.
-  // Delete already routes through `deleteComment` above; that branch follows
-  // the same contract.
-  //
-  // Failure semantics for all helpers:
-  //   - empty / missing inputs reject before mutation with a named reason
-  //   - capability gate (`canWrite === false`) returns the cap.reason without
-  //     mutating; success-shaped events are not emitted
-  //   - adapter throws are normalized to `{ ok: false, reason: 'adapter-threw' }`
-  //   - stale-adapter (teardown/remount) returns `{ ok: false, reason: 'adapter-stale' }`
-  //   - rejected outcomes emit a single `comments-update` event with
-  //     `rejected: true` and a stable `reason`; rows are not mutated
-  //   - committed-but-refresh-failed (`outcome.committed === true`) is
-  //     surfaced honestly; we do NOT reconcile with `[]`
-  //   - successful lifecycle receipts update only their hydrated thread;
-  //     outcomes that require replica data reconcile through
-  //     `reconcileCommentsFromV2(...)`
-  //   - both paths emit UPDATE / RESOLVED / DELETED using existing shapes
-  const applyV2ThreadLifecycleReceipt = ({
-    superdoc,
-    documentId,
-    lifecycle,
-  }: {
-    superdoc?: CommentsStoreHost | null | undefined;
-    documentId?: CommentId | null;
-    lifecycle?: ThreadLifecycle | null;
-  } = {}): ReconcileResult | null => {
-    const commentId = normalizeCommentId(lifecycle?.commentId);
-    const status = lifecycle?.status;
-    if (!commentId || (status !== 'open' && status !== 'resolved')) return null;
-
-    const normalizedDocumentId = normalizeCommentId(documentId);
-    const rows = commentsList.value.filter((comment) => {
-      if (!comment || comment.trackedChange === true || isV2SyntheticTrackedChangeRow(comment)) return false;
-      const rowDocumentId = normalizeCommentId(comment.fileId);
-      return normalizedDocumentId == null || rowDocumentId == null || rowDocumentId === normalizedDocumentId;
-    });
-    const byAlias = new Map();
-    const childrenByParentAlias = new Map();
-    for (const row of rows) {
-      for (const alias of [row.commentId, row.importedId].map(normalizeCommentId).filter(isPresent)) {
-        if (!byAlias.has(alias)) byAlias.set(alias, row);
-      }
-      const parentId = normalizeCommentId(row.parentCommentId);
-      if (parentId) {
-        const children = childrenByParentAlias.get(parentId) ?? [];
-        children.push(row);
-        childrenByParentAlias.set(parentId, children);
-      }
-    }
-
-    let root = byAlias.get(commentId) ?? null;
-    const seenParents = new Set();
-    while (root?.parentCommentId != null) {
-      const parentId = normalizeCommentId(root.parentCommentId);
-      if (!parentId || seenParents.has(parentId)) break;
-      seenParents.add(parentId);
-      const parent = byAlias.get(parentId);
-      if (!parent) break;
-      root = parent;
-    }
-    if (!root) return null;
-
-    const family = [];
-    const queue = [root];
-    const visited = new Set();
-    while (queue.length > 0) {
-      const row = queue.shift();
-      if (!row || visited.has(row)) continue;
-      visited.add(row);
-      family.push(row);
-      for (const alias of [row.commentId, row.importedId].map(normalizeCommentId).filter(isPresent)) {
-        queue.push(...(childrenByParentAlias.get(alias) ?? []));
-      }
-    }
-
-    const isResolved = status === 'resolved';
-    const resolvedAt = Date.now();
-    for (const row of family) {
-      row.resolvedTime = isResolved ? (row.resolvedTime ?? resolvedAt) : null;
-      row.resolvedById = isResolved ? (superdoc?.user?.id ?? null) : null;
-      row.resolvedByEmail = isResolved ? (superdoc?.user?.email ?? null) : null;
-      row.resolvedByName = isResolved ? (superdoc?.user?.name ?? null) : null;
-    }
-    return { added: null, lifecycleUpdated: family.length };
-  };
-
   const runV2CommentMutation = async ({
-    superdoc,
-    adapter,
-    fileId,
     operation,
-    eventType,
-    rejectionFallbackReason,
-    rejectionEventExtras = {},
-    validateOutcome,
-    successEventBuilder,
-  }: {
-    superdoc: CommentsStoreHost | null | undefined;
-    adapter: V2CommentsAdapter;
-    fileId: CommentId | null;
+    ...input
+  }: Parameters<(typeof import('./helpers/comment-mutation.js'))['settleV2CommentMutation']>[0] & {
     operation: () => Promise<V2CommentMutationOutcome>;
-    eventType: CommentEvent;
-    rejectionFallbackReason: string;
-    rejectionEventExtras?: CommentsUpdateEventExtras;
-    validateOutcome?: (input: { outcome: V2CommentMutationOutcome }) => StoreMutationOutcome;
-    successEventBuilder?: (input: {
-      outcome: V2CommentMutationOutcome;
-      reconciled: ReconcileResult | null;
-    }) => CommentsUpdateEvent | null;
   }) => {
     let outcome: V2CommentMutationOutcome;
     try {
@@ -1786,105 +1589,16 @@ export const useCommentsStore = defineStore('comments', () => {
     } catch (err) {
       outcome = { ok: false, reason: 'adapter-threw', detail: errorDetail(err) };
     }
-
-    // Stamped-adapter guard: drop late results after teardown/remount. We
-    // intentionally do not emit anything in this case — the previous mount
-    // (and its dialog) is gone, and the new mount owns its own events.
-    if (!isCurrentV2CommentsAdapter(adapter)) {
-      return { ok: false, reason: 'adapter-stale' };
-    }
-
-    if (!outcome?.ok) {
-      const rejectedEvent: CommentsUpdateEvent = {
-        type: eventType,
-        rejected: true,
-        reason: outcome?.reason ?? rejectionFallbackReason,
-        ...(outcome?.committed ? { committed: true } : {}),
-        ...(outcome?.code !== undefined ? { code: outcome.code } : {}),
-        ...(outcome?.detail !== undefined ? { detail: outcome.detail } : {}),
-        ...rejectionEventExtras,
-      };
-      superdoc?.emit?.('comments-update', rejectedEvent);
-      return outcome;
-    }
-
-    const validation = validateOutcome?.({ outcome });
-    if (validation?.ok === false) {
-      const failedOutcome = {
-        ok: false,
-        committed: validation.committed ?? true,
-        reason: validation.reason ?? rejectionFallbackReason,
-        ...(validation.code !== undefined ? { code: validation.code } : {}),
-        ...(validation.detail !== undefined ? { detail: validation.detail } : {}),
-      };
-      const rejectedEvent: CommentsUpdateEvent = {
-        type: eventType,
-        rejected: true,
-        reason: failedOutcome.reason,
-        ...(failedOutcome.committed ? { committed: true } : {}),
-        ...(failedOutcome.code !== undefined ? { code: failedOutcome.code } : {}),
-        ...(failedOutcome.detail !== undefined ? { detail: failedOutcome.detail } : {}),
-        ...rejectionEventExtras,
-      };
-      superdoc?.emit?.('comments-update', rejectedEvent);
-      return failedOutcome;
-    }
-
-    const documentId = adapter.documentId ?? fileId;
-    const reconciled =
-      applyV2ThreadLifecycleReceipt({
-        superdoc,
-        documentId,
-        lifecycle: outcome.threadLifecycle,
-      }) ??
-      reconcileCommentsFromV2({
-        superdoc,
-        adapter,
-        documentId,
-        items: outcome.items ?? [],
-        pruneStale: outcome.complete !== false,
-      });
-
-    const successEvent = successEventBuilder?.({ outcome, reconciled }) ?? null;
-    if (successEvent) {
-      superdoc?.emit?.('comments-update', successEvent);
-    }
-    return {
-      ok: true,
-      items: outcome.items ?? [],
-      reconciled,
-      ...(outcome.complete === false ? { complete: false } : {}),
-      ...(outcome.visibleWindowSource != null ? { visibleWindowSource: outcome.visibleWindowSource } : {}),
-      ...(outcome.threadLifecycle != null ? { threadLifecycle: outcome.threadLifecycle } : {}),
-      ...(outcome.mutationPath != null ? { mutationPath: outcome.mutationPath } : {}),
-    };
+    const { settleV2CommentMutation } = await import('./helpers/comment-mutation.js');
+    return settleV2CommentMutation(input, outcome, {
+      comments: commentsList.value,
+      isCommentResolved,
+      isV2SyntheticTrackedChangeRow,
+      normalizeCommentId,
+      isCurrent: isCurrentV2CommentsAdapter,
+      reconcile: reconcileCommentsFromV2,
+    });
   };
-
-  const mapV2OutcomeCommentInputs = ({
-    outcome,
-    adapter,
-    fileId,
-  }: {
-    outcome: V2CommentMutationOutcome;
-    adapter: V2CommentsAdapter;
-    fileId: CommentId | null;
-  }) => {
-    return (outcome.items ?? [])
-      .map((item) =>
-        adapter.mapV2CommentToUseCommentInput(item, {
-          fileId,
-          fileType: null,
-        }),
-      )
-      .filter(isPresent);
-  };
-
-  const isBlankDirectoryCommentText = (value: unknown) =>
-    typeof value !== 'string' ||
-    value
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/gi, ' ')
-      .trim().length === 0;
 
   const trackedChangeDirectoryComment = (params: V2TrackedChangeCommentParams | null) => {
     if (!params || params.event === 'omit' || params.changeId == null) return null;
@@ -1902,6 +1616,7 @@ export const useCommentsStore = defineStore('comments', () => {
         typeof params.trackedChangeLabel === 'string' && params.trackedChangeLabel.length > 0
           ? params.trackedChangeLabel
           : null,
+      trackedChangeLabelMessage: normalizeTrackedChangeLabelMessage(params.trackedChangeLabelMessage),
       trackedChangeDetailLines: normalizeTrackedChangeDetailLines(params.trackedChangeDetailLines),
       trackedChangeImagePreview: normalizeTrackedChangeImagePreview(params.trackedChangeImagePreview),
       ...(Object.prototype.hasOwnProperty.call(params, 'customAttributes')
@@ -1973,7 +1688,7 @@ export const useCommentsStore = defineStore('comments', () => {
         input.trackedChange !== true &&
         input.trackedChangeThreadParentId &&
         !input.parentCommentId &&
-        isBlankDirectoryCommentText(input.commentText)
+        isBlankCommentBody(input)
       ) {
         trackedParentBySidecarId.set(String(input.commentId), String(input.trackedChangeThreadParentId));
       }
@@ -2003,115 +1718,22 @@ export const useCommentsStore = defineStore('comments', () => {
     reviewDirectoryList.value = [];
   };
 
-  const commentInputId = (input: CommentInputParams | null | undefined) => {
-    const id = input?.commentId ?? input?.importedId;
-    return id != null ? String(id) : null;
-  };
-
-  const commentInputParentId = (input: CommentInputParams | null | undefined) =>
-    input?.parentCommentId != null ? String(input.parentCommentId) : null;
-
-  const validateV2ThreadLifecycleRefresh = ({
-    outcome,
-    adapter,
-    fileId,
-    commentId,
-    expectedResolved,
-    operation,
-  }: {
-    outcome: V2CommentMutationOutcome;
-    adapter: V2CommentsAdapter;
-    fileId: CommentId | null;
-    commentId: string;
-    expectedResolved: boolean;
-    operation: string;
-  }): StoreMutationOutcome => {
-    const id = commentId != null ? String(commentId) : null;
-    const receiptLifecycle = outcome?.threadLifecycle;
-    if (receiptLifecycle != null) {
-      const observedId = normalizeCommentId(receiptLifecycle.commentId);
-      const observedResolved = receiptLifecycle.status === 'resolved';
-      if (observedId === id && observedResolved === expectedResolved) return { ok: true };
-      return {
-        ok: false,
-        reason: `v2-${operation}-receipt-lifecycle-mismatch`,
-        detail: {
-          expected: { commentId: id, status: expectedResolved ? 'resolved' : 'open' },
-          observed: receiptLifecycle,
-        },
-      };
-    }
-    const inputs = mapV2OutcomeCommentInputs({ outcome, adapter, fileId });
-    const target = inputs.find((input) => commentInputId(input) === id) ?? null;
-    const root = target?.parentCommentId
-      ? (inputs.find((input) => commentInputId(input) === commentInputParentId(target)) ?? null)
-      : target;
-    const rootId = commentInputId(root);
-    if (!root || !rootId) {
-      return {
-        ok: false,
-        reason: `v2-${operation}-refresh-missing`,
-        detail: `comment ${id} was absent from the refreshed v2 comment list after ${operation}`,
-      };
-    }
-
-    const directReplies = inputs.filter((input) => commentInputParentId(input) === rootId);
-    const family = [root, ...directReplies];
-    const isResolved = (input: CommentInputParams | null | undefined) => Boolean(input?.resolvedTime);
-    const mismatched = family.filter((input) => isResolved(input) !== expectedResolved);
-    if (mismatched.length === 0) {
-      return { ok: true };
-    }
-
-    const rootResolved = isResolved(root);
-    const hasMixedLifecycle = family.some((input) => isResolved(input) !== rootResolved);
-    if (hasMixedLifecycle) {
-      return {
-        ok: false,
-        reason: `v2-${operation}-refresh-split-thread`,
-        detail: {
-          rootId,
-          expected: expectedResolved ? 'resolved' : 'open',
-          observed: family.map((input) => ({
-            commentId: commentInputId(input),
-            parentCommentId: commentInputParentId(input),
-            status: isResolved(input) ? 'resolved' : 'open',
-          })),
-        },
-      };
-    }
-
-    return {
-      ok: false,
-      reason: expectedResolved ? `v2-${operation}-refresh-still-open` : `v2-${operation}-refresh-still-resolved`,
-      detail: `comment ${rootId} remained ${rootResolved ? 'resolved' : 'open'} after ${operation}`,
-    };
-  };
-
-  /**
-   * Reply to an existing comment or tracked-change review row through the v2 adapter.
-   *
-   * Plan §4.1 rules:
-   *   - empty text rejects before mutation with `comment-text-empty`
-   *   - missing parent rejects before mutation with `parent-comment-id-missing`
-   *   - a tracked-change row creates its first anchored root only after a
-   *     canonical-id reply reports `TARGET_NOT_FOUND`
-   *   - successful mutation refreshes from v2 list and reconciles
-   *   - rejection preserves rows and emits a rejected `comments-update` event
-   *   - committed-but-refresh-failed surfaces honestly (no reconcile with `[]`)
-   */
   const replyCommentV2 = async ({
     superdoc,
     parentCommentId,
     text,
     mentions = [],
     trackedChangeTarget,
+    actionIsCurrent,
+    actionDraft,
   }: {
     superdoc?: CommentsStoreHost | null | undefined;
     parentCommentId?: string | null;
     text?: string;
     mentions?: CommentMention[];
     trackedChangeTarget?: TrackedChangeReplyTarget;
+    actionIsCurrent?: () => boolean;
+    actionDraft?: object;
   } = {}): Promise<StoreMutationOutcome> => {
     if (commentsAreReadOnly()) return readOnlyMutationOutcome();
 
@@ -2125,7 +1747,7 @@ export const useCommentsStore = defineStore('comments', () => {
       return { ok: false, reason: 'comment-text-empty' };
     }
 
-    let normalizedTrackedChangeTarget = null;
+    let normalizedTrackedChangeTarget: TrackedChangeCommentTarget | null = null;
     if (trackedChangeTarget != null) {
       const trackedChangeId =
         trackedChangeTarget?.trackedChangeId != null ? String(trackedChangeTarget.trackedChangeId) : null;
@@ -2138,7 +1760,7 @@ export const useCommentsStore = defineStore('comments', () => {
         kind: 'trackedChange',
         trackedChangeId,
         ...(trackedChangeTarget.side != null ? { side: trackedChangeTarget.side } : {}),
-        ...(story ? { story } : {}),
+        ...(isStoryLocator(story) ? { story } : {}),
       };
     }
 
@@ -2149,25 +1771,44 @@ export const useCommentsStore = defineStore('comments', () => {
     );
     const fileId = parent?.fileId ?? v2Adapter.documentId ?? null;
 
+    const reply = async () => {
+      const replyOutcome = await v2Adapter.reply({
+        parentCommentId: normalizedParent,
+        text: plainText,
+        ...(mentions.length ? { mentions } : {}),
+      });
+      if (replyOutcome?.ok || replyOutcome?.code !== 'TARGET_NOT_FOUND' || !normalizedTrackedChangeTarget) {
+        return replyOutcome;
+      }
+      if (actionIsCurrent && commentActionHandler(superdoc) && !actionIsCurrent()) {
+        return { ok: false, reason: 'comment-action-superseded' };
+      }
+      return v2Adapter.commitPendingComment({
+        text: plainText,
+        target: normalizedTrackedChangeTarget,
+        ...(mentions.length ? { mentions } : {}),
+      });
+    };
     return runV2CommentMutation({
       superdoc,
       adapter: v2Adapter,
       fileId,
-      operation: async () => {
-        const replyOutcome = await v2Adapter.reply({
-          parentCommentId: normalizedParent,
-          text: plainText,
-          ...(mentions.length ? { mentions } : {}),
-        });
-        if (replyOutcome?.ok || replyOutcome?.code !== 'TARGET_NOT_FOUND' || !normalizedTrackedChangeTarget) {
-          return replyOutcome;
-        }
-        return v2Adapter.commitPendingComment({
-          text: plainText,
-          target: normalizedTrackedChangeTarget,
-          ...(mentions.length ? { mentions } : {}),
-        });
-      },
+      operation: () =>
+        runBuiltInCommentAction(
+          superdoc,
+          v2Adapter,
+          {
+            type: 'reply',
+            parentCommentId: normalizedParent,
+            text: plainText,
+            mentions,
+            ...(normalizedTrackedChangeTarget ? { trackedChangeTarget: normalizedTrackedChangeTarget } : {}),
+          },
+          reply,
+          actionIsCurrent &&
+            (() => !commentsAreReadOnly() && getV2CommentsAdapter(superdoc) === v2Adapter && actionIsCurrent()),
+          actionDraft,
+        ),
       eventType: COMMENT_EVENTS.ADD,
       rejectionFallbackReason: 'v2-reply-failed',
       rejectionEventExtras: parent ? { comment: getCommentEventPayload(parent) } : {},
@@ -2178,23 +1819,18 @@ export const useCommentsStore = defineStore('comments', () => {
     });
   };
 
-  /**
-   * Edit an existing comment through the v2 adapter.
-   *
-   * Plan §4.2 rules:
-   *   - empty replacement text rejects with `comment-text-empty` before mutation
-   *   - successful edit refreshes from v2 list and reconciles row text
-   *   - rejection leaves original row + editing state intact, emits a
-   *     rejected `comments-update` event with a stable reason
-   */
   const editCommentV2 = async ({
     superdoc,
     commentId,
     text,
+    actionIsCurrent,
+    actionDraft,
   }: {
     superdoc?: CommentsStoreHost | null | undefined;
     commentId?: string | null;
     text?: string;
+    actionIsCurrent?: () => boolean;
+    actionDraft?: object;
   } = {}): Promise<StoreMutationOutcome> => {
     if (commentsAreReadOnly()) return readOnlyMutationOutcome();
 
@@ -2215,7 +1851,16 @@ export const useCommentsStore = defineStore('comments', () => {
       superdoc,
       adapter: v2Adapter,
       fileId,
-      operation: () => v2Adapter.edit({ commentId: id, text: plainText }),
+      operation: () =>
+        runBuiltInCommentAction(
+          superdoc,
+          v2Adapter,
+          { type: 'edit', commentId: id, text: plainText },
+          () => v2Adapter.edit({ commentId: id, text: plainText }),
+          actionIsCurrent &&
+            (() => !commentsAreReadOnly() && getV2CommentsAdapter(superdoc) === v2Adapter && actionIsCurrent()),
+          actionDraft,
+        ),
       eventType: COMMENT_EVENTS.UPDATE,
       rejectionFallbackReason: 'v2-edit-failed',
       rejectionEventExtras: existing
@@ -2233,16 +1878,6 @@ export const useCommentsStore = defineStore('comments', () => {
     });
   };
 
-  /**
-   * Resolve an existing comment through the v2 adapter.
-   *
-   * Plan §4.3 rules:
-   *   - successful resolve applies the committed lifecycle receipt to the
-   *     hydrated thread and clears the active comment / dialog target
-   *   - rejection leaves the row active, emits a rejected event
-   *   - active state must never reference a deleted/missing anchor — the
-   *     reconciler is already family-scoped (see TCS 001 §5)
-   */
   const resolveCommentV2 = async ({
     superdoc,
     commentId,
@@ -2270,15 +1905,7 @@ export const useCommentsStore = defineStore('comments', () => {
       eventType: COMMENT_EVENTS.RESOLVED,
       rejectionFallbackReason: 'v2-resolve-failed',
       rejectionEventExtras: existing ? { comment: getCommentEventPayload(existing) } : {},
-      validateOutcome: ({ outcome }) =>
-        validateV2ThreadLifecycleRefresh({
-          outcome,
-          adapter: v2Adapter,
-          fileId,
-          commentId: id,
-          expectedResolved: true,
-          operation: 'resolve',
-        }),
+      lifecycle: { commentId: id, operation: 'resolve' },
       successEventBuilder: () => {
         const refreshed = commentsList.value.find((c) => String(c.commentId) === id) ?? existing;
         if (!refreshed) return null;
@@ -2290,10 +1917,8 @@ export const useCommentsStore = defineStore('comments', () => {
     });
 
     if (result?.ok) {
-      // Clear the active target only after the mutation outcome has applied
-      // the resolved lifecycle to the hydrated thread (plan §4.3).
       const refreshed = commentsList.value.find((c) => String(c.commentId) === id);
-      const isResolved = Boolean(refreshed?.resolvedTime);
+      const isResolved = isCommentResolved(refreshed);
       const activeKey = activeComment.value != null ? String(activeComment.value) : null;
       if (isResolved && activeKey === id) {
         clearActiveCommentSelection();
@@ -2303,25 +1928,6 @@ export const useCommentsStore = defineStore('comments', () => {
     return result;
   };
 
-  /**
-   * Reopen a previously-resolved comment through the v2 adapter.
-   *
-   * Symmetric inverse of {@link resolveCommentV2}. The adapter routes the
-   * reopen through `activeEditor.doc.comments.patch({ status: 'active' })`,
-   * which removes the resolved anchors and restores the live comment mark.
-   * The successful receipt updates the hydrated thread immediately while
-   * normal review hydration remains the eventual reconciliation path. Rules:
-   *   - the store owns mutation gating (via the adapter capability state),
-   *     adapter identity stamping, local lifecycle projection, and event emission
-   *   - there is no dedicated REOPENED event in the comment event enum, so a
-   *     successful reopen emits an UPDATE event with the now-open
-   *     comment payload
-   *   - rejection is non-mutating and emits the same rejected-event shape as
-   *     the other v2 comment mutations; the row stays resolved so the user can
-   *     retry
-   *   - body / replies / anchor identity are preserved; only lifecycle metadata
-   *     changes on the hydrated thread
-   */
   const reopenCommentV2 = async ({
     superdoc,
     commentId,
@@ -2351,21 +1957,10 @@ export const useCommentsStore = defineStore('comments', () => {
       rejectionEventExtras: existing
         ? { comment: getCommentEventPayload(existing), changes: [{ key: 'resolvedTime', value: null }] }
         : {},
-      validateOutcome: ({ outcome }) =>
-        validateV2ThreadLifecycleRefresh({
-          outcome,
-          adapter: v2Adapter,
-          fileId,
-          commentId: id,
-          expectedResolved: false,
-          operation: 'reopen',
-        }),
+      lifecycle: { commentId: id, operation: 'reopen' },
       successEventBuilder: () => {
-        // Only emit the open-state event after the refreshed list confirms the
-        // thread is open again (resolvedTime cleared). If the row is missing or
-        // still resolved we surface nothing rather than claim a false reopen.
         const refreshed = commentsList.value.find((c) => String(c.commentId) === id);
-        if (!refreshed || refreshed.resolvedTime) return null;
+        if (!refreshed || isCommentResolved(refreshed)) return null;
         return {
           type: COMMENT_EVENTS.UPDATE,
           comment: getCommentEventPayload(refreshed),
@@ -2375,23 +1970,6 @@ export const useCommentsStore = defineStore('comments', () => {
     });
   };
 
-  // Async results are stamped with the adapter that produced them so late
-  // results after `onV2RenderCleared` (which calls
-  // `setV2CommentsAdapter(null)`) cannot mutate durable rows. The "current"
-  // adapter is the one resolved through `getV2CommentsAdapter(...)` at apply
-  // time; if it no longer matches the stamped adapter we drop the result.
-  //
-  // Adapter throws are caught at the store boundary and surfaced as
-  // `{ ok: false, reason: 'adapter-threw' }` so a buggy adapter cannot leave
-  // the store in an inconsistent state.
-
-  // Stamping signal: the store ref is authoritative for "v2 adapter is
-  // mounted on this store". `onV2RenderCleared` in `SuperDoc.vue` always
-  // calls `setV2CommentsAdapter(null)` / `setV2TrackedChangesAdapter(null)`
-  // on teardown / remount, so a late async result whose stamped adapter no
-  // longer matches the store ref is dropped without mutating durable rows.
-  // We intentionally do not consult the `activeEditor` facade here — plan
-  // §4 explicitly scopes teardown to the store/shell, not the facade.
   const isCurrentV2CommentsAdapter = (adapter: unknown): adapter is V2CommentsAdapter => {
     if (!adapter) return false;
     return v2CommentsAdapter.value === adapter;
@@ -2418,7 +1996,6 @@ export const useCommentsStore = defineStore('comments', () => {
         .filter(isPresent),
     );
 
-  /** Keep one mounted review window plus rows whose interaction is still live. */
   const boundReviewPresentationRows = ({ documentId, visibleIds }: { documentId: string; visibleIds: Set<string> }) => {
     const currentRows = commentsList.value;
     if (
@@ -2452,8 +2029,6 @@ export const useCommentsStore = defineStore('comments', () => {
         .filter(isPresent),
     );
 
-    // Retain a complete active/visible thread. The fixed point handles a reply
-    // that names its root as well as a tracked-change root that owns comments.
     let changed = true;
     while (changed) {
       changed = false;
@@ -2477,11 +2052,6 @@ export const useCommentsStore = defineStore('comments', () => {
     if (nextRows.length !== currentRows.length) commentsList.value = nextRows;
   };
 
-  /**
-   * Synchronously reconcile one host-validated committed review window. The caller
-   * wraps this action in one Pinia `$patch`; all fallible mapping completes
-   * before either row family mutates.
-   */
   const applyReviewWindowFromV2 = ({
     superdoc,
     commentsAdapter,
@@ -2554,8 +2124,6 @@ export const useCommentsStore = defineStore('comments', () => {
           }
           if (typeof patch !== 'function') return { ok: false, reason: 'patch-missing' };
           if (previous.catalogVersion === preparedReview.catalogVersion) {
-            // A changed font generation must wake card measurement even when
-            // the worker reports unchanged geometry.
             if (
               next.unchanged === true &&
               next.fontRevision === previous.fontRevision &&
@@ -2578,8 +2146,6 @@ export const useCommentsStore = defineStore('comments', () => {
             });
             return { ok: true, geometryOnly: true };
           }
-          // Mutation pauses can coalesce the first catalog publication. The
-          // host also supplies its validated retained payload for this recovery.
         }
         if (
           typeof commentsAdapter.mapV2CommentToUseCommentInput !== 'function' ||
@@ -2599,9 +2165,6 @@ export const useCommentsStore = defineStore('comments', () => {
           presentation.baseVersion === previousPresentation.version &&
           presentation.version === presentation.baseVersion + 1
         ) {
-          // The worker's acknowledged delta proves all rows, threads, aliases,
-          // order and card geometry unchanged. Advance the paint capability
-          // without replacing reactive collections or overwriting local drafts.
           previousPresentation.version = presentation.version;
           previousPresentation.coordinate = presentation.coordinate;
           previousPresentation.readPaintOrigin = presentation.readPaintOrigin;
@@ -2739,9 +2302,9 @@ export const useCommentsStore = defineStore('comments', () => {
     items,
     preparedInputs = null,
     completeThreadRoots,
-    pruneStale = true,
+    pruneStale,
     hydrationGeneration,
-  }: ReconcileCommentsInput = {}): ReconcileResult =>
+  }: ReconcileCommentsInput): ReconcileResult =>
     withInteractionSpan(
       'store.comments.reconcile',
       'store-reconciliation',
@@ -2752,32 +2315,18 @@ export const useCommentsStore = defineStore('comments', () => {
       },
       () => {
         if (!adapter || !Array.isArray(items)) return { added: null };
-        // Late results after teardown/remount are dropped — durable rows for the
-        // previous mount must not be mutated by a stale adapter result.
         if (!isCurrentV2CommentsAdapter(adapter)) return { added: null, dropped: 'adapter-stale' };
 
         const effectiveDocumentId = documentId ?? adapter.documentId ?? null;
         const normalizedEffectiveDocumentId = effectiveDocumentId != null ? String(effectiveDocumentId) : null;
         const document = effectiveDocumentId ? findDocument(effectiveDocumentId) : null;
         const fileType = document?.type ?? null;
-        const isBlankV2CommentText = (value: unknown) => {
-          if (typeof value !== 'string') return true;
-          return (
-            value
-              .replace(/<[^>]*>/g, '')
-              .replace(/&nbsp;/gi, ' ')
-              .trim().length === 0
-          );
-        };
         const isV2TrackedChangeSidecarCommentInput = (input: CommentInputParams | null | undefined) => {
           if (!input || input.trackedChange === true) return false;
           if (!input.trackedChangeThreadParentId || input.parentCommentId) return false;
-          return isBlankV2CommentText(input.commentText);
+          return isBlankCommentBody(input);
         };
 
-        // Capture active row family BEFORE mutation so active-row clearing is
-        // family-scoped: comment reconciliation must not clear an active
-        // tracked-change row (TCS Phase 0 §5).
         const activeKey = activeComment.value != null ? String(activeComment.value) : null;
         const previousActiveRow = activeKey
           ? (commentsList.value.find((c) => String(c.commentId) === activeKey) ?? null)
@@ -2797,10 +2346,6 @@ export const useCommentsStore = defineStore('comments', () => {
             previousActiveRow.fileId == null ||
             String(previousActiveRow.fileId) === normalizedEffectiveDocumentId);
 
-        // Build the next comment-family rows for the effective document.
-        // Synthetic tracked-change comment-lane items are filtered out at the
-        // store boundary; the real tracked-change family is owned by
-        // `reconcileTrackedChangesFromV2(...)`.
         const incomingByCommentId = new Map();
         const trackedChangeSidecarParentByCommentId = new Map();
         const mappedInputs = [];
@@ -2856,9 +2401,6 @@ export const useCommentsStore = defineStore('comments', () => {
           return fid === normalizedEffectiveDocumentId;
         };
 
-        // Pinia/Vue can hand back distinct proxy wrappers for the same target
-        // when an object is referenced from two refs, so identity (`===`) alone
-        // is not sufficient — compare on commentId too.
         const pendingCommentId =
           pendingComment.value?.commentId != null ? String(pendingComment.value.commentId) : null;
         const isPendingRow = (comment: CommentModel) => {
@@ -2895,22 +2437,17 @@ export const useCommentsStore = defineStore('comments', () => {
           return false;
         };
 
-        const applyUpdate = (existing: CommentModel, input: V2CommentInput) => {
+        const applyUpdate = (existing: CommentModel, input: CommentInputParams) => {
           existing.commentText = input.commentText ?? existing.commentText;
+          existing.commentFormat = input.commentFormat ?? existing.commentFormat;
           existing.mentions = Array.isArray(input.mentions) ? input.mentions : [];
           existing.isInternal = typeof input.isInternal === 'boolean' ? input.isInternal : existing.isInternal;
-          const hasResolvedTime = typeof input.resolvedTime === 'number';
-          if (hasResolvedTime) {
-            const preserveExistingResolvedTime =
-              input.resolvedTimeWasSynthesized === true && typeof existing.resolvedTime === 'number';
-            existing.resolvedTime = preserveExistingResolvedTime ? existing.resolvedTime : (input.resolvedTime ?? null);
-            existing.resolvedByEmail = input.resolvedByEmail ?? null;
-            existing.resolvedByName = input.resolvedByName ?? null;
-          } else {
-            existing.resolvedTime = null;
-            existing.resolvedByEmail = null;
-            existing.resolvedByName = null;
-          }
+          const resolved = isCommentResolved(input);
+          existing.isResolved = input.isResolved;
+          existing.resolvedTime = resolved ? (input.resolvedTime ?? null) : null;
+          existing.resolvedById = resolved ? (input.resolvedById ?? null) : null;
+          existing.resolvedByEmail = resolved ? (input.resolvedByEmail ?? null) : null;
+          existing.resolvedByName = resolved ? (input.resolvedByName ?? null) : null;
           if (input.parentCommentId !== undefined) {
             existing.parentCommentId = input.parentCommentId;
           } else {
@@ -2944,8 +2481,6 @@ export const useCommentsStore = defineStore('comments', () => {
 
         for (const existing of commentsList.value) {
           if (!isRealCommentFamilyRow(existing) || !belongsToReconciledDocument(existing)) {
-            // Preserve tracked-change rows, pending UI rows, and rows for other
-            // open documents. These are owned by other reconciliation paths.
             nextList.push(existing);
             continue;
           }
@@ -2956,8 +2491,6 @@ export const useCommentsStore = defineStore('comments', () => {
             seenIncoming.add(cid);
             nextList.push(existing);
           }
-          // A visible-window merge is deliberately non-destructive. Only an
-          // authoritative full catalog may remove rows that are absent.
           if (!input && !pruneStale && !belongsToCompleteThread(existing)) nextList.push(existing);
         }
 
@@ -2976,22 +2509,15 @@ export const useCommentsStore = defineStore('comments', () => {
           commentsList.value = nextList;
         }
 
-        // Family-scoped active-row clearing: only clear when the active row was
-        // a real-comment-family row in this document AND it's no longer present.
         if (activeWasRealCommentInThisDoc && activeKey && !nextList.some((c) => String(c.commentId) === activeKey)) {
           clearActiveCommentSelection();
         }
 
-        void superdoc; // reserved for future emit (e.g., per-item RESOLVED events)
+        void superdoc;
         return { added: addedComments[addedComments.length - 1] ?? null };
       },
     );
 
-  /**
-   * Reconcile and publish a root comment created by the private V2 context menu.
-   * That path owns selection capture, while this store remains the sole owner
-   * of shared comment rows and public comments-update events.
-   */
   const announceV2CommentCreated = async ({
     superdoc,
     commentId,
@@ -3038,19 +2564,10 @@ export const useCommentsStore = defineStore('comments', () => {
     return { ok: true, comment };
   };
 
-  /**
-   * Cancel the pending comment
-   */
   const cancelComment = (superdoc: CommentsStoreHost | null | undefined) => {
     removePendingComment(superdoc);
   };
 
-  /**
-   * Drop imported threads and cached positions for one document id.
-   *
-   * Replace-file swaps call this before hydrating the replacement so stale
-   * comments never survive long enough to render beside the new content.
-   */
   function removeCommentsForDocument(documentId: CommentId | null | undefined) {
     const activeDocumentId = documentId != null ? String(documentId) : null;
     if (!activeDocumentId) return;
@@ -3122,20 +2639,10 @@ export const useCommentsStore = defineStore('comments', () => {
 
     if (!duplicates.size) return 0;
     commentsList.value = commentsList.value.filter((comment) => !duplicates.has(comment));
-    // Remap by dropped commentId only. Position aliases include Word w:id
-    // tokens ('1'/'2') that collide with real comment ids; getComment prefers
-    // primary ids, so alias-based remap would steal that selection.
     remapTrackedChangeReferences(createDroppedCommentIdMap(duplicates), activeDocumentId);
     return duplicates.size;
   };
 
-  /**
-   * Remove tracked-change comments that no longer have a corresponding mark in the editor.
-   * Also removes any replies linked to those removed tracked-change threads.
-   *
-   * Pruning is scoped to the active editor document so replay in one document does not
-   * delete tracked-change comments from other open documents.
-   */
   const pruneStaleTrackedChangeComments = (
     liveTrackedChangeIds: Set<string>,
     liveTrackedChangeAnchorKeys: Set<string> | null | undefined,
@@ -3172,7 +2679,7 @@ export const useCommentsStore = defineStore('comments', () => {
           if ((!commentId && !importedId && !anchorKey) || hasLiveCommentId || hasLiveImportedId || hasLiveAnchorKey) {
             return true;
           }
-          if (comment.resolvedTime) return true;
+          if (isCommentResolved(comment)) return true;
 
           const resolutionSnapshot = trackedChangeResolutionSnapshots.get(comment);
           if (resolutionSnapshot) {
@@ -3193,8 +2700,6 @@ export const useCommentsStore = defineStore('comments', () => {
         compactDuplicateBodyTrackedChangeComments(activeDocumentId);
 
         restoredComments.forEach((comment) => {
-          // Compact may have dropped this restored duplicate; skip so we do not
-          // rebroadcast an UPDATE that would recreate the phantom sidebar card.
           if (!commentsList.value.includes(comment)) return;
           const payload = getCommentEventPayload(comment);
           const event = {
@@ -3225,7 +2730,7 @@ export const useCommentsStore = defineStore('comments', () => {
               (trackedChangeThreadParentId && removedIds.has(trackedChangeThreadParentId));
 
             if (!isLinkedToRemovedParent) return true;
-            if (comment.resolvedTime) return true;
+            if (isCommentResolved(comment)) return true;
 
             const commentId = comment.commentId != null ? String(comment.commentId) : null;
             const importedId = comment.importedId != null ? String(comment.importedId) : null;
@@ -3294,7 +2799,7 @@ export const useCommentsStore = defineStore('comments', () => {
 
     getTrackedChangeDecisionLinks(comment).forEach((linkedComment) => {
       if (!linkedComment || linkedComment === comment) return;
-      if (linkedComment.resolvedTime) return;
+      if (isCommentResolved(linkedComment)) return;
       const parentKeys = [
         trackedChangeThreadParentIdForComment(linkedComment),
         linkedComment.threadingParentCommentId,
@@ -3362,13 +2867,6 @@ export const useCommentsStore = defineStore('comments', () => {
     return detachedCount;
   };
 
-  /**
-   * Apply receipt remappedRefs as in-place identity updates so the comments
-   * list does not drop the live TC row between `from` prune and `to` upsert.
-   * Geometry position keys, active selection, and reply-thread parent links
-   * follow the new id. Scoped to `documentId` so repeated imported ids in
-   * another open document are never rewritten.
-   */
   const remapTrackedChangeIdentities = (
     pairs: readonly RemappedPair[] = [],
     { documentId }: { documentId?: CommentId | null } = {},
@@ -3403,8 +2901,6 @@ export const useCommentsStore = defineStore('comments', () => {
 
       const comment = commentsList.value.find((row) => matchesRemapSource(row, fromId));
       if (!comment) continue;
-      // Worker publications own stable row/thread keys and advance canonical
-      // decision identities together. A receipt must not rename that row first.
       const presentation = committedReviewPresentations.value[normalizedDocumentId];
       if (
         normalizeCommentId(comment.fileId) === normalizedDocumentId &&
@@ -3450,10 +2946,6 @@ export const useCommentsStore = defineStore('comments', () => {
       if (comment.trackedChangeAnchorKey == null || anchorSourceIds.has(currentAnchorParts?.rawId ?? '')) {
         comment.trackedChangeAnchorKey = toAnchor;
       }
-      // Receipt remaps repeatedly originate from the stable source identity
-      // while the grouped target changes after each Enter/typing mutation.
-      // Retain that source as lineage so the next receipt can advance the
-      // already-remapped row instead of leaving it stranded on the prior id.
       comment.trackedChangePositionAliases = normalizeTrackedChangePositionAliases([
         ...(Array.isArray(comment.trackedChangePositionAliases) ? comment.trackedChangePositionAliases : []),
         fromId,
@@ -3465,7 +2957,6 @@ export const useCommentsStore = defineStore('comments', () => {
         if (previousCanonicalId) identitySourceIds.add(previousCanonicalId);
       }
 
-      // Rewire replies that still point at the pre-remap parent id.
       commentsList.value.forEach((row) => {
         if (row === comment) return;
         if (!belongsToTrackedChangeSyncDocument(row, normalizedDocumentId)) return;
@@ -3561,7 +3052,7 @@ export const useCommentsStore = defineStore('comments', () => {
       clearActiveCommentSelection();
     }
 
-    void superdoc; // local UI convergence only; sync is handled by the committed receipt.
+    void superdoc;
     return { removed: true, removedIds };
   };
 
@@ -3589,9 +3080,6 @@ export const useCommentsStore = defineStore('comments', () => {
     return { removed, removedIds };
   };
 
-  /**
-   * Accept or reject the tracked change behind a sidebar row.
-   */
   const decideTrackedChangeFromSidebar = ({
     superdoc,
     comment,
@@ -3605,23 +3093,11 @@ export const useCommentsStore = defineStore('comments', () => {
     if (disabledReason) return { ok: false, reason: disabledReason };
     if (!comment?.trackedChange) return { ok: false };
 
-    // ui-phase3-003: v2 mode keeps this compatibility adapter for row identity,
-    // focus, and refresh behavior, but decisions delegate to the browser
-    // Document API (`activeEditor.doc.trackChanges.decide`) rather than host
-    // dispatch. v1 callers fall through to the existing document-api / command
-    // path below.
     const v2Adapter = getV2TrackedChangesAdapter(superdoc);
     if (v2Adapter) {
-      // Plan §4.2: invalid decision values reject before mutation. The
-      // adapter would also reject, but doing it here avoids misleading
-      // event-call ordering in callers that key off the return value.
       if (decision !== 'accept' && decision !== 'reject') {
         return Promise.resolve({ ok: false, reason: 'decision-invalid' });
       }
-      // Capture the decided tracked-change id before mutation so we can
-      // compare against the v2 host's active target after a successful
-      // refresh, even if the comment row has been pruned from the store
-      // by the reconcile step.
       const decidedId =
         comment?.trackedChangeCanonicalId != null
           ? String(comment.trackedChangeCanonicalId)
@@ -3640,7 +3116,6 @@ export const useCommentsStore = defineStore('comments', () => {
           }
         })();
         return invocation.then(async (outcome) => {
-          // Stamped-adapter guard: drop late decisions after teardown/remount.
           if (!isCurrentV2TrackedChangesAdapter(v2Adapter)) {
             return { ok: false, reason: 'adapter-stale' };
           }
@@ -3660,11 +3135,6 @@ export const useCommentsStore = defineStore('comments', () => {
 
           localDecidedIds.forEach((id) => clearV2ActiveTrackedChangeTarget(v2Adapter, id));
 
-          // Receipt-local sidebar convergence can invalidate every mounted
-          // review-card effect. Wait for this exact mutation's canonical frame
-          // and presentation boundary before pruning the row so Vue work cannot
-          // interrupt the narrow render pass. The returned decision promise
-          // still resolves only after the local sidebar is converged.
           await waitForTrackedDecisionCanonicalPaint({ superdoc, receipt: outcome.receipt });
           resolveLinkedCommentsForTrackedChangeDecision({ superdoc, comment, decision });
           detachLinkedCommentsForTrackedChangeDecision({ comment, decision });
@@ -3706,21 +3176,9 @@ export const useCommentsStore = defineStore('comments', () => {
       }
     }
 
-    const commandName = decision === 'accept' ? 'acceptTrackedChangeById' : 'rejectTrackedChangeById';
-    const command = activeEditor.commands?.[commandName];
-    if (typeof command !== 'function') return { ok: false };
-    return { ok: true, success: Boolean(command(id)) };
+    return { ok: false };
   };
 
-  // ui-phase3-003: hydrate / reconcile tracked-change rows from the v2 host.
-  // On first hydration we populate the sidebar with comment-style rows. On
-  // subsequent reconciliations (post-decision refresh) we add new rows and
-  // prune rows whose tracked-change id is no longer reported by the v2
-  // `trackChanges.list()` result.
-  /**
-   * Apply only receipt-owned removals. Remaps are updated in place by the
-   * caller; surviving/new rows arrive with the next committed review window.
-   */
   const reconcileTrackedChangeMutationFromV2 = async ({
     superdoc,
     adapter,
@@ -3746,9 +3204,6 @@ export const useCommentsStore = defineStore('comments', () => {
 
     const effectiveDocumentId = documentId ?? effectiveAdapter.documentId ?? superdoc?.activeEditor?.documentId ?? null;
     if (allResolved && effectiveDocumentId == null) {
-      // Never acknowledge an all-resolved reconciliation unless its row
-      // ownership scope is known. Returning success here would let the shell
-      // suppress authoritative tracked hydration while stale rows remain.
       return { ok: false, reason: 'document-id-missing' };
     }
     if (allResolved) {
@@ -3810,10 +3265,6 @@ export const useCommentsStore = defineStore('comments', () => {
   };
 
   const createTrackedChangeBatchIdentityIndex = (documentId: string | null): TrackedChangeBatchIdentityIndex => {
-    // A grouped row can identify an existing row through any of its position
-    // aliases (for example, a coalesced delete replacing its first child row).
-    // One unified alias index preserves that relationship without restoring the
-    // previous O(existing rows × incoming rows) scan.
     const byIdentityAlias = new Map<string, Set<CommentModel>>();
     const aliasesByRow = new Map<CommentModel, string[]>();
     const indexedRows = new Set<CommentModel>();
@@ -3969,7 +3420,6 @@ export const useCommentsStore = defineStore('comments', () => {
       },
       () => {
         if (!adapter || !Array.isArray(items)) return;
-        // Late results after teardown/remount are dropped.
         if (!isCurrentV2TrackedChangesAdapter(adapter)) return;
         const effectiveDocumentId = documentId ?? adapter.documentId ?? superdoc?.activeEditor?.documentId ?? null;
         const liveAnchorKeys = suppliedLiveAnchorKeys instanceof Set ? suppliedLiveAnchorKeys : new Set<string>();
@@ -4038,8 +3488,6 @@ export const useCommentsStore = defineStore('comments', () => {
                   row.trackedChangeDisplayType !== params.trackedChangeDisplayType
                 )
                   continue;
-                // This publication owns the stable row and its newer canonical
-                // decision identity; generic alias refresh keeps its strict guard.
                 row.trackedChangeCanonicalId = params.trackedChangeCanonicalId;
                 trackedChangeIdentityIndex.add(row);
               }
@@ -4051,17 +3499,11 @@ export const useCommentsStore = defineStore('comments', () => {
                 row.trackedChangeType === params.trackedChangeType &&
                 row.trackedChangeDisplayType === params.trackedChangeDisplayType &&
                 normalizeTrackedChangeStoryKey(getTrackedChangeStoryKey(row)) === anchorStoryKey &&
-                !row.resolvedTime &&
+                !isCommentResolved(row) &&
                 !row.resolvedById &&
                 !row.resolvedByEmail &&
                 !row.resolvedByName;
             }
-            // TCS Phase 0 / 005 §5: adapters may surface canonical v2 types that
-            // do not map to a Phase 0 dialog variant (`move` / `structural` /
-            // unknown). They return `{ event: 'omit', reason }` so callers can
-            // record the omission without rendering a blank row. We still treat
-            // the change as live for pruning so we don't churn the row out and
-            // back in across refreshes.
             if (params.event === 'omit') {
               if (params.changeId != null) liveIds.add(String(params.changeId));
               continue;
@@ -4075,9 +3517,6 @@ export const useCommentsStore = defineStore('comments', () => {
             }
 
             if (retainUnchangedRow) continue;
-            // Reuse the existing tracked-change comment synthesis path. It maps
-            // params → useComment row, threads child comments, and emits the
-            // sidebar update event consistent with v1 behavior.
             handleTrackedChangeUpdate({
               superdoc,
               params,
@@ -4097,11 +3536,6 @@ export const useCommentsStore = defineStore('comments', () => {
           if (effectiveDocumentId) compactDuplicateBodyTrackedChangeComments(String(effectiveDocumentId));
           return { liveIds, liveAnchorKeys, appliedCount };
         }
-        // TCS Phase 0 §5: prune stale tracked-change rows after every successful
-        // refresh so accept/reject removals don't leave orphan sidebar rows. We
-        // feed both live raw id sets and live anchor-key sets. The helper is
-        // already scoped to `trackedChange === true` rows for the active
-        // document, so real comment rows and other documents are preserved.
         pruneStaleTrackedChangeComments(liveIds, liveAnchorKeys, String(effectiveDocumentId), superdoc, {
           broadcastChanges: false,
         });
@@ -4119,10 +3553,6 @@ export const useCommentsStore = defineStore('comments', () => {
     }).length;
   };
 
-  /**
-   * Triggered when the editor locations are updated
-   * Updates floating comment locations from the editor
-   */
   const handleEditorLocationsUpdate = (
     allCommentPositions: CommentPositions | null | undefined,
     options: { retainMissingTrackedChangeGeometry?: boolean; retainedTrackedChangeIds?: Iterable<unknown> | null } = {},
@@ -4130,10 +3560,6 @@ export const useCommentsStore = defineStore('comments', () => {
     if (allCommentPositions == null) {
       return;
     }
-    // Enter / structural remounts can publish a carrier-less snapshot before
-    // annotation ids are restamped. Only the publisher can identify that
-    // transient gap; ordinary scroll/resize recollects must be allowed to drop
-    // stale coordinates for unmounted carriers.
     const retainMissingTrackedChangeGeometry = options?.retainMissingTrackedChangeGeometry === true;
     const retainedTrackedChangeIds =
       retainMissingTrackedChangeGeometry && options?.retainedTrackedChangeIds != null
@@ -4186,7 +3612,7 @@ export const useCommentsStore = defineStore('comments', () => {
     };
 
     commentsList.value.forEach((comment) => {
-      if (!comment?.trackedChange || comment.resolvedTime) return;
+      if (!comment?.trackedChange || isCommentResolved(comment)) return;
       const live = findTrackedChangePosition(comment, normalizedPositions);
       if (live) {
         writeTrackedChangeAliases(live, comment);
@@ -4204,28 +3630,16 @@ export const useCommentsStore = defineStore('comments', () => {
     editorCommentPositions.value = normalizedPositions;
   };
 
-  /**
-   * Clear editor comment positions (used when entering viewing mode to hide comment bubbles)
-   */
   const clearEditorCommentPositions = () => {
     editorCommentPositions.value = {};
   };
 
   const getFloatingComments = computed(() => {
     const comments = getGroupedComments.value?.parentComments
-      .filter((c) => !c.resolvedTime)
+      .filter((c) => !isCommentResolved(c))
       .filter((c) => {
-        // Non-editor comments (e.g. PDF) are always shown.
         if (!isEditorBackedComment(c)) return true;
-        // Tracked-change threads are logical review rows whose lifecycle is
-        // owned by the tracked-change catalog, not by painted geometry.
-        // Virtualized painting only emits position entries for mounted DOM
-        // carriers, so a missing entry means "not painted yet", not "gone
-        // from the document". Geometry stays a positioning enhancement
-        // (SD-3772 §7).
         if (isTrackedChangeThread(c)) return true;
-        // Ordinary editor-backed comments must have a live position in the
-        // document (undo can orphan a bubble by removing its anchored text).
         return Boolean(resolveCommentPositionEntry(c).entry);
       });
     return comments;
@@ -4296,7 +3710,7 @@ export const useCommentsStore = defineStore('comments', () => {
       const comment = getGroupedComments.value.parentComments.find(
         (row) =>
           !row.trackedChange &&
-          !row.resolvedTime &&
+          !isCommentResolved(row) &&
           belongsToDocument(row, documentId) &&
           getCommentAliasIds(row).includes(id),
       );
@@ -4342,7 +3756,19 @@ export const useCommentsStore = defineStore('comments', () => {
     }
   };
 
+  const release = () => {
+    for (const timer of Object.values(debounceTimers)) clearTimeout(timer);
+    committedReviewPresentations.value = {};
+    commentsList.value = [];
+    reviewDirectoryList.value = [];
+    pendingComment.value = null;
+    commentsParentElement.value = null;
+    for (const key of Object.keys(commentsConfig)) Reflect.deleteProperty(commentsConfig, key);
+    Object.assign(commentsConfig, defaultCommentsConfig());
+  };
+
   return {
+    release,
     COMMENT_EVENTS,
     hasSyncedCollaborationComments,
     editingCommentId,
@@ -4369,7 +3795,6 @@ export const useCommentsStore = defineStore('comments', () => {
     hasInitializedLocations,
     isCommentHighlighted,
 
-    // Floating comments
     floatingCommentsOffset,
     committedReviewPresentations,
     skipSelectionUpdate,
@@ -4377,7 +3802,6 @@ export const useCommentsStore = defineStore('comments', () => {
     instantSidebarAlignmentTargetY,
     instantSidebarAlignmentThreadId,
     instantSidebarAlignmentInstanceId,
-    // Getters
     getConfig,
     documentsWithConverations,
     getGroupedComments,
@@ -4393,13 +3817,10 @@ export const useCommentsStore = defineStore('comments', () => {
     getCommentDocumentId,
     belongsToDocument,
 
-    // Reactive review-visibility authority (shared with SuperDoc.vue so V2
-    // geometry/layout decisions read one source of truth, not mutable config).
     viewingVisibility,
     isViewingMode,
     shouldRenderReviewInViewing,
 
-    // Actions
     init,
     setViewingVisibility,
     getComment,
@@ -4413,6 +3834,7 @@ export const useCommentsStore = defineStore('comments', () => {
     cancelComment,
     deleteComment,
     removePendingComment,
+    cancelPendingCommentRequest,
     removeCommentsForDocument,
     setReviewDirectoryFromV2,
     clearReviewDirectory,
@@ -4426,7 +3848,6 @@ export const useCommentsStore = defineStore('comments', () => {
     clearInstantSidebarAlignment,
     decideTrackedChangeFromSidebar,
 
-    // ui-phase3-002: v2 comments adapter helpers
     v2CommentsAdapter,
     setV2CommentsAdapter,
     getV2CommentsAdapter,
@@ -4436,13 +3857,11 @@ export const useCommentsStore = defineStore('comments', () => {
     dropCommentsFromMutationImpact,
     isV2EditorActive,
 
-    // TCS Phase 0 / 004: store-owned v2 comment mutation helpers.
     replyCommentV2,
     editCommentV2,
     resolveCommentV2,
     reopenCommentV2,
 
-    // ui-phase3-003: v2 tracked-change adapter helpers
     v2TrackedChangesAdapter,
     setV2TrackedChangesAdapter,
     getV2TrackedChangesAdapter,

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { SuperDoc } from './SuperDoc.js';
+import { SuperDoc } from '../public/index.js';
 
 const instances: SuperDoc[] = [];
 type Snapshot = {

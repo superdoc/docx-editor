@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, defineComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import type { CSSProperties, PropType, VNodeChild } from 'vue';
+import type { ComponentPublicInstance, CSSProperties, PropType, VNodeChild } from 'vue';
+import Menu from '@superdoc/common/components/menu/Menu.vue';
+import type { MenuSection } from '@superdoc/common/components/menu/menu-types.ts';
+import { useUiLang } from '../../composables/use-ui-lang.js';
+import { usePortalTarget } from '../../core/theme/theme-scope.js';
 
 type CommentsDropdownOption = {
   key: string;
@@ -8,6 +12,7 @@ type CommentsDropdownOption = {
   disabled?: boolean;
   iconString?: string;
   icon?: VNodeChild | ((option: CommentsDropdownOption) => VNodeChild);
+  attrs?: Record<string, string | undefined>;
 };
 
 const props = defineProps({
@@ -26,10 +31,22 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['select']);
+const uiLang = useUiLang();
+const portalTarget = usePortalTarget();
 
 const isOpen = ref(false);
+const openedWithKeyboard = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
-const menuRef = ref<HTMLElement | null>(null);
+const menuEl = ref<HTMLElement | null>(null);
+const setMenuEl = (instance: Element | ComponentPublicInstance | null) => {
+  const el = instance && '$el' in instance ? instance.$el : null;
+  menuEl.value = el instanceof HTMLElement ? el : null;
+};
+const OPTION_CLASSES = {
+  item: 'comments-dropdown__option',
+  icon: 'comments-dropdown__option-icon',
+  label: 'comments-dropdown__option-label',
+};
 const menuPosition = ref({ top: '0px', left: '0px' });
 
 const menuStyle = computed<CSSProperties>(() => ({
@@ -55,10 +72,20 @@ const close = () => {
   setOpen(false);
 };
 
+const focusTrigger = () => {
+  const trigger = triggerRef.value?.querySelector<HTMLElement>('button');
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+};
+
+const dismiss = () => {
+  close();
+  focusTrigger();
+};
+
 const updateMenuPosition = () => {
   if (!triggerRef.value) return;
   const rect = triggerRef.value.getBoundingClientRect();
-  const menuWidth = menuRef.value?.offsetWidth ?? 0;
+  const menuWidth = menuEl.value?.offsetWidth ?? 0;
   const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
   const gutter = 8;
 
@@ -74,13 +101,39 @@ const updateMenuPosition = () => {
 
 const handleTriggerClick = (event: MouseEvent) => {
   event.stopPropagation();
+  openedWithKeyboard.value = event.detail === 0;
   toggle();
 };
 
-const onOptionClick = (option: CommentsDropdownOption) => {
-  if (option?.disabled) return;
-  emit('select', option?.key, option);
+const sections = computed<MenuSection[]>(() => [
+  {
+    id: 'options',
+    items: props.options.map((option) => ({
+      id: option.key,
+      label: option.label,
+      icon: hasIcon(option) ? option : undefined,
+      disabled: option.disabled,
+      class: { 'sd-disabled': option.disabled },
+      attrs: option.attrs,
+    })),
+  },
+]);
+
+const onOptionSelect = async ({ id }: { id: string }) => {
+  const option = props.options.find((candidate) => candidate.key === id);
+  if (!option || option.disabled) return;
+  const focusWasInMenu = Boolean(menuEl.value?.contains(document.activeElement));
+  emit('select', option.key, option);
   close();
+  if (!focusWasInMenu) return;
+  await nextTick();
+  restoreFocusDroppedByClosedMenu();
+};
+
+const restoreFocusDroppedByClosedMenu = () => {
+  const active = document.activeElement;
+  const focusMovedByHandler = Boolean(active && active !== document.body && active.isConnected);
+  if (!focusMovedByHandler) focusTrigger();
 };
 
 const hasIcon = (option: CommentsDropdownOption) => Boolean(option?.iconString) || Boolean(option?.icon);
@@ -109,14 +162,15 @@ const handlePointerDown = (event: PointerEvent) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
   const insideTrigger = triggerRef.value?.contains(target);
-  const insideMenu = menuRef.value?.contains(target);
+  const insideMenu = menuEl.value?.contains(target);
   if (insideTrigger || insideMenu) return;
   close();
 };
 
-const handleEscape = (event: KeyboardEvent) => {
-  if (event.key !== 'Escape') return;
-  close();
+const handleDismissKey = (event: KeyboardEvent) => {
+  const focusInMenu = event.target instanceof Node && Boolean(menuEl.value?.contains(event.target));
+  if (focusInMenu && (event.key === 'Escape' || event.key === 'Tab')) dismiss();
+  else if (event.key === 'Escape') close();
 };
 
 watch(isOpen, async (open) => {
@@ -128,12 +182,12 @@ watch(isOpen, async (open) => {
 watch(isOpen, (open) => {
   if (open) {
     document.addEventListener('pointerdown', handlePointerDown, true);
-    document.addEventListener('keydown', handleEscape, true);
+    document.addEventListener('keydown', handleDismissKey, true);
     window.addEventListener('resize', updateMenuPosition);
     window.addEventListener('scroll', updateMenuPosition, true);
   } else {
     document.removeEventListener('pointerdown', handlePointerDown, true);
-    document.removeEventListener('keydown', handleEscape, true);
+    document.removeEventListener('keydown', handleDismissKey, true);
     window.removeEventListener('resize', updateMenuPosition);
     window.removeEventListener('scroll', updateMenuPosition, true);
   }
@@ -141,7 +195,7 @@ watch(isOpen, (open) => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handlePointerDown, true);
-  document.removeEventListener('keydown', handleEscape, true);
+  document.removeEventListener('keydown', handleDismissKey, true);
   window.removeEventListener('resize', updateMenuPosition);
   window.removeEventListener('scroll', updateMenuPosition, true);
 });
@@ -150,25 +204,31 @@ onBeforeUnmount(() => {
 <template>
   <div class="comments-dropdown">
     <div ref="triggerRef" class="comments-dropdown__trigger" @click="handleTriggerClick">
-      <slot />
+      <slot :open="isOpen" />
     </div>
 
-    <Teleport to="body">
-      <div v-if="isOpen" ref="menuRef" class="comments-dropdown__menu" :style="menuStyle">
-        <div
-          v-for="option in options"
-          :key="option.key"
-          class="comments-dropdown__option"
-          :class="{ 'sd-disabled': option.disabled }"
-          @click="onOptionClick(option)"
-        >
-          <span v-if="hasIcon(option)" class="comments-dropdown__option-icon">
-            <span v-if="option.iconString" v-html="option.iconString"></span>
-            <OptionIcon v-else :option="option" />
-          </span>
-          <span class="comments-dropdown__option-label">{{ option.label }}</span>
-        </div>
-      </div>
+    <Teleport :to="portalTarget">
+      <Menu
+        v-if="isOpen"
+        :ref="setMenuEl"
+        class="comments-dropdown__menu"
+        :style="menuStyle"
+        :lang="uiLang.surface"
+        :sections="sections"
+        :classes="OPTION_CLASSES"
+        :autofocus="openedWithKeyboard"
+        :highlight-first="openedWithKeyboard"
+        @select="onOptionSelect"
+        @cancel="dismiss"
+      >
+        <template #icon="{ item }">
+          <span
+            v-if="(item.icon as CommentsDropdownOption).iconString"
+            v-html="(item.icon as CommentsDropdownOption).iconString"
+          ></span>
+          <OptionIcon v-else :option="item.icon as CommentsDropdownOption" />
+        </template>
+      </Menu>
     </Teleport>
   </div>
 </template>
@@ -183,51 +243,23 @@ onBeforeUnmount(() => {
 }
 
 .comments-dropdown__menu {
-  min-width: 120px;
-  border-radius: 8px;
-  border: 1px solid var(--sd-ui-comments-dropdown-border, #dbdbdb);
-  background: var(--sd-ui-comments-dropdown-bg, #fff);
-  box-shadow: var(--sd-ui-comments-dropdown-shadow, 0 8px 24px rgba(0, 0, 0, 0.12));
-  padding: 4px;
-  box-sizing: border-box;
-}
-
-.comments-dropdown__option {
-  font-size: var(--sd-ui-comments-option-size, 14px);
-  color: var(--sd-ui-comments-option-text, #212121);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  box-sizing: border-box;
-}
-
-.comments-dropdown__option:hover {
-  background-color: var(--sd-ui-comments-option-hover-bg, #f3f3f5);
-  color: var(--sd-ui-comments-option-hover-text, #212121);
-}
-
-.comments-dropdown__option.sd-disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.comments-dropdown__option-icon {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-}
-
-.comments-dropdown__option-icon :deep(svg) {
-  width: 100%;
-  height: 100%;
-  display: block;
-  fill: currentColor;
+  --sd-ui-menu-min-width: 120px;
+  --sd-ui-menu-max-width: none;
+  --sd-ui-menu-padding: 4px;
+  --sd-ui-menu-bg: var(--sd-ui-comments-dropdown-bg, #fff);
+  --sd-ui-menu-border: var(--sd-ui-comments-dropdown-border, #dbdbdb);
+  --sd-ui-menu-shadow: var(--sd-ui-comments-dropdown-shadow, 0 8px 24px rgba(0, 0, 0, 0.12));
+  --sd-ui-menu-item-height: 34px;
+  --sd-ui-menu-item-padding: 4px 8px;
+  --sd-ui-menu-item-radius: 6px;
+  --sd-ui-menu-item-font-size: var(--sd-ui-comments-option-size, 14px);
+  --sd-ui-menu-text: var(--sd-ui-comments-option-text, #212121);
+  --sd-ui-menu-text-disabled: var(--sd-ui-comments-option-text, #212121);
+  --sd-ui-menu-item-hover-bg: var(--sd-ui-comments-option-hover-bg, #f3f3f5);
+  --sd-ui-menu-item-hover-text: var(--sd-ui-comments-option-hover-text, #212121);
+  --sd-ui-menu-disabled-opacity: 0.5;
+  --sd-ui-menu-icon-size: 16px;
+  font-family: inherit;
+  line-height: inherit;
 }
 </style>

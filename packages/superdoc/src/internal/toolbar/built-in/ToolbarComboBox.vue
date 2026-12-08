@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ComponentPublicInstance, CSSProperties, PropType, Ref, StyleValue } from 'vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormControlledInput from '@superdoc/common/components/ui/FormControlledInput.vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { computeTypeahead, findPrefixMatchIndex } from './font-typeahead.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
+import { usePortalTarget } from '../../../core/theme/theme-scope.js';
 
 export interface ComboBoxOption {
   key: string;
@@ -37,6 +43,10 @@ export type ComboBoxTabOut = KeyboardEvent | TabOutTarget;
 
 type TypeaheadInputEvent = Event & Partial<Pick<InputEvent, 'inputType'>>;
 
+const { t } = useSuperDocI18n();
+const uiLang = useUiLang();
+const portalTarget = usePortalTarget();
+
 const props = defineProps({
   item: {
     type: Object as PropType<ComboBoxItem>,
@@ -44,16 +54,12 @@ const props = defineProps({
   },
   uiFontFamily: {
     type: String,
-    default: 'Arial, Helvetica, sans-serif',
+    default: DEFAULT_UI_FONT_FAMILY,
   },
-  // Font family previews each option/input in its own typeface; font size renders
-  // in the UI font, so the size control passes showPreview=false.
   showPreview: {
     type: Boolean,
     default: false,
   },
-  // Normalizes a typed value that matches no preset before it is applied as a
-  // custom command argument (family: logical family string; size: clamped int).
   normalizeValue: {
     type: Function as PropType<(value: string) => string>,
     default: (value: string) => String(value ?? '').trim(),
@@ -70,7 +76,8 @@ const emit = defineEmits<{
 const { isHighContrastMode } = useHighContrastMode();
 const toolbarOwnerId = inject<string | null>('sdToolbarOwnerId', null);
 
-const inputRef = ref<HTMLInputElement | null>(null);
+const fieldRef = ref<InstanceType<typeof FormControlledInput> | null>(null);
+const inputRef = computed(() => fieldRef.value?.input ?? null);
 const rootRef = ref<HTMLDivElement | null>(null);
 const popupRef = ref<HTMLDivElement | null>(null);
 const optionRefs = ref<HTMLElement[]>([]);
@@ -133,9 +140,7 @@ const setSelectionRange = (start: number, end: number) => {
   if (!el || typeof el.setSelectionRange !== 'function') return;
   try {
     el.setSelectionRange(start, end);
-  } catch {
-    // Ignore inputs that do not support selection ranges.
-  }
+  } catch {}
 };
 
 const scrollActiveIntoView = () => {
@@ -210,9 +215,6 @@ const openList = (
   nextTick(() => {
     updatePosition();
     scrollActiveIntoView();
-    // Chevron/ArrowDown opens move keyboard focus onto the active option so the
-    // list drives Arrow navigation directly. The onBlur popup guard keeps the
-    // resulting input blur from resetting the field.
     if (focusOption) focusActiveOption();
   });
 };
@@ -232,9 +234,6 @@ const resetToApplied = () => {
 
 const onFocus = () => {
   if (disabled.value) return;
-  // Focus landing on the input as part of a programmatic open (openList sets isOpen first,
-  // then focuses) must not emit item-clicked: the parent reads that as "close open dropdowns"
-  // and would immediately close this combobox mid-open during keyboard/roving navigation.
   if (!isOpen.value) emit('item-clicked');
   isEditing.value = true;
   query.value = '';
@@ -257,8 +256,6 @@ const onInputMousedown = (event: MouseEvent) => {
     setSelectionRange(0, appliedLabel.value.length);
   }
 
-  // Open the list on a click anywhere in the field, not just the chevron
-  // (SD-3652 / parity with v1 SD-3453), landing on the applied value.
   if (!isOpen.value) {
     const index = appliedIndex();
     openList(index >= 0 ? index : 0);
@@ -282,9 +279,6 @@ const onInput = (event: TypeaheadInputEvent) => {
   const editAtEnd = selectionStart === typed.length && selectionEnd === typed.length;
   query.value = typed;
   const result = computeTypeahead(typed, optionLabels.value, { autocomplete: !isDelete && editAtEnd });
-  // Drive the value imperatively: the autocompleted string can be identical across
-  // keystrokes (typing "A" then "r" both complete to "Arial"), so a one-way :value
-  // binding would not re-patch the DOM and the completion would be lost.
   inputDisplay.value = result.display;
   el.value = result.display;
   if (result.display === typed && !editAtEnd) {
@@ -380,7 +374,7 @@ const onKeydown = (event: KeyboardEvent) => {
       break;
     case 'Tab':
       event.preventDefault();
-      applySelection();
+      if (appliedLabel.value || query.value.trim()) applySelection();
       closeList();
       inputRef.value?.blur();
       emit('tab-out', event);
@@ -396,8 +390,6 @@ const onKeydown = (event: KeyboardEvent) => {
 };
 
 const onCaretMousedown = (event: MouseEvent) => {
-  // Prevent the mousedown from focusing the caret button so focus can be placed
-  // deliberately: into the open list when opening, back on the input when closing.
   event.preventDefault();
   if (disabled.value) return;
   emit('item-clicked');
@@ -411,8 +403,6 @@ const onCaretMousedown = (event: MouseEvent) => {
 };
 
 const onOptionMousedown = (event: MouseEvent, option: ComboBoxOption) => {
-  // Prevent the input from blurring mid-apply so the restored selection holds,
-  // then settle focus so the field returns to its non-editing applied state.
   event.preventDefault();
   applyOption(option);
   emit('editor-handoff');
@@ -449,9 +439,6 @@ const onOptionKeydown = (event: KeyboardEvent) => {
       nextTick(() => inputRef.value?.focus());
       break;
     case 'Tab':
-      // Forward an input-anchored event so the parent's Word Tab chain lands on
-      // the adjacent toolbar control; the focused option is teleported outside
-      // the toolbar item, so its own target would hand off to the editor instead.
       event.preventDefault();
       if (activeIndex.value >= 0) {
         applyOption(options.value[activeIndex.value]);
@@ -470,8 +457,6 @@ const handleDocumentPointerDown = (event: PointerEvent) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
   if (rootRef.value?.contains(target) || popupRef.value?.contains(target)) return;
-  // Focus may sit on an option (outside the input), so onBlur will not fire to
-  // discard an in-progress edit; reset explicitly on outside dismissal.
   resetToApplied();
 };
 
@@ -538,8 +523,8 @@ watch(
     :data-item="`btn-${itemName}`"
   >
     <span class="sd-font-combobox__field sd-toolbar-split-field__main" @mousedown="onInputMousedown">
-      <input
-        ref="inputRef"
+      <FormControlledInput
+        ref="fieldRef"
         :id="`inlineTextInput-${itemName}`"
         class="button-text-input sd-font-combobox__input"
         type="text"
@@ -564,22 +549,23 @@ watch(
         @compositionend="onCompositionEnd"
       />
     </span>
-    <button
-      type="button"
+    <FormButton
+      variant="text"
       class="sd-font-combobox__caret sd-toolbar-split-field__caret"
       :data-item="`btn-${itemName}-toggle`"
       tabindex="-1"
-      :aria-label="`${ariaLabel} options`"
+      :aria-label="t('toolbar.optionsAriaLabel', { label: ariaLabel })"
       :disabled="disabled"
       @mousedown="onCaretMousedown"
     >
       <span class="sd-dropdown-caret" v-html="caretIcon"></span>
-    </button>
+    </FormButton>
 
-    <Teleport to="body">
+    <Teleport :to="portalTarget">
       <div
         v-if="isOpen"
         ref="popupRef"
+        :lang="uiLang.surface"
         role="listbox"
         data-sd-part="dropdown-menu"
         :data-superdoc-ui-owner="toolbarOwnerId"
@@ -633,8 +619,8 @@ watch(
 }
 
 .sd-font-combobox.high-contrast:focus-within {
-  background-color: #000;
-  color: #fff;
+  background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .sd-font-combobox.sd-disabled {
@@ -732,7 +718,7 @@ watch(
 .sd-font-combobox__listbox.high-contrast .sd-font-combobox__option.sd-active,
 .sd-font-combobox__listbox.high-contrast .sd-font-combobox__option:hover,
 .sd-font-combobox__listbox.high-contrast .sd-font-combobox__option.sd-selected {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 </style>

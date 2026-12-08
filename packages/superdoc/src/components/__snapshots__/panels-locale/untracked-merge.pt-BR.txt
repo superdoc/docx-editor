@@ -1,0 +1,5 @@
+section.sd-dialog-content lang="pt-BR"
+  h2.sd-dialog-title "Mesclar Células"
+  p.sd-untracked-table-change__message "Esta alteração não será controlada. Ela não poderá ser aceita nem rejeitada como sugestão. Continuar?"
+  button.sd-form-button "Cancelar"
+  button.sd-form-button "Continuar"

@@ -1,21 +1,8 @@
-/**
- * Structural input types for insert and replace operations.
- *
- * These define the "structural shape" side of the discriminated union.
- * Legacy string-based shapes are defined in their respective operation files.
- *
- * Discrimination rule: presence of `content` (SDFragment) vs `value`/`text` (string).
- */
-
 import type { BlockNodeAddress } from './base.js';
 import type { SelectionTarget } from './address.js';
 import type { SDFragment } from './fragment.js';
 import type { Placement, NestingPolicy } from './placement.js';
 import type { BodyStoryLocator, StoryLocator } from './story.types.js';
-
-// ---------------------------------------------------------------------------
-// Structural insert input
-// ---------------------------------------------------------------------------
 
 /** Structural shape for the insert operation. */
 export interface SDInsertInput {
@@ -30,10 +17,6 @@ export interface SDInsertInput {
   /** Nesting policy. Defaults to { tables: 'forbid' }. */
   nestingPolicy?: NestingPolicy;
 }
-
-// ---------------------------------------------------------------------------
-// Structural replace input
-// ---------------------------------------------------------------------------
 
 /** Structural shape for the replace operation. */
 type StructuralReplaceLocator =

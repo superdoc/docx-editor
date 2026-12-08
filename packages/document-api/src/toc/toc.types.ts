@@ -2,19 +2,11 @@ import type { BaseNodeInfo, BlockNodeAddress } from '../types/base.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { ReceiptFailure } from '../types/receipt.js';
 
-// ---------------------------------------------------------------------------
-// TOC address
-// ---------------------------------------------------------------------------
-
 export interface TocAddress {
   kind: 'block';
   nodeType: 'tableOfContents';
   nodeId: string;
 }
-
-// ---------------------------------------------------------------------------
-// TOC switch config model
-// ---------------------------------------------------------------------------
 
 /** Configurable source switches. */
 export interface TocSourceConfig {
@@ -76,10 +68,6 @@ export interface TocSwitchConfig {
 /** Patch for toc.configure: only configurable fields, all optional. */
 export type TocConfigurePatch = TocSourceConfig & TocDisplayConfig;
 
-// ---------------------------------------------------------------------------
-// Node info
-// ---------------------------------------------------------------------------
-
 export interface TableOfContentsProperties {
   instruction: string;
   sourceConfig: TocSourceConfig;
@@ -94,10 +82,6 @@ export interface TableOfContentsNodeInfo extends BaseNodeInfo {
   properties: TableOfContentsProperties;
 }
 
-// ---------------------------------------------------------------------------
-// Discovery domain
-// ---------------------------------------------------------------------------
-
 export interface TocDomain {
   address: TocAddress;
   instruction: string;
@@ -106,10 +90,6 @@ export interface TocDomain {
   preserved: TocPreservedSwitches;
   entryCount: number;
 }
-
-// ---------------------------------------------------------------------------
-// Query / input / result types
-// ---------------------------------------------------------------------------
 
 export type TocListQuery = {
   limit?: number;
@@ -139,10 +119,6 @@ export interface TocRemoveInput {
   target: TocAddress;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface TocMutationSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -155,10 +131,6 @@ export interface TocMutationFailure {
 }
 
 export type TocMutationResult = TocMutationSuccess | TocMutationFailure;
-
-// ---------------------------------------------------------------------------
-// Create types
-// ---------------------------------------------------------------------------
 
 export type TocCreateLocation =
   | { kind: 'documentStart' }
@@ -191,10 +163,6 @@ export interface CreateTableOfContentsFailure {
 
 export type CreateTableOfContentsResult = CreateTableOfContentsSuccess | CreateTableOfContentsFailure;
 
-// ---------------------------------------------------------------------------
-// TC entry address types
-// ---------------------------------------------------------------------------
-
 /** Address for a single TC field node in the document. */
 export interface TocEntryAddress {
   kind: 'inline';
@@ -215,10 +183,6 @@ export interface TocEntryInsertionTarget {
   /** Where within the paragraph to insert. Default: 'end'. */
   position?: 'start' | 'end';
 }
-
-// ---------------------------------------------------------------------------
-// TC entry input types
-// ---------------------------------------------------------------------------
 
 export interface TocMarkEntryInput {
   target: TocEntryInsertionTarget;
@@ -259,10 +223,6 @@ export interface TocEditEntryInput {
   };
 }
 
-// ---------------------------------------------------------------------------
-// TC entry info / domain
-// ---------------------------------------------------------------------------
-
 export interface TocEntryProperties {
   /** Raw TC instruction string. */
   instruction: string;
@@ -292,10 +252,6 @@ export interface TocEntryDomain {
 }
 
 export type TocListEntriesResult = DiscoveryOutput<TocEntryDomain>;
-
-// ---------------------------------------------------------------------------
-// TC entry mutation results
-// ---------------------------------------------------------------------------
 
 export interface TocEntryMutationSuccess {
   success: true;

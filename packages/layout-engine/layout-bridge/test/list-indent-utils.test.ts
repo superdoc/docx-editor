@@ -7,14 +7,6 @@ import {
   extractParagraphIndent,
 } from '../src/list-indent-utils.js';
 
-/**
- * Unit tests for list-indent-utils.ts
- *
- * These tests verify the correct behavior of utility functions for list item detection
- * and text indent calculation, ensuring consistent handling of both standard hanging
- * indent lists and firstLineIndentMode lists.
- */
-
 describe('list-indent-utils', () => {
   describe('getWordLayoutConfig', () => {
     it('should return undefined for undefined block', () => {
@@ -246,8 +238,6 @@ describe('list-indent-utils', () => {
           firstLineIndent: 24,
           hangingIndent: 0,
         });
-        // paraIndentLeft + (firstLineIndent - hangingIndent)
-        // 36 + (24 - 0) = 60
         expect(result).toBe(60);
       });
 
@@ -260,8 +250,6 @@ describe('list-indent-utils', () => {
           firstLineIndent: -18,
           hangingIndent: 0,
         });
-        // paraIndentLeft + (firstLineIndent - hangingIndent)
-        // 36 + (-18 - 0) = 18
         expect(result).toBe(18);
       });
     });
@@ -401,7 +389,6 @@ describe('list-indent-utils', () => {
             textStartPx: 56,
           },
         });
-        // Non-first line: should use paraIndentLeft only
         expect(result).toBe(36);
       });
 
@@ -419,7 +406,6 @@ describe('list-indent-utils', () => {
             textStartPx: 56,
           },
         });
-        // firstLineIndentMode: false, but textStartPx provided: should still respect textStartPx
         expect(result).toBe(56);
       });
     });
@@ -446,7 +432,6 @@ describe('list-indent-utils', () => {
           firstLineIndent: 500,
           hangingIndent: 0,
         });
-        // 1000 + (500 - 0) = 1500
         expect(result).toBe(1500);
       });
 
@@ -464,7 +449,6 @@ describe('list-indent-utils', () => {
             textStartPx: 56,
           },
         });
-        // Should use textStartPx regardless of marker width
         expect(result).toBe(56);
       });
 
@@ -505,7 +489,7 @@ describe('list-indent-utils', () => {
           isFirstLine: true,
           isListItem: true,
           markerWidth: 24,
-          markerTextWidth: undefined, // Simulates missing markerTextWidth from fragment
+          markerTextWidth: undefined,
           paraIndentLeft: 48,
           firstLineIndent: 0,
           hangingIndent: 24,
@@ -514,7 +498,6 @@ describe('list-indent-utils', () => {
       });
 
       it('should return paraIndentLeft for non-hanging lists', () => {
-        // When hangingIndent is 0, the fallback should not kick in
         const result = calculateTextStartIndent({
           isFirstLine: true,
           isListItem: true,
@@ -522,9 +505,8 @@ describe('list-indent-utils', () => {
           markerTextWidth: undefined,
           paraIndentLeft: 48,
           firstLineIndent: 0,
-          hangingIndent: 0, // No hanging indent
+          hangingIndent: 0,
         });
-        // Without hanging indent, should return paraIndentLeft
         expect(result).toBe(48);
       });
     });

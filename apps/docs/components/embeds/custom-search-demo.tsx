@@ -6,18 +6,17 @@ import type { UIConfig } from 'superdoc';
 import type { SearchSnapshot, WorkflowActionResult, ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/search-sample.docx';
 const DEFAULT_QUERY = 'Client';
 const DEFAULT_REPLACEMENT = 'Customer';
-const NARROW_DEMO_WIDTH = 520;
 const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 const INITIAL_SEARCH = {
@@ -121,20 +120,12 @@ export function CustomSearchDemo() {
         documentMode: 'editing',
         ui: editorUi,
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
         onReady: () => {
           if (!isCurrent()) return;
-          if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-            instance.ui.zoom.setMode('fit-width');
-          } else {
-            instance.ui.zoom.set(INITIAL_ZOOM.value);
-          }
           setState('ready');
           setSearchSnapshot(instance.ui.search.find(DEFAULT_QUERY));
         },
@@ -267,7 +258,7 @@ export function CustomSearchDemo() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {
@@ -276,9 +267,7 @@ export function CustomSearchDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready' && searchSnapshot.available;
@@ -288,6 +277,7 @@ export function CustomSearchDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomSearchDemo'
       className='sd-custom-bold-demo sd-custom-search-demo'
       data-custom-search-demo
       data-state={state}

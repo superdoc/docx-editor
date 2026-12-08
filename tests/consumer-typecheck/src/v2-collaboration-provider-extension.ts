@@ -1,6 +1,3 @@
-// Main-thread side of a provider extension. The adapter lives in
-// v2-collaboration-provider-extension.worker.ts and is served as the
-// collaboration worker through `workerUrls.collaboration`.
 import { SuperDoc, type DocumentCollaborationConfig, type V2CollaborationConfig } from 'superdoc';
 
 const getAccessToken = async (): Promise<string> => 'jwt-current';
@@ -27,7 +24,6 @@ const superdoc = new SuperDoc({
   workerUrls: { collaboration: new URL('./v2-collaboration-provider-extension.worker.js', import.meta.url) },
 });
 
-// In v2, `provider` is a send-only facade, not the provider instance.
 const tokenRefresh = JSON.stringify({ type: 'token-refresh', token: 'jwt-refreshed' });
 await superdoc.provider?.sendStateless?.(tokenRefresh);
 

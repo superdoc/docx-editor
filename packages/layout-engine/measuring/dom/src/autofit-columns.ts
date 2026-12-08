@@ -1,153 +1,66 @@
 import type { WorkingTableGridInput, WorkingTableRowInput } from './autofit-normalize.js';
 import { computeFixedTableColumnWidths, type FixedLayoutResult } from './fixed-table-columns.js';
 
-/**
- * AutoFit column width resolution for table measurement.
- *
- * Central invariant:
- * - authored widths and `tcW` values are preferred widths
- * - fixed-pass widths are the baseline for AutoFit
- * - output widths are final runtime widths
- *
- * This module is pure and pixel-based end to end. Callers must provide all
- * content metrics up front; no DOM or text measurement occurs here.
- */
-
-/**
- * Table layout modes relevant to runtime column resolution.
- */
 export type AutoFitLayoutMode = 'fixed' | 'autofit';
 
-/**
- * Width hints for a skipped logical column contributed by row-level grid skips
- * such as `gridBefore` / `gridAfter` and `wBefore` / `wAfter`.
- */
 export type AutoFitSkippedColumnInput = {
-  /** Preferred width hint for the skipped logical column, in pixels. */
   preferredWidth?: number;
-  /** Minimum content width contribution for the skipped logical column, in pixels. */
   minContentWidth?: number;
-  /** Maximum content width contribution for the skipped logical column, in pixels. */
   maxContentWidth?: number;
 };
 
-/**
- * Normalized width inputs for a logical table cell.
- *
- * All widths are expressed in pixels and correspond to a single cell's span.
- */
 export type AutoFitCellInput = {
-  /** Number of logical grid columns covered by the cell. Defaults to `1`. */
   span?: number;
-  /** Minimum content width for the cell after applying all possible breaks. */
   minContentWidth?: number;
-  /** Maximum content width for the cell with only forced breaks applied. */
   maxContentWidth?: number;
-  /** Preferred width hint equivalent to `tcW`, in pixels. */
   preferredWidth?: number;
 };
 
-/**
- * One logical row of legacy AutoFit inputs.
- *
- * This shape is kept as a compatibility surface while the runtime path is
- * migrated to the explicit fixed-pass-driven contract in Commit 7.
- */
 export type AutoFitRowInput = {
-  /** Skipped columns before the first concrete cell in the row. */
   skippedBefore?: AutoFitSkippedColumnInput[];
-  /** Concrete cells in document order. */
   cells?: AutoFitCellInput[];
-  /** Skipped columns after the last concrete cell in the row. */
   skippedAfter?: AutoFitSkippedColumnInput[];
 };
 
-/**
- * One measured concrete AutoFit cell aligned to a normalized working row.
- */
 export type AutoFitContentMetricsCell = {
-  /** Physical cell index within the source row. */
   cellIndex: number;
-  /** Logical span width in grid columns. */
   span: number;
-  /** Preferred width metadata carried into the metrics layer. */
   preferredWidth?: number;
-  /** Minimum outer cell width, in pixels. */
   minContentWidth: number;
-  /** Maximum outer cell width, in pixels. */
   maxContentWidth: number;
 };
 
-/**
- * One measured AutoFit row aligned to the normalized working-grid structure.
- */
 export type AutoFitContentMetricsRow = {
-  /** Source row index in document order. */
   rowIndex: number;
-  /** Concrete measured cells in physical document order. */
   cells: AutoFitContentMetricsCell[];
 };
 
-/**
- * Stable content-metrics contract for the pure AutoFit solver.
- */
 export type AutoFitContentMetricsInput = {
-  /** Row/cell-indexed intrinsic width metrics. */
   rowMetrics: AutoFitContentMetricsRow[];
 };
 
-/**
- * Explicit fixed-pass-driven AutoFit input.
- */
 export type ExplicitAutoFitInput = {
-  /** Normalized working-grid input for the table. */
   workingInput: WorkingTableGridInput;
-  /** Fixed-pass result computed from the same working-grid input. */
   fixedLayout: FixedLayoutResult;
-  /** Content metrics measured against the fixed-pass baseline. */
   contentMetrics: AutoFitContentMetricsInput;
-  /** Minimum fallback width assigned only to degenerate fallback outputs. */
   minColumnWidth?: number;
 };
 
-/**
- * Legacy AutoFit input shape preserved temporarily for compatibility.
- */
 export type LegacyAutoFitInput = {
-  /** Raw layout mode hint. Any non-`fixed` value is treated as AutoFit. */
   tableLayout?: string | null;
-  /** Maximum runtime width available to the table, in pixels. */
   maxTableWidth: number;
-  /** Preferred table width target, in pixels, if one exists. */
   preferredTableWidth?: number;
-  /** Preferred/authored grid widths, in pixels, ordered by logical column. */
   preferredColumnWidths?: number[];
-  /** Logical row inputs used for content-driven redistribution. */
   rows?: AutoFitRowInput[];
-  /** Minimum fallback width assigned only to degenerate fallback outputs. */
   minColumnWidth?: number;
 };
 
-/**
- * Public AutoFit solver input.
- *
- * The explicit fixed-pass-driven shape is the target contract. The legacy shape
- * is still accepted temporarily so existing call sites can compile until the
- * runtime path is switched in the next commit.
- */
 export type AutoFitInput = ExplicitAutoFitInput | LegacyAutoFitInput;
 
-/**
- * Final runtime output from the pure AutoFit solver.
- */
 export type AutoFitResult = {
-  /** Resolved layout mode used for this computation. */
   layoutMode: AutoFitLayoutMode;
-  /** Final runtime width of each logical column, in pixels. */
   columnWidths: number[];
-  /** Sum of the final runtime width vector, in pixels. */
   totalWidth: number;
-  /** Logical grid column count after any span-driven extension. */
   gridColumnCount: number;
 };
 
@@ -183,20 +96,6 @@ type AutoFitContext = {
 
 const DEFAULT_MIN_COLUMN_WIDTH = 8;
 
-/**
- * Resolve final runtime column widths for a table.
- *
- * The solver follows the ECMA AutoFit guidance as closely as possible while
- * making the hybrid policy choices codified in the rework spec:
- * 1. start from the fixed-pass result
- * 2. derive min/max bounds from content metrics and preferred widths
- * 3. detect whether any cell minimum exceeds the current fixed width
- * 4. if so, shrink other columns toward minima and, when needed, grow the table
- * 5. if slack remains under `tblW`, redistribute it across remaining max ranges
- *
- * @param input - Explicit fixed-pass-driven input, or the temporary legacy shape.
- * @returns Final runtime width vector and aggregate table width.
- */
 export function computeAutoFitColumnWidths(input: AutoFitInput): AutoFitResult {
   const context = resolveAutoFitContext(input);
   const { workingInput, fixedLayout, rowMetrics, minColumnWidth } = context;
@@ -252,8 +151,6 @@ export function computeAutoFitColumnWidths(input: AutoFitInput): AutoFitResult {
     (autoGridWidthBudget != null
       ? Math.min(fixedLayout.totalWidth, autoGridWidthBudget)
       : (implicitPreferredTableWidth ?? fixedLayout.totalWidth));
-  // Explicit preferred widths and omitted-width overwide authored grids retain
-  // overflow semantics. Explicit tblW=auto remains constrained to the text band.
   const canOverflowAvailableWidth =
     preferredTableWidth != null || (workingInput.tableWidthSemantics === 'omitted' && autoGridWidthBudget != null);
   const maxResolvedTableWidth = canOverflowAvailableWidth
@@ -270,8 +167,6 @@ export function computeAutoFitColumnWidths(input: AutoFitInput): AutoFitResult {
     targetTableWidth = Math.min(targetTableWidth, maxResolvedTableWidth);
   } else {
     targetTableWidth = Math.min(targetTableWidth, maxResolvedTableWidth);
-    // Content shaping distributes slack while growing. An already-overwide
-    // fixed pass must instead shrink directly toward its measured minima.
     if (!shouldPreservePreferredGrid && sumWidths(resolvedWidths) <= targetTableWidth) {
       resolvedWidths = redistributeTowardMaximumsWithinCurrentTable(resolvedWidths, minBounds, maxBounds);
       resolvedWidths = redistributeTowardContentWeightedShape(resolvedWidths, minBounds, maxBounds);
@@ -358,9 +253,6 @@ function resolveFullySpecifiedRowPreferredWidth(row: WorkingTableRowInput): numb
   return cursor === row.logicalColumnCount ? totalWidth : undefined;
 }
 
-/**
- * Convert public input into the explicit fixed-pass-driven solver context.
- */
 function resolveAutoFitContext(input: AutoFitInput): AutoFitContext {
   const minColumnWidth = sanitizeWidth(input.minColumnWidth, DEFAULT_MIN_COLUMN_WIDTH);
 
@@ -416,9 +308,6 @@ function resolveAutoFitContext(input: AutoFitInput): AutoFitContext {
   };
 }
 
-/**
- * True when the explicit fixed-pass-driven solver input is being used.
- */
 function isExplicitInput(input: AutoFitInput): input is ExplicitAutoFitInput {
   return 'workingInput' in input && 'fixedLayout' in input && 'contentMetrics' in input;
 }
@@ -427,9 +316,6 @@ function resolveLayoutMode(tableLayout: string | null | undefined): AutoFitLayou
   return tableLayout === 'fixed' ? 'fixed' : 'autofit';
 }
 
-/**
- * Convert legacy rows into normalized logical-grid rows with explicit starts.
- */
 function normalizeLegacyRows(rows: AutoFitRowInput[]): NormalizedRow[] {
   return rows.map((row, rowIndex) => {
     let columnIndex = 0;
@@ -479,9 +365,6 @@ function normalizeSkippedColumn(skipped: AutoFitSkippedColumnInput, columnIndex:
   };
 }
 
-/**
- * Align measured row/cell metrics to the normalized working-grid placement.
- */
 function buildNormalizedRows(
   workingInput: WorkingTableGridInput,
   rowMetrics: AutoFitContentMetricsRow[],
@@ -513,9 +396,6 @@ function buildNormalizedRows(
   });
 }
 
-/**
- * Gather per-column min/max bounds and first preferred overrides.
- */
 function accumulateBounds(args: {
   rows: NormalizedRow[];
   minBounds: number[];
@@ -548,19 +428,12 @@ function accumulateBounds(args: {
   }
 }
 
-/**
- * Enforce multi-span minimum content widths by enlarging the participating
- * column minima until each spanned minimum is satisfied.
- */
 function applyMultiSpanMinimums(minBounds: number[], cells: NormalizedCell[]): void {
   for (const cell of cells) {
     growSpanTotal(minBounds, cell.startColumn, cell.span, cell.minContentWidth);
   }
 }
 
-/**
- * Apply first-wins preferred overrides for single-span cells and skipped columns.
- */
 function applySingleSpanPreferredOverrides(
   maxBounds: number[],
   minBounds: number[],
@@ -573,13 +446,6 @@ function applySingleSpanPreferredOverrides(
   }
 }
 
-/**
- * Apply multi-span maximum and preferred-width semantics.
- *
- * Preferred widths act as preferred total span maxima in both directions:
- * - if the preferred total is larger than the current span maximum, the span grows
- * - if the preferred total is smaller, reducible range is removed proportionally
- */
 function applyMultiSpanMaximums(
   maxBounds: number[],
   minBounds: number[],
@@ -596,9 +462,6 @@ function applyMultiSpanMaximums(
   }
 }
 
-/**
- * Collect every cell whose minimum width exceeds the current fixed-pass width.
- */
 function collectTriggerCells(
   currentWidths: number[],
   multiSpanCells: NormalizedCell[],
@@ -623,11 +486,6 @@ function collectTriggerCells(
   return coalesceEquivalentTriggerCells(dedupeCells(triggers));
 }
 
-/**
- * Reduce a span total by distributing reduction across reducible column ranges
- * or grow it by distributing extra across the span proportionally to fixed-pass
- * widths.
- */
 function setSpanTotal(
   widths: number[],
   minBounds: number[],
@@ -666,13 +524,6 @@ function setSpanTotal(
   }
 }
 
-/**
- * Grow a span total by distributing extra width across the covered columns.
- *
- * Fixed-pass widths are used as the primary weighting so the AutoFit growth
- * stays anchored to the fixed baseline. When the fixed baseline carries no
- * weight, growth falls back to equal distribution.
- */
 function growSpanTotal(
   widths: number[],
   startColumn: number,
@@ -699,10 +550,6 @@ function growSpanTotal(
   }
 }
 
-/**
- * Shrink the current width vector toward a target using shrink-capacity-based
- * proportional reduction.
- */
 function shrinkToTargetWidth(widths: number[], targetWidth: number, minBounds: number[]): number[] {
   const currentTotal = sumWidths(widths);
   if (currentTotal <= targetWidth) {
@@ -731,10 +578,6 @@ function shrinkToTargetWidth(widths: number[], targetWidth: number, minBounds: n
   });
 }
 
-/**
- * Grow the current width vector toward a target using remaining `(max-current)`
- * range as the proportional basis.
- */
 function growToTargetWidth(
   widths: number[],
   targetWidth: number,
@@ -758,12 +601,6 @@ function growToTargetWidth(
   return widths.map((width, index) => width + slack * (ranges[index] / totalRange));
 }
 
-/**
- * Distribute any remaining slack proportionally across all columns.
- *
- * This is the hybrid follow-up step that keeps the table at `tblW` when the
- * initial trigger handling leaves the width vector underfilled.
- */
 function distributeRemainingSlack(widths: number[], targetWidth: number, growableColumns?: Set<number>): number[] {
   const currentTotal = sumWidths(widths);
   if (currentTotal >= targetWidth) {
@@ -799,13 +636,6 @@ function distributeRemainingSlack(widths: number[], targetWidth: number, growabl
   });
 }
 
-/**
- * Raise any columns below their minimum by borrowing width from columns that
- * still have shrink capacity above their own minimum.
- *
- * This is the first step of the ECMA override flow for constrained cells:
- * before the table grows wider, other columns are reduced toward their minima.
- */
 function raiseToMinimums(widths: number[], minBounds: number[]): number[] {
   const next = widths.slice();
   const deficits = next.map((width, index) => Math.max(0, minBounds[index] - width));
@@ -835,16 +665,6 @@ function raiseToMinimums(widths: number[], minBounds: number[]): number[] {
   return next;
 }
 
-/**
- * Redistribute width toward column-level maximums while keeping the current
- * table width fixed.
- *
- * This covers the AutoFit case where no column violates its minimum width, but
- * one or more columns still sit below their no-wrap maximums and other columns
- * have spare width above their minima. Word does this for ordinary content such
- * as the "Human Plasma (long text)" case even though no `min-content` trigger
- * fires.
- */
 function redistributeTowardMaximumsWithinCurrentTable(
   widths: number[],
   minBounds: number[],
@@ -883,28 +703,6 @@ function redistributeTowardMaximumsWithinCurrentTable(
   return next;
 }
 
-/**
- * Redistribute a fixed-width AutoFit table beyond strict `max-content` caps
- * using a content-demand-weighted target shape.
- *
- * Word does not always stop once every column reaches its measured no-wrap
- * width. In documents with placeholder grid widths, Word keeps
- * the table at the same total width but still shifts more width into the
- * highest-demand column, producing a visually different distribution from a
- * strict `max-content` stop. This phase models that behavior by:
- * - preserving the current total table width exactly
- * - preserving every column minimum
- * - redistributing the width above minima using content-demand weights
- *
- * The weights intentionally bias larger-demand columns more strongly than a
- * linear share by squaring each column's content-demand signal. This is an
- * observed-Word-parity heuristic rather than a literal ECMA rule.
- *
- * @param widths - Current fixed-total width vector after no-wrap fitting.
- * @param minBounds - Per-column minimum widths that may not be violated.
- * @param maxBounds - Per-column content-demand widths used as weighting input.
- * @returns A reshaped width vector with the same total width.
- */
 function redistributeTowardContentWeightedShape(widths: number[], minBounds: number[], maxBounds: number[]): number[] {
   const currentTotal = sumWidths(widths);
   const minTotal = sumWidths(minBounds);
@@ -931,11 +729,6 @@ function redistributeTowardContentWeightedShape(widths: number[], minBounds: num
   return widths.map((_, index) => minBounds[index] + distributableWidth * (demandWeights[index] / totalDemandWeight));
 }
 
-/**
- * Continue the ECMA override flow after minimum satisfaction by shrinking
- * non-trigger columns toward their minima so constrained spans can move toward
- * their maximum widths while staying within the current table width.
- */
 function expandTriggersWithinCurrentTable(
   widths: number[],
   triggerCells: NormalizedCell[],
@@ -968,11 +761,6 @@ function expandTriggersWithinCurrentTable(
   return next;
 }
 
-/**
- * When constrained spans still have headroom after all non-trigger shrink
- * capacity has been consumed, grow the table itself up to the available page
- * width and allocate that extra width to the triggered spans.
- */
 function expandTriggersByGrowingTable(
   widths: number[],
   triggerCells: NormalizedCell[],
@@ -1000,9 +788,6 @@ function expandTriggersByGrowingTable(
   return next;
 }
 
-/**
- * Measure remaining trigger-span headroom against the current width vector.
- */
 function collectTriggerHeadrooms(widths: number[], triggerCells: NormalizedCell[], maxBounds: number[]): number[] {
   return triggerCells.map((cell) => {
     const currentTotal = sumSpan(widths, cell.startColumn, cell.span);
@@ -1011,14 +796,6 @@ function collectTriggerHeadrooms(widths: number[], triggerCells: NormalizedCell[
   });
 }
 
-/**
- * Resolve the ECMA "grow between minimum and maximum width" target for a
- * triggered cell.
- *
- * Single-span cells use the column-level maximum after preferred-width
- * overrides. Multi-span cells grow toward their own preferred-total or content
- * maximum, rather than the sum of overlapping per-column maxima.
- */
 function resolveTriggerTargetTotal(cell: NormalizedCell, maxBounds: number[]): number {
   if (cell.span === 1) {
     return maxBounds[cell.startColumn] ?? cell.maxContentWidth;
@@ -1029,10 +806,6 @@ function resolveTriggerTargetTotal(cell: NormalizedCell, maxBounds: number[]): n
     : Math.max(cell.maxContentWidth, cell.minContentWidth);
 }
 
-/**
- * Track every logical column covered by a triggered span so only "other"
- * columns are used as donors during the intra-table shrink phase.
- */
 function collectProtectedColumns(cells: NormalizedCell[]): Set<number> {
   const protectedColumns = new Set<number>();
   for (const cell of cells) {
@@ -1043,11 +816,6 @@ function collectProtectedColumns(cells: NormalizedCell[]): Set<number> {
   return protectedColumns;
 }
 
-/**
- * Columns outside every triggered span remain eligible for post-trigger slack
- * redistribution. Triggered columns have already been resolved explicitly and
- * should not receive additional blind growth.
- */
 function collectNonProtectedColumns(cells: NormalizedCell[], columnCount: number): Set<number> {
   const protectedColumns = collectProtectedColumns(cells);
   const growableColumns = new Set<number>();
@@ -1059,9 +827,6 @@ function collectNonProtectedColumns(cells: NormalizedCell[], columnCount: number
   return growableColumns;
 }
 
-/**
- * Shrink donor columns proportionally to their remaining shrink capacity.
- */
 function shrinkColumnsByCapacity(
   widths: number[],
   capacities: number[],
@@ -1082,9 +847,6 @@ function shrinkColumnsByCapacity(
   }
 }
 
-/**
- * Grow columns proportionally to their remaining headroom to maximum.
- */
 function growColumnsByHeadroom(widths: number[], headrooms: number[], growthAmount: number): void {
   const totalHeadroom = headrooms.reduce((sum, headroom) => sum + headroom, 0);
   if (totalHeadroom <= 0 || growthAmount <= 0) {
@@ -1105,12 +867,6 @@ function growColumnsByHeadroom(widths: number[], headrooms: number[], growthAmou
   }
 }
 
-/**
- * Grow triggered spans proportionally to their remaining headroom.
- *
- * Headroom is recomputed after each allocation round so overlapping spans do
- * not double-spend shared-column growth from a stale snapshot.
- */
 function applyTriggerGrowth(
   widths: number[],
   triggerCells: NormalizedCell[],
@@ -1155,13 +911,6 @@ function applyTriggerGrowth(
   }
 }
 
-/**
- * Re-clamp triggered spans to their resolved cell-level maximum targets.
- *
- * Overlapping triggered spans can accumulate later redistribution noise even
- * after iterative growth. This pass keeps the final vector bounded by each
- * trigger cell's own maximum target before the result is returned.
- */
 function clampTriggeredSpansToTargets(
   widths: number[],
   triggerCells: NormalizedCell[],

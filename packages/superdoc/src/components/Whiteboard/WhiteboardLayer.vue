@@ -30,13 +30,6 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
-  /**
-   * Pointer ownership flag, separate from `enabled` (which controls show + Konva
-   * interactivity). When the whiteboard surface overlays a PDF, the host passes
-   * `interactive` so a visible-but-inert whiteboard layer never swallows PDF text
-   * selection or PDF comment selection. Defaults to `enabled` to preserve the
-   * legacy single-flag behavior when a host does not provide an explicit value.
-   */
   interactive: {
     type: Boolean as PropType<boolean | null>,
     default: null,
@@ -47,8 +40,6 @@ const props = defineProps({
   },
 });
 
-// Whether the layer captures pointer events. Falls back to `enabled` when the
-// host does not pass an explicit `interactive` flag.
 const pointerActive = computed(() => (props.interactive == null ? props.enabled : props.interactive));
 </script>
 

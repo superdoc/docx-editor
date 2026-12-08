@@ -1,14 +1,14 @@
 {
   "generatedAt": "2026-09-02T00:00:00.000Z",
   "summary": {
-    "total": 325,
+    "total": 352,
     "byBucket": {
-      "legacy-root": 3,
-      "supported-root": 322
+      "supported-root": 349,
+      "legacy-root": 3
     },
     "byConfidence": {
-      "high": 275,
-      "medium": 50
+      "medium": 50,
+      "high": 302
     }
   },
   "rows": [
@@ -112,6 +112,39 @@
       "inCjs": false
     },
     {
+      "name": "BuiltInKeyboardShortcut",
+      "bucket": "supported-root",
+      "rationale": "Describes one built-in key binding and its default eligibility.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "BuiltInKeyboardShortcutBindingId",
+      "bucket": "supported-root",
+      "rationale": "Stable identity of one configurable built-in key binding.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "BuiltInKeyboardShortcutCommandId",
+      "bucket": "supported-root",
+      "rationale": "Stable identity used to disable all bindings for a built-in command.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
       "name": "CanPerformPermissionParams",
       "bucket": "supported-root",
       "rationale": "Configuration type for a supported feature. Input shape for SuperDoc#canPerformPermission, promoted from an anonymous inline parameter to a named public type so consumers get IDE help and the contract is stable across migrations.",
@@ -127,6 +160,39 @@
       "bucket": "supported-root",
       "rationale": "Configuration type for a supported feature.",
       "confidence": "medium",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "CommentAction",
+      "bucket": "supported-root",
+      "rationale": "Proposed built-in comment action supplied to the application handler.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "CommentActionResult",
+      "bucket": "supported-root",
+      "rationale": "Decisions the application handler returns for a built-in comment action.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "CommentActionSelection",
+      "bucket": "supported-root",
+      "rationale": "Captured target and quote supplied with a built-in comment creation proposal.",
+      "confidence": "high",
       "source": "config-supported",
       "inDts": true,
       "inDcts": true,
@@ -255,9 +321,53 @@
       "inCjs": false
     },
     {
+      "name": "ContentControlInlineBoxOptions",
+      "bucket": "supported-root",
+      "rationale": "Measured inline box options for a tag-matched content-control presentation.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ContentControlBlockBoxOptions",
+      "bucket": "supported-root",
+      "rationale": "Measured block frame options for a tag-matched content-control presentation.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ContentControlPresentation",
+      "bucket": "supported-root",
+      "rationale": "Tag-matched content-control presentation in ui.contentControls.presentations.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
       "name": "ContentControlsConfig",
       "bucket": "supported-root",
-      "rationale": "Deprecated object form retained for v2 source compatibility; use boolean ui.contentControls.",
+      "rationale": "Canonical object form of ui.contentControls: default-chrome toggle plus tag-matched presentations.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ContentControlsInteractionConfig",
+      "bucket": "supported-root",
+      "rationale": "Named content-control interaction policy accepted by InteractionConfig.contentControls.",
       "confidence": "high",
       "source": "config-supported",
       "inDts": true,
@@ -909,6 +1019,28 @@
       "rationale": "Top-level configuration type split out of modules. Customer-facing.",
       "confidence": "high",
       "source": "config",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "KeyboardShortcutsConfig",
+      "bucket": "supported-root",
+      "rationale": "Startup options for disabling and rebinding built-in keyboard shortcuts.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "KnownThemeToken",
+      "bucket": "supported-root",
+      "rationale": "Generated union of the --sd-* variables SuperDoc declares or reads; keys of ThemeVariableOverrides so createTheme() vars autocomplete while any --sd-* name stays accepted.",
+      "confidence": "high",
+      "source": "theme",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,
@@ -1578,6 +1710,39 @@
       "name": "SuperDocCollaborationConnectionState",
       "bucket": "supported-root",
       "rationale": "Consumer-facing v2 collaboration transport state (connecting | synced | degraded | failed) on SuperDocCollaborationConnectionChangePayload.state/previousState (SD-4997).",
+      "confidence": "high",
+      "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocCollaborationScope",
+      "bucket": "supported-root",
+      "rationale": "Provider-authenticated write scope, including unknown admission, exposed by the collaboration session API (SD-7118).",
+      "confidence": "high",
+      "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocCollaborationSessionChangePayload",
+      "bucket": "supported-root",
+      "rationale": "Payload for collaboration-session-change and Config.onCollaborationSessionChange (SD-7118).",
+      "confidence": "high",
+      "source": "core",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "SuperDocCollaborationSessionState",
+      "bucket": "supported-root",
+      "rationale": "Current document and connection identity, transport state and authenticated scope returned by getCollaborationSessionState() (SD-7118).",
       "confidence": "high",
       "source": "core",
       "inDts": true,
@@ -2378,6 +2543,17 @@
       "inCjs": false
     },
     {
+      "name": "SuperDocTranslations",
+      "bucket": "supported-root",
+      "rationale": "Typed per-language string overrides used by Config.translations.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
       "name": "SuperDocUI",
       "bucket": "supported-root",
       "rationale": "Type of the `SuperDoc.ui` instance property: the SuperDoc-owned UI controller. Promoted to the root facade so `editor.ui` resolves from the root entry alone; the factory and the rest of the controller type graph stay on the `superdoc/ui` subpath.",
@@ -2972,6 +3148,17 @@
       "inCjs": false
     },
     {
+      "name": "IconId",
+      "bucket": "supported-root",
+      "rationale": "Exact public keys accepted by ui.icons; includes every ToolbarIconId.",
+      "confidence": "high",
+      "source": "config-supported",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
       "name": "ToolbarIconId",
       "bucket": "supported-root",
       "rationale": "Exact public keys accepted by ui.toolbar.icons.",
@@ -3313,6 +3500,17 @@
       "inCjs": true
     },
     {
+      "name": "getBuiltInKeyboardShortcuts",
+      "bucket": "supported-root",
+      "rationale": "Returns the immutable catalog of configurable editor key bindings.",
+      "confidence": "high",
+      "source": "keyboard-shortcuts",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": true,
+      "inCjs": true
+    },
+    {
       "name": "getFileObject",
       "bucket": "supported-root",
       "rationale": "Customer-facing core API type or runtime export. Type-reachable through documented config / callback / event / method surfaces; runtime exports are documented utilities.",
@@ -3582,6 +3780,105 @@
       "rationale": "Document API per-block change entry inside ChangeRecord.changes.",
       "confidence": "high",
       "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ChangeAction",
+      "bucket": "supported-root",
+      "rationale": "Document API review decision (comment resolve/reopen, tracked change accept/reject) with its times, listed in ChangeRecord.actions.",
+      "confidence": "high",
+      "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ChangeActionData",
+      "bucket": "supported-root",
+      "rationale": "Document API review decision without its times: the kind, action, target, pre-decision item, actor and optional scope of a ChangeAction.",
+      "confidence": "high",
+      "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ChangeActionScope",
+      "bucket": "supported-root",
+      "rationale": "Document API tracked-coordinate range and side of a partial tracked change decision, on ChangeActionData.scope.",
+      "confidence": "high",
+      "source": "doc-api",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "EditorRendering",
+      "bucket": "supported-root",
+      "rationale": "SD-7121 public renderer recovery and health contract.",
+      "confidence": "high",
+      "source": "rendering",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "RenderHealthSnapshot",
+      "bucket": "supported-root",
+      "rationale": "SD-7121 public renderer recovery and health contract.",
+      "confidence": "high",
+      "source": "rendering",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "RenderHealthStatus",
+      "bucket": "supported-root",
+      "rationale": "SD-7121 public renderer recovery and health contract.",
+      "confidence": "high",
+      "source": "rendering",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ThemeBuildOptions",
+      "bucket": "supported-root",
+      "rationale": "Public options for buildTheme(), choosing the cascade layer that wraps the generated theme rule.",
+      "confidence": "high",
+      "source": "theme",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ThemeScopeConfig",
+      "bucket": "supported-root",
+      "rationale": "Public shape of the Config.theme option and setTheme() argument, giving one instance its theme class and portal target.",
+      "confidence": "high",
+      "source": "theme",
+      "inDts": true,
+      "inDcts": true,
+      "inEsm": false,
+      "inCjs": false
+    },
+    {
+      "name": "ThemeAppearance",
+      "bucket": "supported-root",
+      "rationale": "Public values of the Config.appearance option and setAppearance() argument, choosing a light, dark, or system-matched interface for one instance.",
+      "confidence": "high",
+      "source": "theme",
       "inDts": true,
       "inDcts": true,
       "inEsm": false,

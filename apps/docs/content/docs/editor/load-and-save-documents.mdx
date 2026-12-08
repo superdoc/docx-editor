@@ -93,14 +93,7 @@ with its existing raw return value.
 
 After fetching the next DOCX as a `Blob`, use the ready `superdoc` instance from your application:
 
-```ts
-async function switchDocument(nextDocx: Blob): Promise<void> {
-  const result = await superdoc.replaceDocument(nextDocx);
-  if (!result.ok) {
-    throw new Error(result.detail ?? result.reason ?? 'Could not open the next document.');
-  }
-}
-```
+<include>../../../snippets/editor/switch-document.ts#example</include>
 
 Save or discard current edits before switching. Disable document actions while awaiting this function and handle
 rejections in your application's error UI. Update the active document name only after it succeeds.

@@ -10,7 +10,7 @@ export function DocumentPreview({
   trackedChanges = false,
 }: DocumentPreviewProps) {
   return (
-    <figure className='sd-document-frame' aria-label={label} role='img'>
+    <figure data-docs-demo='DocumentPreview' className='sd-document-frame' aria-label={label} role='img'>
       <div className='sd-document-page'>
         <div className='sd-document-heading'>Services agreement</div>
         <div className='sd-document-rule' />

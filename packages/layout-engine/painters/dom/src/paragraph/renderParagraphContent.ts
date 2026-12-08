@@ -88,8 +88,6 @@ const applyParagraphTrackedChangeAnchor = (
     delete element.dataset.trackChangeStructural;
     delete element.dataset.trackChangeMarker;
   }
-  // No 'body' default for a missing story key: an unknown owning story must not
-  // masquerade as body (IT-1250; see runs/tracked-changes.ts).
   if (trackedChange.storyKey) {
     element.dataset.storyKey = trackedChange.storyKey;
   }
@@ -363,11 +361,6 @@ export type RenderParagraphContentParams = {
   applyContainerSdtDataset?: (el: HTMLElement | null, metadata?: SdtMetadata | null) => void;
   renderLine: ParagraphRenderLine;
   renderDropCap?: ParagraphRenderDropCap;
-  /**
-   * Per-document logical->physical font resolver for list markers. Threaded from the renderer's
-   * per-document resolver so a marker paints the same physical family it was measured in. Undefined
-   * (or omitted) falls back to the global resolver, matching text runs and field annotations.
-   */
   resolvePhysical?: ResolvePhysicalFamily;
   captureLineSnapshot?: (
     lineEl: HTMLElement,

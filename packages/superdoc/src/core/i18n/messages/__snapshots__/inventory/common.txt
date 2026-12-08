@@ -1,0 +1,36 @@
+common.cancel
+  en:    Cancel
+  pt-BR: Cancelar
+  es:    Cancelar
+common.increase
+  en:    Increase
+  pt-BR: Aumentar
+  es:    Aumentar
+common.decrease
+  en:    Decrease
+  pt-BR: Diminuir
+  es:    Disminuir
+common.downloadRecovery
+  en:    Download recovery copy
+  pt-BR: Baixar cópia de recuperação
+  es:    Descargar copia de recuperación
+common.recoveryDownloadBeforeReload
+  en:    Collaboration stopped. Download your recovery copy before reloading.
+  pt-BR: A colaboração foi interrompida. Baixe sua cópia de recuperação antes de recarregar a página.
+  es:    Se detuvo la colaboración. Descargue su copia de recuperación antes de volver a cargar la página.
+common.recoveryPreparing
+  en:    Preparing a recovery copy. Keep this tab open.
+  pt-BR: Preparando uma cópia de recuperação. Mantenha esta guia aberta.
+  es:    Preparando una copia de recuperación. Mantenga abierta esta pestaña.
+common.recoveryStored
+  en:    A recovery copy was saved in this browser.
+  pt-BR: Uma cópia de recuperação foi salva neste navegador.
+  es:    Se guardó una copia de recuperación en este navegador.
+common.recoveryStorageFailed
+  en:    The browser could not store the recovery copy. Download it before reloading.
+  pt-BR: O navegador não conseguiu armazenar a cópia de recuperação. Baixe-a antes de recarregar a página.
+  es:    El navegador no pudo guardar la copia de recuperación. Descárguela antes de volver a cargar la página.
+common.recoveryDownloadFailed
+  en:    The recovery copy could not be downloaded. Try again before reloading.
+  pt-BR: Não foi possível baixar a cópia de recuperação. Tente novamente antes de recarregar a página.
+  es:    No se pudo descargar la copia de recuperación. Vuelva a intentarlo antes de volver a cargar la página.

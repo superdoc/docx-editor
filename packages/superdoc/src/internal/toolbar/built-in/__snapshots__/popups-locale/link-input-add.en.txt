@@ -1,0 +1,6 @@
+div.sd-popover-title "Add link"
+span.sd-link-popover__text-icon "T"
+input.sd-form-field__input aria-label="Text" placeholder="Text"
+input.sd-form-field__input aria-label="Type or paste a link" placeholder="Type or paste a link"
+button.sd-link-popover__open aria-label="Open link" title="Open link"
+button.sd-form-button "Apply"

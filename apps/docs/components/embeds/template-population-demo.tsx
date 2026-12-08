@@ -29,19 +29,6 @@ const initialValues = {
 
 type DemoState = 'loading' | 'ready' | 'error';
 
-type PageMetricsHandle = {
-  getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> };
-  subscribe(listener: () => void): () => void;
-};
-
-function getPageMetrics(instance: SuperDocInstance): PageMetricsHandle | null {
-  const candidate = (instance.activeEditor as { pageMetrics?: unknown } | null)?.pageMetrics;
-  if (!candidate || typeof candidate !== 'object') return null;
-  const metrics = candidate as Partial<PageMetricsHandle>;
-  if (typeof metrics.getSnapshot !== 'function' || typeof metrics.subscribe !== 'function') return null;
-  return metrics as PageMetricsHandle;
-}
-
 function describeUpdate(updated: number, matched: number, unchanged: number) {
   if (matched === 0) return 'No matching controls.';
   if (updated + unchanged < matched) return `Updated ${updated} of ${matched} locations.`;
@@ -91,7 +78,7 @@ export function TemplatePopulationDemo() {
   function connectFitToWidth(instance: SuperDocInstance) {
     if (fitCleanupRef.current) return;
     const mount = mountRef.current;
-    const metrics = getPageMetrics(instance);
+    const metrics = instance.activeEditor?.pageMetrics;
     if (!mount || !metrics) return;
 
     const fit = () => {
@@ -378,6 +365,7 @@ export function TemplatePopulationDemo() {
 
   return (
     <section
+      data-docs-demo='TemplatePopulationDemo'
       ref={demoRef}
       className='sd-editor-demo sd-template-population-demo'
       aria-label='Fill the template'

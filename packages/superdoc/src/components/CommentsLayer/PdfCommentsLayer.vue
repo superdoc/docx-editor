@@ -1,24 +1,11 @@
 <script setup lang="ts">
-/**
- * PdfCommentsLayer
- *
- * PDF-scoped on-document comment anchor overlay. Renders a persistent,
- * clickable `.sd-comment-anchor.sd-highlight` for every unresolved PDF comment
- * that carries finite selection bounds, so a submitted PDF comment leaves a
- * durable marker the user can click to reopen the thread.
- *
- * Scope boundary (SD-3497): this layer intentionally renders ONLY PDF
- * (`selection.source === 'pdf'`) comments that belong to a currently open PDF
- * document. DOCX v2 comments stay on the v2 geometry / FloatingComments path and
- * must never render here, and this layer never recreates the legacy v1
- * on-document DOCX comment markers.
- */
 import { computed } from 'vue';
 import type { CSSProperties } from 'vue';
 import { storeToRefs } from 'pinia';
 import { PDF } from '@superdoc/common';
 import type { SuperDoc } from '../../core/SuperDoc.js';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useCommentsStore } from '../../stores/comments-store';
 import { useSuperdocStore } from '../../stores/superdoc-store';
 
@@ -67,6 +54,7 @@ const superdocStore = useSuperdocStore();
 const { activeComment } = storeToRefs(piniaCommentsStore);
 const { documents, activeZoom } = storeToRefs(superdocStore);
 const { proxy } = useSuperDocInstance();
+const { t } = useSuperDocI18n();
 
 const isFiniteNumber = (value: unknown) => {
   if (typeof value === 'number') return Number.isFinite(value);
@@ -81,8 +69,6 @@ const hasFiniteBounds = (bounds: PdfSelectionBounds | null | undefined): bounds 
   isFiniteNumber(bounds.right) &&
   isFiniteNumber(bounds.bottom);
 
-// Document ids of currently open PDF documents. Anchors are scoped to these so
-// the overlay never leaks PDF anchors into a DOCX session.
 const openPdfDocumentIds = computed(() => {
   const docs = Array.isArray(documents.value) ? documents.value : [];
   return new Set(docs.filter((doc) => doc?.type === PDF).map((doc) => String(doc.id)));
@@ -103,13 +89,9 @@ const belongsToOpenPdfDocument = (comment: PdfComment) => {
   if (!ids.size) return false;
   const commentDocumentId = getCommentDocumentId(comment);
   if (commentDocumentId) return ids.has(commentDocumentId);
-  // Single open PDF fallback: a comment without explicit document metadata
-  // belongs to the only open PDF document.
   return ids.size === 1;
 };
 
-// Normalize reversed selection bounds (drag up / drag left) so width/height are
-// always non-negative.
 const normalizeBounds = (bounds: FiniteSelectionBounds) => {
   const top = Math.min(Number(bounds.top), Number(bounds.bottom));
   const bottom = Math.max(Number(bounds.top), Number(bounds.bottom));
@@ -157,7 +139,6 @@ const getAnchorStyle = (anchor: PdfCommentAnchor): CSSProperties => {
   };
 };
 
-// Reopen the real submitted comment through the configured compact/sidebar path.
 const activateAnchor = (anchor: PdfCommentAnchor) => {
   commentsStore.setActiveComment(proxy.$superdoc, anchor.commentId);
   emit('anchor-activate', anchor.commentId);
@@ -172,6 +153,7 @@ const activateAnchor = (anchor: PdfCommentAnchor) => {
       class="sd-comment-anchor sd-highlight"
       role="button"
       tabindex="0"
+      :aria-label="t('comments.commentThread')"
       :data-id="anchor.commentId"
       :data-comment-id="anchor.commentId"
       :data-page-number="anchor.page"
@@ -197,7 +179,7 @@ const activateAnchor = (anchor: PdfCommentAnchor) => {
   position: absolute;
   cursor: pointer;
   pointer-events: auto;
-  border-radius: 4px;
+  border-radius: var(--sd-ui-comments-pdf-anchor-radius, 4px);
   transition: background-color 250ms ease;
 }
 </style>

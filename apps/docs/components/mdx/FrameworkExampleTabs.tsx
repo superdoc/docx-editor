@@ -20,8 +20,12 @@ type FrameworkExampleProps = {
   framework: Framework;
 };
 
+const frameworkValues = { Vanilla: 'vanilla', React: 'react' } as const satisfies {
+  [Name in Framework]: Lowercase<Name>;
+};
+
 function frameworkValue(framework: Framework): FrameworkValue {
-  return framework.toLowerCase() as FrameworkValue;
+  return frameworkValues[framework];
 }
 
 export function FrameworkExampleTabs({ children }: FrameworkExampleTabsProps) {

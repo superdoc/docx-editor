@@ -1,4 +1,3 @@
-/** Native Canvas2D allocation shared by the secondary layout measurers. */
 export type LayoutMeasurementContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 type UnavailablePolicy = 'require-native' | 'headless-approximation';
@@ -9,7 +8,6 @@ export function getLayoutMeasurementFontGeneration(): number {
   return fontGeneration;
 }
 
-/** Invalidates secondary caches when a face changes behind an unchanged CSS font string. */
 export function invalidateLayoutMeasurementFonts(): void {
   fontGeneration += 1;
 }
@@ -28,8 +26,6 @@ export function createLayoutMeasurementContext(
 ): LayoutMeasurementContext | null {
   if (options.context) return options.context;
   const ownerDocument = options.ownerDocument ?? (typeof document !== 'undefined' ? document : undefined);
-  // Node/SSR callers historically support approximate measurements. A worker must
-  // never silently use that headless behavior for a mounted exact render.
   const unavailable =
     options.unavailable ??
     (isWorkerRealm() || (!ownerDocument && typeof OffscreenCanvas !== 'undefined')

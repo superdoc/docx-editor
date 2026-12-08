@@ -1,9 +1,3 @@
-// Fake v2 runtime conformance fixture.
-//
-// Proves the editor-runtime contract is implementable without importing the
-// concrete private v2 editor package. The adapter-private position store below
-// exercises the opaque-token discipline the shell depends on.
-
 import type {
   EditorRuntime,
   EditorRuntimeCapabilities,
@@ -60,7 +54,6 @@ const SUPPORTED_COMMAND_KINDS: readonly EditorRuntimeCommandKind[] = [
   'trackedChanges.setAuthoringMode',
 ];
 
-/** Minimal stand-in for an element when no DOM root is provided. */
 function fallbackRoot(): HTMLElement {
   if (typeof document !== 'undefined') return document.createElement('div');
   return {} as HTMLElement;
@@ -101,9 +94,7 @@ export function createFakeV2Runtime(options: FakeV2RuntimeOptions = {}): EditorR
     for (const listener of Array.from(listeners)) {
       try {
         listener(event);
-      } catch {
-        /* listener errors must not break dispatch */
-      }
+      } catch {}
     }
   }
 

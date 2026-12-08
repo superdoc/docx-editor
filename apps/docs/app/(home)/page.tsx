@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { plainDescription } from '@/lib/page-description';
 import { canonicalPath } from '@/lib/site-url';
 import { source } from '@/lib/source';
 import { getMDXComponents } from '@/mdx-components';
@@ -18,7 +19,7 @@ export function generateMetadata(): Metadata {
 
   return {
     title: page.data.title,
-    description: page.data.description,
-    alternates: { canonical: canonicalPath(page.url) },
+    description: plainDescription(page.data.description),
+    alternates: { canonical: canonicalPath(page.url), types: { 'text/markdown': '/llms.txt' } },
   };
 }

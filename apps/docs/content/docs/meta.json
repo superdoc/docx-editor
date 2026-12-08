@@ -1,4 +1,4 @@
 {
   "title": "SuperDoc",
-  "pages": ["editor", "agents", "document-api", "resources", "editor/migrate-from-v1"]
+  "pages": ["editor", "agents", "document-api", "editor/migrate-from-v1", "resources"]
 }

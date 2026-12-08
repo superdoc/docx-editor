@@ -39,7 +39,6 @@ import type {
   CollaborationProvider,
   Editor,
   EditorUpdateEvent,
-  SuperDocCommentsUpdatePayload,
   SuperDocPageMarginsChangePayload,
   SuperDocWorkerFailureDetail,
   LinkPopoverResolution,
@@ -60,15 +59,18 @@ import { useCommentsStore } from './stores/comments-store';
 
 import { DOCX, PDF } from '@superdoc/common';
 import { composeAuthorColorResolver } from '@superdoc/contracts';
-import useComment, { type CommentModel, type UseCommentParams } from './components/CommentsLayer/use-comment';
-import { collectRemovedCommentIds } from './components/CommentsLayer/collect-removed-comment-ids.js';
+import type { CommentModel } from './components/CommentsLayer/use-comment';
 import { useHighContrastMode } from './composables/use-high-contrast-mode';
+import { useSuperDocI18n } from './composables/use-superdoc-i18n.js';
+import { engineUiI18n } from './core/i18n/create-i18n.js';
 import { useSuperDocInstance } from './composables/use-superdoc-instance';
 import { useCommentSmallScreen } from './composables/use-comment-small-screen.js';
+import { useEditorContainerWidth } from './composables/use-editor-container-width.js';
 import { useCommentSidebar } from './composables/use-comment-sidebar.js';
 import { useCompactCommentPopover } from './composables/use-compact-comment-popover.js';
 import { getVisibleThreadAnchorClientY } from './helpers/comment-focus.js';
 import { isPlainObject, isThenable } from './helpers/object-guards.js';
+import { escapeCssAttributeValue } from './helpers/css-escape.js';
 import { mergeCommentsConfig } from './core/config/merge-comments-config.js';
 import { normalizeHyperlinksConfig } from './core/config/normalize-hyperlinks-config.js';
 import {
@@ -104,11 +106,17 @@ import {
 import { useUiFontFamily } from './composables/useUiFontFamily.js';
 import { usePasswordPrompt } from './composables/use-password-prompt.js';
 import { useFindReplace } from './composables/use-find-replace.js';
-import { claimFindShortcut, releaseFindShortcut, shouldHandleFindShortcut } from './composables/find-shortcut-owner.js';
+import {
+  claimFindShortcut,
+  isFindShortcutEvent as isDefaultFindShortcutEvent,
+  releaseFindShortcut,
+  shouldHandleFindShortcut,
+} from './composables/find-shortcut-owner.js';
 import { useViewportFit } from './composables/use-viewport-fit.js';
 import { useLinkPopover } from './composables/use-link-popover.js';
 import { createV2EditorRuntimeAdapter } from './core/editor-runtime/v2/v2-editor-runtime-adapter.js';
 import { createV2SessionShortcutRoutes } from './core/editor-runtime/v2/v2-session-shortcut-routes.js';
+import { keyboardShortcutResolverKey, type compileKeyboardShortcuts } from './core/config/keyboard-shortcuts.js';
 import { createV2SaveQueue } from './core/editor-runtime/v2/v2-save-queue.js';
 import { resolveV2DocxExportOptions } from './core/helpers/resolve-docx-export.js';
 import { markRuntimeRoot, unmarkRuntimeRoot } from './core/editor-runtime/root-marker.js';
@@ -132,7 +140,14 @@ import {
   createV2DiagnosticDedupe,
   isBootDiagnosticRedundant,
 } from './internal/diagnostics/diagnostic-dedupe.js';
+import type { EditorRendering } from './public/rendering.js';
 import SurfaceHost from './components/surfaces/SurfaceHost.vue';
+import {
+  registerCommentComposerBridge,
+  releaseCommentComposerBridge,
+  type CommentComposerBridge,
+  type CommentComposerResult,
+} from './helpers/comment-composer-bridge.js';
 import {
   getCommentsLayoutBridge,
   isActiveTrackedChangeContextMenuTarget,
@@ -176,6 +191,7 @@ type ShellToolbar = {
   updateToolbarState?: () => void;
   pendingSelectionCapture?: BuiltInToolbar['pendingSelectionCapture'];
   ui?: { selection?: { capture?: () => BuiltInToolbar['pendingSelectionCapture'] } };
+  toolbar?: BuiltInToolbar['toolbar'];
   toolbarContainer?: HTMLElement | null;
 };
 type LegacyLayoutEngineOptions = SuperDocInstance['config']['layoutEngineOptions'] & {
@@ -229,10 +245,9 @@ type ShellCommentPositionEntry = { bounds?: { top?: number } | null; [key: strin
 type RawCommentsStore = ReturnType<typeof useCommentsStore>;
 type ShellCommentsStoreRefs = Omit<
   ReturnType<typeof storeToRefs<RawCommentsStore>>,
-  'commentsList' | 'pendingComment' | 'activeComment' | 'editorCommentPositions'
+  'pendingComment' | 'activeComment' | 'editorCommentPositions'
 > & {
   commentsByDocument?: unknown;
-  commentsList: Ref<ShellCommentRecord[]>;
   pendingComment: Ref<ShellCommentRecord | null>;
   activeComment: Ref<string | null>;
   editorCommentPositions: Ref<Record<string, unknown>>;
@@ -241,8 +256,6 @@ type ShellCommentsStoreActions = Omit<
   RawCommentsStore,
   | 'showAddComment'
   | 'handleEditorLocationsUpdate'
-  | 'handleTrackedChangeUpdate'
-  | 'addHydratedComment'
   | 'getComment'
   | 'resolveCommentPositionEntry'
   | 'belongsToDocument'
@@ -281,13 +294,14 @@ type ShellCommentsStoreActions = Omit<
   ) => void;
   announceV2CommentCreated: (input: { superdoc: object; commentId: unknown }) => Promise<unknown>;
   setActiveComment: (superdoc: object, id: string | null | undefined) => void;
-  showAddComment: (superdoc: object, targetClientY?: number | null) => Promise<{ ok?: boolean } | null | undefined>;
+  showAddComment: (
+    superdoc: object,
+    targetClientY?: number | null,
+  ) => Promise<{ ok?: boolean; reason?: string } | null | undefined>;
   handleEditorLocationsUpdate: (
     positions: Record<string, unknown>,
     options?: { retainMissingTrackedChangeGeometry?: boolean; retainedTrackedChangeIds?: Iterable<string> },
   ) => void;
-  handleTrackedChangeUpdate: (input: { superdoc: object; params: object }) => void;
-  addHydratedComment: (input: { superdoc: object; comment: unknown; skipEditorUpdate?: boolean }) => void;
   getComment: (id: string) => ShellCommentRecord | null | undefined;
   resolveCommentPositionEntry: (commentOrId: unknown) => {
     key: string | null;
@@ -386,6 +400,7 @@ type V2HostEvent = Record<string, unknown> & {
   dryRun?: boolean;
   state?: Readonly<HistoryState>;
   reviewMutation?: { token?: string } | null;
+  previous?: V2ReviewTarget | null;
   next?: V2ReviewTarget | null;
   reviewChanged?: boolean;
   diagnostics?: Parameters<typeof translateSsigParseDiagnostic>[0][];
@@ -432,6 +447,7 @@ type V2EditorReadyPayload = {
   documentApi?: V2DocumentApi | null;
   documentMutationReadiness?: { whenPainted?: (receipt: unknown) => unknown } | null;
   documentApiUnavailableReason?: string | null;
+  rendering?: EditorRendering;
   pageMetrics?: unknown;
   pageLayout?: V2RulerPageLayout | null;
   pageFurniture?: unknown;
@@ -450,6 +466,7 @@ type V2RulerPageLayout = {
     | null
     | undefined;
   subscribeActiveRulerContext?: (listener: (context: { pageIndex?: number } | null | undefined) => void) => () => void;
+  getViewedRulerPage?: () => unknown;
 };
 type V2EditorFailedPayload = {
   documentId?: string | null;
@@ -466,31 +483,7 @@ type V2DiagnosticsPayload = {
   documentId?: unknown;
   diagnostics?: unknown;
   generation?: unknown;
-  snapshot?: { diagnostics?: unknown } | null;
-};
-type ReplayCommentPayload = Record<string, unknown> & {
-  isDone?: unknown;
-  resolvedTime?: unknown;
-  resolvedById?: unknown;
-  resolvedByEmail?: unknown;
-  resolvedByName?: unknown;
-  creatorId?: unknown;
-  creatorEmail?: unknown;
-  creatorName?: unknown;
-  createdTime?: unknown;
-  commentText?: unknown;
-  text?: unknown;
-  docxCommentJSON?: unknown;
-  elements?: unknown;
-  documentId?: unknown;
-  fileId?: unknown;
-  commentId?: unknown;
-  importedId?: unknown;
-};
-type EditorCommentsUpdateParams = {
-  activeCommentId?: string | null;
-  type?: string;
-  comment?: ReplayCommentPayload | null;
+  snapshot?: { diagnostics?: unknown; presentationStatus?: string; renderStage?: string } | null;
 };
 type ShellSelection = {
   selectionBounds?: { top: number; left: number; right?: number; bottom?: number } | null;
@@ -510,9 +503,6 @@ const FloatingComments = shallowRef<typeof import('./components/CommentsLayer/Fl
 let floatingCommentsLoad: Promise<void> | null = null;
 const floatingCommentsLoadFailed = ref(false);
 const getDocumentLoadPassword = (doc: ShellDocument) => doc.password ?? proxy.$superdoc.config.password;
-// Preserve the distinction between no collaboration request and a malformed
-// request. Invalid input is a terminal preflight failure; it must never be
-// silently reinterpreted as a local editor boot.
 const resolveDocumentV2Collaboration = (doc: ShellDocument | null | undefined): V2CollaborationResolution => {
   const rawConfig = doc?.v2Collaboration;
   const config = rawConfig && typeof rawConfig === 'object' && 'value' in rawConfig ? rawConfig.value : rawConfig;
@@ -542,7 +532,6 @@ const resolveDocumentV2Collaboration = (doc: ShellDocument | null | undefined): 
   };
 };
 
-// Stores
 const superdocStore = useSuperdocStore();
 const commentsStore = useCommentsStore() as ShellCommentsStoreActions;
 const emit = defineEmits(['selection-update']);
@@ -561,15 +550,13 @@ const {
 } = storeToRefs(superdocStore);
 const { handlePageReady, modules, user, getDocument } = superdocStore;
 
-// Password prompt coordinator — uses surfaces to show a dialog for encrypted DOCX files.
+const i18n = useSuperDocI18n();
 const surfaceManager = inject<SurfaceManager | null>('surfaceManager', null);
 const passwordPrompt = usePasswordPrompt({
   getSurfaceManager: () => surfaceManager,
   getPasswordPromptConfig: () => proxy.$superdoc?.config?.modules?.surfaces?.passwordPrompt,
+  translate: i18n.t,
   onUnhandled: (doc, errorCode, originalException) => {
-    // The password prompt initially claimed this error but could not show a dialog
-    // (resolver returned { type: 'none' }, config was invalid, or resolver threw).
-    // Re-emit the original exception event so the app can handle it.
     proxy.$superdoc?.emit('exception', {
       error: originalException?.error ?? new Error(`Password prompt unhandled: ${errorCode}`),
       editor: originalException?.editor ?? null,
@@ -579,22 +566,10 @@ const passwordPrompt = usePasswordPrompt({
   },
 });
 
-/*
-NOTE: new PdfViewer does not emit page-loaded. Hrbr fields/annotations
-rely on handlePageReady; revisit when wiring fields for PDF.
-
-From the old code:
-const containerBounds = container.getBoundingClientRect();
-containerBounds.originalWidth = width;
-containerBounds.originalHeight = height;
-emit('page-loaded', documentId, index, containerBounds);
-*/
-
 //prettier-ignore
 const {
   getConfig,
   documentsWithConverations,
-  commentsList,
   pendingComment,
   activeComment,
   skipSelectionUpdate,
@@ -611,29 +586,23 @@ const {
 const {
   showAddComment,
   handleEditorLocationsUpdate,
-  handleTrackedChangeUpdate,
   addComment,
-  addHydratedComment,
   getComment,
   resolveCommentPositionEntry,
-  belongsToDocument,
-  COMMENT_EVENTS,
   requestInstantSidebarAlignment,
   peekInstantSidebarAlignment,
   clearInstantSidebarAlignment,
 } = commentsStore;
 const { proxy, superdoc } = useSuperDocInstance();
+const resolveKeyboardShortcut = inject<ReturnType<typeof compileKeyboardShortcuts> | undefined>(
+  keyboardShortcutResolverKey,
+  undefined,
+);
 const commentsLayoutBridge = getCommentsLayoutBridge(superdoc);
-(commentsStore as ShellCommentsStoreActions & { proxy?: typeof proxy }).proxy = proxy;
 const documentOpenTelemetry = createDocumentOpenTelemetry(superdoc.config);
 
-// Resolve the single v2 integration object. superdoc@2 source-resolves the
-// private v2 browser shell locally; customers do not provide a runtime switch.
 const resolvedEditorIntegration = createDefaultV2Integration();
-// ui-phase2-001: the v2 DOCX editor wrapper comes from the private integration.
 const V2DocumentEditor = markRaw(resolvedEditorIntegration.EditorComponent);
-// ui-phase4-002: v2 ruler (optional). Falls back to the stub editor component's
-// sibling null when the integration does not provide one.
 const V2Ruler = resolvedEditorIntegration.RulerComponent ? markRaw(resolvedEditorIntegration.RulerComponent) : null;
 
 const floatingComments = computed(() => {
@@ -642,30 +611,19 @@ const floatingComments = computed(() => {
 });
 
 const { isHighContrastMode } = useHighContrastMode();
-const { uiFontFamily } = useUiFontFamily();
+const { configuredUiFontFamily } = useUiFontFamily();
 
-// Review visibility reads the comments-store reactive authority
-// (`viewingVisibility`), updated by `SuperDoc.ts#syncViewingVisibility` on init
-// and on every `setDocumentMode`. Reading the reactive state instead of polling
-// `proxy.$superdoc.config` keeps V2 geometry/layout-engine options and
-// `shouldRenderCommentsInViewing` from running on stale computed values after a
-// mode transition (the document-mode-change split-source-of-truth bug).
 const isViewingMode = () => commentsStore.viewingVisibility.documentMode === 'viewing';
 const allowSelectionInViewMode = () => !!proxy?.$superdoc?.config?.allowSelectionInViewMode;
 const isViewingCommentsVisible = computed(
   () => isViewingMode() && commentsStore.viewingVisibility.commentsVisible === true,
 );
 const isFindReplaceEnabled = computed(() => {
-  // Single source of truth: the profile already folds in `ui.search`,
-  // `modules.surfaces.findReplace`, and `ui: false`.
   return proxy?.$superdoc?.uiConfig?.search?.enabled === true;
 });
 const isViewingTrackChangesVisible = computed(
   () => isViewingMode() && commentsStore.viewingVisibility.trackChangesVisible === true,
 );
-// One source of truth for "emit review geometry in viewing": the comments-store
-// computed derived from the same reactive `viewingVisibility` state. Pinia
-// auto-unwraps the store computed to its boolean value on access.
 const shouldRenderCommentsInViewing = computed(() => commentsStore.shouldRenderReviewInViewing);
 
 const resolvedProofingConfig = computed(() => {
@@ -678,19 +636,12 @@ const resolvedProofingConfig = computed(() => {
 const commentsModuleConfig = computed(() => {
   const config = modules.comments;
   if (config === false || config == null) return null;
-  // `modules.comments` is the live object: the runtime writes interaction
-  // policy onto it and collaboration keeps reading it, so it stays the base
-  // layer and only the profile's presentation options are layered over it.
-  // Merging in this direction (rather than copying `ui` options back onto the
-  // shared object) keeps policy and collaboration state untouched.
   const presentation = proxy.$superdoc?.uiConfig?.comments?.options;
   return mergeCommentsConfig(config, { ...presentation, layout: proxy.$superdoc.getCommentsLayout().requested });
 });
 
 const superdocStyleVars = computed(() => {
-  const vars: Record<string, string> = {
-    '--sd-ui-font-family': uiFontFamily.value,
-  };
+  const vars: Record<string, string> = configuredUiFontFamily ? { '--sd-ui-font-family': configuredUiFontFamily } : {};
 
   const commentsConfig: ShellCommentsConfig | null = commentsModuleConfig.value;
   if (!commentsConfig) return vars;
@@ -718,7 +669,6 @@ const superdocStyleVars = computed(() => {
   return vars;
 });
 
-// Refs
 const superdocRoot = ref<HTMLDivElement | null>(null);
 const layers = ref<HTMLDivElement | null>(null);
 const rightSidebarRef = ref<HTMLDivElement | null>(null);
@@ -728,8 +678,8 @@ const toolsMenuPosition = reactive<{ top: string | undefined | null; right: stri
   right: '-25px',
   zIndex: 101,
 });
+const { editorContainerWidth } = useEditorContainerWidth(superdocRoot);
 const {
-  superdocContainerWidth,
   isCompactCommentsMode,
   recalculateCompactCommentsMode,
   resolveCompactCommentsMode,
@@ -741,19 +691,8 @@ const {
   onLayoutResolved: (compact) => commentsLayoutBridge?.setEffective(compact ? 'inline' : 'sidebar'),
 });
 
-// V2 branch: DOCX is always routed through the v2 host shell wrapper
-// (`V2DocumentEditor`). PDF keeps its viewer-specific path.
 const isV2Mode = computed(() => true);
 
-// ui-phase3-001: v2 geometry bridge state. `v2GeometryRender` holds the
-// latest payload reported by `V2DocumentEditor` after each render-epoch change;
-// `v2GeometryEpoch` is the last epoch we successfully published into the
-// comments store so the RAF batcher can drop duplicate ticks. `v2Geometry-
-// Available` flips true once we've published at least one geometry
-// snapshot — it gates first appearance of `showCommentsSidebar` in v2 mode so
-// the sidebar does not appear before painted carriers exist.
-// `v2ReviewSidebarUnlocked` latches after that first publish so a transient
-// remount on Enter cannot unmount the sidebar via the geometry gate.
 const v2GeometryRender = shallowRef<V2GeometryPayload | null>(null);
 const v2GeometryAvailable = ref(false);
 const v2ReviewSidebarUnlocked = ref(false);
@@ -769,36 +708,29 @@ const retireInlineCommentDismissal = (documentId?: string | null) => {
 const refreshInlineCommentDismissal = (documentId: string | null) => {
   if (pendingInlineCommentDismissal?.documentId === documentId) pendingInlineCommentDismissal.refresh();
 };
-let inlineCommentSelectionSignal: { snapshot?: V2SelectionSnapshot | null; hasRangeSelection: boolean } | null = null;
+let inlineCommentSelectionSignal: {
+  documentId?: string;
+  snapshot?: V2SelectionSnapshot | null;
+  hasRangeSelection: boolean;
+} | null = null;
 let v2TrackedChangeRestampRetainPaints = 0;
 let v2TrackedChangeRestampRetentionReason: string | null = null;
 const TRACKED_CHANGE_CARRIERS_RESTAMPED_EVENT = 'superdoc:v2-tracked-change-carriers-restamped';
 
-// Create a ref to pass to the composable
 const activeEditorRef = computed(() => proxy.$superdoc.activeEditor);
 
-// The SuperDoc-owned UI controller (`superdoc.ui`). The shell is a consumer:
-// SuperDoc creates it and destroys it, so nothing here may tear it down.
 const getSuperDocUI = () => proxy.$superdoc?.ui ?? null;
 const UNAVAILABLE_COMMAND_STATE = Object.freeze({ enabled: false, active: false, supported: false });
-/** `CommandExecutionResult` is `boolean | receipt`, so `false` reads as "did not run". */
 const UNAVAILABLE_COMMAND_RESULT = false;
 
-// Find/replace controller — uses surfaces to show a floating find/replace popover.
 const findReplace = useFindReplace({
   getSurfaceManager: () => surfaceManager,
   getActiveEditor: () => proxy.$superdoc?.activeEditor,
   activeEditorRef,
-  // The profile folds `ui.search` over `modules.surfaces.findReplace`. Reading
-  // the legacy field directly is what made `ui: { search: true }` draw the
-  // toolbar button while `resolveConfig()` still saw `undefined` and refused to
-  // open. `enabled` is the switch; `options` carries texts, placement, and the
-  // custom renderer, so both have to come from the same resolved profile.
   getFindReplaceConfig: () =>
     proxy.$superdoc?.uiConfig?.search?.enabled ? proxy.$superdoc.uiConfig.search.options : false,
-  // V2 find/replace routes through the shared UI controller's search slice,
-  // which is backed by the single host search session (`host.search`).
   getSuperDocUI,
+  translate: i18n.t,
 });
 const getLinkPopoverSurfaceManager = (): Pick<SurfaceManager, 'open'> | null => {
   if (surfaceManager) return surfaceManager;
@@ -861,35 +793,48 @@ const getPendingCommentTargetClientY = () => {
   return layers.value.getBoundingClientRect().top + top * zoom;
 };
 
-const handleCommentToolClick = async () => {
+const handleCommentToolClick = async (): Promise<CommentComposerResult> => {
+  if (!isCommentsEnabled.value) return { ok: false, reason: 'comments-disabled' };
+  if (getConfig.value?.readOnly) return { ok: false, reason: 'read-only' };
   if (isV2Mode.value) {
     cancelScheduledV2DomSelectionSync();
-    if (applyCurrentV2DomSelection()?.ok === false) return;
+    if (applyCurrentV2DomSelection()?.ok === false) return { ok: false, reason: 'editing-range-required' };
   }
   const result = await showAddComment(proxy.$superdoc, getPendingCommentTargetClientY());
-  if (result?.ok === false) return;
-  if (!isV2Mode.value) return;
+  if (result?.ok === false) return { ok: false, reason: result.reason };
+  if (!isV2Mode.value) return { ok: true };
 
   const pendingPosition = buildV2PendingPositionEntry();
   if (pendingPosition) publishV2PendingPositionEntry(pendingPosition);
+  return { ok: true };
 };
 
-const handleToolClick = async (tool: string) => {
-  const toolOptions: Record<string, (selection?: unknown, position?: unknown) => Promise<void>> = {
+const handleToolClick = async (tool: string): Promise<CommentComposerResult> => {
+  const toolOptions: Record<string, (selection?: unknown, position?: unknown) => Promise<CommentComposerResult>> = {
     comments: () => handleCommentToolClick(),
   };
 
-  if (tool in toolOptions) {
-    await toolOptions[tool](activeSelection.value, selectionPosition.value);
-  }
+  const result =
+    tool in toolOptions
+      ? await toolOptions[tool](activeSelection.value, selectionPosition.value)
+      : { ok: false, reason: 'unknown-tool' };
 
   activeSelection.value = null;
   toolsMenuPosition.top = null;
+  return result;
 };
+
+const commentComposerBridge: CommentComposerBridge = {
+  open: () => handleToolClick('comments'),
+  close: () => {
+    if (pendingComment.value) commentsStore.removePendingComment(proxy.$superdoc);
+    else commentsStore.cancelPendingCommentRequest();
+  },
+};
+registerCommentComposerBridge(superdoc, commentComposerBridge);
 
 const handleHighlightClick = () => (toolsMenuPosition.top = null);
 
-// Shell-owned per-document state for the v2 runtime adapter.
 const subDocumentRoots = new Map<string, HTMLElement>();
 const v2Runtimes = new Map<string, V2RuntimeEntry>();
 const v2CommandShortcutBindings = new Map<string, V2ShortcutBinding>();
@@ -946,15 +891,10 @@ const installV2CommandShortcutBinding = ({
   if (!documentId) return;
   clearV2CommandShortcutBinding(documentId);
   if (typeof bindEditShortcuts !== 'function') return;
-  // Track selection state before the first shortcut, including editors without
-  // built-in UI. Creating the controller on that first key misses its selection.
   getSuperDocUI();
   const openLinkWorkflow = resolveV2LinkWorkflowOpener();
   const unbind = bindEditShortcuts({
     commandRoute: {
-      // Fail closed, and keep the promise shape: a queued shortcut that
-      // settles after teardown still gets an awaitable result rather than
-      // `undefined`, which would throw for any caller chaining `.then()`.
       executeAsync: (commandId: string, payload?: unknown) => {
         const ui = getSuperDocUI();
         if (!ui) return Promise.resolve(UNAVAILABLE_COMMAND_RESULT);
@@ -966,8 +906,6 @@ const installV2CommandShortcutBinding = ({
           ? executeFirstPartyShortcutAsync(ui, commandId, payload)
           : Promise.resolve(UNAVAILABLE_COMMAND_RESULT);
       },
-      // Fail closed: a shortcut must never read as enabled when the shell has
-      // outlived its SuperDoc instance.
       getState: (commandId: string) => getSuperDocUI()?.commands.get(commandId).getState() ?? UNAVAILABLE_COMMAND_STATE,
     },
     ...(openLinkWorkflow ? { openLinkWorkflow } : {}),
@@ -986,13 +924,6 @@ const clearV2SessionShortcutBinding = (documentId: string) => {
   }
 };
 
-// v2-keyboard-005: install the shell/session/reference shortcut binding. Toolbar
-// focus routes to the built-in toolbar chrome; PAGE insertion runs the built-in
-// page-number command; field updates retain first-party intent per mutation,
-// while NUMPAGES insertion uses the public Document API facade. Header/footer focus and Escape session exit stay
-// unprovided (no public host seam), so the binder fails closed for those rather
-// than reaching V1 internals. Mutating reference shortcuts honor viewing/read-only
-// suppression.
 const installV2SessionShortcutBinding = ({
   documentId,
   bindSessionShortcuts,
@@ -1007,14 +938,38 @@ const installV2SessionShortcutBinding = ({
   if (!documentId) return;
   clearV2SessionShortcutBinding(documentId);
   if (typeof bindSessionShortcuts !== 'function') return;
+  const mutation = firstPartyCommandMutation as V2CommandMutation | undefined;
+  let current = true;
   const routes = createV2SessionShortcutRoutes({
+    captureTotalPageCountContext: () => {
+      const mount = getActiveV2MountContainer();
+      const selection = inlineCommentSelectionSignal;
+      if (
+        !mount ||
+        selection?.documentId !== documentId ||
+        !selection.snapshot ||
+        !mount.hasAttribute('data-sd-active-header-footer-kind') ||
+        !mount.contains(mount.ownerDocument.activeElement)
+      )
+        return null;
+      return () =>
+        current &&
+        !isViewingMode() &&
+        getActiveV2MountContainer() === mount &&
+        mount.hasAttribute('data-sd-active-header-footer-kind') &&
+        mount.contains(mount.ownerDocument.activeElement) &&
+        inlineCommentSelectionSignal === selection;
+    },
     resolveToolbarElement: () =>
       (proxy.$superdoc?.toolbar as ShellToolbar | null | undefined)?.toolbarContainer ?? null,
     getDocumentApi: () => documentApi ?? null,
-    ...(firstPartyCommandMutation
+    ...(mutation
       ? {
+          ...(mutation.supports?.('fields.refresh')
+            ? { refreshFields: async () => (await mutation.run('fields.refresh', [])) === true }
+            : {}),
           runReferenceMutation: (memberPath, input) =>
-            (firstPartyCommandMutation as V2CommandMutation).run(memberPath, [input]),
+            current && !isViewingMode() ? mutation.run(memberPath, [input]) : undefined,
         }
       : {}),
     pageNumberCommand: {
@@ -1031,20 +986,24 @@ const installV2SessionShortcutBinding = ({
     routes,
     isMutationAllowed: () => !isViewingMode(),
   });
-  v2SessionShortcutBindings.set(documentId, { unbind });
+  v2SessionShortcutBindings.set(documentId, {
+    unbind: () => {
+      current = false;
+      unbind?.();
+    },
+  });
 };
 
-/**
- * Store the shell-owned wrapper for a document editor. This wrapper is outside
- * painter DOM and is the only element stamped with the runtime marker.
- * @param {Object} doc - the document model
- * @param {HTMLElement|null} el - the wrapper element, or null on unmount
- */
 const setSubDocumentRoot = (doc: ShellDocument | null | undefined, el: HTMLElement | null) => {
   if (!doc?.id) return;
   if (el) subDocumentRoots.set(doc.id, el);
   else subDocumentRoots.delete(doc.id);
 };
+
+const readDocumentPaintOrigin = (documentId: string | undefined) =>
+  (documentId &&
+    subDocumentRoots.get(documentId)?.querySelector('[data-sd-worker-dom-root]')?.getBoundingClientRect()) ||
+  null;
 
 const clearV2RuntimeRegistration = (documentId: string) => {
   clearV2ReviewTargetSidebarSync(documentId);
@@ -1112,18 +1071,6 @@ const registerV2Runtime = ({
   return true;
 };
 
-// ui-phase2-001: V2 ready / failure handlers. These DO NOT impersonate the v1
-// `Editor` / `DocumentRendererRuntime` surface. Instead, the shell publishes a
-// small v2 facade on `proxy.$superdoc.activeEditor` so existing read-only
-// access patterns (`activeEditor.options.documentId`) keep working while
-// v1-only methods (`commands`, `state`, `view`, `chain`, `can`) are absent by
-// design. Visible shell chrome that previously called those v1-only methods
-// is gated by `isV2Mode` and the editorVersion=2 capability surface.
-// One committed paint carries the exact review identities for its mounted
-// window. The isolated review worker resolves comments and tracked changes at
-// one canonical coordinate; this controller applies both row families in one
-// Pinia patch while the existing presentation owner remains in place.
-// Rows and geometry stay separate: review work never delays canonical paint.
 const v2ReviewWindowController = resolvedEditorIntegration.createReviewWindowController({
   applyReviewWindow: (ctx, result) =>
     commentsStore.applyReviewWindowFromV2?.({
@@ -1145,22 +1092,8 @@ const v2ReviewWindowController = resolvedEditorIntegration.createReviewWindowCon
     }) ?? { ok: false, reason: 'store-action-missing' },
 });
 
-// ui-phase2-001 / plan §Workstream 3: renderable V2 terminal failure state for
-// the active document surface, keyed by documentId. The visible failure UI is
-// owned by the V2 browser shell overlay; this store lets shell chrome read the
-// last typed failure (reason + content-safe detail) without re-deriving it.
 const v2EditorFailures = ref<Record<string, V2EditorFailure>>({});
 
-// SuperDoc Diagnostics MVP: dedupe/generation logic lives in
-// internal/diagnostics/diagnostic-dedupe.ts (unit-tested there) so it's
-// testable without mounting this whole component. `generation` is a
-// per-attempt number the v2 shell stamps on `v2-editor-failed` /
-// `v2-open-diagnostics` / `v2-render-readiness` payloads (bumped at the
-// START of every `boot()` / `replaceFile()` / `collaboration:document-replaced`
-// attempt in `V2SuperEditor.vue`) -- it must come from the shell, not be
-// inferred here from `onV2EditorReady` timing: that event only fires on
-// success, fires AFTER the diagnostics events on the success path, and
-// never fires at all for a failed attempt.
 const v2DiagnosticDedupe = createV2DiagnosticDedupe();
 
 const v2AuthorRequiredGate = createV2AuthorRequiredNotificationGate();
@@ -1234,10 +1167,6 @@ const clearActiveV2EditorFacade = (documentId: string | null = null) => {
   }
 };
 
-// Build the narrow public `activeEditor.extensions` facet from the v2 host's
-// extension manager. Exposes command execution + diagnostics without leaking
-// the raw private manager or its command handles. Returns null when no
-// extensions are registered on the active document.
 const createV2ExtensionsFacet = (host: V2EditorHost | null | undefined): SuperDocActiveEditorExtensions | null => {
   const manager = typeof host?.getExtensionManager === 'function' ? host.getExtensionManager() : null;
   if (!manager) return null;
@@ -1249,8 +1178,6 @@ const createV2ExtensionsFacet = (host: V2EditorHost | null | undefined): SuperDo
         const handle = registry.get(id);
         if (!handle) return null;
         const state = handle.getState() ?? {};
-        // The runtime command state has no dedicated reason channel; expose the
-        // enabled flag and leave `reason` null until one is surfaced.
         return { enabled: !state.disabled, reason: null };
       },
       list: () =>
@@ -1276,7 +1203,6 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
   if (!payload) return;
   const loadingDocument = documents.value.find((doc) => doc.id === payload.documentId);
   if (loadingDocument?.loadScope && !loadingDocument.loadScope.finish()) return;
-  // A successful open clears any prior terminal failure for this surface.
   clearV2EditorFailure(payload.documentId ?? null);
   clearV2MutationRejectionNotifications(payload.documentId ?? null);
   const {
@@ -1295,6 +1221,7 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
     documentApi,
     documentMutationReadiness,
     documentApiUnavailableReason,
+    rendering,
     pageMetrics,
     pageLayout,
     pageFurniture,
@@ -1633,105 +1560,40 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
       documentId,
       documentMode: proxy.$superdoc.config.documentMode,
     },
-    // Stable disabled / not-shipped status mirror — the host capability
-    // snapshot is the source of truth; this is a convenience surface for the
-    // shell so it does not have to re-read `host.getCapabilities()` on every
-    // toolbar tick.
     capabilities: capabilities ?? host?.getCapabilities?.() ?? null,
     save: saveV2Bytes,
     exportDocx: exportV2Docx,
     replaceFile: replaceV2File,
     upgradeToCollaboration: upgradeV2ToCollaboration,
-    // Mutation-plane consolidation: `activeEditor.doc` is the SuperDoc-facing
-    // browser Document API surface. It is the host-provided,
-    // contract-classified facade emitted by the v2 browser shell
-    // (`host.getDocumentFacade().doc`). The host facade is the single read-only
-    // enforcement plane: mutations fail closed in viewing/review mode, reads
-    // pass through, and `doc.selection.current` is the host-owned live
-    // selection. Worker-backed browser facades return promises; SDK/headless
-    // inline callers keep the synchronous Document API.
     doc: documentApi ?? null,
-    // Visual readiness helper emitted beside the document facade. Callers that
-    // need painted overlay/sidebar/geometry evidence await
-    // `documentMutationReadiness.whenPainted(...)` after a committed receipt.
     documentMutationReadiness: documentMutationReadiness ?? null,
-    // Stable reason when the browser Document API facade is unavailable. Null
-    // when `doc.comments` / `doc.trackChanges` are live.
     documentApiUnavailableReason: documentApiUnavailableReason ?? null,
     focus: focusV2Editable,
-    // Bounded authoring bridge for browser proof/setup code. This is not a v1
-    // ProseMirror compatibility projection; it resolves public Document API
-    // targets and applies them through the v2 host's editable selection handle.
     authoring: v2Authoring,
     editCommands: editCommands ?? null,
-    // ui-phase3-002: v2 comments adapter — used by comments-store and
-    // CommentDialog to route create / reply / edit / resolve / delete through
-    // v2 host APIs. Always present in v2 mode; null when the v2 editor host
-    // boot failed.
     v2Comments: commentsAdapter ?? null,
-    // ui-phase3-003: v2 tracked-change adapter — used by comments-store and
-    // CommentDialog to list / focus / accept / reject tracked changes through
-    // v2 host APIs. Always present in v2 mode; null when the v2 editor host
-    // boot failed.
     v2TrackedChanges: trackedChangesAdapter ?? null,
     contextMenu: contextMenu ?? null,
     viewportQuery: viewportQuery ?? null,
-    // ui-phase4-001: v2 page metrics + zoom runtime. Always present in v2
-    // mode (null only if the v2 editor host boot failed). Consumers:
-    //   - SuperDoc.vue's `activeZoom` watcher calls `pageMetrics.setZoom`
-    //   - rulers, floating layers, whiteboard overlays consume
-    //     `pageMetrics.getSnapshot()` / `subscribe(...)`.
+    rendering: rendering ?? null,
     pageMetrics: pageMetrics ?? null,
-    // ui-phase4-002: narrow v2 page-layout bridge for ruler / margin chrome.
-    // Always present in v2 mode (null only if the v2 editor host boot failed).
-    // Routes margin edits through `doc.sections.setPageMargins(...)` under
-    // the hood; never exposes raw host/session/adapter handles to Vue.
     pageLayout: pageLayout ?? null,
-    // Host-visible page-furniture geometry
-    // readback. Always present in v2 mode (null only if the v2 editor host
-    // boot failed). Host-visible proofs read
-    // `superdoc.activeEditor.pageFurniture.getSnapshot()` to associate painted
-    // header/footer regions with their story ref ids.
     pageFurniture: pageFurniture ?? null,
-    // v2 collaboration cursor UI readback. Product-owned browser shell
-    // facade; exposes normalized presence/overlay state only, never raw
-    // provider/awareness/Yjs handles.
     presence: presence ?? null,
-    // v2 collaboration lock metadata facade. Backed by the same single-doc
-    // collaborative root Y.Doc as document content/presence.
     lock: lock ?? null,
-    // SD-4997: v2 collaboration transport state (lost / reconnecting / recovered),
-    // bridged to the public `collaboration-connection-change` event.
     connection: connection ?? null,
     provider: collaborationProvider ?? null,
-    // Read-only review sidecar facet. The snapshot contains only rows from the
-    // currently committed page window; custom UI consumes it without starting
-    // an independent whole-document comments/track-changes catalog read.
     reviewWindow: {
       getDiagnostics: () => v2ReviewWindowController.getDiagnostics(),
       getSnapshot: () => v2ReviewWindowController.getSnapshot?.() ?? null,
       subscribe: (listener: Parameters<NonNullable<typeof v2ReviewWindowController.subscribe>>[0]) =>
         v2ReviewWindowController.subscribe?.(listener) ?? (() => undefined),
     },
-    // Narrow public v2 extension facet (commands + diagnostics). Null when no
-    // `config.extensions` are registered on the active document. Backed by the
-    // host extension manager; never exposes the raw manager or command handles.
     extensions: createV2ExtensionsFacet(host),
     get visuals() {
       return typeof host?.getHostVisuals === 'function' ? host.getHostVisuals() : null;
     },
-    // Font parity: the active document's font runtime facet (read/write font API + report stream).
-    // `SuperDoc.ts` routes `superdoc.fonts.*` and the `fonts-changed` relay through this for v2.
     fonts: fonts ?? host?.getFontRuntime?.() ?? null,
-    /**
-     * The v2 active-editor facade explicitly does NOT carry v1 commands /
-     * state / view / chain / can. Document mutations (comments, tracked
-     * changes, history) go through `activeEditor.doc.*` — the browser
-     * Document API facade above. Narrow read / focus / reveal / active-target
-     * controls use their explicit bridge surfaces (`v2Comments` /
-     * `v2TrackedChanges`); those are not review mutation routes. Chrome that
-     * still expects the old surface must fail closed in superdoc@2.
-     */
     commands: null,
     state: null,
     view: null,
@@ -1761,18 +1623,10 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
   if (collaborationProvider && resolveDocumentV2Collaboration(getDocument(documentId)).state === 'valid') {
     onEditorCollaborationReady({ editor: facade });
   }
-  // ui-phase4-002: flip the reactive readiness signal so the ruler template
-  // re-evaluates `shouldShowV2Ruler(doc)` now that pageMetrics + pageLayout
-  // are attached to the active editor facade.
   if (pageMetrics && pageLayout) {
     syncV2RulerActiveEditor();
   }
 
-  // ui-phase3-002 / ui-phase3-003: register the v2 comment + tracked-change
-  // adapters on the store so its adapter-identity guard
-  // (`isCurrentV2TrackedChangesAdapter`) can drop stale async results, then
-  // hand the committed-window controller its context. Committed page windows
-  // are the sole passive source for built-in review presentation.
   const commentsModuleEnabled = proxy.$superdoc.config.modules?.comments !== false;
   if (commentsAdapter && commentsModuleEnabled) {
     commentsStore.setV2CommentsAdapter?.(commentsAdapter);
@@ -1780,9 +1634,6 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
   if (trackedChangesAdapter && commentsModuleEnabled) {
     commentsStore.setV2TrackedChangesAdapter?.(trackedChangesAdapter);
   }
-  // Surface ownership is not capability ownership. `ui.comments: false`
-  // suppresses the built-in sidebar but custom UI still consumes the bounded
-  // review feed, so the controller must attach whenever either adapter exists.
   if (commentsAdapter || trackedChangesAdapter) {
     v2ReviewWindowController.setContext({
       superdoc: proxy.$superdoc,
@@ -1790,29 +1641,18 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
       commentsAdapter: commentsAdapter ?? null,
       trackedChangesAdapter: trackedChangesAdapter ?? null,
       resolveReviewWindow: (input) => host.resolveReviewWindow(input),
-      // SD-5008: internal, non-public batch read of a tracked move's
-      // physical fragment wIds, never exported through
-      // `@superdoc/document-api`. Same narrow-callback integration shape as
-      // `resolveReviewWindow` above.
       moveFragmentWordIds: (ids) => host.getHandles().trackChanges.moveFragmentWordIds(ids),
     });
   }
   if (areDocumentsReady.value && !(proxy.$superdoc.config as ShellConfig).collaboration) {
     isReady.value = true;
   }
-  // Mark floating-comments fallback so the v2-mode shell does not idle on
-  // the v1-only locations-update event.
   isFloatingCommentsReady.value = true;
   hasInitializedLocations.value = true;
 };
 
-// ui-phase3-002: v2 selection mirror used to gate the create-comment
-// affordance in v2 mode. v1's `selectionPosition` is fed by PM coordsAtPos
-// which v2 never emits, so we maintain a separate flag and feed the floating
-// "+" tool from the v2 selection snapshot instead.
 const v2HasRangeSelection = ref(false);
 const v2SelectionSnapshot = shallowRef<V2SelectionSnapshot | null>(null);
-/** True after a viewing-mode range was mirrored from the browser DOM selection. */
 const v2DomMirroredRange = ref(false);
 let v2SelectionToolbarRafHandle = 0;
 let v2SelectionToolbarTimeoutHandle: ReturnType<typeof setTimeout> | 0 = 0;
@@ -1907,18 +1747,7 @@ const applyCurrentV2DomSelection = () => {
 
   const documentMode = proxy.$superdoc?.config?.documentMode;
   if (documentMode === 'editing' || documentMode === 'suggesting') {
-    // ui-phase3-002: In editable modes the v2 host owns pointer text selection
-    // and cancels the browser's native selectstart (see editable-input.ts), so
-    // a held host range must never be overwritten by a leftover DOM slice.
-    // When the host holds NO range, a native DOM range may still be the source
-    // of truth (programmatic selection APIs and test scaffolding create one
-    // without going through the host pointer path), so only then fall through
-    // to the DOM-selection mirror below.
     const hostSnapshot = handles?.editing?.selection?.getSnapshot?.() ?? null;
-    // Prefer the controller's tracked-space-aware range check over the raw
-    // blockOffset comparison in `shouldPreserveHostV2Selection`: a selection
-    // wholly inside a tracked deletion has zero visible width, so anchor and
-    // focus land at the same blockOffset even though it is a real range.
     const renderedHostTarget = handles?.editing?.selection?.toSelectionTarget?.();
     const hasHostRange = renderedHostTarget
       ? renderedHostTarget.kind === 'ok' && renderedHostTarget.mode === 'range'
@@ -1945,12 +1774,6 @@ const applyCurrentV2DomSelection = () => {
   const selection = window.getSelection?.() ?? null;
 
   if (!isV2DomRangeSelection(selection, root)) {
-    // Viewing suppresses native ::selection and paints the host overlay. Keep
-    // that overlay while a pending comment dialog owns the selection. A
-    // DOM-mirrored range that collapses (chrome click / focus loss) must clear
-    // so the blue overlay does not stick. A programmatic SelectionTarget apply
-    // never mirrored through the DOM must keep the model range so custom UI
-    // createFromSelection still sees it (SD-4470).
     const renderedHostTarget = handles?.selection?.toSelectionTarget?.();
     const hasHostRange = renderedHostTarget?.kind === 'ok' && renderedHostTarget.mode === 'range';
     if (hasHostRange && pendingComment.value) {
@@ -1990,7 +1813,14 @@ const scheduleV2DomSelectionSync = () => {
   v2DomSelectionRafHandle = requestAnimationFrame(applyCurrentV2DomSelection);
 };
 
-const handleDocumentSelectionChange = () => {
+const handleV2ViewingSelectAll = (event: Event) => {
+  if (event.target instanceof Node && getActiveV2MountContainer()?.contains(event.target)) {
+    cancelScheduledV2DomSelectionSync();
+  }
+};
+
+const handleDocumentSelectionChange = (event: Event) => {
+  if (event.type === 'selectionchange' && event.target !== document) return;
   scheduleV2DomSelectionSync();
 };
 
@@ -2043,11 +1873,11 @@ const syncV2CommentFromCaret = async (hasRangeSelection: boolean) => {
   }
 };
 
-const onV2SelectionChanged = ({
-  hasRangeSelection,
-  snapshot,
-}: { hasRangeSelection?: boolean; snapshot?: V2SelectionSnapshot | null } = {}) => {
-  inlineCommentSelectionSignal = { snapshot, hasRangeSelection: hasRangeSelection === true };
+const onV2SelectionChanged = (
+  { hasRangeSelection, snapshot }: { hasRangeSelection?: boolean; snapshot?: V2SelectionSnapshot | null } = {},
+  documentId?: string,
+) => {
+  inlineCommentSelectionSignal = { documentId, snapshot, hasRangeSelection: hasRangeSelection === true };
   recordInteraction(proxy.$superdoc, 'selection:changed', () => ({ hasRangeSelection, selection: snapshot }));
   v2HasRangeSelection.value = hasRangeSelection === true;
   v2SelectionSnapshot.value = hasRangeSelection === true ? (snapshot ?? null) : null;
@@ -2069,12 +1899,6 @@ const getActiveV2MountContainer = (): HTMLElement | null => {
   );
 };
 
-const escapeCssIdent = (value: unknown) => {
-  const raw = String(value);
-  if (globalThis.CSS?.escape) return globalThis.CSS.escape(raw);
-  return raw.replace(/["\\]/g, '\\$&');
-};
-
 const findV2SelectionAnchorElement = () => {
   const snapshot = v2SelectionSnapshot.value;
   const root = getActiveV2MountContainer();
@@ -2085,7 +1909,7 @@ const findV2SelectionAnchorElement = () => {
   );
 
   for (const id of ids) {
-    const escaped = escapeCssIdent(id);
+    const escaped = escapeCssAttributeValue(String(id));
     const match =
       root.querySelector(`[data-source-node-id="${escaped}"]`) ??
       root.querySelector(`[data-layout-block-ref="${escaped}"]`) ??
@@ -2157,8 +1981,6 @@ const buildV2FloatingSelection = () => {
     selectionBounds: bounds,
     page: pageIndex != null ? pageIndex + 1 : 1,
     documentId,
-    // Reuse the document editor selection path so the comments shell can keep
-    // using the same floating comment tool in v2 mode.
     source: DOCUMENT_EDITOR_SELECTION_SOURCE,
   });
 };
@@ -2200,10 +2022,6 @@ const syncV2SelectionToolbarState = () => {
 
   const selection = buildV2FloatingSelection();
   if (!selection) {
-    // Repainted content controls can briefly have no painted selection anchor
-    // even though the host still holds their range. Preserve the positioned
-    // comment action until that range actually ends so the button remains
-    // visible and clickable instead of blinking between paint frames.
     if (shouldRetainV2FloatingSelection(v2HasRangeSelection.value, selectionPosition.value)) return;
     activeSelection.value = null;
     resetSelection();
@@ -2221,10 +2039,6 @@ const publishV2PendingPositionEntry = (entry: ReturnType<typeof buildV2PendingPo
   });
 };
 
-// TCS Phase 0 / 002: framework-agnostic geometry publisher. Owns alias
-// caching, pending-row preservation, missing-mount/layers clearing, and
-// scroll/resize/zoom recollection (see `v2-geometry-publisher.js`). The
-// SuperDoc.vue side only feeds payloads and observes the published state.
 let scheduleV2GeometryReplay: (payload: V2GeometryPayload | null) => void = () => {};
 const v2GeometryPublisherOptions = {
   getLayersContainer: () => layers.value ?? null,
@@ -2254,11 +2068,6 @@ const armV2TrackedChangeRestampGeometryRetention = (reason = 'tracked-change-res
 };
 
 const takeV2TrackedChangeRestampGeometryRetention = () => {
-  // Render epochs and worker mutation events cross separate async channels.
-  // Firefox can observe the new paint before its receipt reaches this shell,
-  // so every render-epoch publish is a geometry handoff: retain last-known
-  // positions for still-open TC rows. Scroll/resize/page-window recollects call
-  // the publisher without this option and continue to clear stale geometry.
   const reason =
     v2TrackedChangeRestampRetainPaints > 0
       ? (v2TrackedChangeRestampRetentionReason ?? 'tracked-change-restamp')
@@ -2348,9 +2157,6 @@ const onV2Render = (payload: V2GeometryPayload | null | undefined) => {
   if (v2HasRangeSelection.value) scheduleV2SelectionToolbarStateSync();
 };
 
-// ui-phase4-001: receive v2 page metrics snapshots from V2DocumentEditor so
-// SuperDoc consumers receive a stable `pagination-update` event. Snapshot shape:
-//   `{ snapshot: V2PageMetricsSnapshot, host, mount, stage }`.
 const v2PageMetricsSnapshot = shallowRef<{ pages?: unknown } | null>(null);
 const v2MountStagesByDocumentId = new Map<string, HTMLElement>();
 let latestV2MountStage: HTMLElement | null = null;
@@ -2365,15 +2171,7 @@ const onV2PageMetrics = (payload: { snapshot?: { pages?: unknown } | null; stage
   }
   v2PageMetricsSnapshot.value = snapshot;
   const totalPages = Array.isArray(snapshot.pages) ? snapshot.pages.length : 0;
-  // The pagination-update event payload mirrors the v1 shape
-  // (`{ totalPages, superdoc }`) so existing consumers don't need to
-  // discriminate on editor version. The richer snapshot is reachable
-  // through `superdoc.activeEditor.pageMetrics.getSnapshot()`.
   proxy.$superdoc.emit('pagination-update', { totalPages, superdoc: proxy.$superdoc });
-  // ui-phase4-002: keep the ruler container offset aligned with the v2 paint
-  // wrapper. Repaint may shift the wrapper bounds (zoom changes, page count
-  // changes, scroll); sync once per snapshot so the ruler stays glued to the
-  // page stack.
   nextTick(() => {
     syncV2RulerOffset();
     setupV2RulerObservers();
@@ -2414,8 +2212,6 @@ const onV2RenderCleared = (payload: { documentId?: string | null } | null | unde
   ) {
     latestV2MountStage = null;
   }
-  // Invalidate the in-flight committed window before adapter teardown. The
-  // controller's generation fence drops any late sidecar result.
   v2ReviewWindowController.reset('render-cleared');
   commentsStore.setV2CommentsAdapter?.(null);
   commentsStore.setV2TrackedChangesAdapter?.(null);
@@ -2427,8 +2223,6 @@ const onV2RenderCleared = (payload: { documentId?: string | null } | null | unde
 const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2HostEvent | null | undefined) => {
   if (!event) return;
   recordInteraction(proxy.$superdoc, event.type, () => ({ ...event, documentId: document?.id ?? null }));
-  // Previews are forwarded for diagnostics only; they must not acquire
-  // editor-update or review side effects through this subscription.
   if (event.type === 'mutation:committed' && event.dryRun) return;
   const documentId = document?.id ?? null;
   if (event.type === 'collaboration:document-replaced') retireInlineCommentDismissal(documentId);
@@ -2462,18 +2256,17 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     const sync = document?.id ? v2ReviewTargetSidebarSyncs.get(document.id) : undefined;
     if (sync) sync.onReviewTargetChanged(event.next);
     else syncSidebarActiveCommentFromV2ReviewTarget(event.next);
+    if (!isSidebarFollowedV2ReviewTarget(event.next))
+      retireSidebarActiveCommentFromV2ReviewTarget(event.previous, event.next);
     return;
   }
   if (event.type === 'collaboration:remote-changed') {
     refreshInlineCommentDismissal(documentId);
     if (event.reviewChanged !== false) {
       v2ReviewWindowController.invalidate('collaboration:remote-review-changed');
-      // Comment-only remote commits do not necessarily repaint the document.
-      // Re-read the last committed target set at the sidecar's latest exact
-      // coordinate; the controller still coalesces rapid remote updates.
       v2ReviewWindowController.refreshCommittedWindow('collaboration:remote-review-changed');
     }
-    emitV2EditorUpdate({ isRemote: true });
+    if (event.displayOnly !== true) emitV2EditorUpdate({ isRemote: true });
     return;
   }
   if (event.type === 'source:complete') {
@@ -2481,9 +2274,6 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     return;
   }
   if (event.type === 'source:signals-complete') {
-    // SuperDoc Diagnostics: the first stage-'parse' diagnostics ever
-    // emitted. Additive -- the existing bare broadcastSourceSignalsComplete()
-    // call below is unchanged.
     const generation = getV2DiagnosticGeneration(event);
     for (const record of event.diagnostics ?? []) {
       const diagnostic = translateSsigParseDiagnostic(record, { documentId, editor: null });
@@ -2529,18 +2319,6 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     if (mutationCommittedEventChangedDocument(event)) emitV2EditorUpdate();
   }
   if (event.type !== 'mutation:committed') return;
-  // Review-metadata-only commits do not produce a canonical page paint, so
-  // explicitly refresh the last committed bounded window. Ordinary document
-  // typing does paint again: the window controller compares the exact IDs and
-  // keeps an identical in-flight/applied read instead of restarting it for
-  // every fresh route id. Tracked-edit receipts reconcile their affected rows
-  // below. A changed painted ID set naturally starts a new bounded read.
-  // History can restore review metadata and a painted carrier in separate
-  // scheduling turns. Re-read only the last committed target set at the
-  // sidecar's latest exact coordinate so undo/redo cannot leave an active
-  // highlight paired with a stale resolved sidebar row. This is one bounded
-  // worker read per history action; typing continues to rely on committed
-  // paints and does not take this path.
   if (event.origin === 'history') {
     v2ReviewWindowController.refreshCommittedWindow(`history-${event.direction}`);
   } else if (event.reviewSidecarOnly === true) {
@@ -2554,15 +2332,9 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     documentId,
   });
   if (Array.isArray(reviewImpact?.remappedPairs) && reviewImpact.remappedPairs.length > 0) {
-    // Keep the comments-list row continuous across review-group identity remaps
-    // (common on the first keystroke after Enter in suggesting mode).
     commentsStore.remapTrackedChangeIdentities?.(reviewImpact.remappedPairs, { documentId });
   }
   if (reviewImpact) {
-    // Typing/Enter in suggesting mode can repaint the remounted DOM before TC
-    // annotation carriers are restamped. Render-epoch geometry publishes in
-    // that window may legitimately be carrier-less; keep last-known TC geometry
-    // there, while viewport scroll/resize recollects remain strict.
     armV2TrackedChangeRestampGeometryRetention('tracked-change-mutation');
   }
   const activeEditor = proxy.$superdoc?.activeEditor ?? null;
@@ -2610,9 +2382,6 @@ const onV2CommentCreated = async (payload: { commentId?: unknown } | null | unde
 const recollectV2GeometryIfActive = (options: V2GeometryPublishOptionsInput = undefined) => {
   if (!isV2Mode.value) return;
   if (!v2GeometryPublisher.getLastPayload()) return;
-  // Scroll / resize / zoom may change layer-relative coords without advancing
-  // the v2 paint epoch. The publisher reuses the per-epoch alias cache so a
-  // recollect does not call `comments.list()` again (plan §4).
   if (v2GeometryRafHandle && typeof cancelAnimationFrame === 'function') {
     cancelAnimationFrame(v2GeometryRafHandle);
   }
@@ -2627,12 +2396,6 @@ const recollectV2GeometryIfActive = (options: V2GeometryPublishOptionsInput = un
   else v2GeometryRafHandle = requestAnimationFrame(recollect);
 };
 
-// Coordinate the V2 review surface across `setDocumentMode` transitions as one
-// coherent step. By the time `document-mode-change` fires, SuperDoc.ts has
-// already updated the reactive viewing-visibility authority and applied the
-// tracked-change render preferences to the host runtime. We then refresh the
-// last committed review window and republish floating geometry after repaint.
-// Review rows and geometry stay separate; neither can delay canonical paint.
 const handleV2DocumentModeChange = () => {
   invalidateV2CommentSelection();
   if (!isV2Mode.value) return;
@@ -2645,24 +2408,17 @@ const handleV2DocumentModeChange = () => {
   const republishGeometry = () => {
     if (!isV2Mode.value) return;
     if (shouldRenderCommentsInViewing.value) {
-      // Force a fresh publish against the freshly painted carriers (anchors may
-      // have moved when the inline tracked-change projection switched).
       if (v2GeometryRender.value) {
         scheduleV2GeometryPublish(v2GeometryRender.value);
       } else {
         recollectV2GeometryIfActive();
       }
     } else {
-      // Both comments and tracked changes hidden in viewing mode: clear stale
-      // floating geometry so cards do not hover over removed anchors.
       commentsStore.clearEditorCommentPositions?.();
       v2GeometryAvailable.value = false;
     }
   };
 
-  // Wait for the host repaint that `setDocumentMode` triggered before reading
-  // layer-relative bounds. nextTick flushes Vue's reactive update; a following
-  // animation frame lets the v2 surface finish its repaint.
   void nextTick(() => {
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => republishGeometry());
@@ -2743,12 +2499,9 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
     });
     return;
   }
-  const collaborationException = createCollaborationException(reason, documentId);
+  const collaborationException = createCollaborationException(reason, documentId, detail);
   const baseMessage = collaborationException?.error.message ?? getV2EditorFailureMessage(reason);
   const message = reason === 'collaboration-config-invalid' && detail ? `${baseMessage} ${detail}` : baseMessage;
-  // plan §Workstream 3: store a renderable terminal failure state for the
-  // active document surface. The worker failure detail is content-safe (typed
-  // phase/reason, no document bytes or sensitive paths).
   const workerFailure =
     payload?.workerFailure && typeof payload.workerFailure === 'object' ? payload.workerFailure : null;
   setV2EditorFailure(documentId, {
@@ -2792,10 +2545,6 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
           ...(workerFailure ? { workerFailure } : {}),
         },
   );
-  // SuperDoc Diagnostics MVP: additive, structured diagnostics alongside the legacy payload above.
-  // A single boot failure can produce 1 legacy payload + 0..N diagnostic
-  // payloads (one per in-scope SDDiagnosticRecord the host returned), never
-  // a synthetic aggregate.
   const bootErrorName = typeof payload?.bootErrorName === 'string' ? payload.bootErrorName : undefined;
   const bootDiagnostic = translateBootFailureReason(reason, detail, { documentId, editor: null, bootErrorName });
   const openDiagnostics: V2DiagnosticRecord[] = Array.isArray(payload?.diagnostics) ? payload.diagnostics : [];
@@ -2803,15 +2552,6 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
   const translatedRecords = openDiagnostics
     .map((record) => ({ record, diagnostic: translateUnzipDiagnostic(record, { documentId, editor: null }) }))
     .filter((entry) => entry.diagnostic) as { record: V2DiagnosticRecord; diagnostic: V2Diagnostic }[];
-  // `bootDiagnostic.internalCode === reason` means it came from the generic
-  // reason-string branch (e.g. `source-load-failed`), which is always a
-  // proxy for a package-integrity failure that already has its own specific
-  // `SDDiagnosticRecord` (confirmed by tracing `readiness.readiness ===
-  // 'blocked'` — never anything else). Emitting both would produce two
-  // PARSE_ERROR callbacks for one root cause, one strictly less specific
-  // than the other. A `bootErrorName`-classified diagnostic is a distinct
-  // render-pipeline signal, not redundant with package diagnostics, and is
-  // always emitted regardless of `translatedRecords`.
   const bootDiagnosticIsRedundant = isBootDiagnosticRedundant(bootDiagnostic, reason, translatedRecords);
   if (bootDiagnostic && !bootDiagnosticIsRedundant) proxy.$superdoc.emit('exception', bootDiagnostic);
   for (const { diagnostic } of translatedRecords) {
@@ -2820,29 +2560,25 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
   }
 };
 
-// SuperDoc Diagnostics MVP: the v2 shell already emits `v2-render-readiness`
-// on every render-readiness transition (debug-only console forwarding
-// exists internally), but nothing here listened for it. Mid-session
-// render/layout diagnostics reach `onException` through this handler.
 const onV2RenderReadiness = (
   doc: ShellDocument | null | undefined,
   payload: V2DiagnosticsPayload | null | undefined,
 ) => {
   const documentId = doc?.id ?? null;
+  const generation = getV2DiagnosticGeneration(payload);
+  const presentationCurrent =
+    payload?.snapshot?.presentationStatus === 'current' && payload.snapshot.renderStage === 'render-complete';
+  if (presentationCurrent) v2DiagnosticDedupe.markRenderRecovered(documentId, generation);
   const diagnostics = payload?.snapshot?.diagnostics;
   if (!Array.isArray(diagnostics) || diagnostics.length === 0) return;
-  const generation = getV2DiagnosticGeneration(payload);
   for (const diag of diagnostics as Parameters<typeof translateRenderReadinessDiagnostic>[0][]) {
     const diagnostic = translateRenderReadinessDiagnostic(diag, { documentId, editor: null });
     if (!diagnostic) continue;
-    if (!v2DiagnosticDedupe.shouldEmit(documentId, generation, diagnostic.internalCode)) continue;
+    if (!v2DiagnosticDedupe.shouldEmit(documentId, generation, diagnostic.internalCode, presentationCurrent)) continue;
     proxy.$superdoc.emit('exception', diagnostic);
   }
 };
 
-// SuperDoc Diagnostics MVP: non-fatal open/replacement diagnostics
-// (`v2-open-diagnostics`, emitted only on success — failed opens route
-// through `onV2EditorFailed` instead so one incident never produces both).
 const onV2OpenDiagnostics = (
   doc: ShellDocument | null | undefined,
   payload: V2DiagnosticsPayload | null | undefined,
@@ -2859,19 +2595,11 @@ const onV2OpenDiagnostics = (
   }
 };
 
-// Shell-owned product DOM hit capture. Real focus/pointer hits inside a marked
-// runtime root activate the owning runtime through the registry. This handler
-// stays deliberately minimal: it resolves a runtime from the event target and
-// does nothing editor-semantic — no painter DOM inspection, no coordinate
-// mapping, no command dispatch, no selection semantics. Activation outside any
-// marked root is a no-op (the registry returns no owner).
 const activateRuntimeFromEvent = (event: Event, reason: string) => {
   proxy.$superdoc?.['activateRuntimeFromEventTarget']?.(event.target, reason);
 };
 const handleRuntimeFocusIn = (event: Event) => activateRuntimeFromEvent(event, 'focusin');
 const handleRuntimePointerDown = (event: Event) => activateRuntimeFromEvent(event, 'pointerdown');
-// `mousedown` is a fallback for environments that do not dispatch pointer
-// events consistently; it routes through the same idempotent activation path.
 const handleRuntimeMouseDown = (event: Event) => activateRuntimeFromEvent(event, 'mousedown');
 
 const onEditorCollaborationReady = ({ editor }: { editor: Editor }) => {
@@ -2909,9 +2637,6 @@ const handleDocumentContextMenu = (event: Event) => {
 };
 
 const editorOptions = (doc: ShellDocument) => {
-  // We only want to run the font check if the user has provided a callback
-  // The font check might request extra permissions, and we don't want to run it unless the developer has requested it
-  // So, if the callback is not defined, we won't run the font check
   const onFontsResolvedFn =
     proxy.$superdoc.listeners?.('fonts-resolved')?.length > 0 ? proxy.$superdoc.listeners('fonts-resolved')[0] : null;
   const useLayoutEngine = proxy.$superdoc.config.useLayoutEngine !== false;
@@ -2928,8 +2653,16 @@ const editorOptions = (doc: ShellDocument) => {
       ? { isInteractionRecording: () => getWorkflowRecording(proxy.$superdoc)?.active === true }
       : {}),
     isDebug: proxy.$superdoc.config.isDebug || false,
+    i18n: engineUiI18n(i18n),
     documentId: doc.id,
     documentLoadScope: doc.loadScope,
+    resolveKeyboardShortcut,
+    resolveToolbarElement: () => {
+      if (getActiveV2DocumentId() !== doc.id) return null;
+      const toolbar: ShellToolbar | null | undefined = proxy.$superdoc?.toolbar;
+      const element: unknown = toolbar?.toolbar?.$el;
+      return element instanceof HTMLElement ? element : null;
+    },
     user: proxy.$superdoc.user,
     users: proxy.$superdoc.users,
     colors: proxy.$superdoc.colors,
@@ -2950,10 +2683,6 @@ const editorOptions = (doc: ShellDocument) => {
       if (proxy.$superdoc.config.modules?.slashMenu && !proxy.$superdoc.config.modules?.contextMenu) {
         console.warn('[SuperDoc] modules.slashMenu is deprecated. Use modules.contextMenu instead.');
       }
-      // The profile already folded `ui.contextMenu` over both legacy spellings,
-      // so reading `modules.*` here is what dropped `ui.contextMenu.sections`
-      // on the floor. Boolean legacy forms carry no items and resolve to `{}`,
-      // which the menu treats the same as the absent config it saw before.
       return proxy.$superdoc.uiConfig.contextMenu.options;
     })(),
     /** @deprecated Use contextMenuConfig instead */
@@ -2967,9 +2696,7 @@ const editorOptions = (doc: ShellDocument) => {
     ...(v2Collaboration ? { v2Collaboration } : {}),
     ...(collaborationPreflightFailure ? { collaborationPreflightFailure } : {}),
     onCollaborationReady: onEditorCollaborationReady,
-    onCommentsUpdate: onEditorCommentsUpdate,
     onFontsResolved: onFontsResolvedFn,
-    // Painter plan P7 §1: page-count seam (layout-end; v2 vertical only).
     onPageCountKnown: proxy.$superdoc.config.onPageCountKnown ?? null,
     onReviewAnalysisProgress: (progress: { state: string; done: number; total: number; stage: string | null }) => {
       v2ReviewWindowController.noteAnalysisProgress?.(progress);
@@ -2983,8 +2710,6 @@ const editorOptions = (doc: ShellDocument) => {
         v2GeometryPublisher.noteCommittedPageWindow?.(payload);
       }
     },
-    // `fonts-changed` is relayed through SuperDoc.ts from the active v2 font facet.
-    // Passing the config callback directly here would double-deliver every v2 report.
     fontAssets: proxy.$superdoc.config.fonts,
     workerUrls: proxy.$superdoc.config.workerUrls,
     fieldContext: doc.fieldContext,
@@ -2996,43 +2721,20 @@ const editorOptions = (doc: ShellDocument) => {
     password: getDocumentLoadPassword(doc),
     handleImageUpload: proxy.$superdoc.config.handleImageUpload,
     externalExtensions: proxy.$superdoc.config.editorExtensions || [],
-    // v2 extension runtime input. Forwarded to the v2 browser shell, which
-    // passes the array into createV2EditorHost. Legacy v1 `editorExtensions`
-    // (above) are not v2 extensions and are ignored by the v2 runtime.
     extensions: proxy.$superdoc.config.extensions || [],
-    // The embedded-PDF EMF strategy loads PDF.js only when a document needs it.
-    // An explicitly configured module keeps the caller's worker setup.
     ...(pdfConfig?.pdfLib
       ? { pdfLib: pdfConfig.pdfLib }
       : typeof __SUPERDOC_BUILD__ !== 'undefined' && __SUPERDOC_BUILD__ === 'cdn-iife'
         ? {}
-        : {
-            loadPdfJs: async () => {
-              const [pdfJs, worker] = await Promise.all([
-                import('pdfjs-dist/build/pdf.mjs'),
-                import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-              ]);
-              pdfJs.GlobalWorkerOptions.workerSrc = worker.default;
-              return pdfJs;
-            },
-          }),
+        : { loadPdfJs: async () => (await import('./helpers/bundled-pdfjs')).loadBundledPdfJs() }),
     suppressDefaultDocxStyles: proxy.$superdoc.config.suppressDefaultDocxStyles,
-    // The profile can forbid the surface, but it is not the live state:
-    // `setDisableContextMenu()` writes `config.disableContextMenu` after
-    // mount, and `editorOptions` is re-evaluated per document, so reading only
-    // the profile would revert the toggle on every remount.
     disableContextMenu:
       !proxy.$superdoc.uiConfig.contextMenu.enabled || proxy.$superdoc.config.disableContextMenu === true,
     jsonOverride: proxy.$superdoc.config.jsonOverride,
     viewOptions: proxy.$superdoc.config.viewOptions,
     contained: proxy.$superdoc.config.contained,
     styleNonce: proxy.$superdoc.config.cspNonce,
-    // Presentation only: the shell resolves this to `enabled` and the host
-    // keeps owning when the loader would be visible. `false` is what the shell
-    // reads as "draw nothing", so pass the flag straight through rather than
-    // omitting it, which resolves back to on.
     documentLoading: proxy.$superdoc.uiConfig.loading.enabled,
-    // The editor host receives the same resolved activation handler as the shell.
     linkPopoverResolver: getHyperlinkActivationHandler(),
     layoutEngineOptions: useLayoutEngine
       ? {
@@ -3045,12 +2747,9 @@ const editorOptions = (doc: ShellDocument) => {
           zoom: (activeZoom.value ?? 100) / 100,
           emitCommentPositionsInViewing: isViewingMode() && shouldRenderCommentsInViewing.value,
           enableCommentsInViewing: isViewingCommentsVisible.value,
-          // Already resolved across both spellings by `normalizeUiConfig`. Do
-          // not reach back into `config.modules.contentControls.chrome` here:
-          // that legacy field carries `'none'` as a disable sentinel, and
-          // re-reading it would let it outrank an explicit `ui.contentControls`.
           contentControlsChrome: proxy.$superdoc.uiConfig.contentControls.options.chrome,
           commentHighlights: proxy.$superdoc.uiConfig.comments.highlights,
+          contentControlPresentations: proxy.$superdoc.uiConfig.contentControls.options.presentations,
           resolveTrackedChangeColor: composeAuthorColorResolver(
             proxy.$superdoc.config.modules?.trackChanges?.authorColors,
           ),
@@ -3060,104 +2759,6 @@ const editorOptions = (doc: ShellDocument) => {
   };
 
   return options;
-};
-
-// Replay updates should only patch mutable comment state.
-// Identity and construction-time metadata are intentionally excluded.
-const REPLAY_MUTABLE_COMMENT_FIELDS = new Set([
-  'commentText',
-  'isInternal',
-  'parentCommentId',
-  'trackedChangeParentId',
-  'trackedChangeThreadParentId',
-  'threadingParentCommentId',
-  'trackedChange',
-  'trackedChangeType',
-  'trackedChangeText',
-  'trackedChangeDisplayType',
-  'semanticColorKey',
-  'semanticColor',
-  'trackedChangeStory',
-  'trackedChangeStoryKind',
-  'trackedChangeStoryLabel',
-  'trackedChangeAnchorKey',
-  'trackedChangeLabel',
-  'trackedChangeDetailLines',
-  'deletedText',
-  'resolvedTime',
-  'resolvedById',
-  'resolvedByEmail',
-  'resolvedByName',
-  'importedAuthor',
-  'docxCommentJSON',
-]);
-
-const applyReplayIsDoneResolutionFallback = (
-  target: ReplayCommentPayload | null | undefined,
-  payload: ReplayCommentPayload = {},
-) => {
-  if (!target || payload.isDone === undefined) return;
-  if (
-    payload.resolvedTime != null ||
-    payload.resolvedById != null ||
-    payload.resolvedByEmail != null ||
-    payload.resolvedByName != null
-  ) {
-    return;
-  }
-
-  // Imported replay payloads often use `isDone` while resolved fields remain null.
-  // When resolved fields are not explicitly populated, derive sidebar/export state from `isDone`.
-  if (payload.isDone) {
-    target.resolvedTime = target.resolvedTime || Date.now();
-    target.resolvedById = target.resolvedById || payload.creatorId || null;
-    target.resolvedByEmail = target.resolvedByEmail || payload.creatorEmail || null;
-    target.resolvedByName = target.resolvedByName || payload.creatorName || null;
-    return;
-  }
-
-  target.resolvedTime = null;
-  target.resolvedById = null;
-  target.resolvedByEmail = null;
-  target.resolvedByName = null;
-};
-
-const applyReplayUpdateToComment = (
-  commentModel: ReplayCommentPayload | null | undefined,
-  payload: ReplayCommentPayload | null | undefined,
-  resolvedText: unknown,
-) => {
-  if (!commentModel || !payload) return;
-
-  if (Array.isArray(payload.elements)) {
-    commentModel.docxCommentJSON = payload.elements;
-  }
-
-  Object.entries(payload).forEach(([key, value]) => {
-    if (value === undefined) return;
-    if (key === 'text') return;
-    if (key === 'elements') return;
-    if (!REPLAY_MUTABLE_COMMENT_FIELDS.has(key)) return;
-    commentModel[key] = value;
-  });
-
-  if (resolvedText !== undefined) {
-    commentModel.commentText = resolvedText;
-  }
-
-  applyReplayIsDoneResolutionFallback(commentModel, payload);
-};
-
-const normalizeReplayCommentModelPayload = (payload: ReplayCommentPayload = {}) => {
-  const normalizedPayload: ReplayCommentPayload = { ...payload };
-  if (!normalizedPayload.commentText && normalizedPayload.text) {
-    normalizedPayload.commentText = normalizedPayload.text;
-  }
-  if (!normalizedPayload.docxCommentJSON && Array.isArray(normalizedPayload.elements)) {
-    normalizedPayload.docxCommentJSON = normalizedPayload.elements;
-  }
-  applyReplayIsDoneResolutionFallback(normalizedPayload, normalizedPayload);
-  return normalizedPayload;
 };
 
 const syncInstantSidebarAlignmentFromEditorSelection = (commentId: string | null | undefined) => {
@@ -3190,9 +2791,12 @@ const isSameActiveCommentSelection = (commentId: string | null | undefined) => {
   return String(activeComment.value) === String(commentId);
 };
 
+const isSidebarFollowedV2ReviewTarget = (target: V2ReviewTarget | null | undefined) =>
+  target?.origin === 'document' || target?.origin === 'api';
+
 const syncSidebarActiveCommentFromV2ReviewTarget = (target: V2ReviewTarget | null | undefined) => {
-  if (target?.origin !== 'document') return;
-  if (shouldSuppressCommentActivation()) return;
+  if (!isSidebarFollowedV2ReviewTarget(target)) return;
+  if (target?.origin === 'document' && shouldSuppressCommentActivation()) return;
 
   const commentId = resolveV2ReviewTargetCommentId(target, getComment);
   if (!commentId) return;
@@ -3206,186 +2810,19 @@ const syncSidebarActiveCommentFromV2ReviewTarget = (target: V2ReviewTarget | nul
   }, 0);
 };
 
-const onEditorCommentsUpdate = (params: EditorCommentsUpdateParams = {}) => {
-  // Set the active comment in the store
-  let { activeCommentId, type, comment: commentPayload } = params;
-  if (Object.prototype.hasOwnProperty.call(params, 'activeCommentId')) retireInlineCommentDismissal();
-  // Only sync active state when the event explicitly requests it.
-  // Replay add/update events often omit activeCommentId; inferring it here can
-  // cause repeated focus toggles while replay emits batched updates.
-  let shouldSyncActiveComment = Object.prototype.hasOwnProperty.call(params, 'activeCommentId');
-  const resolveCommentEventIds = (payload: ReplayCommentPayload) => {
-    const ids = [payload?.importedId, payload?.commentId].filter(Boolean).map((value) => String(value));
-    return [...new Set(ids)];
-  };
-  const resolveDocumentScopedCommentMatch = (payload: ReplayCommentPayload) => {
-    const candidateIds = [payload?.importedId, payload?.commentId].filter(Boolean).map((value) => String(value));
-    const activeDocumentId =
-      proxy.$superdoc?.activeEditor?.options?.documentId != null
-        ? String(proxy.$superdoc.activeEditor.options.documentId)
-        : null;
-
-    for (const candidateId of candidateIds) {
-      const existingComment = commentsList.value.find((comment) => {
-        const commentId = comment?.commentId != null ? String(comment.commentId) : null;
-        const importedId = comment?.importedId != null ? String(comment.importedId) : null;
-        const isIdMatch = commentId === candidateId || importedId === candidateId;
-        if (!isIdMatch) return false;
-        if (!activeDocumentId || typeof belongsToDocument !== 'function') return true;
-        return belongsToDocument(comment, activeDocumentId);
-      });
-
-      if (existingComment) {
-        const matchedCommentId = existingComment?.commentId ?? existingComment?.importedId ?? candidateId;
-        return {
-          id: matchedCommentId != null ? String(matchedCommentId) : null,
-          existingComment,
-        };
-      }
-    }
-    return {
-      id: candidateIds[0] || null,
-      existingComment: null,
-    };
-  };
-
-  if (COMMENT_EVENTS?.ADD && type === COMMENT_EVENTS.ADD && commentPayload) {
-    commentPayload = normalizeReplayCommentModelPayload(commentPayload);
-
-    const currentUser = proxy.$superdoc?.user;
-    if (currentUser) {
-      if (!commentPayload.creatorId) commentPayload.creatorId = currentUser.id;
-      if (!commentPayload.creatorName) commentPayload.creatorName = currentUser.name;
-      if (!commentPayload.creatorEmail) commentPayload.creatorEmail = currentUser.email;
-    }
-
-    if (!commentPayload.createdTime) commentPayload.createdTime = Date.now();
-
-    const primaryDocumentId = commentPayload.documentId || documents.value?.[0]?.id;
-    if (!commentPayload.documentId && primaryDocumentId) {
-      commentPayload.documentId = primaryDocumentId;
-    }
-
-    if (!commentPayload.fileId && primaryDocumentId) {
-      commentPayload.fileId = primaryDocumentId;
-    }
-
-    const { id, existingComment } = resolveDocumentScopedCommentMatch(commentPayload);
-    if (id && !existingComment) {
-      const commentModel = useComment(commentPayload as UseCommentParams);
-      addHydratedComment({
-        superdoc: proxy.$superdoc,
-        comment: commentModel,
-        skipEditorUpdate: true,
-      });
-    }
-  }
-
-  if (COMMENT_EVENTS?.UPDATE && type === COMMENT_EVENTS.UPDATE && commentPayload) {
-    const { id, existingComment } = resolveDocumentScopedCommentMatch(commentPayload);
-    if (id) {
-      const resolvedText = commentPayload.commentText || commentPayload.text;
-
-      if (existingComment) {
-        applyReplayUpdateToComment(existingComment, commentPayload, resolvedText);
-      } else {
-        const normalizedPayload = normalizeReplayCommentModelPayload(commentPayload);
-        const commentModel = useComment(normalizedPayload as UseCommentParams);
-        addHydratedComment({
-          superdoc: proxy.$superdoc,
-          comment: commentModel,
-          skipEditorUpdate: true,
-        });
-      }
-    }
-  }
-
-  if (COMMENT_EVENTS?.DELETED && type === COMMENT_EVENTS.DELETED && commentPayload) {
-    const targetIds = resolveCommentEventIds(commentPayload);
-    if (targetIds.length) {
-      const activeDocumentId =
-        proxy.$superdoc?.activeEditor?.options?.documentId != null
-          ? String(proxy.$superdoc.activeEditor.options.documentId)
-          : null;
-      const isInActiveDocument = (comment: ShellCommentRecord) => {
-        if (!activeDocumentId || typeof belongsToDocument !== 'function') return true;
-        return belongsToDocument(comment, activeDocumentId);
-      };
-
-      // Remove the entire thread subtree (parent + all descendants), not only direct replies.
-      const removedCommentIds = collectRemovedCommentIds(commentsList.value, targetIds, isInActiveDocument);
-
-      if (removedCommentIds.size) {
-        const previousComments = [...commentsList.value];
-        commentsList.value = commentsList.value.filter((comment) => {
-          if (!isInActiveDocument(comment)) return true;
-          const commentId = comment.commentId != null ? String(comment.commentId) : null;
-          const importedId = comment.importedId != null ? String(comment.importedId) : null;
-          return !(
-            (commentId && removedCommentIds.has(commentId)) ||
-            (importedId && removedCommentIds.has(importedId))
-          );
-        });
-
-        const activeCommentKey = activeComment.value != null ? String(activeComment.value) : null;
-        const activeCommentModel =
-          activeCommentKey != null
-            ? previousComments.find((comment) => {
-                const commentId = comment.commentId != null ? String(comment.commentId) : null;
-                const importedId = comment.importedId != null ? String(comment.importedId) : null;
-                return commentId === activeCommentKey || importedId === activeCommentKey;
-              })
-            : null;
-        const activeCommentInActiveDocument = activeCommentModel ? isInActiveDocument(activeCommentModel) : false;
-        if (activeCommentKey && removedCommentIds.has(activeCommentKey) && activeCommentInActiveDocument) {
-          activeCommentId = null;
-          shouldSyncActiveComment = true;
-        }
-      }
-    }
-  }
-
-  if (type === 'trackedChange') {
-    handleTrackedChangeUpdate({ superdoc: proxy.$superdoc, params });
-  }
-
-  if (shouldSyncActiveComment && activeCommentId != null && shouldSuppressCommentActivation()) {
-    shouldSyncActiveComment = false;
-  }
-
-  if (shouldSyncActiveComment && (activeCommentId == null || !isSameActiveCommentSelection(activeCommentId))) {
-    syncInstantSidebarAlignmentFromEditorSelection(activeCommentId);
-  }
-
-  nextTick(() => {
-    if (pendingComment.value) return;
-    if (shouldSyncActiveComment) {
-      commentsStore.setActiveComment(proxy.$superdoc, activeCommentId);
-    }
-    // Briefly suppress click-outside so the same click that selected the comment
-    // highlight in the editor doesn't immediately deactivate it via the sidebar.
-    // Reset after the event loop settles so subsequent outside clicks work normally.
-    if (shouldSyncActiveComment) {
-      isCommentHighlighted.value = true;
-      setTimeout(() => {
-        isCommentHighlighted.value = false;
-      }, 0);
-    }
-  });
-
-  // Bubble up the event to the user, if handled
-  if (typeof proxy.$superdoc.config.onCommentsUpdate === 'function') {
-    proxy.$superdoc.config.onCommentsUpdate(params as SuperDocCommentsUpdatePayload);
-  }
+const retireSidebarActiveCommentFromV2ReviewTarget = (
+  previous: V2ReviewTarget | null | undefined,
+  next: V2ReviewTarget | null | undefined,
+) => {
+  if (previous?.origin !== 'api' && previous?.origin !== 'panel') return;
+  const previousCommentId = resolveV2ReviewTargetCommentId(previous, getComment);
+  if (previousCommentId === resolveV2ReviewTargetCommentId(next, getComment)) return;
+  if (!isSameActiveCommentSelection(previousCommentId)) return;
+  activeComment.value = null;
 };
 
 const isCommentsEnabled = computed(() => Boolean(commentsModuleConfig.value));
 
-// PDF surface predicates (SD-3497). These are keyed off the document type, NOT
-// off `isV2Mode`. `isV2Mode` means the DOCX host is v2; it must not be read as
-// "remove every non-DOCX overlay". PDF documents are rendered by PdfViewer (not
-// V2DocumentEditor) and own their overlay adapters (PdfCommentsLayer +
-// WhiteboardLayer).
 const pdfDocuments = computed(() =>
   Array.isArray(documents.value) ? documents.value.filter((doc) => doc?.type === PDF) : [],
 );
@@ -3420,7 +2857,6 @@ const belongsToOpenPdfDocument = (comment: ShellCommentRecord | null | undefined
 };
 const isPositionablePdfComment = (comment: ShellCommentRecord | null | undefined) =>
   comment?.selection?.source === 'pdf' && hasFinitePdfSelectionBounds(comment) && belongsToOpenPdfDocument(comment);
-// Any submitted or pending PDF comment that can position from selection bounds.
 const hasPdfFloatingComments = computed(() => {
   if (!hasPdfDocument.value) return false;
   const fromSubmitted = floatingComments.value.some((comment) => isPositionablePdfComment(comment));
@@ -3430,17 +2866,6 @@ const hasPdfFloatingComments = computed(() => {
 
 const shouldUseSidebarComments = computed(() => proxy.$superdoc.getCommentsLayout().effective === 'sidebar');
 const sidebarEnabled = computed(() => {
-  // ui-phase3-001: v2 mode is no longer a hard gate. The sidebar may render
-  // once `V2DocumentEditor` has published at least one render-epoch-checked
-  // geometry snapshot into `editorCommentPositions`. The v1 path is
-  // unchanged.
-  //
-  // DOCX v2 on-document overlays remain blocked until they have v2 adapters; the
-  // v2 geometry gate below keeps the sidebar from appearing before painted
-  // carriers exist. SD-3497: PDF is rendered by PdfViewer (not V2DocumentEditor)
-  // and positions its sidebar/floating comments from PDF selection bounds, so it
-  // must NOT be blocked by DOCX v2 geometry availability. Only apply the v2
-  // geometry gate when there are no PDF comment rows that can self-position.
   if (isV2Mode.value && !v2GeometryAvailable.value && !v2ReviewSidebarUnlocked.value && !hasPdfFloatingComments.value) {
     return false;
   }
@@ -3690,11 +3115,9 @@ watch(
   },
 );
 
-// Viewport fit tracking: maintains viewport metrics, emits `viewport-change`,
-// and applies the fit-width zoom policy. See composables/use-viewport-fit.ts.
 useViewportFit({
   getSuperdoc: () => proxy.$superdoc,
-  superdocContainerWidth,
+  editorContainerWidth,
   isReady,
   activeZoom,
   zoomMode,
@@ -3704,11 +3127,6 @@ useViewportFit({
   superdocRoot,
   documents,
 });
-/**
- * Scroll the page to a given commentId
- *
- * @param {String} commentId The commentId to scroll to
- */
 const scrollToComment = (commentId: string) => {
   proxy.$superdoc.scrollToComment(commentId);
 };
@@ -3717,11 +3135,6 @@ const retireInlineCommentDismissalOnEditorChange = () => {
   retireInlineCommentDismissal();
 };
 
-// ui-phase3-001: viewport listeners for v2 geometry refresh. The immediate
-// scroll recollection keeps cards anchor-coupled in contained layouts where
-// the document scrolls independently of the sidebar. When scrolling also
-// replaces the virtualized page window, the geometry publisher follows with
-// one bounded recollection at the painter's canonical post-commit stamp.
 const handleViewportScrollOrResize = () => {
   recollectV2GeometryIfActive();
 };
@@ -3743,8 +3156,6 @@ onMounted(() => {
   document.addEventListener('contextmenu', handleDocumentContextMenu, true);
   document.addEventListener('keydown', handleDocumentShortcut, true);
   proxy.$superdoc?.on?.('search:open', handleOpenFindRequest);
-  // Ambient find-shortcut ownership: the most recently mounted instance owns
-  // it initially; any interaction inside this instance re-claims it.
   claimFindShortcut(findShortcutOwner);
   superdocRoot.value?.addEventListener('pointerdown', handleFindOwnershipInteraction, true);
   superdocRoot.value?.addEventListener('focusin', handleFindOwnershipInteraction, true);
@@ -3757,10 +3168,6 @@ onMounted(() => {
     window.addEventListener('resize', handleViewportScrollOrResize, true);
   }
 
-  // Capture-phase product hit routing: activate the owning runtime from real
-  // focus/pointer hits. Capture so a marked root nested under shells that stop
-  // propagation still resolves; the handler is idempotent and a no-op outside
-  // any marked runtime root.
   document.addEventListener('focusin', handleRuntimeFocusIn, true);
   document.addEventListener('pointerdown', handleRuntimePointerDown, true);
   document.addEventListener('mousedown', handleRuntimeMouseDown, true);
@@ -3768,8 +3175,6 @@ onMounted(() => {
   document.addEventListener('mouseup', handleDocumentSelectionChange, true);
   document.addEventListener('selectionchange', handleDocumentSelectionChange);
 
-  // Refresh the committed review window and republish geometry as one transition on every
-  // document-mode change (viewing/editing/suggesting). See handler comment.
   proxy.$superdoc?.on?.('document-mode-change', handleV2DocumentModeChange);
   proxy.$superdoc?.on?.('active-editor-change', syncV2RulerActiveEditor);
   proxy.$superdoc?.on?.('active-editor-change', invalidateV2CommentSelection);
@@ -3784,10 +3189,6 @@ onMounted(() => {
   ensureCompactMeasurementObserver();
 });
 
-// ui-phase3-001: when comments / track-changes are hidden in viewing mode
-// (or the layers / v2 mount disappears), clear the published v2 geometry so
-// the sidebar does not float over stale bounds. The recompute path picks up
-// again on the next render epoch after the user re-enables them.
 watch(shouldRenderCommentsInViewing, (value) => {
   if (!isV2Mode.value) return;
   if (value) {
@@ -3800,15 +3201,15 @@ watch(shouldRenderCommentsInViewing, (value) => {
   }
 });
 
-// ui-phase3-001: contained-mode and layout-shell repositioning use the
-// `.superdoc--contained` / `--web-layout` class toggles which can shift the
-// layers element. Re-collect geometry whenever the layers ref reattaches.
 watch(layers, () => {
   recollectV2GeometryIfActive();
 });
 
 function isFindShortcutEvent(e: KeyboardEvent) {
-  return (e.metaKey || e.ctrlKey) && !e.altKey && e.key?.toLowerCase?.() === 'f';
+  if (isV2Mode.value && resolveKeyboardShortcut) {
+    return resolveKeyboardShortcut(e)?.commandId === 'find';
+  }
+  return isDefaultFindShortcutEvent(e);
 }
 
 function isFormattingMarksShortcutEvent(e: KeyboardEvent) {
@@ -3819,26 +3220,9 @@ function isFocusInsideSuperDoc() {
   const root = superdocRoot.value;
   const activeElement = document.activeElement;
   if (!(activeElement instanceof Node)) return false;
-
-  if (root?.contains(activeElement)) {
-    return true;
-  }
-
-  const activeEditorDom = (proxy.$superdoc?.activeEditor?.view as { dom?: unknown } | null | undefined)?.dom;
-  return (
-    activeEditorDom instanceof Node && (activeElement === activeEditorDom || activeEditorDom.contains?.(activeElement))
-  );
+  return root?.contains(activeElement) === true;
 }
 
-/**
- * Find (Cmd/Ctrl+F) should open the SuperDoc find bar whenever the editor is
- * the page's active surface, matching Word/Docs. That means focus inside
- * SuperDoc OR no specific element focused (fresh load, or a click on the page
- * chrome), but NOT when the user is typing in some other input/editable outside
- * SuperDoc — there the browser's native find must win. With several SuperDoc
- * instances mounted, the ambient (no-focus) case is gated through the shared
- * find-shortcut owner registry so only the last-interacted instance opens.
- */
 const findShortcutOwner = {};
 
 function handleFindShortcut(e: KeyboardEvent) {
@@ -3846,11 +3230,6 @@ function handleFindShortcut(e: KeyboardEvent) {
   if (!isFindReplaceEnabled.value) return;
   if (!shouldHandleFindShortcut(e, { focusInside: isFocusInsideSuperDoc(), owner: findShortcutOwner })) return;
 
-  // Only steal the shortcut if the composable will actually open a surface.
-  // `wouldOpen()` is the single guard for both V1 (command-backed) and V2
-  // (`host.search`-backed) drivers: for V2 it returns false unless the host
-  // exposes a usable search facade, so Cmd+F still falls through to the
-  // browser on worker/pre-ready hosts or when a resolver returns `none`.
   if (!findReplace.wouldOpen()) return;
 
   retireInlineCommentDismissal();
@@ -3860,15 +3239,11 @@ function handleFindShortcut(e: KeyboardEvent) {
   findReplace.open();
 }
 
-// The instance the user last touched owns the ambient (no-focus) shortcut.
 function handleFindOwnershipInteraction() {
   retireInlineCommentDismissal();
   claimFindShortcut(findShortcutOwner);
 }
 
-// The toolbar search button (shell-owned) requests the find bar via a
-// `search:open` event on the SuperDoc instance so both the built-in and any
-// external toolbar open the same surface as Cmd/Ctrl+F.
 function handleOpenFindRequest() {
   if (!isFindReplaceEnabled.value) return;
   if (findReplace.wouldOpen()) retireInlineCommentDismissal();
@@ -3877,9 +3252,6 @@ function handleOpenFindRequest() {
 
 function handleFormattingMarksShortcut(e: KeyboardEvent) {
   if (!isFormattingMarksShortcutEvent(e)) return;
-  // ui-phase2-001: formatting-marks toggling is a v1 layout-engine
-  // preference. The v2 host does not expose a formatting-marks layout
-  // toggle in this phase; leave the shortcut to the browser.
   if (isV2Mode.value) return;
   if (!isFocusInsideSuperDoc()) return;
 
@@ -3903,7 +3275,19 @@ function isV2NativeSelectionIntent(e: KeyboardEvent) {
   const key = e.key.toLowerCase();
   const platform = mount.ownerDocument.defaultView?.navigator.platform ?? '';
   const isMac = /Mac|iPhone|iPad|iPod/.test(platform);
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'a' || key === 'z' || (!isMac && key === 'y'))) return true;
+  if (resolveKeyboardShortcut) {
+    const command = resolveKeyboardShortcut(e)?.commandId;
+    if (
+      command === 'collapse-selection' ||
+      command === 'select-all' ||
+      command === 'undo' ||
+      command === 'redo' ||
+      command === 'insert-page-break'
+    )
+      return true;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) return false;
+  } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'a' || key === 'z' || (!isMac && key === 'y')))
+    return true;
   if (e.key === 'Backspace' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /Mac/.test(platform)) return true;
   return (
     e.key === 'Enter' ||
@@ -3911,11 +3295,6 @@ function isV2NativeSelectionIntent(e: KeyboardEvent) {
   );
 }
 
-/**
- * Handle document-level shortcuts before browser or shell handlers.
- * Use a capture listener because the dev shell and presentation-mode bridge
- * do not always leave keyboard focus on a node that bubbles through the root.
- */
 function handleDocumentShortcut(e: KeyboardEvent) {
   if (isV2NativeSelectionIntent(e)) retireInlineCommentDismissal();
   if (e.key === 'Escape' && activeCompactComment.value) {
@@ -3939,6 +3318,7 @@ function handleContainerKeydown(e: KeyboardEvent) {
 onBeforeUnmount(() => {
   v2CommentSelectionRequest += 1;
   commentsLayoutBridge?.setResolver(null);
+  releaseCommentComposerBridge(superdoc, commentComposerBridge);
   passwordPrompt.destroy();
   findReplace.destroy();
   retireInlineCommentDismissal();
@@ -4046,7 +3426,6 @@ const handleSelectionChange = (selection: ShellSelection) => {
 
   activeSelection.value = selection as Record<string, unknown>;
 
-  // Place the tools menu at the level of the selection
   const isPdf = selection.source === 'pdf' || (selection.source as { value?: unknown } | null)?.value === 'pdf';
   const zoom = isPdf ? (activeZoom.value ?? 100) / 100 : 1;
   const top = selection.selectionBounds!.top * zoom;
@@ -4082,7 +3461,6 @@ const updateSelection = ({
     return;
   }
 
-  // Initialize the selection position
   if (!selectionPosition.value) {
     if (startY == null || startX == null) return;
     selectionPosition.value = {
@@ -4100,7 +3478,6 @@ const updateSelection = ({
   if (typeof startX === 'number') selectionPosition.value.startX = startX;
   if (typeof startY === 'number') selectionPosition.value.startY = startY;
 
-  // Reverse the selection if the user drags up or left
   if (typeof y === 'number') {
     const selectionTop = selectionPosition.value.startY!;
     if (y < selectionTop) {
@@ -4196,9 +3573,6 @@ const shouldShowSelection = computed(() => {
   return !config.readOnly;
 });
 
-// ui-phase4-002: reactive ruler state. `proxy.$superdoc.activeEditor` itself is
-// a plain property (no Vue tracking), so readiness and active-document changes
-// are shadowed through refs for template updates.
 const v2RulerReady = ref(false);
 const v2RulerActiveDocumentId = ref<string | null>(null);
 
@@ -4210,20 +3584,10 @@ const unwrapDocField = (value: unknown) => {
 const shouldShowV2Ruler = (doc: ShellDocument) => {
   if (!isV2Mode.value) return false;
   if (!doc || doc.type !== DOCX) return false;
-  // Parity contract (plan WS1): the ruler is paginated-only. v1 hid the ruler
-  // in web layout, and v2 has no dedicated web-layout ruler contract yet, so
-  // suppress it there until one is deliberately designed.
   if (proxy.$superdoc.config.viewOptions?.layout === 'web') return false;
-  // `doc.rulers` is a Ref produced by `useDocument`; unwrap defensively in
-  // case the proxy access surface ever changes. It stays the live source
-  // because `toggleRuler` writes to it. The profile can only veto when the
-  // consumer forbade the surface — `enabled` alone would also veto the
-  // historical default, where `rulers` starts false and the toolbar button
-  // is what turns the ruler on.
   if (proxy.$superdoc.uiConfig.ruler.suppressed) return false;
   const rulersOn = Boolean(unwrapDocField(doc.rulers));
   if (!rulersOn) return false;
-  // Re-evaluate when v2RulerReady changes.
   if (!v2RulerReady.value) return false;
   const editor = proxy.$superdoc?.activeEditor;
   if (!editor || editor.editorVersion !== 2) return false;
@@ -4233,11 +3597,9 @@ const shouldShowV2Ruler = (doc: ShellDocument) => {
   return Boolean(editor.pageMetrics && editor.pageLayout);
 };
 
-// ui-phase4-002: ruler container alignment. Mirrors v1 document editor's
-// `syncRulerOffset` but anchors to the active v2 page instead of a
-// v1-specific viewport class.
 const v2RulerHostStyle = ref<{ paddingLeft?: string; paddingRight?: string }>({});
-const v2RulerPageRect = ref<{ left: number; top: number; width: number; height: number } | null>(null);
+const v2ViewedRulerPage = shallowRef<unknown>(null);
+let v2ViewedRulerFrame = 0;
 let v2RulerEditorObserver: ResizeObserver | null = null;
 let v2RulerContainerObserver: ResizeObserver | null = null;
 let v2RulerObservedLayers: HTMLElement | null = null;
@@ -4246,11 +3608,6 @@ let v2RulerActivePageIndex = 0;
 let v2RulerContextPageLayout: V2RulerPageLayout | null = null;
 let unsubscribeV2RulerContext: (() => void) | null = null;
 
-// Where the ruler mounts, resolved once from the built-in UI profile. The
-// profile folds `ui.ruler.container` over the legacy `rulerContainer` alias and
-// reports `null` for a suppressed ruler, so reading the raw config here would
-// both ignore the newer spelling and hand back a target for a surface that must
-// not render.
 const resolvedRulerContainer = computed(() => proxy.$superdoc?.uiConfig?.ruler?.container ?? null);
 
 const resolveV2RulerContainer = (): HTMLElement | null => {
@@ -4333,23 +3690,29 @@ const getV2VisiblePageRect = () => {
   return nearest;
 };
 
+const scheduleV2ViewedRulerPage = () => {
+  if (v2ViewedRulerFrame || !v2RulerContextPageLayout || typeof window === 'undefined') return;
+  v2ViewedRulerFrame = window.requestAnimationFrame(() => {
+    v2ViewedRulerFrame = 0;
+    v2ViewedRulerPage.value = v2RulerContextPageLayout?.getViewedRulerPage?.() ?? null;
+  });
+};
+
 const syncV2RulerOffset = () => {
   if (!isV2Mode.value) {
     if (Object.keys(v2RulerHostStyle.value).length) v2RulerHostStyle.value = {};
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
     return;
   }
+  scheduleV2ViewedRulerPage();
   const alignmentContainer = resolveV2RulerAlignmentContainer();
   if (!alignmentContainer) {
     if (Object.keys(v2RulerHostStyle.value).length) v2RulerHostStyle.value = {};
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
     return;
   }
   const activePageRect = getV2ActivePageRect();
   const pageRect = activePageRect ?? getV2VisiblePageRect();
   if (!pageRect) {
     if (Object.keys(v2RulerHostStyle.value).length) v2RulerHostStyle.value = {};
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
     return;
   }
   const containerRect = alignmentContainer.getBoundingClientRect();
@@ -4365,25 +3728,6 @@ const syncV2RulerOffset = () => {
   if (v2RulerHostStyle.value.paddingLeft !== left || v2RulerHostStyle.value.paddingRight !== right) {
     v2RulerHostStyle.value = { paddingLeft: left, paddingRight: right };
   }
-  if (!activePageRect) {
-    if (v2RulerPageRect.value !== null) v2RulerPageRect.value = null;
-    return;
-  }
-  const previousRect = v2RulerPageRect.value;
-  if (
-    !previousRect ||
-    previousRect.left !== pageRect.left ||
-    previousRect.top !== pageRect.top ||
-    previousRect.width !== pageRect.width ||
-    previousRect.height !== pageRect.height
-  ) {
-    v2RulerPageRect.value = {
-      left: pageRect.left,
-      top: pageRect.top,
-      width: pageRect.width,
-      height: pageRect.height,
-    };
-  }
 };
 
 const cleanupV2RulerContextSubscription = () => {
@@ -4391,11 +3735,12 @@ const cleanupV2RulerContextSubscription = () => {
   unsubscribeV2RulerContext = null;
   v2RulerContextPageLayout = null;
   v2RulerActivePageIndex = 0;
+  if (v2ViewedRulerFrame) window.cancelAnimationFrame(v2ViewedRulerFrame);
+  v2ViewedRulerFrame = 0;
+  v2ViewedRulerPage.value = null;
   try {
     unsubscribe?.();
-  } catch {
-    /* ignore */
-  }
+  } catch {}
 };
 
 const setupV2RulerContextSubscription = (pageLayout: V2RulerPageLayout | null | undefined) => {
@@ -4407,6 +3752,7 @@ const setupV2RulerContextSubscription = (pageLayout: V2RulerPageLayout | null | 
     unsubscribeV2RulerContext =
       pageLayout.subscribeActiveRulerContext?.((context: { pageIndex?: number } | null | undefined) => {
         if (v2RulerContextPageLayout !== pageLayout) return;
+        scheduleV2ViewedRulerPage();
         const pageIndex = context?.pageIndex ?? 0;
         if (pageIndex === v2RulerActivePageIndex) return;
         v2RulerActivePageIndex = pageIndex;
@@ -4441,18 +3787,19 @@ const syncV2RulerActiveEditor = () => {
 };
 
 const cleanupV2RulerObservers = () => {
-  if (typeof window !== 'undefined') window.removeEventListener('scroll', syncV2RulerOffset, true);
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('scroll', syncV2RulerOffset, true);
+    window.removeEventListener('resize', scheduleV2ViewedRulerPage);
+    window.visualViewport?.removeEventListener('scroll', scheduleV2ViewedRulerPage);
+    window.visualViewport?.removeEventListener('resize', scheduleV2ViewedRulerPage);
+  }
   try {
     v2RulerEditorObserver?.disconnect();
-  } catch {
-    /* ignore */
-  }
+  } catch {}
   v2RulerEditorObserver = null;
   try {
     v2RulerContainerObserver?.disconnect();
-  } catch {
-    /* ignore */
-  }
+  } catch {}
   v2RulerContainerObserver = null;
   v2RulerObservedLayers = null;
   v2RulerObservedContainer = null;
@@ -4465,7 +3812,12 @@ const setupV2RulerObservers = () => {
   cleanupV2RulerObservers();
   v2RulerObservedLayers = layersEl;
   v2RulerObservedContainer = alignmentContainer;
-  if (typeof window !== 'undefined') window.addEventListener('scroll', syncV2RulerOffset, true);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scroll', syncV2RulerOffset, true);
+    window.addEventListener('resize', scheduleV2ViewedRulerPage);
+    window.visualViewport?.addEventListener('scroll', scheduleV2ViewedRulerPage);
+    window.visualViewport?.addEventListener('resize', scheduleV2ViewedRulerPage);
+  }
   if (typeof ResizeObserver === 'undefined') return;
   if (layersEl) {
     v2RulerEditorObserver = new ResizeObserver(() => syncV2RulerOffset());
@@ -4477,18 +3829,12 @@ const setupV2RulerObservers = () => {
   }
 };
 
-// ui-phase4-002: handle margin change events from V2Ruler. Mirrors the v1
-// `handledocument editorPageMarginsChange` path so existing consumers reading
-// `doc.documentMarginsLastChange` keep working without per-version branching.
 const handleV2PageMarginsChange = (
   doc: ShellDocument | null | undefined,
   event: V2PageMarginsChangeEvent | null | undefined,
 ) => {
   if (!doc || !event) return;
   doc.documentMarginsLastChange = event.pageMargins ?? null;
-  // Emit a `page-margins-change` event so external listeners can react. The
-  // payload includes the section that was edited for v2 multi-section
-  // discoverability.
   proxy.$superdoc.emit('page-margins-change', {
     documentId: doc.id!,
     editorVersion: 2,
@@ -4526,10 +3872,6 @@ const handlePdfSelectionRaw = ({
   handleSelectionChange(selection);
 };
 
-// Web layout without layout engine - apply CSS transform directly
-// to non-PDF sub-document containers so zoom works for PM fallback rendering.
-// PDF documents are excluded because pdfViewer.updateScale() handles their zoom
-// separately; applying both would result in double-zoom.
 const applyFallbackZoomStyles = (zoomFactor: number) => {
   const subDocs = layers.value?.querySelectorAll<HTMLElement>('.superdoc__sub-document');
   subDocs?.forEach((el) => {
@@ -4546,13 +3888,6 @@ const applyFallbackZoomStyles = (zoomFactor: number) => {
   });
 };
 
-// One-time initial application for surfaces that only consume zoom
-// imperatively. A seeded `zoom.initial` never fires the activeZoom watcher
-// (the ref starts at the seeded value), and the fallback transform targets
-// elements that do not exist until documents render - so apply once from
-// the per-document ready hooks. DocumentRendererRuntime and PdfViewer take
-// their initial value at creation (layoutEngineOptions.zoom /
-// :initial-scale) and need nothing here.
 let initialFallbackZoomApplied = false;
 const ensureInitialFallbackZoom = () => {
   if (initialFallbackZoomApplied) return;
@@ -4569,8 +3904,6 @@ watch(
     const zoomFactor = (zoom ?? 100) / 100;
     const zoomPercent = zoom ?? 100;
 
-    // Route DOCX zoom through the v2 page metrics runtime. The PDF viewer
-    // stays on its existing path (still set below).
     const v2PageMetrics = proxy.$superdoc?.activeEditor?.pageMetrics ?? null;
     const v2FacadeActive = isV2Mode.value && proxy.$superdoc?.activeEditor?.editorVersion === 2;
 
@@ -4595,9 +3928,6 @@ watch(
   },
 );
 
-// Ensure hasInitializedLocations is set when comments arrive (backup for cases
-// where handleDocumentReady hasn't fired yet). Never toggle false→true→false —
-// the virtualized FloatingComments reacts to comment changes via computed properties.
 watch(floatingComments, () => {
   if (!hasInitializedLocations.value) {
     hasInitializedLocations.value = true;
@@ -4626,13 +3956,6 @@ const getPDFViewer = () => {
   return Array.isArray(pdfViewerRef.value) ? pdfViewerRef.value[0] : pdfViewerRef.value;
 };
 
-// SD-3497: mount the whiteboard overlay only for PDF documents with the
-// whiteboard module configured. `whiteboardInteractive` separates "show the
-// overlay" (driven by data + module config) from "the overlay owns pointer
-// events": when the whiteboard is disabled the layer stays visible but
-// pointer-inert so PDF text/comment selection is not blocked. When the
-// whiteboard is enabled it intentionally owns the PDF surface (documented mode
-// tradeoff; see plan section 3 pointer ownership).
 const shouldRenderPdfWhiteboard = computed(() => hasPdfDocument.value && Boolean(whiteboardModuleConfig.value));
 const whiteboardInteractive = computed(() => whiteboardEnabled.value);
 </script>
@@ -4650,11 +3973,9 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
     }"
     :style="superdocStyleVars"
     @keydown="handleContainerKeydown"
+    @superdoc:v2-viewing-select-all="handleV2ViewingSelectAll"
   >
     <div class="superdoc__layers layers" ref="layers" role="group">
-      <!-- Floating tools menu (shows up when user has text selection)-->
-      <!-- ui-phase3-002: v2 reuses the existing shell comment tool by
-           synthesizing the same selection state the v1 path consumes. -->
       <div v-if="showToolsFloatingMenu" class="superdoc__tools tools" :style="toolsMenuPosition as StyleValue">
         <div class="tools-item" data-id="is-tool" @mousedown.stop.prevent="handleToolClick('comments')">
           <div class="superdoc__tools-icon" v-html="superdocIcons.comment"></div>
@@ -4682,7 +4003,6 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
           :key="`${doc.id}:${(doc as ShellDocument).editorMountNonce}`"
           :ref="(el) => setSubDocumentRoot(doc, el as HTMLElement | null)"
         >
-          <!-- PDF renderer -->
           <PdfViewer
             v-if="doc.type === PDF"
             :file="doc.data!"
@@ -4696,17 +4016,13 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
             ref="pdfViewerRef"
           />
 
-          <!-- V2 DOCX editor branch. The wrapper owns createV2EditorHost/open/mount/save/dispose. -->
-          <!-- ui-phase4-002: v2 ruler. Teleported to `rulerContainer` when
-               supplied; rendered inline above the v2 stage otherwise. Visibility tracks the existing
-               `rulers` setting per document. -->
           <template v-if="doc.type === DOCX && V2Ruler && shouldShowV2Ruler(doc)">
             <Teleport v-if="resolvedRulerContainer" :to="resolvedRulerContainer">
               <div class="v2-ruler-host" :style="v2RulerHostStyle">
                 <V2Ruler
                   :page-layout="(proxy.$superdoc.activeEditor as V2ActiveEditorView).pageLayout"
                   :measurement-unit="measurementUnit"
-                  :active-page-rect="v2RulerPageRect"
+                  :viewed-page="v2ViewedRulerPage"
                   @page-margins-change="(event: V2PageMarginsChangeEvent) => handleV2PageMarginsChange(doc, event)"
                 />
               </div>
@@ -4715,7 +4031,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
               <V2Ruler
                 :page-layout="(proxy.$superdoc.activeEditor as V2ActiveEditorView).pageLayout"
                 :measurement-unit="measurementUnit"
-                :active-page-rect="v2RulerPageRect"
+                :viewed-page="v2ViewedRulerPage"
                 @page-margins-change="(event: V2PageMarginsChangeEvent) => handleV2PageMarginsChange(doc, event)"
               />
             </div>
@@ -4731,7 +4047,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
             @v2-editor-failed="onV2EditorFailed"
             @v2-render="onV2Render"
             @v2-render-cleared="onV2RenderCleared"
-            @v2-selection-changed="onV2SelectionChanged"
+            @v2-selection-changed="onV2SelectionChanged($event, doc.id)"
             @v2-host-event="(event: V2HostEvent) => onV2HostEvent(doc, event)"
             @v2-link-click="onV2LinkClick"
             @v2-comment-created="onV2CommentCreated"
@@ -4741,10 +4057,6 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
           />
         </div>
 
-        <!-- SD-3497: PDF-scoped overlays. WhiteboardLayer mounts under the
-             comment anchors so anchors stay clickable even when the whiteboard
-             owns pointer events. PdfCommentsLayer renders the durable, clickable
-             PDF comment anchors. Neither renders for DOCX v2 documents. -->
         <WhiteboardLayer
           v-if="shouldRenderPdfWhiteboard && whiteboard"
           class="superdoc__whiteboard-layer"
@@ -4761,13 +4073,21 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
       </div>
     </div>
 
-    <div ref="rightSidebarRef" class="superdoc__right-sidebar right-sidebar" v-if="showCommentsSidebar">
+    <div
+      ref="rightSidebarRef"
+      class="superdoc__right-sidebar right-sidebar"
+      v-if="showCommentsSidebar"
+      role="complementary"
+      :aria-label="i18n.t('comments.sidebar')"
+    >
       <div class="floating-comments">
         <FloatingComments
           v-if="hasInitializedLocations"
           v-for="doc in documentsWithConverations"
           :parent="layers!"
           :current-document="doc"
+          :is-web-layout="proxy.$superdoc.config.viewOptions?.layout === 'web'"
+          :get-document-paint-origin="() => readDocumentPaintOrigin(doc.id)"
         />
       </div>
     </div>
@@ -4781,7 +4101,6 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
       <CommentDialog :comment="activeCompactComment as CommentModel" :parent="layers!" />
     </div>
 
-    <!-- Surface host — generic dialog/floating overlay system -->
     <SurfaceHost :geometry-target="layers!" />
   </div>
 </template>

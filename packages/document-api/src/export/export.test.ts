@@ -68,15 +68,12 @@ describe('executeExportToDocx', () => {
   it('fails closed with INVALID_INPUT for an unknown mode before touching the adapter', () => {
     const { adapter, calls } = stubAdapter();
     try {
-      // Force an invalid mode past the type system, mirroring a malformed
-      // runtime payload (e.g. `{ mode: 'banana' }`).
       executeExportToDocx(adapter, { mode: 'banana' as unknown as SDExportMode });
       throw new Error('expected executeExportToDocx to throw');
     } catch (error) {
       expect(error).toBeInstanceOf(DocumentApiValidationError);
       expect((error as DocumentApiValidationError).code).toBe('INVALID_INPUT');
     }
-    // No adapter work happened: the document is never mutated for a bad mode.
     expect(calls).toEqual([]);
   });
 

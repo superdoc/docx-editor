@@ -1,10 +1,3 @@
-/**
- * Engine-agnostic paragraphs domain module.
- *
- * Defines the adapter interface, validation, and execute* functions
- * for all `format.paragraph.*` / `styles.paragraph.*` operations.
- */
-
 import { normalizeMutationOptions, type MutationOptions } from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertNoUnknownFields } from '../validation-primitives.js';
@@ -65,7 +58,6 @@ function assertNoUnknownParagraphFields(
   assertNoUnknownFields(input, allowlist, operationName, `doc.${operationName}`);
 }
 
-// Re-export types
 export type {
   ParagraphTarget,
   ParagraphsApplyBatchInput,
@@ -124,10 +116,6 @@ export {
   PARAGRAPH_DIRECTIONS,
   ALIGNMENT_POLICIES,
 } from './paragraphs.types.js';
-
-// ---------------------------------------------------------------------------
-// Adapter interface
-// ---------------------------------------------------------------------------
 
 export interface ParagraphsAdapter {
   applyBatch?(input: ParagraphsApplyBatchInput, options?: MutationOptions): Promise<ParagraphBatchMutationResult>;
@@ -195,10 +183,6 @@ export interface ParagraphStylesApi {
   setStyleRef(input: ParagraphsSetStyleRefInput, options?: MutationOptions): ParagraphMutationResult;
   clearStyle(input: ParagraphsClearStyleInput, options?: MutationOptions): ParagraphMutationResult;
 }
-
-// ---------------------------------------------------------------------------
-// Shared validation
-// ---------------------------------------------------------------------------
 
 const PARAGRAPH_BLOCK_TYPES = new Set(['paragraph', 'heading', 'listItem']);
 
@@ -330,7 +314,6 @@ function assertNonEmptyObject(
   }
 }
 
-/** Rejects if a patch input has zero patchable fields beyond `target`. */
 function assertNotEmptyPatch(input: Record<string, unknown>, patchKeys: readonly string[], operation: string): void {
   const hasPatchField = patchKeys.some((key) => input[key] !== undefined);
   if (!hasPatchField) {
@@ -340,10 +323,6 @@ function assertNotEmptyPatch(input: Record<string, unknown>, patchKeys: readonly
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Per-operation allowed keys
-// ---------------------------------------------------------------------------
 
 const SET_STYLE_KEYS = new Set(['target', 'styleId', 'role']);
 const SET_STYLE_REF_KEYS = new Set(['target', 'styleId']);
@@ -432,10 +411,6 @@ const MARK_RUN_VERTICAL_ALIGN_VALUES = ['baseline', 'superscript', 'subscript'] 
 const SET_DIRECTION_KEYS = new Set(['target', 'direction', 'alignmentPolicy']);
 const SET_NUMBERING_KEYS = new Set(['target', 'numId', 'level']);
 const CLEAR_DIRECTION_KEYS = new Set(['target']);
-
-// ---------------------------------------------------------------------------
-// Per-operation validators
-// ---------------------------------------------------------------------------
 
 function validateSetStyle(input: unknown): asserts input is ParagraphsSetStyleInput {
   assertParagraphTarget(input, 'styles.paragraph.setStyle');
@@ -946,10 +921,6 @@ function validateSetNumbering(input: unknown): asserts input is ParagraphsSetNum
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute functions: validate then delegate
-// ---------------------------------------------------------------------------
 
 export function executeParagraphsSetStyle(
   adapter: ParagraphsAdapter,

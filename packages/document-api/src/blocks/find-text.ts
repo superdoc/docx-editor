@@ -32,15 +32,11 @@ export function executeBlocksFindText(adapter: BlocksAdapter, input: BlocksFindT
     truncated: false,
     revision: 'unknown',
   };
-  // Keep flattened block semantics beside the adapter: occurrence search would
-  // count repeated hits and nested table paragraphs as separate results.
   for (let offset = 0; offset < SCAN_CAP; offset += SCAN_PAGE) {
     let page;
     try {
       page = adapter.list({ offset, limit: SCAN_PAGE, includeText: true });
     } catch (error) {
-      // Preserve completed pages when a later read fails, and expose why the
-      // count is partial instead of presenting it as a complete search.
       result.scanError = { message: error instanceof Error ? error.message : String(error) };
       break;
     }

@@ -26,14 +26,12 @@ export function resolveCanvas(): { Canvas: CanvasCtor; usingStub: boolean } {
     class MockCanvasRenderingContext2D {
       font = '';
 
-      // Deterministic, font-aware approximation to keep tests stable without native canvas.
       measureText(text: string) {
         const size = this.getFontSize();
         const bold = /\bbold\b/i.test(this.font);
         const italic = /\bitalic\b/i.test(this.font);
         const fontHash = this.hashString(this.font);
 
-        // Per-character width with deterministic variance so different strings of equal length differ.
         let units = 0;
         for (let i = 0; i < text.length; i += 1) {
           const ch = text.charCodeAt(i);
@@ -41,8 +39,7 @@ export function resolveCanvas(): { Canvas: CanvasCtor; usingStub: boolean } {
             units += 0.33;
             continue;
           }
-          // Base glyph width plus small deterministic variance.
-          const variance = ((ch + fontHash + i) % 11) / 200; // 0.00–0.05
+          const variance = ((ch + fontHash + i) % 11) / 200;
           units += 0.5 + variance;
         }
 
@@ -62,7 +59,6 @@ export function resolveCanvas(): { Canvas: CanvasCtor; usingStub: boolean } {
       }
 
       private hashString(value: string): number {
-        // djb2-ish, deterministic within JS number range
         let hash = 5381;
         for (let i = 0; i < value.length; i += 1) {
           hash = ((hash << 5) + hash) ^ value.charCodeAt(i);

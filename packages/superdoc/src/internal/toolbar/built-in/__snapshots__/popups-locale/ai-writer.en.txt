@@ -1,0 +1,2 @@
+textarea.sd-form-textarea aria-label="Insert prompt to generate text" placeholder="Insert prompt to generate text"
+button.sd-pill-button "Generate"

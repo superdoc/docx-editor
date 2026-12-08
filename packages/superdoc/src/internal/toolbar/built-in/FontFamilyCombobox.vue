@@ -3,6 +3,7 @@ import type { PropType } from 'vue';
 import ToolbarComboBox from './ToolbarComboBox.vue';
 import type { ComboBoxCommand, ComboBoxItem, ComboBoxTabOut } from './ToolbarComboBox.vue';
 import { normalizeCustomFontFamily } from './font-typeahead.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 
 const props = defineProps({
   item: {
@@ -11,12 +12,10 @@ const props = defineProps({
   },
   uiFontFamily: {
     type: String,
-    default: 'Arial, Helvetica, sans-serif',
+    default: DEFAULT_UI_FONT_FAMILY,
   },
 });
 
-// Re-emit (rather than rely on attribute fallthrough) so this wrapper's own
-// emitted-event surface stays intact for `item`-driven consumers and tests.
 const emit = defineEmits<{
   command: [payload: ComboBoxCommand];
   'item-clicked': [];

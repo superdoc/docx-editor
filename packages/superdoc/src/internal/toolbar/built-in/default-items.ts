@@ -14,14 +14,14 @@ import { useToolbarItem } from './use-toolbar-item';
 import type { ToolbarItemAttributes, ToolbarItemOption } from './use-toolbar-item';
 import AlignmentButtons from './AlignmentButtons.vue';
 import StyleButtonsList from './StyleButtonsList.vue';
-import { bulletStyleButtons, numberedStyleButtons } from './list-style-buttons.js';
+import { localizedBulletStyleButtons, numberedStyleButtons } from './list-style-buttons.js';
 import DocumentMode from './DocumentMode.vue';
 import LinkedStyle from './LinkedStyle.vue';
-import LinkInput from './LinkInput.vue';
+import ToolbarLinkPopover from './ToolbarLinkPopover.vue';
 import AIWriter from './AIWriter.vue';
 import { renderColorOptions } from './color-dropdown-helpers.js';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
-import TableGrid from './TableGrid.vue';
+import ToolbarInsertTableGrid from './ToolbarInsertTableGrid.vue';
 import TableActions from './TableActions.vue';
 import PageNumberMenu from './PageNumberMenu.vue';
 import { flashPageNumberRegions } from './page-number-feedback.js';
@@ -37,6 +37,9 @@ import { isPlainObject } from '../../../helpers/object-guards.js';
 import { isCommentsLayout } from '../../../helpers/comment-small-screen.js';
 import { toolbarIcons as builtInToolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts as builtInToolbarTexts } from './toolbarTexts.js';
+import { labelGrowthPx } from './label-growth.js';
+import { styleDisplayName } from '../../../core/i18n/style-display-name.js';
+import type { SuperDocNumberFormatter, SuperDocTranslate } from '../../../core/i18n/create-i18n.js';
 
 type DefaultItemsToolbar = Pick<
   BuiltInToolbar,
@@ -48,6 +51,7 @@ type DefaultItemsToolbar = Pick<
   | 'emitCommand'
   | 'isCommandEnabled'
   | 'getLinkedStyleOptions'
+  | 'isLinkedStyleOptionsLoading'
   | 'getActiveLinkedStyleId'
   | 'updateLinkedStyleToMatchSelection'
 >;
@@ -58,6 +62,8 @@ interface DefaultItemsInput {
   superToolbar: DefaultItemsToolbar;
   toolbarIcons: Readonly<Record<string, unknown>>;
   toolbarTexts: Readonly<Record<string, unknown>>;
+  t: SuperDocTranslate;
+  formatNumber: SuperDocNumberFormatter;
   toolbarFonts?: readonly FontOption[] | null;
   hideButtons: boolean;
   availableWidth: number;
@@ -97,6 +103,7 @@ interface DocumentModeOption {
 }
 
 const SEPARATOR_WIDTH = 20;
+const LINKED_STYLES_WIDTH = 140;
 const DEFAULT_CONTROL_WIDTH = 32;
 
 const controlSizes: ReadonlyMap<string, number> = new Map([
@@ -107,7 +114,6 @@ const controlSizes: ReadonlyMap<string, number> = new Map([
   ['fontFamily', 118],
   ['fontSize', 57],
   ['textAlign', 40],
-  ['linkedStyles', 142],
   ['documentMode', 47],
   ['default', DEFAULT_CONTROL_WIDTH],
 ]);
@@ -238,10 +244,14 @@ function aiModuleConfig(superToolbar: DefaultItemsToolbar): unknown {
   return configuredAiModule(superToolbar) ?? superToolbar.superdoc?.config?.modules?.ai ?? {};
 }
 
+const LINE_HEIGHT_LABEL_FORMAT: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
 export const makeDefaultItems = ({
   superToolbar,
   toolbarIcons: configuredIcons,
   toolbarTexts: configuredTexts,
+  t,
+  formatNumber,
   toolbarFonts,
   hideButtons,
   availableWidth,
@@ -257,11 +267,12 @@ export const makeDefaultItems = ({
   const bold = useToolbarItem({
     type: 'button',
     name: 'bold',
+    pressable: true,
     command: 'toggleBold',
     icon: toolbarIcons.bold,
     tooltip: toolbarTexts.bold,
     attributes: {
-      ariaLabel: 'Bold',
+      ariaLabel: t('toolbar.bold'),
     },
   });
 
@@ -275,7 +286,8 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.fontFamily,
     command: 'setFontFamily',
     defaultLabel: 'Arial',
-    label: 'Arial',
+    label: '',
+    selectedValue: '',
     markName: 'textStyle',
     labelAttr: 'fontFamily',
     hasCaret: true,
@@ -285,7 +297,7 @@ export const makeDefaultItems = ({
     style: { width: '116px' },
     suppressActiveHighlight: true,
     attributes: {
-      ariaLabel: 'Font family',
+      ariaLabel: t('toolbar.fontFamily'),
     },
     options: fontOptions,
     onActivate: ({ fontFamily } = {}, isMultiple = false) => {
@@ -313,11 +325,8 @@ export const makeDefaultItems = ({
       }
     },
     onDeactivate: () => {
-      const defaultFont = currentFontOptions().find(
-        (option) => (option.value ?? option.label) === fontButton.defaultLabel.value,
-      );
-      fontButton.label.value = defaultFont?.label ?? fontButton.defaultLabel.value;
-      fontButton.selectedValue.value = defaultFont?.key ?? '';
+      fontButton.label.value = '';
+      fontButton.selectedValue.value = '';
     },
   });
 
@@ -335,7 +344,7 @@ export const makeDefaultItems = ({
     isWide: true,
     suppressActiveHighlight: true,
     attributes: {
-      ariaLabel: 'AI',
+      ariaLabel: t('toolbar.aiAriaLabel'),
     },
     options: [
       {
@@ -377,7 +386,8 @@ export const makeDefaultItems = ({
     type: 'dropdown',
     name: 'fontSize',
     defaultLabel: '12',
-    label: '12',
+    label: '',
+    selectedValue: '',
     style: { width: '56px' },
     markName: 'textStyle',
     labelAttr: 'fontSize',
@@ -389,7 +399,7 @@ export const makeDefaultItems = ({
     isWide: true,
     command: 'setFontSize',
     attributes: {
-      ariaLabel: 'Font size',
+      ariaLabel: t('toolbar.fontSize'),
     },
     options: fontSizeOptions,
     onActivate: ({ fontSize: size }, isMultiple = false) => {
@@ -424,10 +434,8 @@ export const makeDefaultItems = ({
       fontSize.label.value = sanitizedValueStr;
     },
     onDeactivate: () => {
-      fontSize.label.value = fontSize.defaultLabel.value;
-      const defaultSize = fontSizeOptions.find((i) => i.label === String(fontSize.defaultLabel.value));
-      if (defaultSize) fontSize.selectedValue.value = defaultSize.key;
-      else fontSize.selectedValue.value = '';
+      fontSize.label.value = '';
+      fontSize.selectedValue.value = '';
     },
   });
 
@@ -441,33 +449,36 @@ export const makeDefaultItems = ({
   const italic = useToolbarItem({
     type: 'button',
     name: 'italic',
+    pressable: true,
     command: 'toggleItalic',
     icon: toolbarIcons.italic,
     tooltip: toolbarTexts.italic,
     attributes: {
-      ariaLabel: 'Italic',
+      ariaLabel: t('toolbar.italic'),
     },
   });
 
   const underline = useToolbarItem({
     type: 'button',
     name: 'underline',
+    pressable: true,
     command: 'toggleUnderline',
     icon: toolbarIcons.underline,
     tooltip: toolbarTexts.underline,
     attributes: {
-      ariaLabel: 'Underline',
+      ariaLabel: t('toolbar.underline'),
     },
   });
 
   const strikethrough = useToolbarItem({
     type: 'button',
     name: 'strike',
+    pressable: true,
     command: 'toggleStrike',
     icon: toolbarIcons.strikethrough,
     tooltip: toolbarTexts.strikethrough,
     attributes: {
-      ariaLabel: 'Strikethrough',
+      ariaLabel: t('toolbar.strikethrough'),
     },
   });
 
@@ -483,13 +494,13 @@ export const makeDefaultItems = ({
     noArgumentCommand: 'unsetHighlight',
     suppressActiveHighlight: true,
     attributes: {
-      ariaLabel: 'Highlight',
+      ariaLabel: t('toolbar.highlightAriaLabel'),
     },
     options: [
       {
         key: 'color',
         type: 'render',
-        render: () => renderColorOptions(superToolbar, highlight, [], true),
+        render: () => renderColorOptions(superToolbar, highlight, t, true),
       },
     ],
     onActivate: ({ color }) => {
@@ -509,13 +520,13 @@ export const makeDefaultItems = ({
     command: 'setColor',
     suppressActiveHighlight: true,
     attributes: {
-      ariaLabel: 'Color',
+      ariaLabel: t('toolbar.colorAriaLabel'),
     },
     options: [
       {
         key: 'color',
         type: 'render',
-        render: () => renderColorOptions(superToolbar, colorButton),
+        render: () => renderColorOptions(superToolbar, colorButton, t),
       },
     ],
     onActivate: ({ color }) => {
@@ -532,7 +543,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.search,
     group: 'right',
     attributes: {
-      ariaLabel: 'Search',
+      ariaLabel: t('toolbar.search'),
     },
   });
 
@@ -543,7 +554,7 @@ export const makeDefaultItems = ({
     icon: toolbarIcons.link,
     tooltip: toolbarTexts.link,
     attributes: {
-      ariaLabel: 'Link dropdown',
+      ariaLabel: t('toolbar.linkAriaLabel'),
     },
     options: [
       {
@@ -580,7 +591,7 @@ export const makeDefaultItems = ({
     };
 
     return h('div', {}, [
-      h(LinkInput as Component, {
+      h(ToolbarLinkPopover as Component, {
         ui: superToolbar.ui,
         linkItem: link,
         textTarget: selectionTarget,
@@ -619,7 +630,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.image,
     disabled: false,
     attributes: {
-      ariaLabel: 'Image',
+      ariaLabel: t('toolbar.image'),
     },
   });
 
@@ -631,7 +642,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.tableOfContents,
     disabled: false,
     attributes: {
-      ariaLabel: 'Table of contents',
+      ariaLabel: t('toolbar.tableOfContents'),
     },
   });
 
@@ -658,7 +669,7 @@ export const makeDefaultItems = ({
       {
         key: 'pageNumber',
         type: 'render',
-        label: 'Page number options',
+        label: t('toolbar.pageNumberOptions'),
         render: () => renderPageNumberMenu(pageNumber),
       },
     ],
@@ -720,7 +731,7 @@ export const makeDefaultItems = ({
     command: 'insertTable',
     suppressActiveHighlight: true,
     attributes: {
-      ariaLabel: 'Table',
+      ariaLabel: t('toolbar.tableAriaLabel'),
     },
     options: [
       {
@@ -739,7 +750,7 @@ export const makeDefaultItems = ({
     };
 
     return h('div', {}, [
-      h(TableGrid as Component, {
+      h(ToolbarInsertTableGrid as Component, {
         onSelect: handleSelect,
       }),
     ]);
@@ -754,7 +765,7 @@ export const makeDefaultItems = ({
     hideLabel: true,
     disabled: true,
     attributes: {
-      ariaLabel: 'Table actions',
+      ariaLabel: t('toolbar.tableActionsAriaLabel'),
     },
     options: [
       {
@@ -771,7 +782,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.addRowBefore,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Add row before',
+        ariaLabel: t('toolbar.addRowBeforeAriaLabel'),
       },
     },
     {
@@ -780,7 +791,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.addRowAfter,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Add row after',
+        ariaLabel: t('toolbar.addRowAfterAriaLabel'),
       },
     },
     {
@@ -789,7 +800,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.addColumnBefore,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Add column before',
+        ariaLabel: t('toolbar.addColumnBeforeAriaLabel'),
       },
     },
     {
@@ -799,7 +810,7 @@ export const makeDefaultItems = ({
       bottomBorder: true,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Add column after',
+        ariaLabel: t('toolbar.addColumnAfterAriaLabel'),
       },
     },
     {
@@ -808,7 +819,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.deleteRow,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Delete row',
+        ariaLabel: t('toolbar.deleteRow'),
       },
     },
     {
@@ -817,7 +828,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.deleteColumn,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Delete column',
+        ariaLabel: t('toolbar.deleteColumn'),
       },
     },
     {
@@ -826,7 +837,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.deleteTable,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Delete table',
+        ariaLabel: t('toolbar.deleteTable'),
       },
     },
     {
@@ -836,7 +847,7 @@ export const makeDefaultItems = ({
       bottomBorder: true,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Delete cell and table borders',
+        ariaLabel: t('toolbar.removeBordersAriaLabel'),
       },
     },
     {
@@ -845,7 +856,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.mergeCells,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Merge cells',
+        ariaLabel: t('toolbar.mergeCells'),
       },
     },
     {
@@ -854,7 +865,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.splitCell,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Split cells',
+        ariaLabel: t('toolbar.splitCellAriaLabel'),
       },
     },
     {
@@ -863,7 +874,7 @@ export const makeDefaultItems = ({
       icon: toolbarIcons.fixTables,
       props: {
         'data-item': 'btn-tableActions-option',
-        ariaLabel: 'Fix tables',
+        ariaLabel: t('toolbar.fixTables'),
       },
     },
   ];
@@ -894,7 +905,7 @@ export const makeDefaultItems = ({
     labelAttr: 'textAlign',
     suppressActiveHighlight: true,
     attributes: {
-      ariaLabel: 'Text align',
+      ariaLabel: t('toolbar.textAlignAriaLabel'),
     },
     options: [
       {
@@ -950,7 +961,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.bulletList,
     restoreEditorFocus: true,
     attributes: {
-      ariaLabel: 'Bullet list',
+      ariaLabel: t('toolbar.bulletList'),
     },
     options: [
       {
@@ -963,7 +974,7 @@ export const makeDefaultItems = ({
             superToolbar.emitCommand({ item, argument: style });
           };
           return h(StyleButtonsList as Component, {
-            buttons: bulletStyleButtons,
+            buttons: localizedBulletStyleButtons(t),
             iconSize: 25,
             selectedStyle: bulletedList.selectedValue.value,
             onSelect: handleSelect,
@@ -984,7 +995,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.numberedList,
     restoreEditorFocus: true,
     attributes: {
-      ariaLabel: 'Numbered list',
+      ariaLabel: t('toolbar.numberedList'),
     },
     options: [
       {
@@ -1015,7 +1026,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.indentLeft,
     disabled: false,
     attributes: {
-      ariaLabel: 'Left indent',
+      ariaLabel: t('toolbar.indentLeft'),
     },
   });
 
@@ -1027,7 +1038,7 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.indentRight,
     disabled: false,
     attributes: {
-      ariaLabel: 'Right indent',
+      ariaLabel: t('toolbar.indentRight'),
     },
   });
 
@@ -1038,7 +1049,7 @@ export const makeDefaultItems = ({
     icon: toolbarIcons.overflow,
     disabled: false,
     attributes: {
-      ariaLabel: 'Overflow items',
+      ariaLabel: t('toolbar.overflowAriaLabel'),
       className: 'sd-toolbar-overflow-trigger',
     },
   });
@@ -1057,7 +1068,7 @@ export const makeDefaultItems = ({
     inlineTextInputVisible: false,
     hasInlineTextInput: true,
     attributes: {
-      ariaLabel: 'Zoom',
+      ariaLabel: t('toolbar.zoom'),
     },
     options: [
       { label: '50%', key: 0.5, props: { 'data-item': 'btn-zoom-option' } },
@@ -1089,11 +1100,15 @@ export const makeDefaultItems = ({
     inlineTextInputVisible: false,
     hasInlineTextInput: false,
     attributes: {
-      ariaLabel: 'Measurement unit',
+      ariaLabel: t('toolbar.measurementUnit'),
     },
     options: [
-      { label: 'Inches', key: 'in', props: { 'data-item': 'btn-measurement-unit-option' } },
-      { label: 'Centimeters', key: 'cm', props: { 'data-item': 'btn-measurement-unit-option' } },
+      { label: t('toolbar.measurementUnitInches'), key: 'in', props: { 'data-item': 'btn-measurement-unit-option' } },
+      {
+        label: t('toolbar.measurementUnitCentimeters'),
+        key: 'cm',
+        props: { 'data-item': 'btn-measurement-unit-option' },
+      },
     ],
     onActivate: ({ measurementUnit: value }) => {
       if (!value) return;
@@ -1138,7 +1153,7 @@ export const makeDefaultItems = ({
     icon: toolbarIcons.undo,
     group: 'left',
     attributes: {
-      ariaLabel: 'Undo',
+      ariaLabel: t('toolbar.undo'),
     },
   });
 
@@ -1151,7 +1166,7 @@ export const makeDefaultItems = ({
     icon: toolbarIcons.redo,
     group: 'left',
     attributes: {
-      ariaLabel: 'Redo',
+      ariaLabel: t('toolbar.redo'),
     },
   });
 
@@ -1164,7 +1179,7 @@ export const makeDefaultItems = ({
     icon: toolbarIcons.trackChangesAccept,
     group: 'left',
     attributes: {
-      ariaLabel: 'Accept tracked changes',
+      ariaLabel: t('toolbar.trackChangesAcceptAriaLabel'),
     },
   });
 
@@ -1177,7 +1192,7 @@ export const makeDefaultItems = ({
     icon: toolbarIcons.trackChangesReject,
     group: 'left',
     attributes: {
-      ariaLabel: 'Reject tracked changes',
+      ariaLabel: t('toolbar.trackChangesRejectAriaLabel'),
     },
   });
 
@@ -1188,18 +1203,19 @@ export const makeDefaultItems = ({
     tooltip: toolbarTexts.clearFormatting,
     icon: toolbarIcons.clearFormatting,
     attributes: {
-      ariaLabel: 'Clear formatting',
+      ariaLabel: t('toolbar.clearFormatting'),
     },
   });
 
   const copyFormat = useToolbarItem({
     type: 'button',
     name: 'copyFormat',
+    pressable: true,
     tooltip: toolbarTexts.copyFormat,
     icon: toolbarIcons.copyFormat,
     command: 'copyFormat',
     attributes: {
-      ariaLabel: 'Copy formatting',
+      ariaLabel: t('toolbar.copyFormatAriaLabel'),
     },
   });
 
@@ -1210,9 +1226,9 @@ export const makeDefaultItems = ({
   };
 
   const getDefaultLabel = (role: string) => {
-    if (role === 'editor') return 'Editing';
-    else if (role === 'suggester') return 'Suggesting';
-    else return 'Viewing';
+    if (role === 'editor') return t('toolbar.documentEditingMode');
+    else if (role === 'suggester') return t('toolbar.documentSuggestingMode');
+    else return t('toolbar.documentViewingMode');
   };
 
   const documentMode = useToolbarItem({
@@ -1233,7 +1249,7 @@ export const makeDefaultItems = ({
     attributes: {
       dropdownPosition: 'right',
       className: 'sd-toolbar-item--doc-mode',
-      ariaLabel: 'Document mode',
+      ariaLabel: t('toolbar.documentModeAriaLabel'),
     },
     options: [
       {
@@ -1285,27 +1301,31 @@ export const makeDefaultItems = ({
   const ruler = useToolbarItem({
     type: 'button',
     name: 'ruler',
+    pressable: true,
     command: 'toggleRuler',
     allowWithoutEditor: true,
     icon: toolbarIcons.ruler,
     tooltip: toolbarTexts.ruler,
     attributes: {
-      ariaLabel: 'Ruler',
+      ariaLabel: t('toolbar.rulerAriaLabel'),
     },
   });
 
   const formattingMarks = useToolbarItem({
     type: 'button',
     name: 'formattingMarks',
+    pressable: true,
     command: 'toggleFormattingMarks',
     allowWithoutEditor: true,
     icon: toolbarIcons.formattingMarks,
     tooltip: toolbarTexts.formattingMarks,
     attributes: {
-      ariaLabel: 'Formatting marks',
+      ariaLabel: t('toolbar.formattingMarksAriaLabel'),
     },
   });
 
+  const linkedStylesWidth =
+    LINKED_STYLES_WIDTH + labelGrowthPx(toolbarTexts.formatText ?? '', builtInToolbarTexts.formatText ?? '');
   const linkedStyles = useToolbarItem({
     type: 'dropdown',
     name: 'linkedStyles',
@@ -1316,12 +1336,13 @@ export const makeDefaultItems = ({
     label: toolbarTexts.formatText,
     hasCaret: true,
     isWide: true,
-    style: { width: '140px' },
+    layoutWidth: linkedStylesWidth + 2,
+    style: { width: `${linkedStylesWidth}px` },
     suppressActiveHighlight: true,
     disabled: false,
     attributes: {
       className: 'sd-toolbar-item--linked-styles',
-      ariaLabel: 'Linked styles',
+      ariaLabel: t('toolbar.linkedStyles'),
     },
     options: [
       {
@@ -1347,6 +1368,9 @@ export const makeDefaultItems = ({
           return h('div', {}, [
             h(LinkedStyle as Component, {
               styles: superToolbar.getLinkedStyleOptions?.() ?? [],
+              loading: superToolbar.isLinkedStyleOptionsLoading?.() ?? false,
+              loadingLabel: toolbarTexts.linkedStylesLoading,
+              emptyLabel: toolbarTexts.linkedStylesEmpty,
               onSelect: handleSelect,
               onUpdate: handleUpdate,
               updateLabel: toolbarTexts.updateLinkedStyle,
@@ -1357,8 +1381,9 @@ export const makeDefaultItems = ({
       },
     ],
     onActivate: ({ styleId, styleName }) => {
-      const label = styleName || styleId;
-      linkedStyles.label.value = styleId && styleId !== 'Normal' ? String(label) : toolbarTexts.formatText;
+      const id = typeof styleId === 'string' ? styleId : null;
+      const name = typeof styleName === 'string' && styleName ? styleName : null;
+      linkedStyles.label.value = id && id !== 'Normal' ? styleDisplayName({ id, name }, t) : toolbarTexts.formatText;
       linkedStyles.disabled.value = false;
     },
     onDeactivate: () => {
@@ -1388,11 +1413,11 @@ export const makeDefaultItems = ({
     dropdownValueKey: 'key',
     selectedValue: '1',
     attributes: {
-      ariaLabel: 'Line height',
+      ariaLabel: t('toolbar.lineHeight'),
     },
     options: [1, 1.15, 1.5, 2, 2.5, 3].map((lineHeightValue) => {
       return {
-        label: lineHeightValue.toFixed(2),
+        label: formatNumber(lineHeightValue, LINE_HEIGHT_LABEL_FORMAT),
         key: lineHeightValue,
         icon: () => renderIcon(lineHeightValue, lineHeight.selectedValue),
         props: { 'data-item': 'btn-lineHeight-option' },

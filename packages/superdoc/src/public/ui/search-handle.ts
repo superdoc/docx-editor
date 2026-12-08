@@ -1,5 +1,6 @@
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import { isObjectRecord, isPlainObject } from '../../helpers/object-guards.js';
+import { bindSearchPendingReader } from '../../core/internal-search-progress.js';
 import { hostMethod, isPromiseLike, safeCall } from './command-results.js';
 import { SUPERDOC_UI_REASONS } from './reasons.js';
 import type {
@@ -21,7 +22,6 @@ export interface SearchCommandState {
 }
 
 export interface SearchHandleDeps {
-  hostSearch: () => unknown;
   editCommandSearch: () => unknown;
   editCommandState: (commandId: SearchCommandId) => SearchCommandState | null;
   snapshotHandle: (sub: Subscribable<SearchSnapshot>) => SnapshotSubscribable<SearchSnapshot>;
@@ -84,7 +84,7 @@ function readActiveIndex(record: SearchFacade): number {
   return -1;
 }
 
-function normalizeHostSearchResult(
+function normalizeSearchResult(
   result: unknown,
   fallbackCanReplace = false,
   fallbackCanReplaceAll = fallbackCanReplace,
@@ -113,7 +113,7 @@ function hasCode(value: unknown, code: string): boolean {
   return isObjectRecord(value) && value.code === code;
 }
 
-function mapHostReplaceResult(result: unknown): WorkflowActionResult {
+function mapReplaceResult(result: unknown): WorkflowActionResult {
   const record = isObjectRecord(result) ? result : null;
   if (record?.status === 'committed') return { ok: true };
   if (record?.status === 'rejected' && record.reason === 'read-only') {
@@ -141,17 +141,11 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   let searchState: SearchSnapshot = { ...SEARCH_UNAVAILABLE_SLICE };
   const searchListeners = new Set<(slice: SearchSnapshot) => void>();
 
-  const getHostSearch = (): SearchFacade | null => {
-    const search = deps.hostSearch();
-    return isPlainObject(search) ? search : null;
-  };
   const getEditCommandSearch = (): SearchFacade | null => {
     const search = deps.editCommandSearch();
     return isPlainObject(search) ? search : null;
   };
   const searchIsAvailable = (): boolean => {
-    const search = getHostSearch();
-    if (search && typeof search.setSession === 'function') return true;
     const editSearch = getEditCommandSearch();
     return editSearch !== null && typeof editSearch.query === 'function' && typeof editSearch.getState === 'function';
   };
@@ -171,6 +165,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
 
   let searchRequestGeneration = 0;
   let pendingFallbackGeneration: number | null = null;
+  let failedSearchGeneration: number | null = null;
   let completedFallbackSearch: SearchFacade | null = null;
   let shellFallbackOutstanding = false;
   let searchRefreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -207,12 +202,12 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   const readEditCommandCanReplaceAll = (): boolean =>
     pendingFallbackGeneration !== searchRequestGeneration && deps.editCommandState('find.replaceAll')?.enabled === true;
 
-  const applyHostSearchResult = (
+  const applySearchResult = (
     result: unknown,
     fallbackCanReplace = false,
     fallbackCanReplaceAll = fallbackCanReplace,
   ): void => {
-    const snapshot = normalizeHostSearchResult(result, fallbackCanReplace, fallbackCanReplaceAll);
+    const snapshot = normalizeSearchResult(result, fallbackCanReplace, fallbackCanReplaceAll);
     if (!snapshot) {
       setSearchState({ total: 0, activeIndex: -1, canReplace: false, canReplaceAll: false, reason: undefined });
       return;
@@ -229,69 +224,41 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
     });
   };
   const applyEditCommandSearchResult = (result: unknown): void =>
-    applyHostSearchResult(result, readEditCommandCanReplace(), readEditCommandCanReplaceAll());
+    applySearchResult(result, readEditCommandCanReplace(), readEditCommandCanReplaceAll());
   const markSearchUnavailable = (): void => {
     setSearchState({ available: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
   };
 
-  const syncSearchStateFromHost = (): SearchSnapshot => {
-    const host = getHostSearch();
-    if (host && typeof host.getState !== 'function') {
-      searchState = {
-        ...searchState,
-        available: searchIsAvailable(),
-        reason: searchIsAvailable() ? undefined : SUPERDOC_UI_REASONS.searchUnavailable,
-      };
-      return searchState;
-    }
-    if (!host) {
-      const editSearch = getEditCommandSearch();
-      if (editSearch && typeof editSearch.getState === 'function') {
-        const editSnapshot = normalizeHostSearchResult(
-          safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null),
-          readEditCommandCanReplace(),
-          readEditCommandCanReplaceAll(),
-        );
-        if (pendingFallbackGeneration === searchRequestGeneration) return searchState;
-        if (editSnapshot) {
-          searchState = {
-            ...searchState,
-            ...(editSnapshot.query !== undefined ? { query: editSnapshot.query } : {}),
-            total: editSnapshot.total,
-            activeIndex: editSnapshot.activeIndex,
-            canReplace: editSnapshot.canReplace,
-            canReplaceAll: editSnapshot.canReplaceAll,
-            available: true,
-            reason: editSnapshot.invalidPattern ? SUPERDOC_UI_REASONS.searchInvalidPattern : undefined,
-            open: searchState.open || Boolean(editSnapshot.query),
-          };
-          return searchState;
-        }
+  const syncSearchState = (): SearchSnapshot => {
+    const editSearch = getEditCommandSearch();
+    if (editSearch && typeof editSearch.getState === 'function') {
+      const editSnapshot = normalizeSearchResult(
+        safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null),
+        readEditCommandCanReplace(),
+        readEditCommandCanReplaceAll(),
+      );
+      if (pendingFallbackGeneration === searchRequestGeneration) return searchState;
+      if (editSnapshot) {
+        searchState = {
+          ...searchState,
+          ...(editSnapshot.query !== undefined ? { query: editSnapshot.query } : {}),
+          total: editSnapshot.total,
+          activeIndex: editSnapshot.activeIndex,
+          canReplace: editSnapshot.canReplace,
+          canReplaceAll: editSnapshot.canReplaceAll,
+          available: true,
+          reason: editSnapshot.invalidPattern ? SUPERDOC_UI_REASONS.searchInvalidPattern : undefined,
+          open: searchState.open || Boolean(editSnapshot.query),
+        };
+        return searchState;
       }
-      searchState = {
-        ...SEARCH_UNAVAILABLE_SLICE,
-        query: searchState.query,
-        caseSensitive: searchState.caseSensitive,
-        includeTrackedDeletions: searchState.includeTrackedDeletions,
-        includeDeletedText: searchState.includeDeletedText,
-      };
-      return searchState;
     }
-    const snapshot = normalizeHostSearchResult(safeCall<unknown>(() => hostMethod(host, 'getState')?.(), null));
-    if (!snapshot) return searchState;
     searchState = {
-      ...searchState,
-      ...(snapshot.query !== undefined ? { query: snapshot.query } : {}),
-      total: snapshot.total,
-      activeIndex: snapshot.activeIndex,
-      canReplace: snapshot.canReplace,
-      canReplaceAll: snapshot.canReplaceAll,
-      ...(snapshot.includeDeletedText !== undefined ? { includeDeletedText: snapshot.includeDeletedText } : {}),
-      ...(snapshot.includeDeletedText !== undefined ? { includeTrackedDeletions: snapshot.includeDeletedText } : {}),
-      ...(snapshot.regex !== undefined ? { regex: snapshot.regex } : {}),
-      available: true,
-      reason: snapshot.invalidPattern ? SUPERDOC_UI_REASONS.searchInvalidPattern : undefined,
-      open: searchState.open || Boolean(snapshot.query),
+      ...SEARCH_UNAVAILABLE_SLICE,
+      query: searchState.query,
+      caseSensitive: searchState.caseSensitive,
+      includeTrackedDeletions: searchState.includeTrackedDeletions,
+      includeDeletedText: searchState.includeDeletedText,
     };
     return searchState;
   };
@@ -316,7 +283,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   const republishReplaceCapabilityOnModeChange = (): void => {
     if (pendingFallbackGeneration === searchRequestGeneration) return;
     const before = searchState;
-    const after = syncSearchStateFromHost();
+    const after = syncSearchState();
     if (
       after.canReplace !== before.canReplace ||
       after.canReplaceAll !== before.canReplaceAll ||
@@ -328,44 +295,24 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   };
   deps.onDocumentModeChange(republishReplaceCapabilityOnModeChange);
 
-  const settleHostSearchReplacement = (result: unknown): WorkflowActionResult | Promise<WorkflowActionResult> => {
-    const generationBeforeEmit = searchRequestGeneration;
-    syncSearchStateFromHost();
-    emitSearch();
-    if (!isPromiseLike(result)) return mapHostReplaceResult(result);
-    return Promise.resolve(result).then(
-      (resolved) => {
-        if (generationBeforeEmit === searchRequestGeneration) {
-          syncSearchStateFromHost();
-          emitSearch();
-        }
-        return mapHostReplaceResult(resolved);
-      },
-      () => {
-        if (generationBeforeEmit === searchRequestGeneration) markSearchUnavailable();
-        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
-      },
-    );
-  };
-
   const settleEditCommandReplacement = (result: unknown): WorkflowActionResult | Promise<WorkflowActionResult> => {
     if (!isPromiseLike(result)) {
-      syncSearchStateFromHost();
+      syncSearchState();
       emitSearch();
-      return mapHostReplaceResult(result);
+      return mapReplaceResult(result);
     }
     const generationBeforeEmit = searchRequestGeneration;
-    syncSearchStateFromHost();
+    syncSearchState();
     emitSearch();
     const isCurrent = () => generationBeforeEmit === searchRequestGeneration;
     return Promise.resolve(result).then(
       (resolved) => {
         if (isCurrent()) {
           applyEditCommandSearchResult(resolved);
-          syncSearchStateFromHost();
+          syncSearchState();
           emitSearch();
         }
-        return mapHostReplaceResult(resolved);
+        return mapReplaceResult(resolved);
       },
       () => {
         if (isCurrent()) markSearchUnavailable();
@@ -375,38 +322,32 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   };
 
   const navigate = (direction: 'next' | 'previous'): WorkflowActionResult => {
-    const host = getHostSearch();
-    if (!host || typeof host[direction] !== 'function') {
-      const editSearch = getEditCommandSearch();
-      if (!editSearch || typeof editSearch[direction] !== 'function' || typeof editSearch.getState !== 'function') {
-        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
-      }
-      if (searchState.total === 0) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
-      const result = safeCall<unknown>(() => hostMethod(editSearch, direction)?.(), null);
-      if (isPromiseLike(result)) {
-        const sessionGeneration = searchRequestGeneration;
-        void Promise.resolve(result)
-          .then((resolved) => {
-            if (sessionGeneration !== searchRequestGeneration) return;
-            applyEditCommandSearchResult(resolved);
-          })
-          .catch(() => {
-            if (sessionGeneration !== searchRequestGeneration) return;
-            markSearchUnavailable();
-          });
-      } else {
-        applyEditCommandSearchResult(result);
-      }
-      applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
-      return { ok: true };
+    const editSearch = getEditCommandSearch();
+    if (!editSearch || typeof editSearch[direction] !== 'function' || typeof editSearch.getState !== 'function') {
+      return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
     }
     if (searchState.total === 0) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
-    applyHostSearchResult(safeCall<unknown>(() => hostMethod(host, direction)?.(), null));
+    const result = safeCall<unknown>(() => hostMethod(editSearch, direction)?.(), null);
+    if (isPromiseLike(result)) {
+      const sessionGeneration = searchRequestGeneration;
+      void Promise.resolve(result)
+        .then((resolved) => {
+          if (sessionGeneration !== searchRequestGeneration) return;
+          applyEditCommandSearchResult(resolved);
+        })
+        .catch(() => {
+          if (sessionGeneration !== searchRequestGeneration) return;
+          markSearchUnavailable();
+        });
+    } else {
+      applyEditCommandSearchResult(result);
+    }
+    applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
     return { ok: true };
   };
 
   const searchSnap = deps.snapshotHandle({
-    get: () => syncSearchStateFromHost(),
+    get: () => syncSearchState(),
     subscribe: (listener) => {
       searchListeners.add(listener);
       return () => searchListeners.delete(listener);
@@ -433,14 +374,9 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       if (releaseActiveSearchSession) {
         releaseSearchSession();
       } else {
-        const host = getHostSearch();
-        if (host && typeof host.clear === 'function') {
-          safeCall<unknown>(() => hostMethod(host, 'clear')?.(), null);
-        } else {
-          const editSearch = getEditCommandSearch();
-          if (editSearch && typeof editSearch.query === 'function') {
-            safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
-          }
+        const editSearch = getEditCommandSearch();
+        if (editSearch && typeof editSearch.query === 'function') {
+          safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
         }
       }
       searchState = { ...SEARCH_UNAVAILABLE_SLICE, available: searchIsAvailable(), reason: undefined };
@@ -448,12 +384,10 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       emitSearch();
     },
     find: (query: string, options?: SearchQueryOptions): SearchSnapshot => {
-      const host = getHostSearch();
       const caseSensitive = Boolean(options?.caseSensitive);
       const includeDeletedText = (options?.includeTrackedDeletions ?? options?.includeDeletedText) === true;
       const regex = options?.regex === true;
       if (
-        (!host || typeof host.setSession !== 'function') &&
         completedFallbackSearch !== null &&
         completedFallbackSearch === getEditCommandSearch() &&
         pendingFallbackGeneration !== searchRequestGeneration &&
@@ -466,7 +400,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
         searchState.includeDeletedText === includeDeletedText &&
         searchState.regex === regex
       ) {
-        syncSearchStateFromHost();
+        syncSearchState();
         emitSearch();
         return searchState;
       }
@@ -478,125 +412,64 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       const generation = ++searchRequestGeneration;
       cancelRefreshShellSearch();
       cancelOutstandingShellFallback();
-      if (!host || typeof host.setSession !== 'function') {
-        const editSearch = getEditCommandSearch();
-        if (editSearch && typeof editSearch.query === 'function' && typeof editSearch.getState === 'function') {
-          pendingFallbackGeneration = generation;
-          setSearchState({
-            query,
-            caseSensitive,
-            includeDeletedText,
-            regex,
-            total: 0,
-            activeIndex: -1,
-            canReplace: false,
-            canReplaceAll: false,
-            available: true,
-            open: true,
-            reason: undefined,
-          });
-          releaseActiveSearchSession = () => {
-            hostMethod(editSearch, 'query')?.({ query: '' });
-          };
-          const result = safeCall<unknown>(
-            () => hostMethod(editSearch, 'query')?.({ query, caseSensitive, includeDeletedText, regex }),
-            null,
-          );
-          if (isPromiseLike(result)) {
-            shellFallbackOutstanding = true;
-            void Promise.resolve(result).then(
-              (resolved) => {
-                if (generation !== searchRequestGeneration) return;
-                shellFallbackOutstanding = false;
-                pendingFallbackGeneration = null;
-                completedFallbackSearch = editSearch;
-                applyEditCommandSearchResult(resolved);
-              },
-              () => {
-                if (generation !== searchRequestGeneration) return;
-                shellFallbackOutstanding = false;
-                markSearchUnavailable();
-              },
-            );
-            return searchState;
-          }
-          pendingFallbackGeneration = null;
-          completedFallbackSearch = editSearch;
-          applyEditCommandSearchResult(result);
-          applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
-          return searchState;
-        }
-        return setSearchState({
+      const editSearch = getEditCommandSearch();
+      if (editSearch && typeof editSearch.query === 'function' && typeof editSearch.getState === 'function') {
+        pendingFallbackGeneration = generation;
+        setSearchState({
           query,
-          total: 0,
-          activeIndex: -1,
-          available: false,
           caseSensitive,
           includeDeletedText,
           regex,
-          reason: SUPERDOC_UI_REASONS.searchUnavailable,
+          total: 0,
+          activeIndex: -1,
+          canReplace: false,
+          canReplaceAll: false,
+          available: true,
+          open: true,
+          reason: undefined,
         });
+        releaseActiveSearchSession = () => {
+          hostMethod(editSearch, 'query')?.({ query: '' });
+        };
+        const result = safeCall<unknown>(
+          () => hostMethod(editSearch, 'query')?.({ query, caseSensitive, includeDeletedText, regex }),
+          null,
+        );
+        if (isPromiseLike(result)) {
+          shellFallbackOutstanding = true;
+          void Promise.resolve(result).then(
+            (resolved) => {
+              if (generation !== searchRequestGeneration) return;
+              shellFallbackOutstanding = false;
+              pendingFallbackGeneration = null;
+              completedFallbackSearch = editSearch;
+              applyEditCommandSearchResult(resolved);
+            },
+            () => {
+              if (generation !== searchRequestGeneration) return;
+              shellFallbackOutstanding = false;
+              failedSearchGeneration = generation;
+              markSearchUnavailable();
+            },
+          );
+          return searchState;
+        }
+        pendingFallbackGeneration = null;
+        completedFallbackSearch = editSearch;
+        applyEditCommandSearchResult(result);
+        applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
+        return searchState;
       }
-      setSearchState({
+      return setSearchState({
         query,
+        total: 0,
+        activeIndex: -1,
+        available: false,
         caseSensitive,
         includeDeletedText,
         regex,
-        available: true,
-        open: true,
-        reason: undefined,
+        reason: SUPERDOC_UI_REASONS.searchUnavailable,
       });
-      releaseActiveSearchSession = () => {
-        hostMethod(host, 'clear')?.();
-      };
-      const result = safeCall<unknown>(
-        () =>
-          hostMethod(host, 'setSession')?.(query, {
-            caseSensitive,
-            includeDeletedText,
-            ...(regex ? { regex: true } : {}),
-            highlight: true,
-          }),
-        null,
-      );
-      applyHostSearchResult(result);
-      if (
-        query.length > 0 &&
-        searchState.total === 0 &&
-        searchState.reason !== SUPERDOC_UI_REASONS.searchInvalidPattern
-      ) {
-        const editSearch = getEditCommandSearch();
-        if (editSearch && typeof editSearch.query === 'function' && typeof editSearch.getState === 'function') {
-          const releaseHostSession = releaseActiveSearchSession;
-          releaseActiveSearchSession = () => {
-            releaseHostSession?.();
-            hostMethod(editSearch, 'query')?.({ query: '' });
-          };
-          const commandResult = safeCall<unknown>(
-            () => hostMethod(editSearch, 'query')?.({ query, caseSensitive, includeDeletedText, regex }),
-            null,
-          );
-          if (isPromiseLike(commandResult)) {
-            shellFallbackOutstanding = true;
-            void Promise.resolve(commandResult).then(
-              (resolved) => {
-                if (generation !== searchRequestGeneration) return;
-                shellFallbackOutstanding = false;
-                applyEditCommandSearchResult(resolved);
-              },
-              () => {
-                if (generation !== searchRequestGeneration) return;
-                shellFallbackOutstanding = false;
-                markSearchUnavailable();
-              },
-            );
-          } else {
-            applyEditCommandSearchResult(commandResult);
-          }
-          applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
-        }
-      }
-      return searchState;
     },
     search: (query: string, options?: SearchQueryOptions): SearchSnapshot => handle.find(query, options),
     next: (): WorkflowActionResult => navigate('next'),
@@ -606,13 +479,9 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       searchRequestGeneration += 1;
       cancelRefreshShellSearch();
       cancelOutstandingShellFallback();
-      const host = getHostSearch();
-      if (host && typeof host.clear === 'function') safeCall<unknown>(() => hostMethod(host, 'clear')?.(), null);
-      if (!host || typeof host.clear !== 'function') {
-        const editSearch = getEditCommandSearch();
-        if (editSearch && typeof editSearch.query === 'function') {
-          safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
-        }
+      const editSearch = getEditCommandSearch();
+      if (editSearch && typeof editSearch.query === 'function') {
+        safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
       }
       setSearchState({
         query: '',
@@ -624,54 +493,42 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       });
     },
     replace: (replacement: string): WorkflowActionResult | Promise<WorkflowActionResult> => {
-      const host = getHostSearch();
-      if (!host) {
-        const editSearch = getEditCommandSearch();
-        if (!editSearch || typeof editSearch.replace !== 'function' || typeof editSearch.getState !== 'function') {
-          return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
-        }
-        if (!readEditCommandCanReplace()) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
-        const result = safeCall<unknown>(
-          () => hostMethod(editSearch, 'replace')?.({ replacement: replacementText(replacement) }),
-          null,
-        );
-        return settleEditCommandReplacement(result);
+      const editSearch = getEditCommandSearch();
+      if (!editSearch || typeof editSearch.replace !== 'function' || typeof editSearch.getState !== 'function') {
+        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
       }
-      if (typeof host.replaceCurrent !== 'function') {
-        return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
-      }
-      const result = safeCall<unknown>(() => hostMethod(host, 'replaceCurrent')?.(replacementText(replacement)), null);
-      return settleHostSearchReplacement(result);
+      if (!readEditCommandCanReplace()) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+      const result = safeCall<unknown>(
+        () => hostMethod(editSearch, 'replace')?.({ replacement: replacementText(replacement) }),
+        null,
+      );
+      return settleEditCommandReplacement(result);
     },
     replaceAll: (replacement: string): WorkflowActionResult | Promise<WorkflowActionResult> => {
-      const host = getHostSearch();
-      if (!host) {
-        const editSearch = getEditCommandSearch();
-        if (!editSearch || typeof editSearch.replaceAll !== 'function' || typeof editSearch.getState !== 'function') {
-          return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
-        }
-        if (!readEditCommandCanReplaceAll()) {
-          return {
-            ok: false,
-            reason:
-              deps.editCommandState('find.replaceAll')?.reason === 'search-truncated'
-                ? SUPERDOC_UI_REASONS.searchTruncated
-                : SUPERDOC_UI_REASONS.operationUnavailable,
-          };
-        }
-        const result = safeCall<unknown>(
-          () => hostMethod(editSearch, 'replaceAll')?.({ replacement: replacementText(replacement) }),
-          null,
-        );
-        return settleEditCommandReplacement(result);
+      const editSearch = getEditCommandSearch();
+      if (!editSearch || typeof editSearch.replaceAll !== 'function' || typeof editSearch.getState !== 'function') {
+        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
       }
-      if (typeof host.replaceAll !== 'function') {
-        return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+      if (!readEditCommandCanReplaceAll()) {
+        return {
+          ok: false,
+          reason:
+            deps.editCommandState('find.replaceAll')?.reason === 'search-truncated'
+              ? SUPERDOC_UI_REASONS.searchTruncated
+              : SUPERDOC_UI_REASONS.operationUnavailable,
+        };
       }
-      const result = safeCall<unknown>(() => hostMethod(host, 'replaceAll')?.(replacementText(replacement)), null);
-      return settleHostSearchReplacement(result);
+      const result = safeCall<unknown>(
+        () => hostMethod(editSearch, 'replaceAll')?.({ replacement: replacementText(replacement) }),
+        null,
+      );
+      return settleEditCommandReplacement(result);
     },
   };
+  bindSearchPendingReader(
+    handle,
+    () => pendingFallbackGeneration === searchRequestGeneration && failedSearchGeneration !== searchRequestGeneration,
+  );
 
   const refreshOpenSession = (scheduledGeneration: number): void => {
     searchRefreshTimer = null;
@@ -684,20 +541,15 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       regex: searchState.regex,
     };
     const editSearch = getEditCommandSearch();
-    const host = getHostSearch();
-    if (typeof editSearch?.refresh !== 'function' && typeof host?.refresh !== 'function') return;
+    if (!editSearch || typeof editSearch.refresh !== 'function') return;
     const generation = ++searchRequestGeneration;
     cancelOutstandingShellFallback();
-    if (typeof editSearch?.refresh === 'function' && typeof editSearch.query === 'function') {
-      const capturedSearch = editSearch;
+    if (typeof editSearch.query === 'function') {
       releaseRefreshShellSearch = () => {
-        hostMethod(capturedSearch, 'query')?.({ query: '' });
+        hostMethod(editSearch, 'query')?.({ query: '' });
       };
     }
-    const result =
-      typeof editSearch?.refresh === 'function'
-        ? safeCall<unknown>(() => hostMethod(editSearch, 'refresh')?.(input), null)
-        : safeCall<unknown>(() => hostMethod(host, 'refresh')?.(), null);
+    const result = safeCall<unknown>(() => hostMethod(editSearch, 'refresh')?.(input), null);
     if (isPromiseLike(result)) {
       pendingFallbackGeneration = generation;
       setSearchState({ canReplace: false, canReplaceAll: false });
@@ -712,13 +564,14 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
         () => {
           if (generation !== searchRequestGeneration || deps.isDisposed()) return;
           releaseRefreshShellSearch = null;
+          failedSearchGeneration = generation;
           markSearchUnavailable();
         },
       );
     } else if (result !== null) {
       releaseRefreshShellSearch = null;
       completedFallbackSearch = editSearch;
-      applyHostSearchResult(result);
+      applyEditCommandSearchResult(result);
     }
   };
 

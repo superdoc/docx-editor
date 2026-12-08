@@ -91,9 +91,6 @@ function CommentsPanel() {
 
   async function createComment() {
     if (!ui || !capture || pending) return;
-    // Lock the composer until the receipt settles so a repeated submit cannot
-    // send the same draft twice, and a draft opened later is not closed by
-    // this receipt.
     setPending(true);
     const receipt = await ui.comments.createFromCapture(capture, { text: text.trim() });
     setPending(false);

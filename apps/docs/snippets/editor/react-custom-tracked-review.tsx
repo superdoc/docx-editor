@@ -15,20 +15,17 @@ function decisionFailure(result: CommandExecutionResult): string | null {
   return result.failure.message;
 }
 
-/** A row's exact occurrence: the id plus its story when the change is outside the body. */
 function decisionTarget(change: TrackChangesItem): { id: string; story?: unknown } {
   const story = change.address?.story;
   return story ? { id: change.id, story } : { id: change.id };
 }
 
-/** Stable per-occurrence key. The same id can appear in the body and in a footnote or header. */
 function rowKey(change: TrackChangesItem): string {
   return `${change.id}:${JSON.stringify(change.address?.story ?? null)}`;
 }
 
 type ActiveRow = { id: string; key: string };
 
-/** Whether this row is the active occurrence, not merely a row sharing the active id. */
 function isActiveRow(change: TrackChangesItem, activeId: string | null, activeRow: ActiveRow | null): boolean {
   if (change.id !== activeId) return false;
   return activeRow === null || activeRow.id !== activeId || activeRow.key === rowKey(change);
@@ -68,9 +65,6 @@ function ReviewPanel({ loadError }: { loadError: string | null }) {
   const changes = useSuperDocTrackChanges();
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [pendingDecision, setPendingDecision] = useState<Decision | null>(null);
-  // The occurrence this panel focused. `activeId` alone cannot tell a body row
-  // from a same-id footnote or header row, so the panel remembers which one it
-  // asked for and only trusts it while the controller still reports that id.
   const [activeRow, setActiveRow] = useState<ActiveRow | null>(null);
   const [status, setStatus] = useState('Choose a change to review it.');
 
@@ -80,8 +74,6 @@ function ReviewPanel({ loadError }: { loadError: string | null }) {
 
   async function showChange(change: TrackChangesItem) {
     if (pendingKey) return;
-    // The row's { id, story } pins the clicked occurrence for both focus and
-    // reveal when the same id appears in the body and a footnote or header.
     const target = decisionTarget(change);
     if (!ui?.trackChanges.setActive(target)) {
       setStatus('The tracked change is no longer available.');
@@ -99,7 +91,6 @@ function ReviewPanel({ loadError }: { loadError: string | null }) {
 
   async function navigate(direction: 'previous' | 'next') {
     if (!ui || pendingKey) return;
-    // Navigation picks the occurrence, so the panel stops asserting its own.
     setActiveRow(null);
     const result =
       direction === 'previous' ? await ui.trackChanges.navigatePrevious() : await ui.trackChanges.navigateNext();
@@ -112,8 +103,6 @@ function ReviewPanel({ loadError }: { loadError: string | null }) {
     setPendingDecision(decision);
     setStatus(decision === 'accept' ? 'Accepting change...' : 'Rejecting change...');
 
-    // The async form resolves once the document operation settles, so a late
-    // failure still clears the pending state and reaches the reader.
     const target = decisionTarget(change);
     const result =
       decision === 'accept' ? await ui.trackChanges.acceptAsync(target) : await ui.trackChanges.rejectAsync(target);
@@ -154,7 +143,12 @@ function ReviewPanel({ loadError }: { loadError: string | null }) {
       <ul>
         {changes.items.map((change) => {
           const detail =
-            change.excerpt ?? change.insertedText ?? change.deletedText ?? change.formattingDeltaSummary ?? change.type;
+            change.listLabel ??
+            change.excerpt ??
+            change.insertedText ??
+            change.deletedText ??
+            change.formattingDeltaSummary ??
+            change.type;
           const active = isActiveRow(change, changes.activeId, activeRow);
           const pending = pendingKey === rowKey(change) ? pendingDecision : null;
 

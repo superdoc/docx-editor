@@ -149,32 +149,9 @@ second standalone Editor.
 Create one controller for each Editor. Pass its extension through `extensions`, not the removed `editorExtensions`
 option. Set `user` to the identity that should author tracked suggestions from this Editor:
 
-```ts
-import { createReviewFindings, isSupersededRefresh } from './review-highlights';
+<include>../../../../snippets/editor/review-findings-setup.ts#example</include>
 
-function showRefreshError(error: unknown): void {
-  if (isSupersededRefresh(error)) return;
-  renderFindingPanel([]);
-  showError(error);
-}
-
-const reviewFindings = createReviewFindings({
-  // Called after an edit moves a finding's anchor and the controller re-resolves it.
-  onFindingsChanged: renderFindingPanel,
-  onFindingsError: showRefreshError,
-});
-
-const superdoc = new SuperDoc({
-  selector: '#editor',
-  document: '/contract.docx',
-  extensions: [reviewFindings.extension],
-  user: { name: 'Review assistant', email: 'review-assistant@example.com' },
-  onReady: ({ superdoc }) => {
-    void reviewFindings.refresh(superdoc.activeEditor?.doc).then(renderFindingPanel, showRefreshError);
-  },
-});
-```
-
+The controller calls `onFindingsChanged` after an edit moves a finding's anchor and it re-resolves the finding.
 Only the newest `refresh()` publishes. `showRefreshError` ignores an older call's expected rejection and reports real
 failures through your application's `showError` handler.
 
@@ -284,6 +261,29 @@ If the same application action will appear in more than one control, use
 
 The controller uses `defineSuperDocExtension()` to register its visual layer and document lifecycle handlers. It validates
 stored data, re-resolves anchors after edits, and rejects stale selections. Keep these checks when adapting it.
+
+- **Capture limits.** `save()` accepts only captures `suggest()` can act on: one paragraph of plain body text with at
+  least one segment. `suggest()` re-reads the anchored text with `ranges.resolve()` and refuses the edit when the
+  preview is `truncated`, since a cut-off preview cannot confirm the quote. So `save()` resolves the capture the same
+  way and refuses it when the preview is `truncated`. The preview holds 2,000 characters; checking the flag instead of
+  a copied length keeps the two checks in step. If the anchored text later grows past that, `suggest()` asks the
+  reader to remove the finding first, because a shorter selection inside it would overlap the saved record.
+- **Quote checks.** `save()` refuses a quote that differs from the captured text. The record anchors to the capture, so
+  a different quote would make every later `suggest()` report a changed document.
+- **Bound captures.** A bound capture holds fixed block offsets, so the controller records the edit count when it
+  binds and refuses to save across a later edit. The document identity does not change when text moves.
+- **Provenance.** Every listed row carries the activation that listed it and the document binding it came from, so
+  a copied row (`{ ...finding }`) stays valid while a row kept across a document swap does not. Activation tokens are
+  unique across controllers, because two Editors showing copies of one DOCX share metadata IDs.
+- **Refreshes.** Only the newest `refresh()` publishes, and a rejected older call reports `isSupersededRefresh`. Edits
+  run at most one re-resolve at a time with one queued behind it, so a typing burst does not start a listing and a
+  `get` and `resolve` per finding on every keystroke. Highlights re-resolve after each edit because their painted
+  targets do not move with the text.
+- **Suggestions.** An empty `suggestedText` proposes deleting the anchored text; only an absent value means the
+  finding carries no edit. Before editing, `suggest()` reads the stored payload back instead of trusting the panel's
+  copy, which can predate another writer's update, and reserves the action as `pending`. If the quote changes after
+  the reservation, it releases the reservation and stops instead of applying an edit the finding no longer describes,
+  and it marks the finding `created` only when the quote still matches the one the replacement came from.
 
 Save as `src/review-highlights.ts`:
 

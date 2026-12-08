@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.vue.json",
   "compilerOptions": {
-    "lib": ["ES2020", "ES2022.Error", "DOM", "DOM.Iterable"]
+    "lib": ["ES2020", "ES2021.WeakRef", "ES2022.Error", "DOM", "DOM.Iterable"]
   },
   "files": ["src/vite-env.d.ts"],
   "include": ["src/**/*.test.ts", "scripts/**/*.test.ts"],
@@ -26,7 +26,6 @@
     "src/core/config/normalize-surfaces-config.test.ts",
     "src/core/config/normalize-ui-config.test.ts",
     "src/core/create-app-edges.test.ts",
-    "src/core/create-app.test.ts",
     "src/core/helpers/export.test.ts",
     "src/core/helpers/file.test.ts",
     "src/core/superdoc-ui.test.ts",
@@ -43,7 +42,7 @@
     "src/helpers/v2-selection-toolbar-component.test.ts",
     "src/helpers/v2-sidebar-toggle-component.test.ts",
     "src/internal/toolbar/built-in-toolbar.test.ts",
-    "src/internal/toolbar/built-in/LinkInput.test.ts",
+    "src/internal/toolbar/built-in/ToolbarLinkPopover.test.ts",
     "src/internal/toolbar/built-in/default-items-font-size.test.ts",
     "src/internal/toolbar/built-in/default-items-link-aria.test.ts",
     "src/internal/toolbar/built-in/default-items-link-navigation.test.ts",

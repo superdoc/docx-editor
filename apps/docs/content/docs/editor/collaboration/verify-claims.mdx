@@ -10,19 +10,7 @@ A record's actor is what the editing client declared. Any client can declare any
 
 In the browser, set `user.claim` next to `user.id`. It is a string, or a function that returns a string or a promise of one. The function receives the collaboration `documentId` and the session's Yjs `clientId`:
 
-```ts
-import { SuperDoc } from 'superdoc';
-
-declare function fetchClaim(documentId: string, clientId: number): Promise<string>;
-
-const superdoc = new SuperDoc({
-  selector: '#editor',
-  user: {
-    id: 'alex',
-    claim: async ({ documentId, clientId }) => fetchClaim(documentId, clientId),
-  },
-});
-```
+<include>../../../../snippets/editor/identity-claim.ts#example</include>
 
 Supply `fetchClaim` in your application. It calls your backend, which signs the claim.
 

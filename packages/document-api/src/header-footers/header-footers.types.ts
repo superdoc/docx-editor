@@ -2,16 +2,8 @@ import type { SectionAddress, SectionPageNumberingFormat } from '../sections/sec
 import type { ReceiptFailure } from '../types/receipt.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 
-// ---------------------------------------------------------------------------
-// Shared enums
-// ---------------------------------------------------------------------------
-
 export type HeaderFooterKind = 'header' | 'footer';
 export type HeaderFooterVariant = 'default' | 'first' | 'even';
-
-// ---------------------------------------------------------------------------
-// Address types
-// ---------------------------------------------------------------------------
 
 /** Targets a specific (section, kind, variant) slot. */
 export interface HeaderFooterSlotAddress {
@@ -26,10 +18,6 @@ export interface HeaderFooterPartAddress {
   kind: 'headerFooterPart';
   refId: string;
 }
-
-// ---------------------------------------------------------------------------
-// Read model types
-// ---------------------------------------------------------------------------
 
 /** One section-slot entry (returned by list/get). */
 export interface HeaderFooterSlotEntry {
@@ -71,10 +59,6 @@ export interface HeaderFooterPartEntry {
   /** Sections that explicitly reference this part. */
   referencedBySections: SectionAddress[];
 }
-
-// ---------------------------------------------------------------------------
-// Input types
-// ---------------------------------------------------------------------------
 
 export interface HeaderFootersListQuery {
   /** Filter by kind. Omit to return both headers and footers. */
@@ -218,10 +202,6 @@ export interface HeaderFooterPageNumbersInfo {
   /** Number on the section's first page, or null when it continues from the previous section. */
   start: number | null;
 }
-
-// ---------------------------------------------------------------------------
-// Mutation result types
-// ---------------------------------------------------------------------------
 
 export interface HeaderFooterRefsMutationSuccessResult {
   success: true;

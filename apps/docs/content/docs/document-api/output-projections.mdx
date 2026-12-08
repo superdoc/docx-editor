@@ -30,6 +30,36 @@ const detailedHtml = projection.content;
 In the browser facade, await both forms because browser reads may cross the worker boundary. The headless `DocumentApi`
 keeps the compact getters synchronous for compatibility; the detailed methods are asynchronous in every host.
 
+## Request inline styling
+
+HTML reads accept `styling: 'inline'` to preserve effective run typography, table presentation and supported inline images:
+
+```ts
+const doc = superdoc.activeEditor.doc;
+const html = await doc.getHtml({ styling: 'inline' });
+const projection = await doc.projectHtml({ styling: 'inline', includeSourceMap: true });
+```
+
+Run these reads after the document has opened and its source is ready. Await compact browser reads because they may cross
+the worker boundary. Headless compact reads remain synchronous. Compact and detailed reads with equivalent options
+produce the same HTML content; detailed reads also expose remaining fidelity diagnostics.
+
+Inline styling uses effective document defaults, paragraph and character styles, and direct overrides. It includes font
+family and size, color, highlighting, letter spacing, capitalization, baseline positioning and supported underline
+presentation. CSS font-family names do not deliver font files. Tables retain supported dimensions, placement, borders,
+spacing, row heights and cell presentation. This is HTML presentation, not Word pagination or exact page layout. Mixed border
+segments between adjacent vertically merged cells produce a fidelity diagnostic. Default divider segments may be
+omitted when they would overlap an authored border.
+
+The styled path embeds package-authorized PNG, JPEG and GIF resources as data URLs, up to 2 MiB per image, after checking
+content type and file signature. It never fetches external resources. Safe HTTP(S) image references remain URLs; displaying
+them may cause the browser to request that URL. SVG, missing or mismatched resources and unsupported image transformations
+retain placeholders and diagnostics. Applications displaying packaged images must allow the relevant `data:` images in
+their content security policy. Treat exported document HTML as untrusted content and apply your application's display policy.
+
+Omitting `styling` preserves the semantic HTML contract. Markdown retains its existing semantic projection; it does not
+accept this HTML-only option. Styling reads do not change document formatting, revision or peer state.
+
 ## Choose the review view
 
 `reviewMode` controls which side of open tracked changes becomes content:
@@ -76,6 +106,30 @@ Range projection fails closed when a boundary would cut through a table, field, 
 serialization would be misleading. Invalid or missing targets remain typed input/address errors; the projection does not
 clip them into a different range.
 
+## Include textbox text
+
+Use `includeTextboxes: true` on a detailed HTML or Markdown read to include supported body-anchored textbox stories in
+anchor order. The default remains body-only. The result's `story` and `scope` describe the body; textbox text entries in
+`sourceMap` and textbox block entries identify their own story. Shape geometry remains a diagnosed drawing placeholder.
+
+```ts
+const projection = await doc.projectMarkdown({ includeTextboxes: true, includeSourceMap: true });
+```
+
+Combined reads require the whole body. Passing a non-body `in` is invalid, and passing `scope` is unsupported. The
+runtime must uniquely match each visible textbox carrier to its current story and represent its enclosing structure.
+With a nonresident body part, a combined read can return body content only after verifying that no visible textbox
+requires a story. A visible textbox requires resident source bytes to verify its source identity.
+
+The typed runtime can encounter a `txbxContent` element in a foreign namespace directly inside a DrawingML or VML
+textbox. A combined read refuses that case if the element inherits its namespace binding from outside the retained
+drawing or VML picture and the runtime cannot verify the carrier.
+
+Combined reads currently require that textbox content have no tracked changes. Textbox comments require agreement
+with public targets, which some runtimes cannot establish. These capability failures return `CAPABILITY_UNAVAILABLE`
+and leave the document unchanged. An explicit textbox story remains available without this option, subject to its own
+capabilities.
+
 ## Inspect status and fidelity
 
 Check `outcome`, `status`, `lossy`, and `diagnostics` before consuming `content`. `outcome` distinguishes preserved,
@@ -89,7 +143,8 @@ warning-bearing, simplified, and rejected projections using the same vocabulary 
 
 Diagnostic codes and structured fields are the stable integration surface. Message prose can change. Each diagnostic
 names the source construct, disposition, story, applicable public IDs, and an output range when one exists. Diagnostics
-do not include document excerpts or raw package markup.
+do not include document excerpts or raw package markup. For a block or range scope, diagnostics and the fidelity
+envelope describe the requested excerpt. Errors and diagnostics without a source block apply to every scope.
 
 The projection contract preserves semantic document content; it is not a DOCX layout renderer or a complete Word-file
 round trip:

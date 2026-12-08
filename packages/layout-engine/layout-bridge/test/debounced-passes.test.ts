@@ -1,7 +1,3 @@
-/**
- * Tests for DebouncedPassManager
- */
-
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vite-plus/test';
 import { DebouncedPassManager, type DebouncedPass } from '../src/debounced-passes';
 
@@ -83,10 +79,10 @@ describe('DebouncedPassManager', () => {
       manager.trigger('test');
       await vi.advanceTimersByTimeAsync(50);
 
-      manager.trigger('test'); // Reset timer
+      manager.trigger('test');
       await vi.advanceTimersByTimeAsync(50);
 
-      expect(execute).not.toHaveBeenCalled(); // Still 50ms to go
+      expect(execute).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(50);
       expect(execute).toHaveBeenCalledTimes(1);
@@ -134,7 +130,6 @@ describe('DebouncedPassManager', () => {
 
       manager.trigger('test');
 
-      // Should not throw
       await expect(vi.advanceTimersByTimeAsync(100)).resolves.not.toThrow();
     });
   });
@@ -457,7 +452,6 @@ describe('DebouncedPassManager', () => {
       const execute = vi.fn();
       manager.register({ id: 'typing-pass', delay: 100, priority: 1, execute });
 
-      // Simulate rapid typing
       manager.trigger('typing-pass');
       await vi.advanceTimersByTimeAsync(50);
 
@@ -467,10 +461,10 @@ describe('DebouncedPassManager', () => {
       manager.trigger('typing-pass');
       await vi.advanceTimersByTimeAsync(50);
 
-      expect(execute).not.toHaveBeenCalled(); // Still within debounce
+      expect(execute).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(50);
-      expect(execute).toHaveBeenCalledTimes(1); // Finally executed
+      expect(execute).toHaveBeenCalledTimes(1);
     });
   });
 

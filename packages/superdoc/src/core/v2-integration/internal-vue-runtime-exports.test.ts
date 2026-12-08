@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vite-plus/test';
 
 const PACKAGE_ROOT = join(__dirname, '..', '..', '..');
 const SRC_ROOT = join(PACKAGE_ROOT, 'src');
+const SHARED_COMPONENTS_ROOT = join(PACKAGE_ROOT, '..', '..', 'shared', 'common', 'components');
 const EXTERNAL_VUE_ENTRIES = ['src/public/ui/vue.ts', 'src/core/v2-integration/browser-peer-runtime.ts'];
+const NON_PACKAGED_DIRECTORIES = ['src/dev', 'src/test-support'];
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx|vue)$/;
 const NON_PACKAGED_FILE = /\.(?:test|spec)\.|\.d\.ts$/;
 const NAMED_VUE_IMPORT = /\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]vue['"]/g;
@@ -16,7 +18,8 @@ function packageRelative(file: string): string {
 function packagedSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return packageRelative(path) === 'src/dev' ? [] : packagedSources(path);
+    if (entry.isDirectory())
+      return NON_PACKAGED_DIRECTORIES.includes(packageRelative(path)) ? [] : packagedSources(path);
     return SOURCE_FILE.test(entry.name) && !NON_PACKAGED_FILE.test(entry.name) ? [path] : [];
   });
 }
@@ -35,7 +38,7 @@ function namedVueValueImports(source: string): string[] {
 
 describe('packaged internal Vue runtime exports', () => {
   it('keeps the external Vue entries in step with the package build', () => {
-    const viteConfig = readFileSync(join(PACKAGE_ROOT, 'vite.config.js'), 'utf8');
+    const viteConfig = readFileSync(join(PACKAGE_ROOT, 'vite.config.ts'), 'utf8');
     for (const entry of EXTERNAL_VUE_ENTRIES) expect(viteConfig).toContain(`'${entry}'`);
   });
 
@@ -45,7 +48,7 @@ describe('packaged internal Vue runtime exports', () => {
 
   it('exports every Vue API that packaged sources import by name', async () => {
     const runtime: Record<string, unknown> = await import('./internal-vue-runtime.js');
-    const missing = packagedSources(SRC_ROOT)
+    const missing = [...packagedSources(SRC_ROOT), ...packagedSources(SHARED_COMPONENTS_ROOT)]
       .filter((file) => !EXTERNAL_VUE_ENTRIES.includes(packageRelative(file)))
       .flatMap((file) =>
         namedVueValueImports(readFileSync(file, 'utf8'))

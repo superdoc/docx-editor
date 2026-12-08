@@ -22,9 +22,6 @@ import { storyLocatorToKey, type StoryLocator } from '../types/story.types.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertNoUnknownFields } from '../validation-primitives.js';
 import { validateStoryLocator } from '../validation/story-validator.js';
-// ---------------------------------------------------------------------------
-// Public API surface
-// ---------------------------------------------------------------------------
 export interface BlocksApi {
   list(input?: BlocksListInput): BlocksListResult;
   findText(input: BlocksFindTextInput): BlocksFindTextResult;
@@ -48,27 +45,19 @@ export interface BlocksAdapter {
   merge?(input: BlocksMergeInput, options?: MutationOptions): BlocksMergeResult;
   move?(input: BlocksMoveInput, options?: MutationOptions): BlocksMoveResult;
 }
-// ---------------------------------------------------------------------------
-// Shared constants
-// ---------------------------------------------------------------------------
 const SUPPORTED_DELETE_NODE_TYPES = new Set<string>(DELETABLE_BLOCK_NODE_TYPES);
 const REJECTED_DELETE_NODE_TYPES = new Set(['tableRow', 'tableCell']);
 const VALID_BLOCK_NODE_TYPES = new Set<string>(BLOCK_NODE_TYPES);
 const BLOCKS_DELETE_INPUT_ALLOWED_KEYS = new Set(['target']);
 const VALID_PROJECTION_REVIEW_MODES = new Set<string>(SD_PROJECTION_REVIEW_MODES);
 const BODY_STORY_LOCATOR: StoryLocator = { kind: 'story', storyType: 'body' };
-// ---------------------------------------------------------------------------
-// blocks.list validation
-// ---------------------------------------------------------------------------
 function normalizeBlocksListInput(input?: BlocksListInput): BlocksListInput | undefined {
   if (!input) return input;
-  // Treat limit=0 as "all blocks" (same as omitting)
   if (input.limit != null && input.limit === 0) {
     const { limit: _, ...rest } = input;
     input = Object.keys(rest).length > 0 ? rest : undefined;
     if (!input) return input;
   }
-  // Treat empty nodeTypes array as "no filter" (same as omitting)
   if (Array.isArray(input.nodeTypes) && input.nodeTypes.length === 0) {
     const { nodeTypes: _, ...rest } = input;
     input = Object.keys(rest).length > 0 ? rest : undefined;
@@ -147,9 +136,6 @@ function validateBlocksListInput(input?: BlocksListInput): void {
   }
   validateStoryLocator(input.in, 'in');
 }
-// ---------------------------------------------------------------------------
-// blocks.delete validation
-// ---------------------------------------------------------------------------
 function validateBlocksDeleteInput(input: BlocksDeleteInput): void {
   if (!input || typeof input !== 'object') {
     throw new DocumentApiValidationError('INVALID_INPUT', 'blocks.delete requires an input object.', {
@@ -193,9 +179,6 @@ function validateBlocksDeleteInput(input: BlocksDeleteInput): void {
     });
   }
 }
-// ---------------------------------------------------------------------------
-// blocks.deleteRange validation
-// ---------------------------------------------------------------------------
 function validateBlockNodeAddress(address: unknown, label: string): void {
   if (!address || typeof address !== 'object') {
     throw new DocumentApiValidationError('INVALID_INPUT', `blocks.deleteRange requires a ${label} address.`, {
@@ -246,9 +229,6 @@ function validateBlocksDeleteRangeInput(input: BlocksDeleteRangeInput): void {
   validateBlockNodeAddress(input.end, 'end');
   validateBlocksDeleteRangeStoryConsistency(input);
 }
-// ---------------------------------------------------------------------------
-// Execute functions
-// ---------------------------------------------------------------------------
 export function executeBlocksList(adapter: BlocksAdapter, input?: BlocksListInput): BlocksListResult {
   const normalized = normalizeBlocksListInput(input);
   validateBlocksListInput(normalized);
@@ -317,9 +297,6 @@ export function executeBlocksDeleteRange(
   validateBlocksDeleteRangeInput(input);
   return adapter.deleteRange(input, normalizeMutationOptions(options));
 }
-// ---------------------------------------------------------------------------
-// blocks.split / blocks.merge / blocks.move validation
-// ---------------------------------------------------------------------------
 const PARAGRAPH_SHAPE_TYPES = new Set<string>(['paragraph', 'heading', 'listItem']);
 function validateBlockNodeAddressParagraph(address: unknown, operationLabel: string, field: string): void {
   if (!address || typeof address !== 'object') {
@@ -380,6 +357,7 @@ function validateBlocksMoveInput(input: BlocksMoveInput): void {
     });
   }
   validateBlockNodeAddressParagraph(input.source, 'blocks.move', 'source');
+  if (input.sourceEnd !== undefined) validateBlockNodeAddressParagraph(input.sourceEnd, 'blocks.move', 'sourceEnd');
   validateBlockNodeAddressParagraph(input.destination, 'blocks.move', 'destination');
   if (input.placement !== 'before' && input.placement !== 'after') {
     throw new DocumentApiValidationError('INVALID_INPUT', 'blocks.move placement must be "before" or "after".', {
@@ -418,7 +396,7 @@ export function executeBlocksMerge(
   return adapter.merge(input, normalizeMutationOptions(options));
 }
 export function executeBlocksMove(
-  adapter: BlocksAdapter,
+  adapter: BlocksAdapter | Pick<BlocksAdapter, 'move'>,
   input: BlocksMoveInput,
   options?: MutationOptions,
 ): BlocksMoveResult {

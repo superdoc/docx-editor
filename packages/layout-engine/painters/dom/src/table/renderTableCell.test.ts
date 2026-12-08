@@ -97,9 +97,7 @@ describe('renderTableCell', () => {
     useDefaultBorder: false,
     context: { sectionIndex: 0, pageIndex: 0, columnIndex: 0 },
     renderLine: (_block, _line, _ctx, _lineIndex, _isLastLine) => doc.createElement('div'),
-    applySdtDataset: () => {
-      // noop for tests
-    },
+    applySdtDataset: () => {},
   });
 
   it.each(['top', 'center', 'bottom'] as const)(
@@ -424,7 +422,6 @@ describe('renderTableCell', () => {
       cell: { ...baseCell, attrs: { verticalAlign: 'center' } },
     });
 
-    // Content is now a child of cellElement
     const contentElement = cellElement.firstElementChild as HTMLElement;
     expect(contentElement).toBeTruthy();
     expect(contentElement?.style.justifyContent).toBe('center');
@@ -437,7 +434,6 @@ describe('renderTableCell', () => {
       cell: { ...baseCell, attrs: { verticalAlign: 'bottom' } },
     });
 
-    // Content is now a child of cellElement
     const contentElement = cellElement.firstElementChild as HTMLElement;
     expect(contentElement).toBeTruthy();
     expect(contentElement?.style.justifyContent).toBe('flex-end');
@@ -450,7 +446,6 @@ describe('renderTableCell', () => {
       cell: baseCell,
     });
 
-    // Default padding is top: 0, left: 4, right: 4, bottom: 0
     expect(cellElement.style.paddingTop).toBe('0px');
     expect(cellElement.style.paddingLeft).toBe('4px');
     expect(cellElement.style.paddingRight).toBe('4px');
@@ -464,7 +459,6 @@ describe('renderTableCell', () => {
       cell: baseCell,
     });
 
-    // Content is now a child of cellElement
     const contentElement = cellElement.firstElementChild as HTMLElement;
     expect(contentElement?.style.width).toBe('100%');
     expect(contentElement?.style.height).toBe('100%');
@@ -941,8 +935,6 @@ describe('renderTableCell', () => {
     });
 
     const imgEl = cellElement.querySelector('img.superdoc-table-image') as HTMLImageElement | null;
-    // 20 (preceding lines) + 7 (its spacing.after) + 5 (offsetV); the anchor paragraph's own
-    // spacing.before must NOT shift the object (Word fixture: SpaceBefore moves text, not object).
     expect(imgEl?.parentElement?.style.top).toBe('32px');
   });
 
@@ -985,7 +977,6 @@ describe('renderTableCell', () => {
     });
 
     const imgEl = cellElement.querySelector('img.superdoc-table-image') as HTMLImageElement | null;
-    // paragraphY 20 + offsetV 5 + alignmentOffsetY (60 - 40)/2 = 10
     expect(imgEl?.parentElement?.style.top).toBe('35px');
   });
 
@@ -1016,7 +1007,6 @@ describe('renderTableCell', () => {
       rowHeight: 60,
       cellMeasure: {
         blocks: [paragraphMeasure, { kind: 'image' as const, width: 20, height: 60 }],
-        // The measuring layer reserves offsetV + object height for layoutInCell.
         width: 80,
         height: 61,
         gridColumnStart: 0,
@@ -1031,8 +1021,6 @@ describe('renderTableCell', () => {
     });
 
     const imgEl = cellElement.querySelector('img.superdoc-table-image') as HTMLImageElement | null;
-    // The exact-height row has no spare vertical space once the measured floating
-    // footprint is considered, so the authored paragraph-relative offset is preserved.
     expect(imgEl?.parentElement?.style.top).toBe('1px');
   });
 
@@ -1097,7 +1085,6 @@ describe('renderTableCell', () => {
 
     const imageEls = Array.from(cellElement.querySelectorAll('img.superdoc-table-image')) as HTMLImageElement[];
     expect(imageEls).toHaveLength(3);
-    // Fallback invariant: top stays offsetV, NOT shifted by the (60 - 40)/2 alignment offset.
     expect(imageEls[0]?.parentElement?.style.top).toBe('4px');
     expect(imageEls[1]?.parentElement?.style.top).toBe('6px');
     expect(imageEls[2]?.parentElement?.style.top).toBe('8px');
@@ -1165,9 +1152,7 @@ describe('renderTableCell', () => {
 
     const imageEls = Array.from(cellElement.querySelectorAll('img.superdoc-table-image')) as HTMLImageElement[];
     expect(imageEls).toHaveLength(2);
-    // bottom: paragraphY 20 + firstLine 20 - objectHeight 10 = 30
     expect(imageEls[0]?.parentElement?.style.top).toBe('30px');
-    // center: paragraphY 20 + (firstLine 20 - objectHeight 10) / 2 = 25
     expect(imageEls[1]?.parentElement?.style.top).toBe('25px');
   });
 
@@ -1514,8 +1499,6 @@ describe('renderTableCell', () => {
 
     const imgEl = cellElement.querySelector('img.superdoc-table-image') as HTMLImageElement | null;
     expect(imgEl).toBeTruthy();
-    // Word probes (SD-3626): offsetH is measured from the CELL CONTENT BOX; the previous
-    // page-column conversion (subtracting cell x and table indent) shifted objects left.
     expect(imgEl?.parentElement?.style.left).toBe('100px');
   });
 
@@ -1575,10 +1558,7 @@ describe('renderTableCell', () => {
 
     const imageEls = Array.from(cellElement.querySelectorAll('img.superdoc-table-image')) as HTMLImageElement[];
     expect(imageEls).toHaveLength(2);
-    // content width = 80 - default horizontal padding (4 + 4) = 72; object 20 wide at offset 70
-    // overflows by 18. Word clamps wrapping objects (right edge = cell content edge): 72 - 20 = 52.
     expect(imageEls[0]?.parentElement?.style.left).toBe('52px');
-    // wrapNone objects overflow freely (Word probe: no clamp).
     expect(imageEls[1]?.parentElement?.style.left).toBe('70px');
   });
 
@@ -1611,7 +1591,6 @@ describe('renderTableCell', () => {
     });
 
     const imgEl = cellElement.querySelector('img.superdoc-table-image') as HTMLImageElement | null;
-    // Same clamp as an explicit hRelativeFrom="column": 72 - 20 = 52.
     expect(imgEl?.parentElement?.style.left).toBe('52px');
   });
 
@@ -1684,8 +1663,6 @@ describe('renderTableCell', () => {
       id: 'shape-behind',
       drawingKind: 'vectorShape',
       geometry: { width: 10, height: 10 },
-      // Some imported table drawings carry the effective posture only on the
-      // wrap record. That legacy form must remain behind the cell paint too.
       anchor: { isAnchored: true, alignH: 'left', offsetH: 0, vRelativeFrom: 'paragraph', offsetV: 0 },
       wrap: { type: 'None', behindDoc: true },
       attrs: { anchorParagraphId: 'para-behind' },
@@ -1771,7 +1748,6 @@ describe('renderTableCell', () => {
     const lineEl = cellElement.querySelector('#line-0') as HTMLElement | null;
     expect(lineEl).toBeTruthy();
 
-    // contentWidthPx = 80 - 4 - 4 = 72. Excluded segment is [0, 20], so largest available interval is [20, 72].
     expect(lineEl?.style.marginLeft).toBe('20px');
     expect(lineEl?.style.marginRight).toBe('0px');
   });
@@ -1989,10 +1965,6 @@ describe('renderTableCell', () => {
 
     expect(captured).toHaveLength(1);
     expect(captured[0]?.lineEl.classList.contains('superdoc-line')).toBe(true);
-    // With inline marker approach, lineEl has paddingLeft from marker positioning.
-    // applySquareWrapExclusionsToLines skips lines with existing padding, so no
-    // wrapperEl and no margins are applied — this is correct because the marker
-    // positioning already controls the line's horizontal layout.
     expect(captured[0]?.wrapperEl).toBeFalsy();
   });
 
@@ -2070,15 +2042,12 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       expect(contentElement).toBeTruthy();
 
-      // Get paragraph wrappers
       const paraWrappers = contentElement.children;
       expect(paraWrappers.length).toBe(2);
 
       const firstParaWrapper = paraWrappers[0] as HTMLElement;
       const secondParaWrapper = paraWrappers[1] as HTMLElement;
 
-      // First paragraph should have margin-bottom, last paragraph should NOT
-      // (last paragraph's spacing.after is absorbed by cell bottom padding)
       expect(firstParaWrapper.style.marginBottom).toBe('10px');
       expect(secondParaWrapper.style.marginBottom).toBe('');
     });
@@ -2132,8 +2101,6 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
 
-      // Last paragraph should NOT have margin-bottom applied
-      // In Word, the last paragraph's spacing.after is absorbed by the cell's bottom padding
       expect(paraWrapper.style.marginBottom).toBe('');
     });
 
@@ -2204,11 +2171,9 @@ describe('renderTableCell', () => {
       const wrapper2 = paraWrappers[1] as HTMLElement;
       const wrapper3 = paraWrappers[2] as HTMLElement;
 
-      // Zero and negative spacing should not result in margin-bottom
       expect(wrapper1.style.marginBottom).toBe('');
       expect(wrapper2.style.marginBottom).toBe('');
 
-      // Last paragraph's spacing.after is skipped (absorbed by cell bottom padding)
       expect(wrapper3.style.marginBottom).toBe('');
     });
 
@@ -2261,7 +2226,6 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
 
-      // Should not have margin-bottom when no spacing.after
       expect(paraWrapper.style.marginBottom).toBe('');
     });
 
@@ -2324,10 +2288,8 @@ describe('renderTableCell', () => {
       const wrapper1 = paraWrappers[0] as HTMLElement;
       const wrapper2 = paraWrappers[1] as HTMLElement;
 
-      // Valid number should apply margin-bottom
       expect(wrapper1.style.marginBottom).toBe('10px');
 
-      // Invalid type (string) should not apply margin-bottom
       expect(wrapper2.style.marginBottom).toBe('');
     });
 
@@ -2381,7 +2343,6 @@ describe('renderTableCell', () => {
         attrs: {},
       };
 
-      // Render only first line (partial)
       const { cellElement: partialCell } = renderTableCell({
         ...createBaseDeps(),
         cellMeasure,
@@ -2393,10 +2354,8 @@ describe('renderTableCell', () => {
       const partialContent = partialCell.firstElementChild as HTMLElement;
       const partialWrapper = partialContent.firstElementChild as HTMLElement;
 
-      // Partial render should NOT apply spacing.after
       expect(partialWrapper.style.marginBottom).toBe('');
 
-      // Render entire block
       const { cellElement: fullCell } = renderTableCell({
         ...createBaseDeps(),
         cellMeasure,
@@ -2406,8 +2365,6 @@ describe('renderTableCell', () => {
       const fullContent = fullCell.firstElementChild as HTMLElement;
       const fullWrapper = fullContent.firstElementChild as HTMLElement;
 
-      // Full render of last paragraph should NOT apply spacing.after
-      // (last paragraph's spacing.after is absorbed by cell bottom padding)
       expect(fullWrapper.style.marginBottom).toBe('');
     });
   });
@@ -2674,11 +2631,9 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // Marker is prepended inside lineEl (matches renderer.ts approach)
       const markerEl = lineEl.querySelector('.superdoc-paragraph-marker') as HTMLElement;
       expect(markerEl).toBeTruthy();
       expect(markerEl.textContent).toBe('•');
-      // Left-justified markers stay inline (position: relative on container span)
       const markerContainer = markerEl.parentElement as HTMLElement;
       expect(markerContainer.style.position).toBe('relative');
 
@@ -2772,9 +2727,7 @@ describe('renderTableCell', () => {
         justification: 'left' | 'center' | 'right';
         expectedPosition: string;
       }> = [
-        // Left: marker container stays inline (position: relative)
         { justification: 'left', expectedPosition: 'relative' },
-        // Center/right: marker container is absolutely positioned
         { justification: 'center', expectedPosition: 'absolute' },
         { justification: 'right', expectedPosition: 'absolute' },
       ];
@@ -2845,15 +2798,12 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // Line paddingLeft should be set to the anchor point (indentLeft - hanging + firstLine).
-      // With no hanging/firstLine, anchor = indentLeft.
       expect(lineEl.style.paddingLeft).toBe(`${indentLeft}px`);
     });
 
     it('should only render marker on first line of paragraph', () => {
       const { para, measure } = createParagraphWithMarker('•');
 
-      // Add a second line
       const measureWith2Lines: ParagraphMeasure = {
         ...measure,
         lines: [
@@ -2896,12 +2846,10 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
 
-      // First child should be a line element with marker prepended inside
       const firstLine = paraWrapper.children[0] as HTMLElement;
       const firstMarker = firstLine.querySelector('.superdoc-paragraph-marker');
       expect(firstMarker).toBeTruthy();
 
-      // Second child should be just a line element without marker
       const secondLine = paraWrapper.children[1] as HTMLElement;
       const secondMarker = secondLine.querySelector('.superdoc-paragraph-marker');
       expect(secondMarker).toBeNull();
@@ -2988,7 +2936,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const markerEl = paraWrapper.querySelector('.superdoc-paragraph-marker');
 
-      // Marker should not be rendered when markerWidth is 0
       expect(markerEl).toBeNull();
     });
 
@@ -3028,7 +2975,6 @@ describe('renderTableCell', () => {
         attrs: {},
       };
 
-      // Render only the second line (skip first line with marker)
       const { cellElement } = renderTableCell({
         ...createBaseDeps(),
         cellMeasure,
@@ -3041,7 +2987,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const markerEl = paraWrapper.querySelector('.superdoc-paragraph-marker');
 
-      // Marker should not be rendered when starting from line > 0
       expect(markerEl).toBeNull();
     });
   });
@@ -3304,13 +3249,11 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrappers = contentElement.children;
 
-      // First paragraph has bottom border
       const wrapper1 = paraWrappers[0] as HTMLElement;
       const borderLayer1 = getParagraphBorderLayer(wrapper1);
       expect(borderLayer1.style.borderBottomWidth).toBe('2px');
       expectCssColor(borderLayer1.style.borderBottomColor, '#ff0000');
 
-      // Second paragraph has top border
       const wrapper2 = paraWrappers[1] as HTMLElement;
       const borderLayer2 = getParagraphBorderLayer(wrapper2);
       expect(borderLayer2.style.borderTopWidth).toBe('1px');
@@ -3367,7 +3310,6 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
 
-      // No borders should be applied
       expect(paraWrapper.style.borderTopWidth).toBe('');
       expect(paraWrapper.style.borderBottomWidth).toBe('');
       expect(paraWrapper.style.borderLeftWidth).toBe('');
@@ -3667,7 +3609,6 @@ describe('renderTableCell', () => {
       expect(borderLayer.style.borderTopStyle).toBe('solid');
       expectCssColor(borderLayer.style.borderTopColor, '#ff00ff');
 
-      // Left, right, and bottom borders should remain unset
       expect(borderLayer.style.borderLeftWidth).toBe('');
       expect(borderLayer.style.borderRightWidth).toBe('');
       expect(borderLayer.style.borderBottomWidth).toBe('');
@@ -3724,19 +3665,11 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
 
-      // No background should be applied when shading object is empty (no fill property)
       expect(paraWrapper.style.backgroundColor).toBe('');
     });
   });
 
   describe('explicit segment positioning (SD-1472)', () => {
-    /**
-     * SD-1472: When segments have explicit x positions (from tabs), the indentation
-     * should not be double-applied. The segments are already absolutely positioned,
-     * so adding padding would shift them incorrectly, causing the first character
-     * to be lost/hidden.
-     */
-
     const createParagraphWithExplicitPositioning = (
       indent: { left?: number; hanging?: number; firstLine?: number; right?: number },
       segmentX?: number,
@@ -3760,7 +3693,6 @@ describe('renderTableCell', () => {
             ascent: 12,
             descent: 4,
             lineHeight: 20,
-            // When segmentX is provided, segments have explicit positioning (from tabs)
             segments: segmentX !== undefined ? [{ x: segmentX, width: 100 }] : undefined,
           },
         ],
@@ -3771,10 +3703,7 @@ describe('renderTableCell', () => {
     };
 
     it('should not apply paddingLeft when segments have explicit x positions (prevents double indent)', () => {
-      const { para, measure } = createParagraphWithExplicitPositioning(
-        { left: 20, hanging: 30 },
-        50, // Explicit x position from tab
-      );
+      const { para, measure } = createParagraphWithExplicitPositioning({ left: 20, hanging: 30 }, 50);
 
       const cellMeasure: TableCellMeasure = {
         blocks: [measure],
@@ -3801,16 +3730,11 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // With explicit segment positioning, textIndent should be reset to 0
-      // to prevent double-application of indentation
       expect(lineEl.style.textIndent).toBe('0px');
     });
 
     it('should apply adjusted padding for first line with explicit positioning and firstLineOffset', () => {
-      const { para, measure } = createParagraphWithExplicitPositioning(
-        { left: 20, hanging: 50, firstLine: 10 }, // firstLineOffset = 10 - 50 = -40
-        30, // Explicit x position
-      );
+      const { para, measure } = createParagraphWithExplicitPositioning({ left: 20, hanging: 50, firstLine: 10 }, 30);
 
       const cellMeasure: TableCellMeasure = {
         blocks: [measure],
@@ -3837,17 +3761,12 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // adjustedPadding = effectiveLeftIndent (20) + firstLineOffset (-40) = -20
-      // Since -20 <= 0, no paddingLeft should be applied
       expect(lineEl.style.paddingLeft).toBe('');
       expect(lineEl.style.textIndent).toBe('0px');
     });
 
     it('should apply positive adjusted padding when effectiveLeftIndent + firstLineOffset > 0', () => {
-      const { para, measure } = createParagraphWithExplicitPositioning(
-        { left: 50, hanging: 20, firstLine: 10 }, // firstLineOffset = 10 - 20 = -10
-        30, // Explicit x position
-      );
+      const { para, measure } = createParagraphWithExplicitPositioning({ left: 50, hanging: 20, firstLine: 10 }, 30);
 
       const cellMeasure: TableCellMeasure = {
         blocks: [measure],
@@ -3874,16 +3793,12 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // adjustedPadding = effectiveLeftIndent (50) + firstLineOffset (-10) = 40
       expect(lineEl.style.paddingLeft).toBe('40px');
       expect(lineEl.style.textIndent).toBe('0px');
     });
 
     it('should clamp negative left indent to 0 when calculating adjusted padding', () => {
-      const { para, measure } = createParagraphWithExplicitPositioning(
-        { left: -15, hanging: 20, firstLine: 5 }, // firstLineOffset = 5 - 20 = -15
-        30, // Explicit x position
-      );
+      const { para, measure } = createParagraphWithExplicitPositioning({ left: -15, hanging: 20, firstLine: 5 }, 30);
 
       const cellMeasure: TableCellMeasure = {
         blocks: [measure],
@@ -3910,17 +3825,12 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // effectiveLeftIndent = max(0, -15) = 0
-      // adjustedPadding = 0 + (-15) = -15 which is <= 0, so no padding
       expect(lineEl.style.paddingLeft).toBe('');
       expect(lineEl.style.textIndent).toBe('0px');
     });
 
     it('should apply normal indentation when segments do NOT have explicit positioning', () => {
-      const { para, measure } = createParagraphWithExplicitPositioning(
-        { left: 20, hanging: 30 },
-        undefined, // No explicit x position
-      );
+      const { para, measure } = createParagraphWithExplicitPositioning({ left: 20, hanging: 30 }, undefined);
 
       const cellMeasure: TableCellMeasure = {
         blocks: [measure],
@@ -3947,9 +3857,8 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // Without explicit positioning, normal indent rules apply
       expect(lineEl.style.paddingLeft).toBe('20px');
-      expect(lineEl.style.textIndent).toBe('-30px'); // firstLine(0) - hanging(30) = -30
+      expect(lineEl.style.textIndent).toBe('-30px');
     });
 
     it('should handle suppressFirstLineIndent flag', () => {
@@ -4005,8 +3914,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lineEl = paraWrapper.firstElementChild as HTMLElement;
 
-      // When suppressFirstLineIndent is true, firstLineOffset should be 0
-      // So textIndent should not be applied
       expect(lineEl.style.textIndent).toBe('');
       expect(lineEl.style.paddingLeft).toBe('20px');
     });
@@ -4052,7 +3959,6 @@ describe('renderTableCell', () => {
             ascent: 12,
             descent: 4,
             lineHeight: 20,
-            // Second line (continuation) has explicit positioning
             segments: [{ x: 40, width: 80 }],
           },
         ],
@@ -4084,8 +3990,6 @@ describe('renderTableCell', () => {
       const contentElement = cellElement.firstElementChild as HTMLElement;
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
 
-      // Second line (continuation) should NOT have paddingLeft applied
-      // because it has explicit segment positioning
       const secondLine = paraWrapper.children[1] as HTMLElement;
       expect(secondLine.style.paddingLeft).toBe('');
     });
@@ -4168,12 +4072,10 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // First line: paddingLeft = left (20px), textIndent = firstLine - hanging = 0 - 30 = -30px
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingLeft).toBe('20px');
       expect(firstLine.style.textIndent).toBe('-30px');
 
-      // Body line: paddingLeft = left = 20px
       const bodyLine = lines[1] as HTMLElement;
       expect(bodyLine.style.paddingLeft).toBe('20px');
       expect(bodyLine.style.textIndent).toBe('');
@@ -4183,7 +4085,7 @@ describe('renderTableCell', () => {
       const { para, measure } = createMultiLineParagraph({
         left: 20,
         hanging: 30,
-        firstLine: 10, // First line indent of 10
+        firstLine: 10,
       });
 
       const cellMeasure: TableCellMeasure = {
@@ -4211,12 +4113,10 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // First line: paddingLeft = left (20px), textIndent = firstLine - hanging = 10 - 30 = -20px
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingLeft).toBe('20px');
       expect(firstLine.style.textIndent).toBe('-20px');
 
-      // Body line: paddingLeft = left = 20px
       const bodyLine = lines[1] as HTMLElement;
       expect(bodyLine.style.paddingLeft).toBe('20px');
     });
@@ -4251,7 +4151,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // Both lines should have same left padding (no hanging effect)
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingLeft).toBe('40px');
       expect(firstLine.style.textIndent).toBe('');
@@ -4291,12 +4190,10 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // First line: paddingLeft = left (20px), textIndent = firstLine - hanging = 15 - 0 = 15px
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingLeft).toBe('20px');
       expect(firstLine.style.textIndent).toBe('15px');
 
-      // Body line: paddingLeft = left (20px), no hanging
       const bodyLine = lines[1] as HTMLElement;
       expect(bodyLine.style.paddingLeft).toBe('20px');
     });
@@ -4333,7 +4230,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // Both lines should have right padding
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingRight).toBe('15px');
 
@@ -4373,7 +4269,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // First line should not have textIndent when offset is 0
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.textIndent).toBe('');
     });
@@ -4399,7 +4294,6 @@ describe('renderTableCell', () => {
         attrs: {},
       };
 
-      // Render only the second line (skip first line)
       const { cellElement } = renderTableCell({
         ...createBaseDeps(),
         cellMeasure,
@@ -4412,8 +4306,6 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // When starting from line 1 (body line), it should get body line treatment
-      // paddingLeft = left = 20px
       const renderedLine = lines[0] as HTMLElement;
       expect(renderedLine.style.paddingLeft).toBe('20px');
       expect(renderedLine.style.textIndent).toBe('');
@@ -4450,13 +4342,10 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // First line: paddingLeft = left (40px), textIndent = firstLine - hanging = 0 - (-20) = 20px
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingLeft).toBe('40px');
       expect(firstLine.style.textIndent).toBe('20px');
 
-      // Body lines: negative hanging is ignored, only left indent applies
-      // paddingLeft = left (40px) since hanging <= 0
       const bodyLine = lines[1] as HTMLElement;
       expect(bodyLine.style.paddingLeft).toBe('40px');
       expect(bodyLine.style.textIndent).toBe('');
@@ -4493,14 +4382,10 @@ describe('renderTableCell', () => {
       const paraWrapper = contentElement.firstElementChild as HTMLElement;
       const lines = paraWrapper.children;
 
-      // First line: negative leftIndent means no paddingLeft is applied (leftIndent > 0 check fails)
-      // textIndent = firstLine - hanging = 0 - 20 = -20px
       const firstLine = lines[0] as HTMLElement;
       expect(firstLine.style.paddingLeft).toBe('');
       expect(firstLine.style.textIndent).toBe('-20px');
 
-      // Body lines: negative leftIndent + positive hanging
-      // PaddingLeft not applied because left indent is negative
       const bodyLine = lines[1] as HTMLElement;
       expect(bodyLine.style.paddingLeft).toBe('');
       expect(bodyLine.style.textIndent).toBe('');
@@ -4657,10 +4542,8 @@ describe('renderTableCell', () => {
         ...createBaseDeps(),
         cellMeasure,
         cell,
-        // renderDrawingContent is undefined
       });
 
-      // Should render placeholder with diagonal stripes pattern
       const drawingWrapper = cellElement.querySelector('.superdoc-table-drawing') as HTMLElement;
       expect(drawingWrapper).toBeTruthy();
 
@@ -4714,7 +4597,6 @@ describe('renderTableCell', () => {
         renderDrawingContent: mockRenderDrawingContent,
       });
 
-      // Verify the callback received the correct block
       expect(capturedBlock).toBeTruthy();
       expect(capturedBlock.kind).toBe('drawing');
       expect(capturedBlock.id).toBe('drawing-4');
@@ -4759,7 +4641,6 @@ describe('renderTableCell', () => {
       const mockRenderDrawingContent = (block: any): HTMLElement => {
         const div = doc.createElement('div');
         div.classList.add('test-drawing-element');
-        // Initially has no width/height styles
         return div;
       };
 
@@ -4773,7 +4654,6 @@ describe('renderTableCell', () => {
       const drawingEl = cellElement.querySelector('.test-drawing-element') as HTMLElement;
       expect(drawingEl).toBeTruthy();
 
-      // Verify that width and height styles were applied by renderTableCell
       expect(drawingEl.style.width).toBe('100%');
       expect(drawingEl.style.height).toBe('100%');
     });
@@ -4833,7 +4713,6 @@ describe('renderTableCell', () => {
         cell,
       });
 
-      // Cell should have overflow:visible to allow SDT labels to extend outside
       expect(cellElement.style.overflow).toBe('visible');
     });
 
@@ -4938,7 +4817,6 @@ describe('renderTableCell', () => {
         cell,
       });
 
-      // Cell should maintain default overflow:hidden
       expect(cellElement.style.overflow).toBe('hidden');
     });
 
@@ -5069,7 +4947,7 @@ describe('renderTableCell', () => {
         attrs: {
           sdt: {
             type: 'structuredContent',
-            scope: 'inline', // inline scope, not block
+            scope: 'inline',
             id: 'inline-sdt-1',
             alias: 'Inline Field',
           },
@@ -5114,7 +4992,6 @@ describe('renderTableCell', () => {
         cell,
       });
 
-      // Inline SDTs don't get container styling, so overflow stays hidden
       expect(cellElement.style.overflow).toBe('hidden');
       expect(cellElement.querySelector('.superdoc-structured-content-block')).toBeFalsy();
       expect(cellElement.querySelector('.superdoc-structured-content__label')).toBeFalsy();
@@ -5306,9 +5183,7 @@ describe('renderTableCell', () => {
       });
 
       const tableChrome = cellElement.querySelector('[data-block-id="nested-sdt-table-none"]') as HTMLElement;
-      // Wrapper survives so host/custom UI and the geometry APIs still resolve it...
       expect(tableChrome?.classList.contains('superdoc-structured-content-block')).toBe(true);
-      // ...but the built-in label is not emitted under chrome: 'none'.
       expect(tableChrome?.querySelector('.superdoc-structured-content__label')).toBeFalsy();
     });
 
@@ -6349,12 +6224,6 @@ describe('renderTableCell', () => {
   });
 });
 
-/**
- * Sync test: renderer's getCellSegmentCount must agree with layout engine's getCellLines().length.
- *
- * These two systems must produce identical segment counts for every cell shape —
- * if they drift, pagination will render the wrong rows or skip content.
- */
 describe('segment count sync: renderer vs layout engine', () => {
   const makeParagraph = (lineCount: number): ParagraphMeasure => ({
     kind: 'paragraph',
@@ -6402,7 +6271,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       height: 150,
     };
     expect(getCellSegmentCount(cell)).toBe(getCellLines(cell).length);
-    // 2 lines + 1 image segment + 3 lines = 6
     expect(getCellSegmentCount(cell)).toBe(6);
   });
 
@@ -6423,7 +6291,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       height: 140,
     };
     expect(getCellSegmentCount(cell)).toBe(getCellLines(cell).length);
-    // 1 paragraph line + 1 (row1, no nested tables → single segment) + 1 (row2, same) = 3
     expect(getCellSegmentCount(cell)).toBe(3);
   });
 
@@ -6453,9 +6320,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       height: 80,
     };
     expect(getCellSegmentCount(cell)).toBe(getCellLines(cell).length);
-    // outerTable has 1 row with nested table → expands recursively.
-    // Tallest cell has: innerTable(1 row, no further nesting → 1 segment) + 1 paragraph line = 2
-    // outerRow expands to 2 segments → cell total = 2
     expect(getCellSegmentCount(cell)).toBe(2);
   });
 
@@ -6470,7 +6334,6 @@ describe('segment count sync: renderer vs layout engine', () => {
   });
 
   it('cell with triple-nested table (table-in-table-in-table, triggers recursive expansion)', () => {
-    // Innermost table: 2 rows of simple paragraphs
     const innermostTable: TableMeasure = {
       kind: 'table',
       rows: [
@@ -6481,7 +6344,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       totalWidth: 60,
       totalHeight: 100,
     };
-    // Middle table: 1 row containing the innermost table (triggers expansion at this level)
     const middleTable: TableMeasure = {
       kind: 'table',
       rows: [
@@ -6494,7 +6356,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       totalWidth: 80,
       totalHeight: 100,
     };
-    // Outer table: 1 row containing the middle table (triggers expansion at outer level)
     const outerTable: TableMeasure = {
       kind: 'table',
       rows: [
@@ -6513,10 +6374,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       height: 100,
     };
     expect(getCellSegmentCount(cell)).toBe(getCellLines(cell).length);
-    // Innermost: 2 rows, no further nesting → 1 segment each = 2 segments
-    // Middle: 1 row with nested table → expands to tallest cell = 2 segments
-    // Outer: 1 row with nested table → expands to tallest cell = 2 segments
-    // Cell total = 2
     expect(getCellSegmentCount(cell)).toBe(2);
   });
 
@@ -6527,7 +6384,6 @@ describe('segment count sync: renderer vs layout engine', () => {
       height: 40,
     };
     expect(getCellSegmentCount(cell)).toBe(getCellLines(cell).length);
-    // 2 lines + 0 (zero-height image skipped) = 2
     expect(getCellSegmentCount(cell)).toBe(2);
   });
 });
@@ -6604,7 +6460,6 @@ describe('RTL cell padding swap', () => {
   });
 
   describe('v2 layout identity + source-anchor stamping', () => {
-    // Self-contained fixtures (this describe is a sibling of the main suite).
     const localDoc = document.implementation.createHTMLDocument('table-cell-identity');
     const paragraphMeasure: ParagraphMeasure = {
       kind: 'paragraph',
@@ -6633,9 +6488,7 @@ describe('RTL cell padding swap', () => {
       useDefaultBorder: false,
       context: { sectionIndex: 0, pageIndex: 0, columnIndex: 0 } as never,
       renderLine: () => localDoc.createElement('div'),
-      applySdtDataset: () => {
-        // noop for tests
-      },
+      applySdtDataset: () => {},
     });
 
     const anchoredParagraphBlock = (id: string, sourceNodeId: string): ParagraphBlock => ({
@@ -6645,7 +6498,6 @@ describe('RTL cell padding swap', () => {
       sourceAnchor: { sourceNodeId },
     });
 
-    /** First paragraph wrapper carrying the v2 layout identity dataset. */
     const firstIdentityWrapper = (cellElement: HTMLElement): HTMLElement => {
       const el = cellElement.querySelector<HTMLElement>('[data-layout-fragment-id]');
       expect(el).toBeTruthy();
@@ -6672,7 +6524,7 @@ describe('RTL cell padding swap', () => {
       const { cellElement } = renderTableCell({
         ...createBaseDeps(),
         cellMeasure: baseCellMeasure,
-        cell: baseCell, // baseCell paragraph has no sourceAnchor
+        cell: baseCell,
       });
       expect(cellElement.querySelector('[data-layout-fragment-id]')).toBeNull();
       expect(cellElement.querySelector('[data-source-anchor]')).toBeNull();
@@ -6723,7 +6575,6 @@ describe('RTL cell padding swap', () => {
         fromLine: 1,
         toLine: 2,
       });
-      // Rendering only the second visual line -> local slice [1, 2].
       expect(firstIdentityWrapper(cellElement).dataset.layoutFragmentId).toBe('body|para-split|para:1:2');
     });
 
@@ -6770,7 +6621,6 @@ describe('RTL cell padding swap', () => {
       );
       expect(ids).toContain('body|outer-para|para:0:1');
       expect(ids).toContain('body|inner-para|para:0:1');
-      // The two identities are distinct.
       expect(new Set(ids).size).toBe(ids.length);
     });
 
@@ -6795,10 +6645,8 @@ describe('RTL cell padding swap', () => {
       });
 
       const wrapper = firstIdentityWrapper(cellElement);
-      // Layout identity + source anchor are stamped...
       expect(wrapper.dataset.layoutFragmentId).toBe('body|para-sdt|para:0:1');
       expect(wrapper.dataset.sourceNodeId).toBe('node-sdt');
-      // ...and the SDT dataset path still runs for the same paragraph.
       expect(sdtCalls.some((m) => m?.id === 'sdt-1')).toBe(true);
     });
   });

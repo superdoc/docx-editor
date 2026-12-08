@@ -1,15 +1,3 @@
-/**
- * Editor-neutral list counter manager. Keeps word-layout marker text stable for
- * abstract-id shared counters and `w:lvlOverride/@w:startOverride` scoping.
- *
- * Behavior:
- * - counters are tracked per abstractId so multiple concrete `numId`s sharing
- *   the same abstract definition continue numbering across the document
- * - a per-`(numId, level)` `startOverridden` flag scopes counters back to the
- *   single concrete `numId` when an `lvlOverride/startOverride` is in play
- * - cache mode keeps the fast `lastSeen*` lookup path used by runtime adapters
- */
-
 type NumId = string | number;
 type Level = number;
 type Position = number;
@@ -28,21 +16,8 @@ type StartsMap = Record<string, Record<Level, StartSettings>>;
 type PathCache = Record<string, Record<Level, Record<Position, number[]>>>;
 type LastSeenMap = Record<string, Record<Level, { pos: number; count: number }>>;
 
-/**
- * Same-realm brand for numbering cursors. Applied as a non-enumerable
- * Symbol-keyed property so `structuredClone` (which drops Symbol keys) yields an
- * object our `restoreCursor` refuses. This enforces the "no numbering cursor
- * crosses a worker/page boundary" invariant structurally, without a runtime
- * serialization check.
- */
 const NUMBERING_CURSOR_BRAND = Symbol('word-layout/numbering-cursor');
 
-/**
- * Opaque, same-realm numbering cursor. Its payload is one immutable persistent
- * state root, so capture and restore are O(1); unchanged numbering scopes are
- * structurally shared across every retained cursor. Restore is valid only
- * within the JS realm that captured it and only in compact mode.
- */
 export interface NumberingCursor {
   readonly __wordLayoutNumberingCursor: true;
 }
@@ -51,12 +26,6 @@ interface NumberingCursorPayload {
   readonly state: CompactNumberingState;
 }
 
-/**
- * A small persistent hash trie used only by the compact numbering machine.
- * Every update copies one fixed-depth path while sharing every untouched
- * branch. A cursor therefore retains one immutable root pointer rather than a
- * clone of every active numbering scope.
- */
 type PersistentTrieNode<Value> = PersistentTrieBranch<Value> | PersistentTrieLeaf<Value>;
 
 interface PersistentTrieBranch<Value> {
@@ -79,7 +48,6 @@ const PERSISTENT_TRIE_MASK = (1 << PERSISTENT_TRIE_BITS) - 1;
 const PERSISTENT_TRIE_DEPTH = 32 / PERSISTENT_TRIE_BITS;
 
 function persistentTrieHash(key: string): number {
-  // FNV-1a, kept local so the cursor representation has no package dependency.
   let hash = 0x811c9dc5;
   for (let index = 0; index < key.length; index += 1) {
     hash ^= key.charCodeAt(index);
@@ -147,7 +115,6 @@ interface CompactNumberingState {
   readonly abstractIds: PersistentTrieNode<string> | null;
   readonly lastSeenByAbstractId: PersistentTrieNode<{ pos: number; count: number }> | null;
   readonly lastSeenByNumId: PersistentTrieNode<{ pos: number; count: number }> | null;
-  /** Diagnostic allocation count for deterministic linear-growth tests. */
   readonly allocatedNodes: number;
 }
 
@@ -209,7 +176,15 @@ const validateCounterValue = (value: number): void => {
   }
 };
 
-const toKey = (id: NumId | string | number | undefined): string => String(id);
+const RESERVED_ID_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const toKey = (id: NumId | string | number | undefined): string => {
+  const key = String(id);
+  if (RESERVED_ID_KEYS.has(key) || key in Object.prototype) {
+    throw new Error(`Invalid numbering id: ${key}. Reserved object keys cannot be used as numbering ids.`);
+  }
+  return key;
+};
 
 const safeIncrement = (value: number): number => {
   const next = value + 1;
@@ -242,31 +217,11 @@ export interface NumberingManager {
   getCountersMap(): CounterMap;
   exportSnapshot(): NumberingManagerSnapshot;
   restoreSnapshot(snapshot: NumberingManagerSnapshot | null): void;
-  /**
-   * Capture a compact, same-realm cursor of current numbering state in O(1).
-   * The returned token is opaque and non-serializable by contract: passing it
-   * through `structuredClone` or a worker boundary strips its brand and
-   * `restoreCursor` rejects it. Throws unless compact mode is enabled.
-   */
   captureCursor(): NumberingCursor;
-  /**
-   * Restore state in O(1) from a cursor produced in the same realm. Throws on a
-   * foreign/serialized cursor or when compact mode is not enabled; `null`
-   * resets to the empty state.
-   */
   restoreCursor(cursor: NumberingCursor | null): void;
   _clearCache(): void;
   enableCache(): void;
   disableCache(): void;
-  /**
-   * Enable compact (cursor-timeline) mode: the cache-fast lookup path PLUS
-   * suppression of the historical per-position counter maps and the
-   * position-keyed path cache. Sequential queries are served from last-seen
-   * facts. Current state is linear in active scopes, while retained cursors add
-   * only fixed-depth structurally shared transitions. Arbitrary past-position
-   * `getCounter` queries are not answerable in this mode; callers needing them
-   * must use the default (non-compact) mode.
-   */
   enableCompactMode(): void;
   clearAllState(): void;
 }
@@ -281,28 +236,16 @@ export interface NumberingManagerSnapshot {
 }
 
 export function createNumberingManager(): NumberingManager {
-  // Per-numId counters (used when startOverridden scopes counters to a single
-  // concrete numId).
   let countersMap: CounterMap = {};
-  // Per-abstractId counters (default lookup — used so multiple numIds sharing
-  // the same abstract definition share counters across the document).
   let abstractCountersMap: CounterMap = {};
-  // numId → abstractId mapping recorded by setCounter / calculateCounter.
   let abstractIdMap: Record<string, string | undefined> = {};
 
-  // startsMap is per concrete numId, mirroring the OOXML model where
-  // `w:lvlOverride` (with or without `w:startOverride`) is attached to a
-  // concrete `w:num`.
   let startsMap: StartsMap = {};
 
   let lastSeenByAbstractIdMap: LastSeenMap = {};
   let lastSeenByNumIdMap: LastSeenMap = {};
   let pathCache: PathCache = {};
   let cacheEnabled = false;
-  // Compact (cursor-timeline) mode. Implies `cacheEnabled`. Suppresses the
-  // per-position counter maps and path cache, which are the O(document) growers
-  // behind the full-document projection crash; sequential numbering is answered
-  // from the last-seen facts instead.
   let compact = false;
   let compactState = EMPTY_COMPACT_STATE;
 
@@ -454,8 +397,6 @@ export function createNumberingManager(): NumberingManager {
   }
 
   function effectiveAncestorLevelData(numId: NumId, level: number): CounterLevelMap {
-    // For ancestor path walking, mirror v1: walk abstract-level data so paths
-    // include counters from sibling numIds that share the same abstract id.
     const key = toKey(numId);
     const startOverridden = startsMap?.[key]?.[level]?.startOverridden ?? false;
     if (startOverridden) {
@@ -465,14 +406,6 @@ export function createNumberingManager(): NumberingManager {
     return abstractCountersMap[abstractKey]?.[level] ?? {};
   }
 
-  /**
-   * Compact-mode analogue of `effectiveAncestorLevelData`: the single last-seen
-   * counter fact for `(numId, lvl)`, scoped exactly like the position-map lookup
-   * (per-numId when that lower level is `startOverridden`, else the shared
-   * abstract scope). Sufficient for forward projection because positions advance
-   * monotonically, so the last-seen entry is always the newest position strictly
-   * below the paragraph currently being numbered.
-   */
   function ancestorLastSeen(numId: NumId, lvl: number): { pos: number; count: number } | undefined {
     const key = toKey(numId);
     const startOverridden = compact
@@ -538,9 +471,6 @@ export function createNumberingManager(): NumberingManager {
         ...(restartValue != null ? { restart: restartValue } : {}),
         startOverridden,
       };
-      // Register-if-absent: never clobber an existing start setting (e.g. one
-      // already written by setStartSettings for an emitted paragraph). This
-      // primes ancestor-level fallback starts without overwriting real state.
       if (compact) {
         if (compactStartSettings(key, level) != null) return;
         setCompactStartSettings(key, level, settings);
@@ -567,9 +497,6 @@ export function createNumberingManager(): NumberingManager {
       if (compact) setCompactAbstractId(key, abstractKey);
       else abstractIdMap[key] = abstractKey;
 
-      // Compact (cursor-timeline) mode keeps only the last-seen facts recorded
-      // below; the historical per-position counter maps and the position-keyed
-      // path cache are exactly what grow O(document), so they are skipped.
       if (!compact) {
         if (!countersMap[key]) countersMap[key] = {};
         if (!countersMap[key][level]) countersMap[key][level] = {};
@@ -579,7 +506,6 @@ export function createNumberingManager(): NumberingManager {
         if (!abstractCountersMap[abstractKey][level]) abstractCountersMap[abstractKey][level] = {};
         abstractCountersMap[abstractKey][level][pos] = value;
 
-        // Invalidate ancestor path cache for this numId.
         delete pathCache[key];
       }
 
@@ -613,9 +539,6 @@ export function createNumberingManager(): NumberingManager {
       validatePosition(pos);
       const key = toKey(numId);
       if (compact) {
-        // Only the current (just-set) position is answerable in compact mode —
-        // which is all `calculatePath` asks for. Historical positions are not
-        // retained.
         const lsNum = compactLastSeen(compactState.lastSeenByNumId, key, level);
         if (lsNum && lsNum.pos === pos) return lsNum.count;
         const abstractKey = toKey(compactAbstractId(key));
@@ -684,9 +607,6 @@ export function createNumberingManager(): NumberingManager {
       for (let lvl = 0; lvl < level; lvl++) {
         let wasUsed: boolean;
         if (compact) {
-          // Forward invariant: the last-seen lower-level position is the newest
-          // one below `pos`, so "a lower level was used since previousPos" is
-          // exactly "its last-seen position falls in (previousPos, pos)".
           const ls = ancestorLastSeen(numId, lvl);
           wasUsed = ls != null && ls.pos > previousPos! && ls.pos < pos;
         } else {
@@ -722,9 +642,6 @@ export function createNumberingManager(): NumberingManager {
       const key = toKey(numId);
 
       if (compact) {
-        // Ancestor counters are the current last-seen count at each lower level
-        // (all recorded positions are < pos under the forward invariant). No
-        // per-position path cache — it is one of the O(document) growers.
         const path: number[] = [];
         for (let lvl = 0; lvl < level; lvl++) {
           const startCount = compactStartSettings(key, lvl)?.start ?? 1;
@@ -833,8 +750,6 @@ export function createNumberingManager(): NumberingManager {
       if (!compact) {
         throw new Error('captureCursor: compact mode is required; call enableCompactMode() first');
       }
-      // O(1): immutable trie roots are shared with the manager and all prior
-      // cursors. Subsequent mutations replace only one fixed-depth path.
       const payload = {} as NumberingCursorPayload;
       Object.defineProperty(payload, 'state', {
         value: compactState,
@@ -842,9 +757,6 @@ export function createNumberingManager(): NumberingManager {
         configurable: false,
         writable: false,
       });
-      // Brand as a non-enumerable Symbol-keyed prop: a same-realm identity that
-      // does not survive structuredClone (Symbol keys are dropped), so a cursor
-      // that crossed a worker/page boundary is rejected by restoreCursor.
       Object.defineProperty(payload, NUMBERING_CURSOR_BRAND, {
         value: true,
         enumerable: false,
@@ -869,8 +781,6 @@ export function createNumberingManager(): NumberingManager {
       }
       const payload = cursor as unknown as NumberingCursorPayload;
       compactState = payload.state;
-      // Position maps stay empty in cursor mode; sequential queries use the
-      // last-seen facts restored above.
       countersMap = {};
       abstractCountersMap = {};
       pathCache = {};

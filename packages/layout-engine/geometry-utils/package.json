@@ -13,8 +13,6 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "typescript": "catalog:"
   }
 }

@@ -1,3 +1,4 @@
+import type { DocumentApi } from '@superdoc/document-api';
 import type {
   BookmarkAddress,
   BookmarksHandle,
@@ -27,3 +28,7 @@ void named;
 void addressed;
 // @ts-expect-error A bookmark name or canonical bookmark address is required.
 handle.navigateTo({ kind: 'text', blockId: 'P1', range: { start: 0, end: 1 } });
+
+declare const doc: DocumentApi;
+const bookmark = doc.bookmarks.get({ target: address, includeLogicalChanges: true });
+const _bookmarkInventory: AssertEqual<typeof bookmark.logicalChangeIds, readonly string[] | undefined> = true;

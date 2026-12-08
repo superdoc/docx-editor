@@ -51,8 +51,6 @@ app.get('/api/rooms', async () =>
     .sort((left, right) => right.lastOpened.localeCompare(left.lastOpened)),
 );
 
-// The server authorizes whether this room must be created or joined; the client
-// executes that decision because SuperDoc seeds and opens v2 rooms in the browser.
 app.post<{ Params: { roomId: string }; Querystring: { clientId?: string; name?: string } }>(
   '/api/rooms/:roomId/open',
   async (request, reply) => {

@@ -299,15 +299,6 @@ export const intToJapaneseCounting = (num: number): string => {
   return (wan > 0 ? `${japaneseGroup(wan, false)}万` : '') + japaneseGroup(rest, wan > 0);
 };
 
-// OOXML w:numFmt values per ECMA-376 §17.18.59, matched to Word 16 output
-// (ListFormat.ListString) where the spec and Word disagree:
-//   chineseCounting         -> tens notation through 99, then positional digits
-//                              with U+25CB zeros (100 -> 一○○, 12345 -> 一二三四五).
-//   chineseCountingThousand -> grouped 十/百/千/万 numerals; interior zero runs
-//                              collapse to one U+3007 (not the spec's U+96F6);
-//                              empty output from 1,000,000 upward, like Word.
-// Values 10-19 drop the leading 一 (十一) only as the whole value; group counts
-// keep it (100000 -> 一十万, 110000 -> 一十一万).
 const CHINESE_DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
 const intToChineseCounting = (num: number): string => {
@@ -346,6 +337,7 @@ const chineseThousandGroup = (group: number): string => {
   return result;
 };
 
+// SD-4342: Unlike ECMA-376, Word writes one U+3007 per zero run and nothing from 1,000,000 up.
 const intToChineseCountingThousand = (num: number): string => {
   if (!Number.isInteger(num) || num < 0 || num >= 1_000_000) return '';
   if (num === 0) return '〇';
@@ -357,48 +349,18 @@ const intToChineseCountingThousand = (num: number): string => {
   const rest = num % 10_000;
   let result = wan > 0 ? `${chineseThousandGroup(wan)}万` : '';
   if (rest > 0) {
-    // A zero digit sits between the groups exactly when the 万-group ends in 0
-    // or the remainder has no thousands digit (109999 -> 一十万〇九千九百九十九).
     const zeroBetweenGroups = wan > 0 && (wan % 10 === 0 || rest < 1000);
     result += (zeroBetweenGroups ? '〇' : '') + chineseThousandGroup(rest);
   }
   return result;
 };
 
-// OOXML w:numFmt values per ECMA-376 §17.18.59, matched to Word 16 output
-// (ListFormat.ListString) where the spec and Word disagree:
-//   hebrew1 -> gematria numerals   (א, ב, ... י, יא, ... כ, ... ק, ר, ש)
-//   hebrew2 -> alphabet counting   (א ... ת, then תא, תב, ... תת, תתא, ...)
-//
-// Word's Hebrew converter only represents 1-392, and both formats then restart
-// from א. Measured across three full periods of a 1200-item list and at the
-// w:start values 0, 1, 380, 390, 391, 392, 393, 700, 780, 783, 784, 785 and
-// 32760, so the wrap keys off the counter value rather than the item position.
-// 392 has no meaning in Hebrew numeration - the natural bounds would be 399 or
-// 400 - so treat it as an internal Word constant. Note that ת never appears in
-// hebrew1: the highest representable value is 392 (שצב).
-//
-// The same 392 bound applies to the PAGE-field path, but its out-of-range
-// behavior differs - Word emits a localized error string there rather than
-// wrapping - so page numbering deliberately does not share these formatters.
-//
-// Two details Word insists on that the spec does not mention: 15 and 16 are טו
-// and טז at every hundreds level (115, 215, 315 too), avoiding the divine-name
-// spellings יה and יו; and every hebrew2 marker - but no hebrew1 marker -
-// carries a leading U+200F, confirmed on both ListFormat.ListString and
-// Field.Result.Text.
 const HEBREW_NUMERAL_CYCLE = 392;
 const HEBREW_HUNDREDS = ['', 'ק', 'ר', 'ש'];
 const HEBREW_TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
 const HEBREW_ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
-// The 22 letters in alphabet order; hebrew2 never uses the final forms.
 const HEBREW_ALPHABET = 'אבגדהוזחטיכלמנסעפצקרשת';
 
-/**
- * Folds a counter onto Word's representable 1-392 range. Returns 0 for input
- * Word cannot number at all, which renders as an empty marker: `w:start="0"` is
- * schema-valid (`ST_DecimalNumber`) and Word draws no marker for that item.
- */
 const toHebrewCycleValue = (num: number): number => {
   if (!Number.isInteger(num) || num < 1) return 0;
   return ((num - 1) % HEBREW_NUMERAL_CYCLE) + 1;

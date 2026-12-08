@@ -36,6 +36,8 @@ Use `item.matchKind` before reading text-only fields. Node queries return a diff
 
 To read the full containing block, pass `item.address` to `doc.getNode()`. If you already have a block ID, use `doc.getNodeById({ nodeId })` without guessing its type. The result includes the projected node and a canonical address you can pass back to `getNode()`.
 
+In SuperDoc v2, paragraph and heading payloads can include a `breaks` array. Each entry gives the `kind` (`line`, `page`, or `column`) and the zero-based UTF-16 `offset` of its newline in the concatenated `run.text` values. Entries appear in text order, and the payload omits `breaks` when there are no mapped breaks. For example, `Alpha\nBeta\nGamma\nDelta` can have `[{ kind: 'page', offset: 5 }, { kind: 'line', offset: 10 }, { kind: 'column', offset: 16 }]`. Use `breaks` to read the kinds and `inlines` to read the text and formatting, including the existing newlines.
+
 ID resolution supports body paragraphs, linked header/footer paragraphs, supported textbox paragraphs, and paragraphs inside table cells at any depth. Top-level body and header/footer tables are also supported. Nested table containers, notes, comments, glossary stories, and unsupported textbox forms are excluded. This read is available in standalone documents and shared rooms after the peer has synchronized the committed content.
 
 A complete address with a duplicated ID inside its story also throws `AMBIGUOUS_TARGET` from `getNode()`.

@@ -20,7 +20,7 @@
     },
     {
       "name": "measurementUnit",
-      "type": "\"in\" | \"cm\"",
+      "type": "\"cm\" | \"in\"",
       "required": false,
       "description": "Starting measurement unit for rulers and measurement fields (Word's \"measurement units\" preference). Defaults to `'in'` (Word's en-US default). Change it at runtime with `setMeasurementUnit()`. See `SuperDocMeasurementUnit`.",
       "group": "other"

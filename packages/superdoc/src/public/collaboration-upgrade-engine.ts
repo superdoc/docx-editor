@@ -1,16 +1,11 @@
-/**
- * SuperDoc public facade: `superdoc/collaboration-upgrade-engine`.
- *
- * This is a Node-only bridge used by the public v2 collaboration upgrade package.
- * It deliberately exposes data-only inputs and outputs: no live Y.Doc, editor,
- * provider, browser, UI, or private workspace type crosses this boundary.
- */
-
 import {
   buildV2CollaborationUpgradeArtifactFromBundle as buildPrivateV2CollaborationUpgradeArtifactFromBundle,
   getCollaborationUpgradeEngineInfo as getPrivateCollaborationUpgradeEngineInfo,
+  preserveReleasedControlGroupInputs as preservePrivateReleasedControlGroupInputs,
   validateV2CollaborationUpgradeTarget as validatePrivateV2CollaborationUpgradeTarget,
+  watchReleasedControlGroupIngress as watchPrivateReleasedControlGroupIngress,
 } from '@superdoc/docx-engine/collaboration-upgrade-engine';
+import type { Doc as YDoc } from 'yjs';
 
 declare const __APP_VERSION__: string;
 
@@ -188,3 +183,11 @@ function assertSupportedNodeRuntime(): void {
     );
   }
 }
+
+export const preserveReleasedControlGroupInputs: (doc: YDoc) => () => void = preservePrivateReleasedControlGroupInputs;
+
+export const watchReleasedControlGroupIngress: (
+  doc: YDoc,
+  canRetain: () => boolean,
+  readingJournal?: () => boolean,
+) => () => void = watchPrivateReleasedControlGroupIngress;

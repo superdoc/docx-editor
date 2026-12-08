@@ -52,7 +52,7 @@ describe('webview autosave', () => {
     document.body.innerHTML = '<div id="superdoc-toolbar"></div><div id="superdoc"></div>';
     vi.stubGlobal('origin', WEBVIEW_ORIGIN);
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage }));
-    await import('../webview/main.js');
+    await import('../webview/main.ts');
   });
 
   afterAll(() => {

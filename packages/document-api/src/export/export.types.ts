@@ -1,13 +1,3 @@
-/**
- * Public types for the modeful DOCX export contract.
- *
- * `export.toDocx` serializes the current document to DOCX bytes under an
- * explicit tracked-change export mode and returns the bytes plus the
- * structured degradation report. It is the engine-agnostic public boundary for
- * the §17 / §18 export-mode contract; the byte production and warning model
- * live in the engine adapter / shared serializer.
- */
-
 import type { ReviewWarning } from '../types/receipt.js';
 
 /** Canonical tracked-change export modes accepted by every public export surface. */
@@ -51,6 +41,7 @@ export interface ExportToDocxReport {
    * this lane — those failures fail closed before bytes are produced.
    */
   warnings: ReviewWarning[];
+  temporaryPreview?: { safeToPersist: boolean };
 }
 
 /** Result of `export.toDocx`. */

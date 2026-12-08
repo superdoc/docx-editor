@@ -154,7 +154,6 @@ describe('SuperDoc Store - extended coverage', () => {
         { page: 1, container },
         { page: 2, container },
       ];
-      // page 2 = (2-1) * 50 = 50
       expect(store.getPageBounds('doc-1', 2)).toEqual({ top: 50 });
     });
   });
@@ -188,7 +187,7 @@ describe('SuperDoc Store - extended coverage', () => {
       const handler = vi.fn();
       store.setExceptionHandler(handler);
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      await store.init(baseConfig([null])); // null doc triggers exception
+      await store.init(baseConfig([null]));
       expect(handler).toHaveBeenCalled();
       warnSpy.mockRestore();
     });

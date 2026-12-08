@@ -46,6 +46,7 @@ export function FontResolutionExplorer() {
 
   return (
     <figure
+      data-docs-demo='FontResolutionExplorer'
       aria-labelledby='font-resolution-explorer-title'
       className='sd-font-resolution'
       data-font-resolution-explorer='true'

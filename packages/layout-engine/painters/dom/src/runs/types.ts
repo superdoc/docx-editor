@@ -27,11 +27,6 @@ export type RunRenderContext = {
   layoutEpoch: number;
   showFormattingMarks: boolean;
   contentControlsChrome: 'default' | 'none';
-  /**
-   * Per-document logical->physical font resolver, FACE-aware: the substitute applies only when it
-   * provides the run's face (weight/style), else the logical family passes through (no faux-style).
-   * Undefined => global bundled default (family-level).
-   */
   resolvePhysical?: (cssFontFamily: string, face: { weight: '400' | '700'; style: 'normal' | 'italic' }) => string;
   pendingTooltips: WeakMap<HTMLElement, string>;
   getNextLinkId: () => string;
@@ -47,11 +42,6 @@ export type RunRenderContext = {
   createInlineSdtWrapper: (sdt: SdtMetadata) => HTMLElement;
   syncInlineSdtWrapperTypography: (wrapper: HTMLElement, runForSizing?: Run) => void;
   expandSdtWrapperPmRange: (wrapper: HTMLElement, pmStart?: number | null, pmEnd?: number | null) => void;
-  /**
-   * Painter-scoped position-coverage collector (dark by default). The run
-   * dispatcher (`renderRun`) records one content-free structural observation
-   * per rendered run through this sink; absent on ad-hoc/test contexts.
-   */
   positionValidation?: PositionValidationCollector;
 };
 

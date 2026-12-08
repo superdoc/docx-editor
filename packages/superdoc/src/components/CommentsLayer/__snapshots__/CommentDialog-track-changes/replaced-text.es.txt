@@ -1,0 +1,5 @@
+div.comments-dialog lang="es" role="article" aria-label="Conversación sobre un cambio con seguimiento"
+  span.change-type "Reemplazado:"
+  span.tracked-change-text lang="" "\"old\""
+  span.change-type "por"
+  span.tracked-change-text lang="" "\"new\""

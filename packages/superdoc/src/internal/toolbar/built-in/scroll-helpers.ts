@@ -31,7 +31,6 @@ export function scrollToElement(
   const resolvedScrollPaddingTop = scrollPaddingTopValue?.endsWith('px')
     ? Number(scrollPaddingTopValue.slice(0, -2))
     : 0;
-  // Hosts can opt in to space for sticky or overlay chrome with scroll-padding-top resolved to pixels.
   const scrollPaddingTop =
     Number.isFinite(resolvedScrollPaddingTop) && resolvedScrollPaddingTop >= 0 ? resolvedScrollPaddingTop : 0;
 

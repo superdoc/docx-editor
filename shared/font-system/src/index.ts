@@ -1,18 +1,3 @@
-/**
- * `@superdoc/font-system` - runtime font registry, load-state, and logical->physical
- * resolution shared across the SuperDoc rendering pipeline.
- *
- * Consumed by measurement (`@superdoc/measuring-dom`), paint (`painters/dom`),
- * and editor runtimes so all layers agree on which
- * physical face is used and whether it is ready. Separate from
- * `@superdoc/font-utils` (CSS fallback-string composition only).
- *
- * Surfaces: the load-state contract + `FontRegistry` (a registry per `FontFaceSet`);
- * the resolver (`resolveFontFamily`/`resolvePhysicalFamily`, e.g. Calibri->Carlito);
- * and a `fontConfigVersion` epoch that reuse signatures fold in so a font change busts
- * stale measure/paint reuse. The bundled substitute pack ships from the `./bundled`
- * subpath; the public DX surface (T7) builds on `FontRegistry.register`.
- */
 export type {
   FontLoadStatus,
   FontFaceSource,
@@ -52,9 +37,6 @@ export {
 
 export { getFontConfigVersion, bumpFontConfigVersion, __resetFontConfigVersion } from './epoch';
 
-// Per-document bundled-font activation (config-presence gate + curation). The resolver and offerings
-// consume it; the editor's runtime paths derive it via `deriveBundledActivationForConfig` (which
-// sanitizes raw `fonts.bundled`), built on the lower-level `deriveBundledActivation`.
 export type {
   BundledFontSelection,
   BundledActivation,
@@ -63,8 +45,6 @@ export type {
 } from './activation';
 export { createBundledActivation, deriveBundledActivation, FULLY_ACTIVE_BUNDLED, BASELINE_BUNDLED } from './activation';
 
-// The bundled-asset base setter is also exported here (not only the ./bundled subpath) so
-// the CDN entry can resolve it through the bare `@superdoc/font-system` specifier.
 export {
   setBundledFontAssetBase,
   getBundledFontAssetBase,
@@ -82,9 +62,16 @@ export { parseEmbeddingPolicy } from './os2';
 
 export type { SfntNaturalLineMetrics } from './natural-line-metrics';
 export { parseSfntNaturalLineMetrics } from './natural-line-metrics';
+export type { BrotliDecompressor, FontFileReadOptions } from './font-file-line-metrics';
+export { readFontFileNaturalLineMetrics } from './font-file-line-metrics';
 
 export type { UnicodeCoverage, UnicodeRange } from './unicode-coverage';
-export { parseUnicodeCoverage, textForUnicodeCoverage, unicodeCoverageIncludes } from './unicode-coverage';
+export {
+  parseUnicodeCoverage,
+  textForUnicodeCoverage,
+  unicodeCoverageFromCss,
+  unicodeCoverageIncludes,
+} from './unicode-coverage';
 
 export {
   CORE_SYMBOL_FALLBACK_COVERAGE,

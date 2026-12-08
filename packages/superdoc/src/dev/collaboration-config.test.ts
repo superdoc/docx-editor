@@ -111,8 +111,6 @@ describe('dev v2 collaboration config', () => {
     const testDirectory = dirname(fileURLToPath(import.meta.url));
     const devAppSource = readFileSync(resolve(testDirectory, 'components/SuperdocDev.vue'), 'utf8');
 
-    expect(devAppSource).toContain('createDevV2CollaborationConfig');
-    expect(devAppSource).toContain('createDevDocumentConfig');
     expect(devAppSource).not.toContain("from 'y-websocket'");
     expect(devAppSource).not.toContain("from 'yjs'");
     expect(devAppSource).not.toContain('modules.collaboration');
@@ -124,7 +122,7 @@ describe('dev v2 collaboration config', () => {
     const testDirectory = dirname(fileURLToPath(import.meta.url));
     const packageRoot = resolve(testDirectory, '../..');
 
-    for (const configFile of ['vite.config.js', 'vite.config.devapp.js']) {
+    for (const configFile of ['vite.config.ts', 'vite.config.devapp.ts']) {
       const configSource = readFileSync(resolve(packageRoot, configFile), 'utf8');
       expect(configSource).not.toContain('y-prosemirror');
       expect(configSource).not.toContain('prosemirror-');

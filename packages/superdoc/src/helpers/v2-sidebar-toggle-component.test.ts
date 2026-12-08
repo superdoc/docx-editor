@@ -20,7 +20,7 @@ vi.mock('../components/CommentsLayer/FloatingComments.vue', async (importOrigina
 
 vi.mock('@superdoc/v2-browser-shell/vue', () => ({
   V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
-  V2Ruler: defineComponent({ setup: () => () => h('div') }),
+  Ruler: defineComponent({ setup: () => () => h('div') }),
 }));
 
 vi.mock('../core/v2-integration/v2-integration.js', async (importOriginal) => {

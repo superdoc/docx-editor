@@ -4,7 +4,6 @@
  * Validates synchronous paragraph layout with <5ms performance.
  * @vitest-environment jsdom
  */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { LocalParagraphLayout } from '../src/local-paragraph-layout';
 import { FontMetricsCache } from '../src/font-metrics-cache';
@@ -19,7 +18,6 @@ describe('LocalParagraphLayout', () => {
     fontCache = new FontMetricsCache();
     layoutEngine = new LocalParagraphLayout(fontCache);
 
-    // Pre-warm font cache
     fontCache.warmCache([{ fontKey }]);
   });
 
@@ -43,7 +41,6 @@ describe('LocalParagraphLayout', () => {
       expect(result.lines.length).toBeGreaterThan(1);
       expect(result.totalHeight).toBe(result.lines.length * result.lines[0].height);
 
-      // Verify lines are contiguous
       for (let i = 1; i < result.lines.length; i++) {
         expect(result.lines[i].localStart).toBeGreaterThanOrEqual(result.lines[i - 1].localEnd);
       }
@@ -55,7 +52,7 @@ describe('LocalParagraphLayout', () => {
       const result = layoutEngine.layout(text, fontKey, maxWidth);
 
       for (const line of result.lines) {
-        expect(line.width).toBeLessThanOrEqual(maxWidth + 10); // Allow small tolerance
+        expect(line.width).toBeLessThanOrEqual(maxWidth + 10);
       }
     });
 
@@ -80,7 +77,7 @@ describe('LocalParagraphLayout', () => {
       const result = layoutEngine.layout(text, fontKey, 500);
 
       expect(result.lines.length).toBe(3);
-      expect(result.lines[0].localEnd).toBeLessThanOrEqual(7); // "Line 1\n"
+      expect(result.lines[0].localEnd).toBeLessThanOrEqual(7);
       expect(result.lines[1].localStart).toBeGreaterThanOrEqual(7);
     });
 
@@ -88,10 +85,8 @@ describe('LocalParagraphLayout', () => {
       const text = 'word1 word2 word3 word4 word5';
       const result = layoutEngine.layout(text, fontKey, 100);
 
-      // Should break between words, not in middle of words
       for (const line of result.lines) {
         const lineText = text.substring(line.localStart, line.localEnd);
-        // Line should not start with space (unless it's the first line)
         if (line.localStart > 0) {
           expect(lineText[0]).not.toBe(' ');
         }
@@ -102,7 +97,6 @@ describe('LocalParagraphLayout', () => {
       const longWord = 'A'.repeat(100);
       const result = layoutEngine.layout(longWord, fontKey, 50);
 
-      // Should break even though there are no spaces
       expect(result.lines.length).toBeGreaterThan(1);
     });
 
@@ -110,7 +104,6 @@ describe('LocalParagraphLayout', () => {
       const text = 'Short line\nVery very very long line that should be the widest\nMedium line';
       const result = layoutEngine.layout(text, fontKey, 500);
 
-      // Width should be the width of the widest line
       const maxLineWidth = Math.max(...result.lines.map((l) => l.width));
       expect(result.width).toBe(maxLineWidth);
     });
@@ -178,7 +171,7 @@ describe('LocalParagraphLayout', () => {
 
       const result = layoutEngine.layoutRuns(runs, 500);
 
-      expect(result.lines.length).toBe(1); // Empty paragraph still has one line
+      expect(result.lines.length).toBe(1);
       expect(result.lines[0].localStart).toBe(0);
       expect(result.lines[0].localEnd).toBe(0);
     });
@@ -195,7 +188,6 @@ describe('LocalParagraphLayout', () => {
 
       expect(result.lines.length).toBeGreaterThan(1);
 
-      // Verify lines are contiguous
       for (let i = 1; i < result.lines.length; i++) {
         expect(result.lines[i].localStart).toBeGreaterThanOrEqual(result.lines[i - 1].localEnd);
       }
@@ -226,7 +218,6 @@ describe('LocalParagraphLayout', () => {
       const height = layoutEngine.estimateHeight(textLength, fontKey, 500);
 
       expect(height).toBeGreaterThan(0);
-      // Short text should fit in one line
       const metrics = fontCache.getMetrics(fontKey);
       expect(height).toBeLessThanOrEqual((metrics?.lineHeight ?? 20) * 2);
     });
@@ -236,10 +227,8 @@ describe('LocalParagraphLayout', () => {
       const height = layoutEngine.estimateHeight(textLength, fontKey, 200);
 
       expect(height).toBeGreaterThan(0);
-      // Long text should span multiple lines
       const metrics = fontCache.getMetrics(fontKey);
       const lineHeight = metrics?.lineHeight ?? 20;
-      // With 1000 chars and narrow width, should have many lines
       expect(height).toBeGreaterThan(lineHeight);
     });
 
@@ -249,21 +238,20 @@ describe('LocalParagraphLayout', () => {
       const height1 = layoutEngine.estimateHeight(textLength, fontKey, 500);
       const height2 = layoutEngine.estimateHeight(textLength, fontKey, 200);
 
-      // With narrower width, same text should take more vertical space
       expect(height2).toBeGreaterThanOrEqual(height1);
     });
 
     it('should handle zero-length text', () => {
       const height = layoutEngine.estimateHeight(0, fontKey, 500);
 
-      expect(height).toBeGreaterThan(0); // At least one line height
+      expect(height).toBeGreaterThan(0);
     });
 
     it('should return fallback for unknown font', () => {
       const unknownFont = 'UnknownFont|16|normal|normal';
       const height = layoutEngine.estimateHeight(100, unknownFont, 500);
 
-      expect(height).toBe(20); // Default fallback
+      expect(height).toBe(20);
     });
   });
 
@@ -340,7 +328,6 @@ describe('LocalParagraphLayout', () => {
       const text = 'ABC';
       const result = layoutEngine.layout(text, fontKey, 10);
 
-      // Should force break to fit narrow width
       expect(result.lines.length).toBeGreaterThan(0);
     });
   });

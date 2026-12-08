@@ -26,10 +26,6 @@ function makeAdapter(): CustomXmlPartsAdapter {
 
 const VALID_XML = '<refs xmlns="urn:test:1"><ref id="a"/></refs>';
 
-// ---------------------------------------------------------------------------
-// list
-// ---------------------------------------------------------------------------
-
 describe('customXml.parts.list validation', () => {
   it('accepts no input', () => {
     const adapter = makeAdapter();
@@ -61,10 +57,6 @@ describe('customXml.parts.list validation', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Target validation (shared across get/patch/remove)
-// ---------------------------------------------------------------------------
 
 describe('customXml.parts target validation', () => {
   it('accepts { id }', () => {
@@ -110,10 +102,6 @@ describe('customXml.parts target validation', () => {
     ).toThrow(DocumentApiValidationError);
   });
 });
-
-// ---------------------------------------------------------------------------
-// create
-// ---------------------------------------------------------------------------
 
 describe('customXml.parts.create validation', () => {
   it('accepts well-formed content with no schemaRefs', () => {
@@ -177,10 +165,6 @@ describe('customXml.parts.create validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// patch
-// ---------------------------------------------------------------------------
-
 describe('customXml.parts.patch validation', () => {
   const target = { id: '{X}' };
 
@@ -207,7 +191,6 @@ describe('customXml.parts.patch validation', () => {
   });
 
   it('accepts patch with empty schemaRefs alongside valid content', () => {
-    // Empty schemaRefs is allowed (means "clear them"); content also valid.
     const adapter = makeAdapter();
     expect(() => executeCustomXmlPartsPatch(adapter, { target, content: VALID_XML, schemaRefs: [] })).not.toThrow();
   });
@@ -219,10 +202,6 @@ describe('customXml.parts.patch validation', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// remove
-// ---------------------------------------------------------------------------
 
 describe('customXml.parts.remove validation', () => {
   it('accepts { id } target', () => {

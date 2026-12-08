@@ -1,6 +1,3 @@
-// plan.execute executor semantics - failure classification parity with the
-// stepwise replay path (thrown errors AND returned failure receipts).
-
 import { describe, expect, it } from 'vite-plus/test';
 import { DocumentApiValidationError } from '../errors.js';
 import { createPlanApi, type PlanExecuteEntry } from './plan.js';
@@ -136,7 +133,6 @@ describe('plan.execute failure classification', () => {
       captureReturns: '*',
     });
     expect(result.receipts[0]!.status).toBe('expected-failure');
-    // Expected-failure captures store { error } - never the raw receipt.
     expect(result.captures.noop).toEqual({ error: 'produced no change' });
   });
 
@@ -158,7 +154,6 @@ describe('plan.execute failure classification', () => {
       message: 'produced no change',
     });
     expect(calls).toEqual(['first', 'mutate.noop']);
-    // Prefix effects are kept: the first entry's capture survives.
     expect(Object.keys(result.captures)).toEqual(['first']);
   });
 
@@ -188,7 +183,6 @@ describe('plan.execute failure classification', () => {
       ],
       captureReturns: '*',
     });
-    // Allowed-failure does not capture (stepwise stores nothing for allowed).
     expect('noop' in result.captures).toBe(false);
   });
 

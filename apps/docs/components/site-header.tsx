@@ -13,9 +13,10 @@ import { VersionMenu } from '@/components/version-menu';
 import { repositoryUrl } from '@/lib/site-url';
 
 const DOCS_NAV_ITEMS = [
-  { label: 'Editor', href: '/editor', activePrefix: '/editor' },
-  { label: 'Agents & automation', href: '/agents/overview', activePrefix: '/agents' },
-  { label: 'Document API', href: '/document-api/mental-model', activePrefix: '/document-api' },
+  { label: 'Editor', href: '/editor', activePrefix: '/editor', inDocsSidebar: true },
+  { label: 'Agents & automation', href: '/agents/overview', activePrefix: '/agents', inDocsSidebar: true },
+  { label: 'Document API', href: '/document-api/mental-model', activePrefix: '/document-api', inDocsSidebar: true },
+  { label: 'Changelog', href: '/changelog', activePrefix: '/changelog', inDocsSidebar: false },
 ] as const;
 
 const CONTACT_URL = 'https://meetings.hubspot.com/caio-pizzol';
@@ -84,7 +85,6 @@ function SiteHeader({
   useEffect(() => {
     const controller = new AbortController();
 
-    // Served by functions/api/github-stars.ts, which caches GitHub's answer.
     fetch('/api/github-stars', { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: unknown) => {
@@ -100,11 +100,6 @@ function SiteHeader({
   return (
     <header id='nd-nav' className={`sd-site-header ${className ?? ''}`} {...props}>
       <nav className='sd-site-header-inner' aria-label='Primary navigation'>
-        {/* The brand link and the version share one grid item. The header grid
-            declares three columns, so a fourth child would drop the actions
-            block into an implicit second row and overflow the 64px header. They
-            stay separate elements because a version selector nested inside the
-            home link would not be independently clickable. */}
         <div className='sd-site-brand-group'>
           <Link className='sd-site-brand' href='/' aria-label='SuperDoc documentation home'>
             <Image
@@ -171,21 +166,19 @@ function SiteHeader({
 
       {menuOpen ? (
         <div className='sd-site-mobile-menu' id='sd-site-mobile-menu'>
-          {mobileMenuTrigger == null ? (
-            <nav aria-label='Mobile navigation'>
-              {DOCS_NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.href}
-                  className='sd-site-mobile-link'
-                  data-active={isActivePath(pathname, item.activePrefix)}
-                  href={item.href}
-                  onClick={() => setOpenMenuPathname(null)}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
+          <nav aria-label='Mobile navigation'>
+            {DOCS_NAV_ITEMS.filter((item) => mobileMenuTrigger == null || !item.inDocsSidebar).map((item) => (
+              <Link
+                key={item.href}
+                className='sd-site-mobile-link'
+                data-active={isActivePath(pathname, item.activePrefix)}
+                href={item.href}
+                onClick={() => setOpenMenuPathname(null)}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
           <div className='sd-site-mobile-utilities'>
             <a href={repositoryUrl} target='_blank' rel='noreferrer' aria-label='SuperDoc on GitHub'>
               <GithubIcon aria-hidden='true' />
@@ -233,9 +226,6 @@ export function DocsArticleHeader(props: ComponentProps<'header'>) {
       themeSwitch={ThemeSwitch ? <ThemeSwitch /> : null}
       mobileMenuTrigger={
         SidebarTrigger ? (
-          /* A distinct icon from the site menu beside it. Two identical
-             hamburgers give no clue that one opens the page tree and the other
-             opens site utilities. */
           <SidebarTrigger className='sd-site-menu-button' aria-label='Browse documentation'>
             <PanelLeft aria-hidden='true' />
           </SidebarTrigger>

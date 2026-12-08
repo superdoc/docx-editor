@@ -4,7 +4,7 @@ const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 
 const DEFAULT_BEGIN_DELIMITER = '(';
 const DEFAULT_END_DELIMITER = ')';
-const DEFAULT_SEPARATOR_DELIMITER = '\u2502'; // ECMA-376 22.1.2.95: BOX DRAWINGS LIGHT VERTICAL
+const DEFAULT_SEPARATOR_DELIMITER = '\u2502';
 
 function getDelimiterValue(properties: OmmlJsonNode | undefined, name: string, fallback: string): string {
   const property = properties?.elements?.find((element) => element.name === name);
@@ -12,17 +12,6 @@ function getDelimiterValue(properties: OmmlJsonNode | undefined, name: string, f
   return property.attributes?.['m:val'] ?? '';
 }
 
-/**
- * Convert m:d (delimiter) to MathML.
- *
- * OMML structure:
- *   m:d → m:dPr (optional: begChr, endChr, sepChr) + one or more m:e expressions
- *
- * MathML output:
- *   <mrow><mo>(</mo> ...content... <mo>)</mo></mrow>
- *
- * @spec ECMA-376 §22.1.2.24
- */
 export const convertDelimiter: MathObjectConverter = (node, doc, convertChildren) => {
   const elements = node.elements ?? [];
   const delimiterProps = elements.find((element) => element.name === 'm:dPr');

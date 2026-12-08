@@ -12,7 +12,7 @@
 .intro {
   max-width: 40rem;
   margin: 0 0 1.625rem;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 0.9375rem;
   line-height: 1.6;
 }
@@ -22,9 +22,9 @@
   grid-template-columns: 18.75rem minmax(0, 1fr);
   align-items: start;
   overflow: hidden;
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 1.125rem;
-  background: var(--sd-surface);
+  background: var(--site-surface);
   box-shadow:
     0 2px 8px rgb(0 0 0 / 0.04),
     0 20px 44px rgb(0 0 0 / 0.07);
@@ -33,13 +33,13 @@
 .tasks {
   height: 100%;
   padding: 1.125rem;
-  border-right: 1px solid var(--sd-border-soft);
-  background: var(--sd-canvas);
+  border-right: 1px solid var(--site-border-soft);
+  background: var(--site-canvas);
 }
 
 .tasks h3 {
   margin: 0 0 0.75rem;
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;
@@ -57,7 +57,7 @@
   width: 100%;
   padding: 0.8125rem 0.875rem;
   border: 1px solid transparent;
-  border-radius: var(--sd-radius-lg);
+  border-radius: var(--site-radius-lg);
   background: transparent;
   text-align: start;
   cursor: pointer;
@@ -67,36 +67,36 @@
 }
 
 .task:hover {
-  background: var(--sd-surface);
+  background: var(--site-surface);
 }
 
 .task[aria-pressed='true'] {
-  border-color: var(--sd-blue-200);
-  background: var(--sd-surface);
-  box-shadow: var(--sd-shadow-xs);
+  border-color: var(--site-blue-200);
+  background: var(--site-surface);
+  box-shadow: var(--site-shadow-xs);
 }
 
 .task:focus-visible {
-  outline: 2px solid var(--sd-blue);
+  outline: 2px solid var(--site-blue);
   outline-offset: 2px;
 }
 
 .task strong {
   display: block;
   margin-bottom: 0.1875rem;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .task[aria-pressed='true'] strong {
-  color: var(--sd-blue);
+  color: var(--site-blue);
 }
 
 .task span {
   display: block;
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
   font-size: 0.75rem;
   line-height: 1.45;
 }
@@ -108,18 +108,15 @@
 .prompt {
   position: relative;
   padding: 1rem 1.125rem;
-  border: 1px solid var(--sd-border-soft);
-  border-radius: var(--sd-radius-md);
-  background: var(--sd-canvas);
+  border: 1px solid var(--site-border-soft);
+  border-radius: var(--site-radius-md);
+  background: var(--site-canvas);
 }
 
 .prompt pre {
   margin: 0;
-  /* The prompt is prose the reader hands to an agent, not code, so it uses the
-     body face. `pre` preserves the paragraph break that separates the
-     source-of-truth instruction from the task itself. */
   padding-right: 4.5rem;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-family: var(--font-sans);
   font-size: 0.84375rem;
   line-height: 1.72;
@@ -131,10 +128,10 @@
   top: 0.625rem;
   right: 0.625rem;
   padding: 0.375rem 0.6875rem;
-  border: 1px solid var(--sd-border);
-  border-radius: var(--sd-radius-sm);
-  background: var(--sd-surface);
-  color: var(--sd-text-secondary);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-sm);
+  background: var(--site-surface);
+  color: var(--site-text-secondary);
   font-family: var(--font-sans);
   font-size: 0.71875rem;
   font-weight: 600;
@@ -145,12 +142,12 @@
 }
 
 .copy:hover {
-  border-color: var(--sd-blue);
-  color: var(--sd-blue);
+  border-color: var(--site-blue);
+  color: var(--site-blue);
 }
 
 .copy:focus-visible {
-  outline: 2px solid var(--sd-blue);
+  outline: 2px solid var(--site-blue);
   outline-offset: 2px;
 }
 
@@ -164,37 +161,37 @@
 }
 
 .footer span {
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
   font-size: 0.78125rem;
 }
 
 .footer a {
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
 }
 
 .footer a:hover {
-  color: var(--sd-blue-hover);
+  color: var(--site-blue-hover);
   text-decoration: underline;
 }
 
 .advanced {
   margin: 0.9375rem 0 0;
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
 
 .advanced a {
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-weight: 600;
   text-decoration: none;
 }
 
 .advanced a:hover {
-  color: var(--sd-blue-hover);
+  color: var(--site-blue-hover);
   text-decoration: underline;
 }
 
@@ -205,13 +202,13 @@
 
   .tasks {
     border-right: 0;
-    border-bottom: 1px solid var(--sd-border-soft);
+    border-bottom: 1px solid var(--site-border-soft);
   }
 }
 
 @media (max-width: 34rem) {
   .shell {
-    border-radius: var(--sd-radius-lg);
+    border-radius: var(--site-radius-lg);
   }
 
   .prompt pre {

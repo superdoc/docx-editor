@@ -23,7 +23,9 @@ import { CollaborationDemo } from '@/components/embeds/collaboration-demo';
 import { DocumentPreview } from '@/components/embeds/document-preview';
 import { EditorDemo } from '@/components/embeds/editor-demo';
 import { FontResolutionExplorer } from '@/components/embeds/font-resolution-explorer';
+import { WordCompatibilityTable } from '@/components/embeds/word-compatibility-table';
 import { InterfaceOwnership } from '@/components/embeds/interface-ownership';
+import { LocalizationPlayground } from '@/components/embeds/localization-playground';
 import { SurfaceLifecycleDemo } from '@/components/embeds/surface-lifecycle-demo';
 import { ThemePlayground } from '@/components/embeds/theme-playground';
 import { DocsHome } from '@/components/docs-home';
@@ -36,7 +38,9 @@ import { FileDownload } from '@/components/mdx/file-download';
 import { FrameworkExample, FrameworkExampleTabs } from '@/components/mdx/FrameworkExampleTabs';
 import { HyperlinksConfigReference } from '@/components/mdx/hyperlinks-config-reference';
 import { LifecycleJourney } from '@/components/embeds/lifecycle-journey';
+import { IconGallery } from '@/components/mdx/icon-gallery';
 import { LoadingConfigReference } from '@/components/mdx/loading-config-reference';
+import { DeprecatedClassNames, DeprecatedTokenNames, StylingHooks } from '@/components/mdx/styling-hooks';
 import { MigrationAgentPrompt } from '@/components/mdx/MigrationAgentPrompt';
 import { MigrationExplorer } from '@/components/mdx/migration-explorer';
 import { MigrationExample, MigrationExampleTabs } from '@/components/mdx/migration-example-tabs';
@@ -45,6 +49,7 @@ import { ReceiptBar } from '@/components/mdx/receipt-bar';
 import { RuntimeExample, RuntimeExampleTabs } from '@/components/mdx/runtime-example-tabs';
 import { RulerConfigReference } from '@/components/mdx/ruler-config-reference';
 import { SearchConfigReference } from '@/components/mdx/search-config-reference';
+import { ThemeTokenReference } from '@/components/mdx/theme-token-reference';
 import { ToolbarConfigReference } from '@/components/mdx/toolbar-config-reference';
 import { TemplatePopulationDemo } from '@/components/embeds/template-population-demo';
 import {
@@ -93,6 +98,8 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     CustomTrackChangesDemo,
     CustomToolbarDemo,
     CustomUiArchitecture,
+    DeprecatedClassNames,
+    DeprecatedTokenNames,
     CollaborationOverview,
     CollaborationDemo,
     DocumentPreview,
@@ -103,12 +110,15 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     EditorDemo,
     FileDownload,
     FontResolutionExplorer,
+    WordCompatibilityTable,
     FrameworkExample,
     FrameworkExampleTabs,
     HyperlinksConfigReference,
+    IconGallery,
     InterfaceOwnership,
     LifecycleJourney,
     LoadingConfigReference,
+    LocalizationPlayground,
     MigrationAgentPrompt,
     MigrationExplorer,
     MigrationExample,
@@ -119,8 +129,10 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     RuntimeExampleTabs,
     RulerConfigReference,
     SearchConfigReference,
+    StylingHooks,
     SurfaceLifecycleDemo,
     ThemePlayground,
+    ThemeTokenReference,
     ToolbarConfigReference,
     TemplatePopulationDemo,
     img: DocsImage,

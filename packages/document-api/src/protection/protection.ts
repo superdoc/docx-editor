@@ -9,10 +9,6 @@ import type {
   ProtectionMutationResult,
 } from './protection.types.js';
 
-// ---------------------------------------------------------------------------
-// API / Adapter interfaces
-// ---------------------------------------------------------------------------
-
 export interface ProtectionApi {
   get(input?: ProtectionGetInput): DocumentProtectionState;
   setEditingRestriction(input: SetEditingRestrictionInput, options?: MutationOptions): ProtectionMutationResult;
@@ -20,10 +16,6 @@ export interface ProtectionApi {
 }
 
 export type ProtectionAdapter = ProtectionApi;
-
-// ---------------------------------------------------------------------------
-// Input validation
-// ---------------------------------------------------------------------------
 
 const VALID_SET_MODES = new Set<string>(['readOnly', 'comments', 'trackedChanges', 'forms']);
 
@@ -43,10 +35,6 @@ function validateSetEditingRestrictionInput(input: unknown): asserts input is Se
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeProtectionGet(adapter: ProtectionAdapter, _input?: ProtectionGetInput): DocumentProtectionState {
   return adapter.get();

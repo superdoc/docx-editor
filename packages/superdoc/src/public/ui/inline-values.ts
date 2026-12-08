@@ -229,13 +229,18 @@ export function readProjectedInlineStyleValue(
   return trimmed;
 }
 
+function trimQuoteRuns(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && (value[start] === '"' || value[start] === "'")) start += 1;
+  while (end > start && (value[end - 1] === '"' || value[end - 1] === "'")) end -= 1;
+  return value.slice(start, end);
+}
+
 export function normalizeLayoutFontFamily(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const first = value
-    .split(',')[0]
-    ?.trim()
-    .replace(/^['"]+|['"]+$/g, '')
-    .trim();
+  const head = value.split(',')[0]?.trim();
+  const first = head === undefined ? undefined : trimQuoteRuns(head).trim();
   if (!first) return undefined;
   const lower = first.toLowerCase();
   if (

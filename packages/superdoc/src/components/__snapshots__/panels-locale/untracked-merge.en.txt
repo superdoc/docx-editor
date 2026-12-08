@@ -1,0 +1,4 @@
+h2.sd-dialog-title "Merge cells"
+p.sd-untracked-table-change__message "This change will not be tracked. It cannot be accepted or rejected as a suggestion. Continue?"
+button.sd-form-button "Cancel"
+button.sd-form-button "Continue"

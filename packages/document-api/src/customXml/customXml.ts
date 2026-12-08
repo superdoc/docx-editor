@@ -14,10 +14,6 @@ import type {
   CustomXmlPartTarget,
 } from './customXml.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interface
-// ---------------------------------------------------------------------------
-
 export interface CustomXmlPartsApi {
   list(query?: CustomXmlPartsListInput): CustomXmlPartsListResult;
   get(input: CustomXmlPartsGetInput): CustomXmlPartInfo | null;
@@ -33,10 +29,6 @@ export interface CustomXmlApi {
 }
 
 export type CustomXmlAdapter = CustomXmlApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateTarget(target: unknown, operationName: string): asserts target is CustomXmlPartTarget {
   if (!target || typeof target !== 'object') {
@@ -65,16 +57,6 @@ function validateTarget(target: unknown, operationName: string): asserts target 
   }
 }
 
-// ---------------------------------------------------------------------------
-// Content validation
-// ---------------------------------------------------------------------------
-
-/**
- * Lightweight well-formedness check for the Storage Part content. Catches
- * empty strings, non-strings, and obviously malformed XML (no root element).
- * Full XML parsing happens in the adapter; this is a fast boundary check
- * to keep adapter errors actionable.
- */
 function validateContent(content: unknown, operationName: string): asserts content is string {
   if (typeof content !== 'string' || content.length === 0) {
     throw new DocumentApiValidationError(
@@ -83,8 +65,6 @@ function validateContent(content: unknown, operationName: string): asserts conte
       { contentType: typeof content },
     );
   }
-  // Minimal smell-test: there must be at least one '<' starting an element.
-  // The adapter does full parsing.
   if (!/<\s*[A-Za-z_]/.test(content)) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -106,10 +86,6 @@ function validateSchemaRefs(schemaRefs: unknown, operationName: string): asserts
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeCustomXmlPartsList(
   adapter: CustomXmlPartsAdapter,

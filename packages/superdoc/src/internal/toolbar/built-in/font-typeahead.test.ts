@@ -101,7 +101,6 @@ describe('normalizeCustomFontSize', () => {
 
   it('ignores a unit suffix and rounds to the nearest half point', () => {
     expect(normalizeCustomFontSize('12pt')).toBe('12');
-    // Half points are valid in DOCX/Word and must be preserved, not floored.
     expect(normalizeCustomFontSize('10.5')).toBe('10.5');
     expect(normalizeCustomFontSize('12.7')).toBe('12.5');
     expect(normalizeCustomFontSize('12.8')).toBe('13');

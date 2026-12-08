@@ -1,20 +1,48 @@
 ---
 title: Theme the Editor UI
 navTitle: Theming
-description: Apply product colors to SuperDoc UI, then override one component when the semantic theme is not enough.
+description: Theme SuperDoc UI with twelve core variables, start from a preset, and override one component when the core is not enough.
 ---
 
-Use `createTheme()` to turn a small set of product tokens into SuperDoc CSS variables. Apply the returned class to
-`<html>` so toolbars, menus, and surfaces mounted under `document.body` inherit the same theme.
+Twelve core variables theme the Editor UI: toolbars, dropdowns, dialogs, popovers, and comments. Set them with
+`createTheme()` and apply the returned class to `<html>`, so surfaces mounted under `document.body` inherit the same
+theme, or [give one Editor its own theme](#theme-one-editor). The DOCX content and formatting do not change.
+
+## Core variables
+
+| Variable                  | `createTheme()` field | What it changes                                                                                                             | Default                        |
+| ------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `--sd-ui-action`          | `colors.action`       | Primary buttons, links, active toggles, and focused inputs. The focus ring and selection outlines follow it                 | `#1355ff`                      |
+| `--sd-ui-action-text`     | `colors.actionText`   | Text on action-colored buttons                                                                                              | `#ffffff`                      |
+| `--sd-ui-bg`              | `colors.bg`           | Toolbar, ruler, dropdowns, dialogs, popovers, and comment cards. Also the document page unless `--sd-layout-page-bg` is set | `#ffffff`                      |
+| `--sd-ui-hover-bg`        | `colors.hoverBg`      | Hovered toolbar buttons, dropdown options, and dialog controls                                                              | `#dbdbdb`                      |
+| `--sd-ui-text`            | `colors.text`         | Toolbar, dropdown, comment, and dialog text                                                                                 | `#47484a`                      |
+| `--sd-ui-text-muted`      | `colors.textMuted`    | Hints, labels, timestamps, and match counts                                                                                 | `#666666`                      |
+| `--sd-ui-border`          | `colors.border`       | Toolbar separators and the borders of dropdowns, dialogs, comments, and inputs                                              | `#dbdbdb`                      |
+| `--sd-ui-focus-ring`      | `vars`                | Keyboard focus outline on dialog buttons, checkboxes, segmented controls, color swatches, and the link popover              | `--sd-ui-action`               |
+| `--sd-ui-danger`          | `vars`                | Error messages and invalid input borders                                                                                    | `#b42318`                      |
+| `--sd-ui-selection-color` | `vars`                | Outlines, handles, and guides of selected images and tables                                                                 | `--sd-ui-action`               |
+| `--sd-ui-radius`          | `radius`              | Corners of toolbar buttons, dropdowns, and popovers                                                                         | `6px`                          |
+| `--sd-ui-font-family`     | `font`                | UI font of the toolbar, dialogs, and floating surfaces                                                                      | `Arial, Helvetica, sans-serif` |
+
+Variables whose default is another variable follow it until you set them. Set `--sd-ui-action` alone and focus rings and
+selection outlines change with it.
+
+Some parts keep fixed colors that do not follow the core: the context menu (`--sd-ui-menu-*`), tooltips
+(`--sd-ui-tooltip-*`), the table properties dialog and its controls (`--sd-ui-dialog-*`), header and footer editing
+(`--sd-ui-header-footer-*`), the ruler marks (`--sd-ui-ruler-*`), and comment mentions and input focus
+(`--sd-ui-comments-*`). Theme them with their own variables from [every variable](#advanced-every-variable), or
+[let every surface follow the core](#let-every-surface-follow-the-core).
+
+`--sd-layout-page-bg` paints the document page. With the theme on `<html>`, it follows `--sd-ui-bg`: pin it to
+`#ffffff` whenever `bg` is not near-white, so pages without an explicit DOCX background keep their own look. An Editor
+with [its own theme](#theme-one-editor) keeps the page background unless you set it.
 
 ## Try a theme
 
-Pick a color or paste a hex value, then open the dialog. Turn on **Toolbar override** to see when a
-component-specific variable is useful.
-
-<ThemePlayground />
-
-The DOCX content and formatting do not change. These tokens style the Editor UI around the document.
+Open the [Theme playground](/editor/theme-playground) to pick a preset, appearance, colors, radius, and font on a live
+Editor, then copy the result as `createTheme()` code or CSS. The DOCX content and formatting do not change. These tokens
+style the Editor UI around the document.
 
 ## Start with semantic tokens
 
@@ -39,18 +67,60 @@ other temporary surfaces under `document.body`, outside that container.
 
 ### Choose a token
 
-All theme fields are optional. Omitted values keep the stylesheet's defaults.
+All theme fields are optional. Omitted values keep the stylesheet's defaults. Beyond the core, `createTheme()` accepts
+these state colors:
 
-| Inside `colors`                           | Controls                                                       |
-| ----------------------------------------- | -------------------------------------------------------------- |
-| `action`, `actionHover`, `actionText`     | Actions, their hover state, and text on action-colored buttons |
-| `bg`, `hoverBg`, `activeBg`, `disabledBg` | UI backgrounds and control states                              |
-| `text`, `textMuted`, `textDisabled`       | Primary, secondary, and disabled UI text                       |
-| `border`                                  | Shared UI borders                                              |
+| Inside `colors`              | Controls                                     |
+| ---------------------------- | -------------------------------------------- |
+| `actionHover`                | Hovered action-colored buttons               |
+| `activeBg`                   | Pressed toolbar buttons and dropdown options |
+| `disabledBg`, `textDisabled` | Disabled controls and their text             |
 
 Use `radius` and `shadow` for shared corners and shadows. `name` identifies the theme; `vars` overrides individual CSS
-variables. `font` sets the inherited UI font, but mounted Editor and toolbar roots can override it with
-`uiDisplayFallbackFont`. It does not choose the fonts stored in the DOCX.
+variables, including the core variables without a `createTheme()` field. `font` sets the UI font for the Editor,
+toolbar, menus, and dialogs. An instance configured with `uiDisplayFallbackFont` keeps that font for its Editor and
+toolbar. It does not choose the fonts stored in the DOCX.
+
+Set `colorScheme: 'dark'` on a dark theme so native controls and scrollbars inside SuperDoc's interface match it.
+
+```ts
+const productTheme = {
+  name: 'product',
+  colors: { action: '#4f46e5', actionText: '#ffffff' },
+  vars: {
+    '--sd-ui-focus-ring': '#312e81',
+    '--sd-ui-danger': '#be123c',
+  },
+} satisfies ThemeConfig;
+```
+
+## Start from a preset
+
+`superdoc/style.css` includes four preset classes. Add one to `<html>` to start from a complete look:
+
+| Class                | Look                                                         |
+| -------------------- | ------------------------------------------------------------ |
+| `sd-theme-word`      | Desktop Microsoft Word: Segoe UI with Word's blues and grays |
+| `sd-theme-docs`      | Light gray chrome with blue actions                          |
+| `sd-theme-blueprint` | Blue-gray chrome with teal actions and IBM Plex Sans         |
+| `sd-theme-dark`      | Dark interface; document pages keep their own colors         |
+
+```ts
+const themeClass = createTheme({
+  name: 'product',
+  colors: { action: '#4f46e5' },
+  vars: { '--sd-ui-focus-ring': '#4f46e5' },
+});
+document.documentElement.classList.add('sd-theme-word', themeClass);
+```
+
+Import `superdoc/style.css` before calling `createTheme()`. The theme's style element then comes after the package
+stylesheet, so its values win over the preset's for the variables it names.
+
+Presets also set some component variables directly, and those keep the preset's value when your theme changes a core
+color. `sd-theme-word` sets `--sd-ui-focus-ring`, which is why the example sets it in `vars`; `sd-theme-docs` and
+`sd-theme-blueprint` set `--sd-ui-toolbar-bg`, `--sd-ui-dropdown-bg`, and other component backgrounds. Override those in
+`vars` too.
 
 ## Override one component
 
@@ -81,16 +151,205 @@ const productTheme = {
 } satisfies ThemeConfig;
 ```
 
-These overrides take precedence over semantic values in the same theme. Use names from the
-[published stylesheet](https://cdn.jsdelivr.net/npm/superdoc@2.12.0/dist/style.css): search for `--sd-ui-` and the component
-name, such as `toolbar`. The stylesheet also shows which semantic token each component inherits.
+These overrides take precedence over semantic values in the same theme. Find component names in
+[every variable](#advanced-every-variable): search for `--sd-ui-` and the component name, such as `toolbar`. Each
+default shows which semantic token the component inherits.
 
-In `superdoc@2.12.0`, `vars` accepts arbitrary string keys. TypeScript will not catch an unknown variable; confirm that
-the component actually changes before keeping an override.
+Editors suggest the current names from [every variable](#advanced-every-variable) as you type a `vars` key; deprecated
+names are left out. Any other `--sd-*` name is still accepted, so
+confirm that the component actually changes before keeping an override.
 
-`--sd-layout-page-bg` defaults to the theme's `bg`, which paints the document page as well as the Editor surface. Pin it
-whenever `bg` is not near-white, or pages without an explicit DOCX background follow your UI color while their text does
-not.
+## Theme one Editor
+
+Applying the class to `<html>` themes every Editor on the page. To give one Editor its own theme, pass the class as its
+`theme` option instead:
+
+```ts
+const editor = new SuperDoc({
+  selector: '#editor',
+  toolbar: '#toolbar',
+  theme: createTheme(productTheme),
+});
+```
+
+SuperDoc applies the class to that Editor, its toolbar and comments list, and a root it creates for that Editor's
+dialogs, menus, and tooltips. Other Editors and `<html>` are left alone. Call `editor.setTheme(className)` to switch the
+theme, or `editor.setTheme(null)` to remove it.
+
+That root is added to `document.body`. To keep floating surfaces inside your app's own layer, pass
+`theme: { className, portalTarget: '#app-portals' }`. Choose an element that is not clipped, scrolled, or transformed,
+so menus and dialogs keep their position.
+
+Inside an Editor with its own theme, component variables such as `--sd-ui-toolbar-bg` are recalculated from the theme's
+semantic tokens. Set component overrides in the theme's `vars`; values set on an ancestor element are replaced. The
+document page keeps its own background, so a dark theme does not darken pages; set `--sd-layout-page-bg` in `vars` to
+change it.
+
+## Switch to dark mode
+
+Set `appearance` to give one Editor a dark interface, or to follow the operating system:
+
+```ts
+const editor = new SuperDoc({
+  selector: '#editor',
+  appearance: 'system',
+});
+
+editor.setAppearance('dark');
+```
+
+| Value      | Interface                                                                    |
+| ---------- | ---------------------------------------------------------------------------- |
+| `'light'`  | Default colors                                                               |
+| `'dark'`   | The `sd-theme-dark` preset                                                   |
+| `'system'` | Follows `prefers-color-scheme`, and switches when the system setting changes |
+
+Each value also sets CSS `color-scheme` on the Editor, its toolbar and comments list, and its dialogs, menus, and
+tooltips, so native controls and scrollbars match. Omit `appearance`, or call `setAppearance(null)`, to keep the default
+look without changing `color-scheme`.
+
+Only SuperDoc's interface changes. Document pages, text, and DOCX content keep their own colors, so a dark interface
+still shows white pages with the document's text.
+
+An instance `theme` still applies with `appearance`. Give it a `dark` object for the dark interface:
+
+```ts
+const brand = createTheme({
+  name: 'brand',
+  font: 'Inter, sans-serif',
+  colors: { action: '#4f46e5', bg: '#ffffff', text: '#1e293b' },
+  dark: { colors: { action: '#a5b4fc', bg: '#0f172a', text: '#e2e8f0' } },
+});
+
+const editor = new SuperDoc({ selector: '#editor', theme: brand, appearance: 'system' });
+```
+
+In a dark interface, `dark` replaces the theme's `colors`, `shadow`, and `vars`, and its values win over the dark
+preset's. Values it leaves out come from the preset, not from the light values. `font` and `radius` apply in both. A
+theme without `dark` keeps all its values in both, so keep only values that suit both modes, such as `action`, in it.
+
+Repeat any `vars` you want in both modes inside `dark.vars`, such as
+`vars: { '--sd-ui-toolbar-height': '40px' }` with `dark: { vars: { '--sd-ui-toolbar-height': '40px' } }`.
+
+To apply the dark preset page-wide without an option, add `sd-theme-dark` to `<html>`. Themes with `dark` values follow
+it. An Editor with `appearance: 'light'` keeps its light colors inside it. A theme class on `<html>` follows the mode of
+`<html>`, so when Editors set their own `appearance`, pass the theme as each Editor's `theme` instead.
+
+`sd-theme-dark` reaches only elements inside the one that carries it. An Editor's dropdowns, dialogs, and tooltips mount
+under `document.body`, so on a container other than `<html>`, also set that Editor's `appearance: 'dark'`, or give its
+`theme` a `portalTarget` inside the container.
+
+### Follow your app's dark mode
+
+If your app has its own dark mode toggle, call `setAppearance()` from it:
+
+```ts
+toggle.addEventListener('change', () => editor.setAppearance(toggle.checked ? 'dark' : 'light'));
+```
+
+If your app marks dark mode with a class or attribute on `<html>`, watch it:
+
+```ts
+const root = document.documentElement;
+const follow = () => editor.setAppearance(root.classList.contains('dark') ? 'dark' : 'light');
+new MutationObserver(follow).observe(root, { attributes: true, attributeFilter: ['class'] });
+follow();
+```
+
+For a `data-theme` attribute, filter on `data-theme` and read `root.dataset.theme` instead. Without script, add
+`sd-theme-dark` to `<html>` next to your app's own dark class, and leave `appearance` unset.
+
+`sd-theme-word`, `sd-theme-docs`, and `sd-theme-blueprint` are light presets. Combined with `appearance: 'dark'`, the
+dark preset wins wherever both set a value, and the light preset's other values remain, so the result mixes both.
+
+## Use host design tokens
+
+Theme values are plain CSS, so they can point at your app's own design tokens. This mapping uses neutral `--app-*`
+names; replace them with yours. It works the same for tokens from shadcn/ui, MUI, Chakra, or an in-house design system.
+
+```ts
+const hostTheme = createTheme({
+  name: 'host',
+  colors: {
+    action: 'var(--app-accent)',
+    actionText: 'var(--app-accent-contrast)',
+    bg: 'var(--app-surface)',
+    hoverBg: 'var(--app-hover)',
+    text: 'var(--app-ink)',
+    textMuted: 'var(--app-ink-muted)',
+    border: 'var(--app-line)',
+  },
+  radius: 'var(--app-radius)',
+  vars: { '--sd-layout-page-bg': '#ffffff' },
+});
+```
+
+The variables resolve where the class is applied, so a `.dark` class on `<html>` switches SuperDoc with the rest of your
+app. Keep `--sd-layout-page-bg` pinned so document text stays readable on a dark interface.
+
+If your design system names its dark tokens separately, map them in `dark`, so they apply when the Editor's
+`appearance` is dark:
+
+```ts
+const hostTheme = createTheme({
+  name: 'host',
+  colors: { action: 'var(--app-accent)', bg: 'var(--app-surface)', text: 'var(--app-ink)', border: 'var(--app-line)' },
+  dark: {
+    colors: {
+      action: 'var(--app-accent-dark)',
+      bg: 'var(--app-surface-dark)',
+      text: 'var(--app-ink-dark)',
+      border: 'var(--app-line-dark)',
+    },
+  },
+});
+```
+
+### Let every surface follow the core
+
+By default, the context menu, tooltips, dialogs, comment mentions, and a few other parts keep their own colors. Add the
+`sd-cascade` class next to your theme and they derive from the core variables instead, so the mapping above reaches
+every surface in light and dark:
+
+```ts
+document.documentElement.classList.add('sd-cascade', hostTheme);
+```
+
+With the cascade on `<html>`, an Editor with its own `theme` or `appearance` derives its surfaces from its own core
+values. Colors drawn on the document page do not follow your tokens: the page keeps its background, and selection
+outlines, resize guides, and content-control highlights keep colors that stay visible on it. Set
+`--sd-ui-selection-color` in `vars` to choose your own, and use `vars` to override any single component.
+
+Core colors (`action`, `actionText`, `bg`, `text`, `textMuted`, `border`), `--sd-ui-selection-color`, and
+`--sd-layout-page-bg` set on `<html>` reach every Editor, including one with its own `theme`, unless that theme or
+`appearance: 'dark'` sets them again. State colors (`hoverBg`, `activeBg`, `actionHover`, `disabledBg`, `textDisabled`)
+follow each Editor's own core, so hovered, pressed, and selected items stay readable when an Editor's theme differs from
+the page; set them in that Editor's theme to choose your own. Error messages use `--sd-ui-danger` on the page. Inside
+an Editor with its own `theme` or `appearance`, they use that Editor's own `--sd-ui-danger`, set by its `appearance` or
+by the `vars` of its `createTheme()` theme, and otherwise its `text` color, since the page's `--sd-ui-danger` may not be
+readable on that Editor's background. With the cascade on, a component override wins when it is
+declared on the element that carries the theme: in the theme's `vars`, whether the theme is on `<html>` or passed as an
+Editor's `theme`, or in your own rule for `.sd-theme-scope`. For Editors without their own `theme` or `appearance`, an
+override on `:root` still applies everywhere, and one on a container applies to the surfaces inside it but not to
+dialogs, menus, and tooltips mounted under `document.body`, as long as your stylesheet loads after SuperDoc's. Inside an
+Editor with its own `theme` or `appearance`, the cascade recomputes it.
+
+## Use with Tailwind CSS
+
+Import `superdoc/style.layered.css` instead of `superdoc/style.css`, and import it once. With the React or Vue
+package, import it in place of that package's `style.css`. Declare the layer order before the imports, so your
+utilities override SuperDoc and SuperDoc overrides Preflight:
+
+```css
+@layer theme, base, superdoc, components, utilities;
+@import 'tailwindcss';
+@import 'superdoc/style.layered.css';
+```
+
+The layered stylesheet covers SuperDoc's package styles and the DOCX engine stylesheet. Styles SuperDoc injects at
+runtime are not layered: theme CSS from `createTheme()`, document rendering styles, and per-instance values set
+inline. To keep a theme in the `superdoc` layer, generate it with `buildTheme(config, { layer: 'superdoc' })` and emit
+its CSS after the SuperDoc import.
 
 ## Control style injection
 
@@ -111,3 +370,12 @@ toolbar background should change only when **Toolbar override** is on.
 Themes style SuperDoc's own interface. They do not affect the fonts stored in the DOCX. Continue with
 [Fonts](/editor/fonts) to see how each document font resolves and to provide licensed files for families the browser
 cannot render.
+
+## Advanced: every variable
+
+Every CSS variable you can set to theme SuperDoc, grouped by family: the ones its stylesheets declare and the ones its
+components read. Variables SuperDoc writes at runtime are left out. A default of another variable means the value
+follows it. Most deprecated names are still honored; a few remain only as aliases you can read. Each one names its
+replacement. For what the variables don't cover, target the classes in [Styling hooks](/editor/built-in-ui/styling-hooks).
+
+<ThemeTokenReference />

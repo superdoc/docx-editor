@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import type { Comment, Context, CreateRule, ESTree, Plugin } from '@oxlint/plugins';
 import { disableDirectiveReason } from './disable-directive-reason.mts';
 import { noComments } from './no-comments.mts';
+import { noHandCopiedOutput, noPieceByPieceOutput } from './no-hand-copied-output.mts';
+import { noSourceTextAssertions } from './no-source-text-assertions.mts';
 
 type MaybeNode = ESTree.Node | null | undefined;
 type GuardedFunction = ESTree.Function | ESTree.ArrowFunctionExpression;
@@ -32,6 +34,7 @@ const PACKAGE_GUARDS: readonly PackageGuard[] = [
   { scope: 'packages/document-api/', guard: { home: 'packages/document-api/src/object-guards.ts', name: 'isRecord' } },
   { scope: 'packages/sdk/', guard: { home: 'packages/sdk/langs/node/src/guards.ts', name: 'isRecord' } },
   { scope: 'apps/cli/', guard: { home: 'apps/cli/src/lib/guards.ts', name: 'isRecord' } },
+  { scope: 'apps/docs/', guard: { home: 'apps/docs/lib/object-guards.ts', name: 'isRecord' } },
   {
     scope: 'examples/collaboration/',
     guard: { home: 'examples/collaboration/attribution-authors.ts', name: 'isRecord' },
@@ -44,6 +47,7 @@ const PACKAGE_GUARDS: readonly PackageGuard[] = [
     scope: 'packages/superdoc/',
     guard: { home: 'packages/superdoc/src/helpers/object-guards.ts', name: 'isPlainObject' },
   },
+  { scope: 'scripts/', guard: { home: 'scripts/lib/object-guards.mts', name: 'isRecord' } },
 ];
 
 const CONTRACTS_GUARD: GuardFromPackage = { name: 'isPlainObject', from: '@superdoc/contracts' };
@@ -228,7 +232,10 @@ export default {
   rules: {
     'disable-directive-reason': disableDirectiveReason,
     'no-comments': noComments,
+    'no-hand-copied-output': noHandCopiedOutput,
     'no-local-object-guard': noLocalObjectGuard,
+    'no-piece-by-piece-output': noPieceByPieceOutput,
+    'no-source-text-assertions': noSourceTextAssertions,
     'no-ts-comment-in-js': noTsCommentInJs,
   },
 } satisfies Plugin;

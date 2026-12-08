@@ -1,11 +1,3 @@
-/**
- * SD-3521 PR3 WS8 — the painter projects canonical textbox interaction metadata
- * (`data-sd-textbox-*`) onto the painted drawing fragment so the host object
- * controller binds by stable identity + capability + OCC revision without
- * measuring the rotated outer AABB. Repeated header/footer instances share the
- * textbox id but get a distinct, page-scoped instance key.
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import { createTestPainter as createDomPainter } from './_test-utils.js';
 import type { FlowBlock, Measure, Layout, DrawingGeometry, TextboxDrawing } from '@superdoc/contracts';
@@ -114,7 +106,6 @@ describe('painter textbox interaction dataset', () => {
     expect(el.dataset.sdTextboxCanMove).toBe('true');
     expect(el.dataset.sdTextboxCanResize).toBe('true');
     expect(el.dataset.sdTextboxUnsupportedReason).toBeUndefined();
-    // Intrinsic (unrotated) geometry, not the rotated outer AABB.
     expect(el.dataset.sdTextboxWidth).toBe('200');
     expect(el.dataset.sdTextboxHeight).toBe('100');
     expect(el.dataset.sdTextboxRotation).toBe('45');

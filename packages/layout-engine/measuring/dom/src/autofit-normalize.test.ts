@@ -4,12 +4,6 @@ import { buildAutoFitWorkingGridInput } from './autofit-normalize.js';
 import { computeFixedTableColumnWidths } from './fixed-table-columns.js';
 import { computeAutoFitColumnWidths } from './autofit-columns.js';
 
-/**
- * Build a minimal runtime table block for normalization tests.
- *
- * @param overrides - Partial table block overrides for the scenario under test.
- * @returns Table block with stable defaults.
- */
 function createTableBlock(overrides: Partial<TableBlock> = {}): TableBlock {
   return {
     kind: 'table',
@@ -492,9 +486,6 @@ describe('buildAutoFitWorkingGridInput', () => {
   });
 
   it('stabilizes a fitting complete tblW auto grid even when tcW preferences conflict', () => {
-    // Repro for TABLES-FIDELITY-AUTOFIT-COMPLETE-GRID-AUTO-WIDTH-001:
-    // 4×2160 twip (=4×144px) authored grid + non-uniform cell tcW totals to 748.8px
-    // but the table must stay anchored to the 576px authored-grid total.
     const block = createTableBlock({
       attrs: {
         tableWidth: { value: 0, type: 'auto' },
@@ -597,10 +588,6 @@ describe('buildAutoFitWorkingGridInput', () => {
   });
 
   it('does not create an AutoFit grid budget from fallback widths when tblW and tblGrid are omitted', () => {
-    // Repro for TABLES-FIDELITY-AUTOFIT-OMITTED-WIDTH-NO-USABLE-GRID-001:
-    // tblGrid is empty in OOXML; layout-adapter falls back to PM colwidth scaled up
-    // to the page-content width (624). The first-row cell tcW values sum to
-    // 519px, so the runtime must not anchor to the [312, 312] fallback grid.
     const block = createTableBlock({
       attrs: {},
       columnWidths: [312, 312],

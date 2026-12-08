@@ -10,11 +10,33 @@ export type DocumentVersion = {
   restoredFromVersionId?: string;
 };
 
+function parseVersion(value: unknown): DocumentVersion {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'createdAt' in value &&
+    typeof value.createdAt === 'string' &&
+    'createdBy' in value &&
+    typeof value.createdBy === 'string'
+  ) {
+    const restored =
+      'restoredFromVersionId' in value && typeof value.restoredFromVersionId === 'string'
+        ? { restoredFromVersionId: value.restoredFromVersionId }
+        : {};
+    return { id: value.id, createdAt: value.createdAt, createdBy: value.createdBy, ...restored };
+  }
+  throw new Error('The backend returned an invalid version.');
+}
+
 export async function listVersions(): Promise<DocumentVersion[]> {
   const response = await fetch(versionsEndpoint);
   if (!response.ok) throw new Error(`Could not list versions: ${response.status}`);
 
-  return response.json() as Promise<DocumentVersion[]>;
+  const versions: unknown = await response.json();
+  if (!Array.isArray(versions)) throw new Error('The backend returned an invalid version list.');
+  return versions.map(parseVersion);
 }
 
 async function exportDocx(superdoc: SuperDoc): Promise<Blob> {
@@ -46,12 +68,12 @@ export async function saveVersion(
   if (response.status === 409) throw new Error('A newer version exists. Reload before saving.');
   if (!response.ok) throw new Error(`Could not save the version: ${response.status}`);
 
-  return response.json() as Promise<DocumentVersion>;
+  return parseVersion(await response.json());
 }
 
 async function openDocument(superdoc: SuperDoc, docx: Blob): Promise<void> {
   const result = await superdoc.replaceFile(docx);
-  const state = result && typeof result === 'object' ? ((result as { state?: unknown }).state ?? null) : null;
+  const state = typeof result === 'object' && result !== null && 'state' in result ? (result.state ?? null) : null;
   if (state !== null && state !== 'review-ready' && state !== 'editing-ready') {
     throw new Error('SuperDoc could not open the DOCX file.');
   }

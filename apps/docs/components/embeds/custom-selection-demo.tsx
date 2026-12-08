@@ -1,29 +1,22 @@
 'use client';
 
 import { FileSearch, LocateFixed, Sparkles, Trash2, WandSparkles, X } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SuperDocVisualHandle, SuperDocVisualTarget, UIConfig } from 'superdoc';
 import type { SelectionCapture, SelectionSlice, SelectionTarget, TextTarget, ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/custom-selection-workflow.docx';
-const NARROW_DEMO_WIDTH = 520;
 const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
-const PROMPT_GAP = 12;
-const PROMPT_EDGE = 8;
-const ESTIMATED_ACTION_BAR_WIDTH = 104;
-const ESTIMATED_ACTION_BAR_HEIGHT = 40;
-const ESTIMATED_COMPOSER_WIDTH = 304;
-const ESTIMATED_COMPOSER_HEIGHT = 360;
 const REVIEW_FINDING_NAMESPACE = 'urn:superdoc:docs:ai-review-findings:1';
 
 type DemoState = 'idle' | 'loading' | 'ready' | 'error';
@@ -46,16 +39,20 @@ type ReviewFinding = {
 
 function isReviewFindingPayload(value: unknown): value is ReviewFindingPayload {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<ReviewFindingPayload>;
   return (
-    candidate.kind === 'risk' &&
-    typeof candidate.question === 'string' &&
-    typeof candidate.quote === 'string' &&
-    typeof candidate.summary === 'string' &&
-    (candidate.suggestedText === undefined || typeof candidate.suggestedText === 'string') &&
-    (candidate.suggestionStatus === undefined ||
-      candidate.suggestionStatus === 'pending' ||
-      candidate.suggestionStatus === 'created')
+    'kind' in value &&
+    value.kind === 'risk' &&
+    'question' in value &&
+    typeof value.question === 'string' &&
+    'quote' in value &&
+    typeof value.quote === 'string' &&
+    'summary' in value &&
+    typeof value.summary === 'string' &&
+    (!('suggestedText' in value) || value.suggestedText === undefined || typeof value.suggestedText === 'string') &&
+    (!('suggestionStatus' in value) ||
+      value.suggestionStatus === undefined ||
+      value.suggestionStatus === 'pending' ||
+      value.suggestionStatus === 'created')
   );
 }
 
@@ -94,17 +91,11 @@ function toVisualTargets(target: SelectionTarget | TextTarget): SuperDocVisualTa
   ];
 }
 
-// Restoration must not outrank a deliberate focus move. Hiding the card unmounts the focused
-// control, so the browser parks focus on <body>; anything else holding it means the reader
-// moved on, and keeping their place matters more than returning to the prompt.
 function focusIsUnclaimed() {
   const active = document.activeElement;
   return active === null || active === document.body;
 }
 
-// The card remounts on scroll-back with fresh elements, so the reader's position is recorded
-// as a control name rather than a node. Returning them to the textarea when they were on
-// Close or Ask would make them navigate back to what they had already reached.
 function promptControlName(card: HTMLElement | null): string | null {
   if (!card || !(document.activeElement instanceof HTMLElement)) return null;
   if (!card.contains(document.activeElement)) return null;
@@ -163,8 +154,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
   const mountedRef = useRef(true);
   const composerOpenRef = useRef(false);
   const restoreActionFocusRef = useRef(false);
-  // The composer keeps `isComposerOpen` true across a scroll-away, so visibility alone must
-  // not refocus it: only opening it, or having owned focus when it was hidden, may.
   const restoreComposerFocusRef = useRef<string | null>(null);
   const wasComposerOpenRef = useRef(false);
   const zoomRef = useRef<ZoomSlice>(INITIAL_ZOOM);
@@ -190,46 +179,54 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState<ZoomSlice>(INITIAL_ZOOM);
 
-  const positionPrompt = useCallback((nextCapture = captureRef.current) => {
-    const instance = instanceRef.current;
-    const documentElement = documentRef.current;
-    const editorElement = mountRef.current;
-    const target = nextCapture?.selectionTarget ?? nextCapture?.target;
-    if (!instance || !documentElement || !editorElement || !target) {
-      setPromptPosition(null);
-      return;
-    }
-
-    const geometry = instance.ui.viewport.getRect({ target, relativeTo: documentElement });
-    if (!geometry.found || !geometry.rect) {
-      setPromptPosition(null);
-      setGeometryMessage('The captured text is not currently painted. Scroll it into view.');
-      return;
-    }
-
-    const documentBounds = documentElement.getBoundingClientRect();
-    const editorBounds = editorElement.getBoundingClientRect();
-    const visibleTop = editorBounds.top - documentBounds.top;
-    const visibleBottom = editorBounds.bottom - documentBounds.top;
-    const visibleLeft = editorBounds.left - documentBounds.left;
-    const visibleRight = editorBounds.right - documentBounds.left;
-    const anchorRect = geometry.rects.find(
-      (rect) =>
-        rect.bottom >= visibleTop &&
-        rect.top <= visibleBottom &&
-        rect.right >= visibleLeft &&
-        rect.left <= visibleRight,
-    );
-    if (!anchorRect) {
-      setPromptPosition(null);
-      setGeometryMessage('The captured text is outside the visible area. Scroll back to show its prompt.');
-      return;
-    }
-
-    setGeometryMessage(null);
-
-    setPromptPosition({});
+  const hidePrompt = useCallback(() => {
+    if (promptRef.current) restoreComposerFocusRef.current = promptControlName(promptRef.current);
+    setPromptPosition(null);
   }, []);
+
+  const positionPrompt = useCallback(
+    (nextCapture = captureRef.current) => {
+      const instance = instanceRef.current;
+      const documentElement = documentRef.current;
+      const editorElement = mountRef.current;
+      const target = nextCapture?.selectionTarget ?? nextCapture?.target;
+      if (!instance || !documentElement || !editorElement || !target) {
+        hidePrompt();
+        return;
+      }
+
+      const geometry = instance.ui.viewport.getRect({ target, relativeTo: documentElement });
+      if (!geometry.found || !geometry.rect) {
+        hidePrompt();
+        setGeometryMessage('The captured text is not currently painted. Scroll it into view.');
+        return;
+      }
+
+      const documentBounds = documentElement.getBoundingClientRect();
+      const editorBounds = editorElement.getBoundingClientRect();
+      const visibleTop = editorBounds.top - documentBounds.top;
+      const visibleBottom = editorBounds.bottom - documentBounds.top;
+      const visibleLeft = editorBounds.left - documentBounds.left;
+      const visibleRight = editorBounds.right - documentBounds.left;
+      const anchorRect = geometry.rects.find(
+        (rect) =>
+          rect.bottom >= visibleTop &&
+          rect.top <= visibleBottom &&
+          rect.right >= visibleLeft &&
+          rect.left <= visibleRight,
+      );
+      if (!anchorRect) {
+        hidePrompt();
+        setGeometryMessage('The captured text is outside the visible area. Scroll back to show its prompt.');
+        return;
+      }
+
+      setGeometryMessage(null);
+
+      setPromptPosition({});
+    },
+    [hidePrompt],
+  );
 
   const refreshFindings = useCallback(async (instance = instanceRef.current): Promise<boolean> => {
     const refreshId = (refreshIdRef.current += 1);
@@ -265,8 +262,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       return true;
     } catch (cause) {
       if (!mountedRef.current || refreshId !== refreshIdRef.current) return false;
-      // The cached targets were resolved before the edit, so keeping them marks unrelated
-      // text until some later refresh happens to succeed. Drop the paint and the rows.
       highlightLayer.replace([]);
       setFindings([]);
       setInteractionMessage(cause instanceof Error ? cause.message : 'The findings could not be refreshed.');
@@ -274,9 +269,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     }
   }, []);
 
-  // One mutation-driven refresh at a time with at most one queued: a typing burst otherwise
-  // issues a listing plus a get and resolve per finding on every keystroke, and refreshIdRef
-  // stops stale results publishing without cancelling the requests.
   const queueMutationRefresh = useCallback(() => {
     if (mutationRefreshRunningRef.current) {
       refreshIdRef.current += 1;
@@ -383,24 +375,12 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         ui: editorUi,
         ...(reviewFindings ? { user: { name: 'Review assistant', email: 'review-assistant@example.com' } } : {}),
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
         onReady: ({ superdoc }) => {
           if (!isCurrent()) return;
-          if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-            const fitWhenMeasured = (attempt: number) => {
-              if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-              requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-            };
-            fitWhenMeasured(0);
-          } else {
-            superdoc.ui.zoom.set(INITIAL_ZOOM.value);
-          }
           setState('ready');
           if (reviewFindings) void refreshFindings(superdoc);
         },
@@ -434,6 +414,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         captureKeyRef.current = nextKey;
         setCapture(nextCapture);
         if (targetChanged) {
+          restoreComposerFocusRef.current = null;
           composerOpenRef.current = false;
           setIsComposerOpen(false);
           setPrompt('');
@@ -507,18 +488,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     return () => cancelAnimationFrame(frame);
   }, [answer, capture, isComposerOpen, isPromptVisible, positionPrompt]);
 
-  // Record whether any prompt control — textarea, Close, Ask, Show selection — owned focus
-  // just before the card unmounts, so a scroll-back restores it to the reader who had it
-  // rather than pulling it from wherever it moved.
-  useLayoutEffect(() => {
-    if (!isPromptVisible) return undefined;
-    return () => {
-      restoreComposerFocusRef.current = promptControlName(promptRef.current);
-    };
-  }, [isPromptVisible]);
-
   useEffect(() => {
-    // Same unmount-on-scroll shape as the documented snippet.
     const composerJustOpened = isComposerOpen && !wasComposerOpenRef.current;
     wasComposerOpenRef.current = isComposerOpen;
     if (!isPromptVisible) return;
@@ -535,9 +505,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       }
       return;
     }
-    // The capture is card-wide, so the compact action button's ownership lands in the same
-    // record; either signal restores this branch. Closing the composer is deliberate and always
-    // lands focus; a scroll-back only reclaims focus that nobody else took.
     const closedComposer = restoreActionFocusRef.current;
     if (!closedComposer && restoreTarget === null) return;
     restoreActionFocusRef.current = false;
@@ -558,7 +525,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   function restoreSelection() {
@@ -611,22 +578,11 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     if (!instance || !doc || !currentCapture || !target || !question || !answer || findingActionRef.current) {
       return;
     }
-    if (!toSelectionTarget(target)) {
+    const selection = toSelectionTarget(target);
+    if (!selection) {
       setInteractionMessage('Select text inside one paragraph before saving the finding.');
       return;
     }
-    // `ranges.resolve()` truncates its verification preview past 200 UTF-16 units, and
-    // suggestFinding() treats a truncated preview as unverifiable.
-    const captureLength =
-      target.kind === 'text'
-        ? target.segments.reduce((total, segment) => total + (segment.range.end - segment.range.start), 0)
-        : 0;
-    if (captureLength > 200) {
-      setInteractionMessage('Select up to 200 characters so the suggestion can be verified.');
-      return;
-    }
-    // The capture holds frozen offsets. An edit while the composer was open moves the text
-    // under them, and the post-edit listing would otherwise bless the stale range.
     if (captureEpoch !== mutationEpochRef.current) {
       setInteractionMessage('The document changed after this text was selected. Select the text again.');
       return;
@@ -644,6 +600,22 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       }
       if (overlapping.items.length > 0) {
         setInteractionMessage('That text already has an attached record. Select another range.');
+        return;
+      }
+      const range = await doc.ranges.resolve({
+        start: { kind: 'point', point: selection.start },
+        end: { kind: 'point', point: selection.end },
+        expectedRevision: overlapping.evaluatedRevision,
+      });
+      if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
+      if (captureEpoch !== mutationEpochRef.current) {
+        setInteractionMessage('The document changed after this text was selected. Select the text again.');
+        return;
+      }
+      if (range.preview.truncated) {
+        setInteractionMessage(
+          'The selection is too long for a suggestion to verify. Select a shorter part of the paragraph.',
+        );
         return;
       }
 
@@ -754,9 +726,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
       const pending = await doc.metadata.get({ id: finding.id });
       const resolved = await doc.metadata.resolve({ id: finding.id });
       if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
-      // The reservation only pins status. Another writer can still change the quote before
-      // these reads, and the verification below compares against the pre-reservation quote,
-      // so a mismatch here would apply an edit the stored finding no longer describes.
       if (
         !pending ||
         !isReviewFindingPayload(pending.payload) ||
@@ -764,9 +733,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         pending.payload.suggestedText !== suggestedText ||
         pending.payload.quote !== record.payload.quote
       ) {
-        // A quote-only change leaves our reservation in place, so clear it or the finding stays
-        // durably pending and its action stays disabled. releaseReservation() no-ops when the
-        // pending row is no longer ours.
         await releaseReservation();
         if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
         setInteractionMessage('The finding changed while requesting its suggestion. Check the document.');
@@ -791,7 +757,7 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         if (!mountedRef.current || instanceRef.current !== instance || findingActionRef.current !== action) return;
         setInteractionMessage(
           range.preview.truncated
-            ? 'The text is too long to verify. Ask AI about a shorter selection.'
+            ? 'The text is too long to verify. Remove this finding, then ask AI about a shorter selection.'
             : 'The text changed since this finding was saved. Ask AI about the current text.',
         );
         return;
@@ -817,8 +783,6 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
         setInteractionMessage('The edit was added, but its finding is no longer available.');
         return;
       }
-      // Promoting to `created` records which quote the tracked replacement came from, so a quote
-      // rewritten between `doc.replace()` and this read must not be marked as its source.
       if (
         latest.payload.suggestionStatus !== 'pending' ||
         latest.payload.suggestedText !== suggestedText ||
@@ -947,15 +911,14 @@ export function CustomSelectionDemo({ reviewFindings = false }: CustomSelectionD
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';
 
   return (
     <figure
+      data-docs-demo='CustomSelectionDemo'
       className={
         reviewFindings
           ? 'sd-custom-bold-demo sd-custom-selection-demo sd-custom-review-findings-demo'

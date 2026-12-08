@@ -3,7 +3,6 @@
  *
  * @vitest-environment node
  */
-
 import { describe, it, expect } from 'vite-plus/test';
 import { hashRunVisualMarks } from '../src/run-visual-marks';
 import type { Run } from '@superdoc/contracts';
@@ -114,9 +113,6 @@ describe('hashRunVisualMarks', () => {
     expect(hashRunVisualMarks(a)).toBe(hashRunVisualMarks(b));
   });
 
-  // DomPainter applies direction attributes based on run.bidi.rtl, so the
-  // dirty-run hash must change when bidi changes, otherwise an edit that
-  // flips just <w:rtl/> reuses the stale measure/DOM.
   describe('bidi (SD-3098)', () => {
     const base = {
       text: '23.03.2026',

@@ -1,7 +1,3 @@
-/**
- * Tests for SafetyNet
- */
-
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import { SafetyNet } from '../src/safety-net';
 
@@ -32,7 +28,7 @@ describe('SafetyNet', () => {
   describe('recordError', () => {
     it('should increment error count', () => {
       safety.recordError(new Error('test'));
-      expect(safety.isFallbackActive()).toBe(false); // Not threshold yet
+      expect(safety.isFallbackActive()).toBe(false);
     });
 
     it('should trigger fallback after threshold', () => {
@@ -55,13 +51,13 @@ describe('SafetyNet', () => {
 
   describe('recordLatency', () => {
     it('should trigger fallback for high layout latency', () => {
-      safety.recordLatency('layout', 150); // Exceeds 100ms budget
+      safety.recordLatency('layout', 150);
       expect(safety.isFallbackActive()).toBe(true);
       expect(fallbackHandler).toHaveBeenCalledWith('latency');
     });
 
     it('should trigger fallback for high cursor latency', () => {
-      safety.recordLatency('cursor', 10); // Exceeds 5ms budget
+      safety.recordLatency('cursor', 10);
       expect(safety.isFallbackActive()).toBe(true);
       expect(fallbackHandler).toHaveBeenCalledWith('latency');
     });
@@ -90,7 +86,7 @@ describe('SafetyNet', () => {
       safety.triggerFallback('error');
       expect(safety.isFallbackActive()).toBe(true);
 
-      vi.advanceTimersByTime(5000); // Advance past cooldown
+      vi.advanceTimersByTime(5000);
 
       expect(safety.isFallbackActive()).toBe(false);
       expect(recoveryHandler).toHaveBeenCalled();
@@ -116,7 +112,7 @@ describe('SafetyNet', () => {
       safety.recordError(new Error('2'));
       safety.recordError(new Error('3'));
       vi.advanceTimersByTime(5000);
-      safety.recordError(new Error('4')); // Should not trigger immediately
+      safety.recordError(new Error('4'));
       expect(safety.isFallbackActive()).toBe(false);
     });
   });

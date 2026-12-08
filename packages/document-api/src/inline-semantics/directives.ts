@@ -1,15 +1,4 @@
-/**
- * Directive state model and transition semantics for inline properties.
- *
- * Defines the canonical DirectState type, InlinePropertyState for full
- * read-side reporting, and the transition matrix helpers.
- */
-
 import type { CorePropertyId } from './property-ids.js';
-
-// ---------------------------------------------------------------------------
-// State model
-// ---------------------------------------------------------------------------
 
 /** Tri-state directive representing a run's direct inline formatting state. */
 export type DirectState = 'on' | 'off' | 'clear';
@@ -26,10 +15,6 @@ export interface InlinePropertyState {
   effective: boolean;
   provenance: Provenance;
 }
-
-// ---------------------------------------------------------------------------
-// Direct-to-effective derivation (conservative fallback)
-// ---------------------------------------------------------------------------
 
 /**
  * Derives effective and provenance from direct state without style-engine cascade.
@@ -67,10 +52,6 @@ export function derivePropertyStateWithCascade(direct: DirectState, cascadeEffec
   }
 }
 
-// ---------------------------------------------------------------------------
-// Transition matrix
-// ---------------------------------------------------------------------------
-
 /**
  * Determines the resulting direct state after applying a directive.
  *
@@ -101,10 +82,6 @@ export function applyDirectiveTransition(current: DirectState, directive: Direct
 export function wouldDirectiveChange(current: DirectState, directive: DirectState): boolean {
   return current !== directive;
 }
-
-// ---------------------------------------------------------------------------
-// Effective resolution input contract (§4.1)
-// ---------------------------------------------------------------------------
 
 /** Paragraph context for effective resolution. */
 export interface ResolutionParagraphContext {

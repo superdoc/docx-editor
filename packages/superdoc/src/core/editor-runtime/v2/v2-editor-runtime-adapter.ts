@@ -182,7 +182,10 @@ interface ModeAwareHostLike {
   setTrackedChangesRenderOptions(options?: { mode?: 'review' | 'original' | 'final' | 'off'; enabled?: boolean }): void;
   setShowFormattingMarks(show: boolean): void;
   dispatch(command: HostCommandLike): Promise<HostDispatchResultLike>;
-  save(options?: { format?: 'docx' } & ReturnType<typeof resolveV2DocxExportOptions>): Promise<ArrayBuffer>;
+  refreshFields?(): Promise<boolean>;
+  save(
+    options?: { format?: 'docx'; purpose?: 'working-copy' } & ReturnType<typeof resolveV2DocxExportOptions>,
+  ): Promise<ArrayBuffer>;
   dispose(): Promise<void>;
   getHandles(): HostHandlesLike;
   getDocumentFacade?(): DocumentFacadeResultLike;
@@ -400,9 +403,7 @@ export function createV2EditorRuntimeAdapter(options: V2EditorRuntimeAdapterOpti
     for (const listener of Array.from(listeners)) {
       try {
         listener(event);
-      } catch {
-        /* listener errors must not break the runtime */
-      }
+      } catch {}
     }
   }
 
@@ -831,6 +832,10 @@ export function createV2EditorRuntimeAdapter(options: V2EditorRuntimeAdapterOpti
     dispose,
 
     dispatch,
+    async refreshFields() {
+      if (detached || didDispose) return false;
+      return (await host.refreshFields?.()) === true;
+    },
 
     getSelectedText: () => '',
     getSelectionSnapshot: selectionSnapshot,

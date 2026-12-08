@@ -302,23 +302,15 @@ describe('resolveAnchoredGraphicX', () => {
   });
 
   describe('column-relative honors the authored per-column origin (SD-2629)', () => {
-    // Explicit unequal columns: col0 = 100px, gap-after-col0 = 40px, col1 = 300px. The column ORIGIN
-    // follows the resolved geometry (not a uniform columnIndex * (width + gap) stride); the available
-    // width stays the scalar (max) column width to match anchored-object measurement.
     const unequal = { width: 300, gap: 20, count: 2, widths: [100, 300], gaps: [40] };
 
     it('places a column-1 anchor at the authored column origin, not the uniform stride', () => {
-      // Geometry col1 x = 100 + 40 = 140; + left margin 72 = 212. The uniform stride would place it
-      // at 72 + (300 + 20) = 392; ignoring per-column gaps (scalar 20) would give 192.
       expect(resolveAnchoredGraphicX({ alignH: 'left', offsetH: 0 }, 1, unequal, objectWidth, margins, pageWidth)).toBe(
         212,
       );
     });
 
     it('right-aligns within the scalar (max) column width to match object measurement', () => {
-      // Available width is the scalar max (columns.width = 300), matching the measurement clamp, so a
-      // max-sized object is not pushed into the margin/gap: col0 right edge = 72 + 300 - 80 = 292.
-      // (Per-column width 100 would give 92, but the object was measured against the max width.)
       expect(
         resolveAnchoredGraphicX({ alignH: 'right', offsetH: 0 }, 0, unequal, objectWidth, margins, pageWidth),
       ).toBe(292);

@@ -1,15 +1,3 @@
-/**
- * Painter-side coverage for the editor-neutral layout identity dataset
- * (prep-001).
- *
- * Asserts that the painter stamps:
- *  - `data-layout-boundary-schema` on each page
- *  - `data-layout-fragment-id`, `data-layout-block-ref`, `data-layout-story`
- *    on each rendered fragment wrapper
- *
- * And that the legacy `data-pm-start` / `data-pm-end` / `data-block-id`
- * attributes remain available alongside the new ones (additive only).
- */
 import { describe, expect, it, beforeEach } from 'vite-plus/test';
 import {
   LAYOUT_BOUNDARY_SCHEMA,
@@ -102,12 +90,10 @@ describe('DomPainter — editor-neutral layout identity (prep-001)', () => {
     const fragment = mount.querySelector('.superdoc-fragment') as HTMLElement;
     expect(fragment).toBeTruthy();
 
-    // Neutral identity (additive).
     expect(fragment.dataset.layoutFragmentId).toBeTruthy();
     expect(fragment.dataset.layoutBlockRef).toBe('block-1');
     expect(fragment.dataset.layoutStory).toBe('body');
 
-    // Legacy PM-shaped surface remains.
     expect(fragment.dataset.blockId).toBe('block-1');
     expect(fragment.dataset.pmStart).toBe('1');
     expect(fragment.dataset.pmEnd).toBe('12');
@@ -148,7 +134,6 @@ describe('DomPainter — editor-neutral layout identity (prep-001)', () => {
   it('emits the same fragment id across repaints when the producer state is unchanged', () => {
     paintLayout(mount);
     const firstId = (mount.querySelector('.superdoc-fragment') as HTMLElement).dataset.layoutFragmentId;
-    // Repaint into a fresh mount with the same layout and expect a stable id.
     const mount2 = document.createElement('div');
     paintLayout(mount2);
     const secondId = (mount2.querySelector('.superdoc-fragment') as HTMLElement).dataset.layoutFragmentId;

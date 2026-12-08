@@ -1,41 +1,31 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useDocsSearch } from 'fumadocs-core/search/client';
-import { oramaStaticClient } from 'fumadocs-core/search/client/orama-static';
-import { archiveOrigin, repositoryUrl, searchTermsFromPath } from '@/lib/site-url';
+import { closestPages, pageListPath, type PageLink } from '@/lib/not-found-suggestions';
+import { archiveOrigin, repositoryUrl } from '@/lib/site-url';
 import styles from './not-found-recovery.module.css';
 
-const searchClient = oramaStaticClient();
 const resultLimit = 3;
 
-/**
- * Recovery options for a URL this site does not serve.
- *
- * The requested path is read in the browser rather than passed in, because a
- * static export renders one 404 document for every unmatched URL and cannot know
- * at build time which one was asked for.
- *
- * Nothing here redirects. A 404 that forwards to a guessed destination hides the
- * broken link from whoever should fix it, and search engines read an unrelated
- * redirect as a soft 404. The page keeps its status and offers the reader the
- * three things that actually help: what V2 has on this subject, the same path on
- * the V1 archive, and a way to report the link.
- */
+async function fetchPageList(): Promise<PageLink[]> {
+  try {
+    const response = await fetch(pageListPath);
+    return response.ok ? await response.json() : [];
+  } catch {
+    return [];
+  }
+}
+
 export function NotFoundRecovery() {
   const [pathname, setPathname] = useState('');
-  const { search, setSearch, query } = useDocsSearch({ client: searchClient });
+  const [results, setResults] = useState<PageLink[]>([]);
 
   useEffect(() => {
     const requested = window.location.pathname;
     setPathname(requested);
-    const terms = searchTermsFromPath(requested);
-    if (terms.length > 0) setSearch(terms);
-  }, [setSearch]);
+    void fetchPageList().then((pages) => setResults(closestPages(requested, pages, resultLimit)));
+  }, []);
 
-  const results = query.data !== 'empty' && Array.isArray(query.data) ? query.data.slice(0, resultLimit) : [];
-  // The archive keeps V1's own paths, so the same path is the useful guess for
-  // someone who followed an old link.
   const archiveUrl = pathname ? `${archiveOrigin}${pathname}` : archiveOrigin;
 
   return (
@@ -51,8 +41,8 @@ export function NotFoundRecovery() {
           <h2 className={styles.heading}>Closest matches in these docs</h2>
           <ul className={styles.results}>
             {results.map((result) => (
-              <li key={result.id}>
-                <a href={result.url}>{result.content}</a>
+              <li key={result.url}>
+                <a href={result.url}>{result.title}</a>
               </li>
             ))}
           </ul>

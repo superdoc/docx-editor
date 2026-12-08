@@ -1,0 +1,21 @@
+input:
+{
+  "config": {
+    "name": "layered",
+    "colors": {
+      "action": "#abc"
+    }
+  },
+  "options": {
+    "layer": "superdoc"
+  }
+}
+
+className: sd-theme-layered
+
+css:
+@layer superdoc {
+.sd-theme-layered {
+  --sd-ui-action: #abc;
+}
+}

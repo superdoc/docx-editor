@@ -1,20 +1,26 @@
-export type JsonSchema = Record<string, unknown>;
+export type JsonSchema = {
+  [keyword: string]: unknown;
+  properties?: Partial<Record<string, JsonSchema>>;
+  required?: readonly string[];
+  items?: JsonSchema;
+  allOf?: JsonSchema[];
+  anyOf?: JsonSchema[];
+  oneOf?: JsonSchema[];
+  then?: JsonSchema;
+  else?: JsonSchema;
+};
 
 export type ReferenceMetadata = {
   mutates: boolean;
-  idempotency: 'idempotent' | 'conditional' | 'non-idempotent';
+  idempotency: string;
   supportsDryRun: boolean;
-  trackedSupport?: 'always' | 'conditional' | 'never';
+  trackedSupport?: string;
   supportsTrackedMode: boolean;
-  /**
-   * Set when tracked mode is permitted for some targets but cannot be promised
-   * statically, so the reference renders it as `conditional` rather than `no`.
-   */
   supportsConditionalTrackedMode?: boolean;
   deterministicTargetResolution: boolean;
   returnsPromise?: boolean;
   possibleFailureCodes: string[];
-  throws: { preApply: string[]; postApplyForbidden: true };
+  throws: { preApply: string[]; postApplyForbidden: boolean };
   remediationHints?: string[];
 };
 

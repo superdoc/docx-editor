@@ -1,0 +1,32 @@
+---
+title: Document Engine
+description: Four ways to read and edit DOCX files, from the browser, a backend, the terminal, or an AI agent.
+date: '2026-03-22'
+version: 'SDK 1.0.0, CLI 0.3.0, MCP 0.1.1'
+cover: /changelog/covers/docx-sdk-cli-and-mcp.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+Document Engine introduced one operation layer for DOCX files. You search for content, replace text, add comments,
+apply tracked changes, and format paragraphs through a stable API that keeps the full document structure. Every
+operation runs against the same document model as the browser editor, so a result is the same whichever surface you
+use.
+
+- **Document API**, for in-browser editing on a mounted editor, with no network round trip.
+- **Node.js and Python SDKs**, which manage a headless editor process and expose typed methods for each operation.
+- **CLI**, which exposes every Document API operation as a shell command. `superdoc host --stdio` kept a document
+  session open as a JSON-RPC server for scripts and agents.
+- **MCP server**, which gave agents local access to DOCX files through the Model Context Protocol.
+
+A model is good at deciding what should change, but generating OOXML is unreliable: output can follow the specification
+and still behave incorrectly in Word. Document Engine turns that into tool use. The model chooses an operation, and
+the engine performs it the same way every time.
+
+## Current guides
+
+- [How SuperDoc works](/resources/how-superdoc-works)
+- [Document API mental model](/document-api/mental-model)
+- [Agents overview](/agents/overview)
+- [Node.js SDK](/agents/automation/node-sdk), [Python SDK](/agents/automation/python-sdk), and [CLI](/agents/automation/cli)
+- [Connect an MCP client](/agents/mcp/connect)

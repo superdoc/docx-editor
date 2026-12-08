@@ -18,10 +18,6 @@ import type {
   FootnotesListResult,
 } from './footnotes.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface FootnotesApi {
   list(query?: FootnoteListInput): FootnotesListResult;
   get(input: FootnoteGetInput): FootnoteInfo;
@@ -32,10 +28,6 @@ export interface FootnotesApi {
 }
 
 export type FootnotesAdapter = FootnotesApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateFootnoteTarget(target: unknown, operationName: string): asserts target is FootnoteAddress {
   assertTargetPresent(target, operationName);
@@ -62,14 +54,6 @@ function isStructuredBody(body: unknown): boolean {
   return body != null && typeof body === 'object';
 }
 
-/**
- * Footnote/endnote stories can only represent paragraph and heading content
- * nodes. A structurally well-formed fragment node whose kind falls outside that
- * set (for example a `table`) is not malformed input — it is content that
- * cannot be represented as note OOXML. That case must surface the canonical
- * `INVALID_FRAGMENT` failure (mirroring the note-body encoder) rather than the
- * generic `INVALID_INPUT` used for structurally malformed input.
- */
 const NOTE_SUPPORTED_CONTENT_NODE_KINDS: ReadonlySet<string> = new Set(['paragraph', 'heading']);
 
 function assertNoteRepresentableContentKinds(operationName: string, fieldName: string, body: unknown): void {
@@ -114,10 +98,6 @@ function validateStructuredBody(operationName: string, fieldName: string, body: 
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeFootnotesList(adapter: FootnotesAdapter, query?: FootnoteListInput): FootnotesListResult {
   return adapter.list(query);

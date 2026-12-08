@@ -30,6 +30,11 @@
   width: 100%;
 }
 
+.superdoc[data-v2-blocking-load='true'],
+.superdoc[data-v2-blocking-load='true'] > .superdoc__layers {
+  width: 100%;
+}
+
 /* --- Upgrade transition (upgradeToCollaboration) --- */
 
 .sd-upgrade-overlay {

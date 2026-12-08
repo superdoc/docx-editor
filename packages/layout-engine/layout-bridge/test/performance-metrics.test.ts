@@ -1,7 +1,3 @@
-/**
- * Tests for PerformanceMetricsCollector
- */
-
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import { PerformanceMetricsCollector } from '../src/performance-metrics';
 
@@ -57,19 +53,19 @@ describe('PerformanceMetricsCollector', () => {
         small.record('cursorUpdateLatency', i);
       }
       const summary = small.getSummary('cursorUpdateLatency');
-      expect(summary.count).toBe(10); // Limited to max samples
+      expect(summary.count).toBe(10);
     });
   });
 
   describe('startTimer', () => {
     it('should measure duration', async () => {
       const endTimer = collector.startTimer('p0LayoutDuration');
-      await new Promise((resolve) => setTimeout(resolve, 10)); // Wait 10ms
+      await new Promise((resolve) => setTimeout(resolve, 10));
       endTimer();
 
       const summary = collector.getSummary('p0LayoutDuration');
       expect(summary.count).toBe(1);
-      expect(summary.avg).toBeGreaterThan(5); // Should be at least 5ms
+      expect(summary.avg).toBeGreaterThan(5);
     });
 
     it('should record multiple timings', () => {
@@ -96,7 +92,6 @@ describe('PerformanceMetricsCollector', () => {
     });
 
     it('should calculate statistics correctly', () => {
-      // Record 100 samples from 0 to 99
       for (let i = 0; i < 100; i++) {
         collector.record('cursorUpdateLatency', i);
       }
@@ -132,9 +127,8 @@ describe('PerformanceMetricsCollector', () => {
     });
 
     it('should detect budget violations', () => {
-      // Record samples that exceed budget
       for (let i = 0; i < 100; i++) {
-        collector.record('cursorUpdateLatency', 5.0); // Budget is 2ms
+        collector.record('cursorUpdateLatency', 5.0);
       }
 
       const violations = collector.checkBudgets();
@@ -150,7 +144,6 @@ describe('PerformanceMetricsCollector', () => {
         p0LayoutDuration: 2,
       });
 
-      // Violate both budgets
       for (let i = 0; i < 100; i++) {
         multi.record('cursorUpdateLatency', 5.0);
         multi.record('p0LayoutDuration', 10.0);
@@ -181,7 +174,7 @@ describe('PerformanceMetricsCollector', () => {
       });
 
       const summary = collector.getSummary('cursorUpdateLatency');
-      expect(summary.count).toBe(1); // Original unchanged
+      expect(summary.count).toBe(1);
     });
   });
 

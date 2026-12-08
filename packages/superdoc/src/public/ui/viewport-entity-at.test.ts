@@ -1,11 +1,8 @@
-import { describe, it, expect, vi, afterEach } from 'vite-plus/test';
+import { describe, it, expect, expectTypeOf, vi, afterEach } from 'vite-plus/test';
 import { createSuperDocUI } from './create-super-doc-ui.js';
 import { SUPERDOC_UI_REASONS } from './reasons.js';
 import type { ViewportContext } from './types.js';
 
-// Swap a mocked `elementFromPoint` in for the duration of `run`, restoring the
-// original afterwards. happy-dom does not implement point hit-testing, so the
-// controller's DOM walk is driven from an explicit element here.
 function withElementFromPoint(hit: Element | null, run: () => void): void {
   const docAny = document as unknown as { elementFromPoint?: (x: number, y: number) => Element | null };
   const original = docAny.elementFromPoint;
@@ -18,9 +15,6 @@ function withElementFromPoint(hit: Element | null, run: () => void): void {
   }
 }
 
-// Pin an element's client box so point hit-testing is deterministic under
-// happy-dom (which does no layout). Used to place / displace pointer-inert
-// markers relative to the query point.
 function stubRect(el: Element, rect: { left: number; top: number; right: number; bottom: number }): void {
   (el as unknown as { getBoundingClientRect: () => DOMRect }).getBoundingClientRect = () =>
     ({
@@ -36,9 +30,6 @@ function stubRect(el: Element, rect: { left: number; top: number; right: number;
     }) as DOMRect;
 }
 
-// Drain pending promise resolutions plus the coalesced microtask recompute the
-// async read coordinator schedules when a read settles. Used to let the
-// pre-warmed all-story read settle before asserting.
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 const cleanups: Array<() => void> = [];
@@ -46,11 +37,6 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-/**
- * Build a controller whose editor host is a real DOM container holding `hit`.
- * The painter stamps `data-track-change-id` directly with the public id, so the
- * slice items mirror whatever ids the test wires onto `hit`.
- */
 function makeHitStub(
   hit: Element,
   items: Array<{ id: string; [k: string]: unknown }>,
@@ -73,9 +59,6 @@ function makeHitStub(
       doc: {
         comments: { list: () => ({ items: [] }) },
         selection: { current: () => null },
-        // Default body-only stub ignores the `in` scope and returns `items` for
-        // every read. Tests that need to distinguish the body-only slice from
-        // the internal all-story lookup pass an explicit `trackChangesApi`.
         trackChanges: trackChangesApi ?? { list: () => ({ items }) },
       },
     },
@@ -279,10 +262,7 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const ui = createSuperDocUI({ superdoc });
 
     withElementFromPoint(hit, () => {
-      // Object form (the v1-compatible path) still returns the painted hits.
       expect(ui.viewport.entityAt({ x: 10, y: 20 })).toEqual([{ type: 'trackedChange', id: 'tc-1' }]);
-      // Number form fails closed to null: every entity address it could return
-      // is one `viewport.getRect` cannot resolve, so it must not hand one back.
       expect(ui.viewport.entityAt(10, 20)).toBeNull();
     });
 
@@ -406,8 +386,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
 
-    // A real entity is painted under every point, including {0,0}. Malformed
-    // input must not reach it through either entry point.
     const docAny = document as unknown as { elementFromPoint?: (x: number, y: number) => Element | null };
     const original = docAny.elementFromPoint;
     const elementFromPoint = vi.fn(() => hit);
@@ -420,7 +398,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
         expect(ui.viewport.contextAt(input as { x: number; y: number })).toEqual(viaMenu);
       }
       expect(elementFromPoint).not.toHaveBeenCalled();
-      // A well-formed point still hit-tests.
       expect(ui.contextMenu.contextAt({ x: 10, y: 20 }).entities).toEqual([{ type: 'trackedChange', id: 'tc-1' }]);
     } finally {
       if (original) docAny.elementFromPoint = original;
@@ -431,7 +408,7 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('fails closed (empty / null) when the point carries no painted entity', () => {
-    const hit = document.createElement('span'); // no data attributes
+    const hit = document.createElement('span');
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
 
@@ -450,14 +427,10 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
 
-    // `typeof null === 'object'` routes null through the object overload; the
-    // controller must fail closed to an array / null rather than reading `.x`.
     // @ts-expect-error null is not a point object
     expect(ui.viewport.entityAt(null)).toEqual([]);
     // @ts-expect-error null is not a point object
     expect(ui.trackChanges.getAt(null)).toBeNull();
-    // Non-object primitives route to entityAt's NUMBER overload (address|null);
-    // getAt must guard them so `hits.length` never throws.
     // @ts-expect-error the string 'nope' is not a point object
     expect(ui.trackChanges.getAt('nope')).toBeNull();
     // @ts-expect-error the number 42 is not a point object
@@ -482,9 +455,7 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
 
   it('maps to the public id when it sits on a different carrier than data-track-change-ids (union, not prefer-one)', () => {
     const hit = document.createElement('span');
-    // The plural list carries a raw/imported alias that is NOT in the slice...
     hit.setAttribute('data-track-change-ids', 'raw-alias-7');
-    // ...while the canonical preferred-target carries the public id that IS.
     hit.setAttribute('data-track-change-preferred-target-id', 'tc-public');
     const item = { id: 'tc-public', type: 'insert' };
     const { superdoc } = makeHitStub(hit, [item]);
@@ -504,7 +475,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
 
-    // An element the host container does not contain.
     const outside = document.createElement('span');
     outside.setAttribute('data-track-change-id', 'tc-1');
     document.body.appendChild(outside);
@@ -526,8 +496,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     document.body.appendChild(container);
     cleanups.push(() => container.remove());
 
-    // Production v2: `activeEditor.mount` is a host handle WITHOUT a `container`
-    // field; the visible host is reached via `superdoc.element` instead.
     const superdoc: Record<string, unknown> = {
       element: container,
       activeEditor: {
@@ -556,7 +524,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'tc-dup');
     hit.setAttribute('data-layout-story', 'footnote:fn-1');
-    // Same id in two stories; the body row is first to prove story (not order) wins.
     const bodyRow = {
       id: 'tc-dup',
       type: 'insert',
@@ -574,10 +541,8 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     withElementFromPoint(hit, () => {
       const got = ui.trackChanges.getAt({ x: 10, y: 20 });
       expect(got?.id).toBe('tc-dup');
-      // The footnote occurrence, not the first (body) row.
       expect(got?.item.address?.story).toEqual(footnoteStory);
 
-      // object-form entityAt and contextAt carry the resolved story locator.
       expect(ui.viewport.entityAt({ x: 10, y: 20 })).toEqual([
         { type: 'trackedChange', id: 'tc-dup', story: footnoteStory },
       ]);
@@ -590,12 +555,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('reconciles a raw w:id reused across stories within the painted story (not the first story)', () => {
-    // The painter stamps the source-level `imported:<w:id>` form when the
-    // change's public id isn't threaded into the run yet. Body and footnote are
-    // DIFFERENT logical changes (`tc-body` vs `tc-fn`) that reuse the SAME raw
-    // `w:id` 27. The alias map must be scoped to the painted story so 27 resolves
-    // to the footnote's public id — a global map lets the first (body) row win
-    // and the story check then drops the click.
     const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'imported:27');
     hit.setAttribute('data-layout-story', 'footnote:fn-1');
@@ -612,7 +571,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
       sourceIds: { wordIdInsert: '27' },
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-fn', story: footnoteStory },
     };
-    // Body first so a global alias map would map 27 -> tc-body (the bug).
     const trackChangesApi = {
       list: (opts?: { in?: string }) => (opts?.in === 'all' ? { items: [bodyRow, footnoteRow] } : { items: [bodyRow] }),
     };
@@ -632,9 +590,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('keeps a body-painted run story-less on every public surface (body-only unchanged)', () => {
-    // The painter stamps body fragments with data-layout-story="body". A body
-    // story must NOT surface on the public hit (no added `story` field) and must
-    // resolve by id alone, so body-only documents behave exactly as before.
     const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'tc-1');
     hit.setAttribute('data-layout-story', 'body');
@@ -642,12 +597,9 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const ui = createSuperDocUI({ superdoc });
 
     withElementFromPoint(hit, () => {
-      // No `story` on the object-form hit or contextAt entities; number-form
-      // fails closed to null (no getRect-resolvable address for an entity hit).
       expect(ui.viewport.entityAt({ x: 10, y: 20 })).toEqual([{ type: 'trackedChange', id: 'tc-1' }]);
       expect(ui.viewport.contextAt({ x: 10, y: 20 }).entities).toEqual([{ type: 'trackedChange', id: 'tc-1' }]);
       expect(ui.viewport.entityAt(10, 20)).toBeNull();
-      // getAt still resolves by id alone.
       expect(ui.trackChanges.getAt({ x: 10, y: 20 })?.id).toBe('tc-1');
     });
 
@@ -655,7 +607,7 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('falls back to id-only matching when the painted run carries no story (body-only unchanged)', () => {
-    const hit = document.createElement('span'); // no data-layout-story
+    const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'tc-1');
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
@@ -690,8 +642,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
 
-    // Pin `elementFromPoint` to null so the fail-closed path is explicit and the
-    // test cannot go flaky if the env starts resolving an element at the origin.
     withElementFromPoint(null, () => {
       // @ts-expect-error null is not a point object
       const ctx = ui.viewport.contextAt(null);
@@ -708,9 +658,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const { superdoc } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
     const ui = createSuperDocUI({ superdoc });
 
-    // Even with `elementFromPoint` wired to a real painted hit, non-finite
-    // coordinates must be rejected by the guard before any DOM lookup, so the
-    // same point never resolves an entity once the coordinate goes NaN/Infinity.
     withElementFromPoint(hit, () => {
       expect(ui.viewport.entityAt({ x: NaN, y: 20 })).toEqual([]);
       expect(ui.viewport.entityAt({ x: 10, y: Infinity })).toEqual([]);
@@ -725,25 +672,7 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('ViewportContext.point is optional — a consumer context that omits it still typechecks', () => {
-    const hit = document.createElement('span');
-    const { superdoc } = makeHitStub(hit, []);
-    const ui = createSuperDocUI({ superdoc });
-
-    // `point` became optional/additive (was required). A custom-UI context built
-    // without it must still satisfy `ViewportContext`, so consumer code compiled
-    // against the older shape keeps working. The `ViewportContext` annotation is
-    // the type-level guard; it would be a compile error if `point` were required.
-    const baseSelection = ui.viewport.contextAt({ x: 0, y: 0 }).selection;
-    const ctxWithoutPoint: ViewportContext = {
-      entities: [],
-      selection: baseSelection,
-      position: null,
-      insideSelection: false,
-    };
-    expect('point' in ctxWithoutPoint).toBe(false);
-    expect(ctxWithoutPoint.point).toBeUndefined();
-
-    ui.destroy();
+    expectTypeOf<Omit<ViewportContext, 'point'>>().toExtend<ViewportContext>();
   });
 
   it('validates a story-scoped hit against the internal all-story set and resolves it via getAt', () => {
@@ -756,7 +685,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
       type: 'insert',
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-fn', story: footnoteStory },
     };
-    // Both public inventory and point validation resolve the all-story row.
     const trackChangesApi = {
       list: (opts?: { in?: string }) => (opts?.in === 'all' ? { items: [footnoteRow] } : { items: [] }),
     };
@@ -787,8 +715,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
       type: 'insert',
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-fn', story: footnoteStory },
     };
-    // The all-story read never settles. A story hit is gated by the current-token
-    // validation set, so it must be dropped rather than use stale inventory.
     const trackChangesApi = {
       list: (opts?: { in?: string }) =>
         opts?.in === 'all' ? new Promise<{ items: unknown[] }>(() => {}) : { items: [footnoteRow] },
@@ -807,8 +733,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   it('prefers data-story-key over a body layout-story for a footnote tracked change', () => {
     const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'tc-fn');
-    // The run carries the real story; the footnote-band fragment's layout-story
-    // falls back to body. Story-key must win.
     hit.setAttribute('data-story-key', 'fn:n1');
     hit.setAttribute('data-layout-story', 'body');
     const footnoteStory = { kind: 'story', storyType: 'footnote', noteId: 'n1' };
@@ -880,9 +804,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     };
     const decide = vi.fn(() => ({ success: true }));
     const accept = vi.fn(() => ({ success: true }));
-    // The footnote change lives only in the all-story read; the body-only slice
-    // is empty. A legacy per-id `accept` exists but cannot carry a story, so the
-    // story-scoped decision routed from the hit must skip it and reach `decide`.
     const trackChangesApi = {
       list: (opts?: { in?: string }) => (opts?.in === 'all' ? { items: [footnoteRow] } : { items: [] }),
       accept,
@@ -896,8 +817,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
       expect(got?.id).toBe('tc-fn');
       expect(got?.story).toEqual(footnoteStory);
 
-      // The same hit object flows through setActive and accept; the painted
-      // story must survive to the Document API decide call.
       ui.trackChanges.setActive(got!);
       expect(ui.trackChanges.accept(got!)).toEqual({ success: true });
       expect(decide).toHaveBeenCalledWith({
@@ -914,9 +833,7 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'tc-1');
     const { superdoc, container } = makeHitStub(hit, [{ id: 'tc-1', type: 'insert' }]);
-    // An entity ON the host must still resolve (the walk includes the host)...
     container.setAttribute('data-comment-ids', 'host-comment');
-    // ...while an app wrapper ABOVE the host must NOT leak its unrelated data-*.
     const wrapper = document.createElement('div');
     wrapper.setAttribute('data-comment-ids', 'outer');
     container.parentElement!.insertBefore(wrapper, container);
@@ -935,9 +852,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('resolves a pointer-inert list-marker carrier found geometrically', () => {
-    // The marker glyph is pointer-events:none, so elementFromPoint returns the
-    // block container behind it; the inert marker (which carries the dataset)
-    // must be found by rect containment in the container subtree.
     const marker = document.createElement('span');
     marker.setAttribute('data-track-change-id', 'tc-m');
     marker.setAttribute('data-track-change-marker', 'list');
@@ -961,7 +875,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     marker.setAttribute('data-track-change-id', 'tc-m');
     marker.setAttribute('data-track-change-marker', 'list');
     marker.style.pointerEvents = 'none';
-    // The marker box is far from the query point, so it must not be collected.
     stubRect(marker, { left: 500, top: 500, right: 600, bottom: 600 });
     const block = document.createElement('div');
     block.appendChild(marker);
@@ -977,12 +890,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('orders an inert list marker ahead of its enclosing comment block', () => {
-    // A pointer-inert tracked list marker sits INSIDE a commented block. The
-    // block is the elementFromPoint result (the marker is inert); the marker is
-    // found geometrically. The marker is the deeper, more specific carrier, so
-    // walking up from it must yield its tracked change FIRST and the block's
-    // comment AFTER. Walking the block chain first (the pre-fix order) would
-    // surface the outer comment as hits[0], violating innermost-first.
     const marker = document.createElement('span');
     marker.setAttribute('data-track-change-id', 'tc-m');
     marker.setAttribute('data-track-change-marker', 'list');
@@ -1000,7 +907,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
         { type: 'trackedChange', id: 'tc-m' },
         { type: 'comment', id: 'cmt-1' },
       ]);
-      // The most specific entity under the point is the marker's tracked change.
       expect(hits[0]).toEqual({ type: 'trackedChange', id: 'tc-m' });
       expect(ui.trackChanges.getAt({ x: 10, y: 20 })?.id).toBe('tc-m');
     });
@@ -1011,19 +917,13 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   it('drops a story-scoped hit when the all-story items hold its id only under a different story', () => {
     const hit = document.createElement('span');
     hit.setAttribute('data-track-change-id', 'tc-dup');
-    // Painted in footnote fn-1...
     hit.setAttribute('data-layout-story', 'footnote:fn-1');
-    // ...but the only all-story row for tc-dup lives in a DIFFERENT story (fn-2).
     const otherStory = { kind: 'story', storyType: 'footnote', noteId: 'fn-2' };
     const otherStoryRow = {
       id: 'tc-dup',
       type: 'insert',
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-dup', story: otherStory },
     };
-    // Old id-only validation survived the hit (the id exists in the all-story
-    // set), yet getAt (id+story) resolved null — inconsistent. id+story
-    // validation drops the hit here because no all-story row matches id AND the
-    // painted story fn-1, so entityAt and getAt agree.
     const trackChangesApi = {
       list: (opts?: { in?: string }) => (opts?.in === 'all' ? { items: [otherStoryRow] } : { items: [] }),
     };
@@ -1039,8 +939,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
   });
 
   it('getAt surfaces the resolved story on a non-body hit and omits it for a body hit', () => {
-    // Non-body hit: getAt returns the story the occurrence resolved with, so a
-    // consumer can pass it straight back to setActive({ id, story }).
     const fnHit = document.createElement('span');
     fnHit.setAttribute('data-track-change-id', 'tc-fn');
     fnHit.setAttribute('data-layout-story', 'footnote:fn-1');
@@ -1062,7 +960,6 @@ describe('viewport.entityAt / trackChanges.getAt — point hit-testing', () => {
     });
     fnUi.destroy();
 
-    // Body hit: no `story` field at all (body-only documents stay byte-for-byte).
     const bodyHit = document.createElement('span');
     bodyHit.setAttribute('data-track-change-id', 'tc-1');
     bodyHit.setAttribute('data-layout-story', 'body');
@@ -1103,7 +1000,7 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     expect(setActiveReviewTarget).toHaveBeenCalledWith({
       entityType: 'trackedChange',
       entityId: 'tc-1',
-      origin: 'panel',
+      origin: 'api',
       layoutEpoch: 7,
       story: { kind: 'story', storyType: 'body' },
     });
@@ -1129,7 +1026,7 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     expect(setActiveReviewTarget).toHaveBeenCalledWith({
       entityType: 'trackedChange',
       entityId: 'tc-fn',
-      origin: 'panel',
+      origin: 'api',
       layoutEpoch: 8,
       story: footnoteStory,
     });
@@ -1196,7 +1093,6 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
 
   it('setActive({ id, story }) keeps a story-scoped change active, validated against the all-story cache', () => {
     const footnoteRow = makeFootnoteRow();
-    // The story-aware activation is validated against the current-token cache.
     const trackChangesApi = {
       list: (opts?: { in?: string }) => (opts?.in === 'all' ? { items: [footnoteRow] } : { items: [] }),
     };
@@ -1205,8 +1101,6 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     expect(ui.trackChanges.list().map((item) => item.id)).toEqual(['tc-fn']);
 
     ui.trackChanges.setActive({ id: 'tc-fn', story: footnoteStory });
-    // setActive recomputes; the story-aware validation routes through the settled
-    // all-story cache and keeps the activation. Public activeId stays the bare id.
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-fn');
 
     ui.destroy();
@@ -1219,25 +1113,19 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
       address: { kind: 'entity', entityType: 'trackedChange', entityId: 'tc-dup' },
     };
     const footnoteRow = makeFootnoteRow('tc-dup');
-    // The all-story read carries both occurrences.
     const trackChangesApi = {
       list: (opts?: { in?: string }) => (opts?.in === 'all' ? { items: [bodyRow, footnoteRow] } : { items: [bodyRow] }),
     };
     const { superdoc } = makeHitStub(document.createElement('span'), [], trackChangesApi);
     const ui = createSuperDocUI({ superdoc });
 
-    // Footnote-scoped activation: validated against the all-story footnote row.
     expect(ui.trackChanges.setActive({ id: 'tc-dup', story: footnoteStory })).toBe(true);
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-dup');
 
-    // A story NOT present for this id fails closed without clobbering the
-    // current focus — proves the story (not just the id) is checked, so the
-    // same-id body row can't shadow a missing occurrence.
     const absentStory = { kind: 'story', storyType: 'headerFooterPart', refId: 'h9' };
     expect(ui.trackChanges.setActive({ id: 'tc-dup', story: absentStory })).toBe(false);
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-dup');
 
-    // A bare canonical id resolves from the public all-story feed.
     expect(ui.trackChanges.setActive('tc-dup')).toBe(true);
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-dup');
 
@@ -1245,11 +1133,6 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
   });
 
   it('reconciles a raw w:id reused across stories to the painted story’s public id', () => {
-    // `imported:27` is the source-level alias both a body change (`tc-body`) and
-    // a footnote change (`tc-fn`) expose via the same raw `w:id`. A story-scoped
-    // activation must reconcile the alias within the footnote rows so it lands on
-    // `tc-fn`; a global alias map maps it to the first (body) row and the
-    // footnote story check then rejects the activation.
     const bodyRow = {
       id: 'tc-body',
       type: 'insert',
@@ -1280,7 +1163,7 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
       entityType: 'trackedChange',
       entityId: 'tc-fn',
       paintedEntityId: 'imported:27',
-      origin: 'panel',
+      origin: 'api',
       layoutEpoch: 9,
       story: footnoteStory,
     });
@@ -1289,7 +1172,6 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
   });
 
   it('fails closed for story-scoped setActive while the all-story read is still pending', () => {
-    // The all-story read never settles.
     const trackChangesApi = {
       list: (opts?: { in?: string }) =>
         opts?.in === 'all' ? new Promise<{ items: unknown[] }>(() => {}) : { items: [] },
@@ -1298,8 +1180,6 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     const ui = createSuperDocUI({ superdoc });
 
     expect(ui.trackChanges.setActive({ id: 'tc-fn', story: footnoteStory })).toBe(false);
-    // A transient pending read must not accept the activation: the boolean
-    // contract means story-scoped activation only succeeds after validation.
     expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
 
     ui.destroy();
@@ -1311,8 +1191,6 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     hit.setAttribute('data-layout-story', 'footnote:fn-1');
     const footnoteRow = makeFootnoteRow();
     const bodyRow = { id: 'tc-body', type: 'insert' };
-    // The all-story read is ASYNC: without pre-warm the FIRST getAt would reach
-    // the pending path and drop the click. The body change feeds the public slice.
     const trackChangesApi = {
       list: (opts?: { in?: string }) =>
         opts?.in === 'all' ? Promise.resolve({ items: [bodyRow, footnoteRow] }) : { items: [bodyRow] },
@@ -1320,15 +1198,12 @@ describe('trackChanges.setActive — story-aware activation + all-story pre-warm
     const { superdoc } = makeHitStub(hit, [], trackChangesApi);
     const ui = createSuperDocUI({ superdoc });
 
-    // compute (not a manual hit-test) initiated the all-story read; let it settle.
     await flush();
 
     withElementFromPoint(hit, () => {
-      // First-ever hit-test on this controller already resolves the footnote change.
       expect(ui.trackChanges.getAt({ x: 10, y: 20 })?.id).toBe('tc-fn');
     });
 
-    // String setActive on a body id stays valid in the widened feed.
     ui.trackChanges.setActive('tc-body');
     expect(ui.trackChanges.getSnapshot().activeId).toBe('tc-body');
 

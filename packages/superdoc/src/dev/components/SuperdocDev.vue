@@ -22,7 +22,7 @@ import type { DiffSnapshot } from '@superdoc/document-api';
 import { DOCX } from '@superdoc/common';
 import { getFileObject } from '@superdoc/common';
 import { superdocFonts } from '@superdoc/fonts';
-import BasicUpload from '@superdoc/common/components/BasicUpload.vue';
+import BasicUpload from './BasicUpload.vue';
 import SuperdocLogo from './superdoc-logo.webp?url';
 import BlankDOCX from '@superdoc/common/data/blank.docx?url';
 import * as pdfjsLib from 'pdfjs-dist/build/pdf.mjs';
@@ -96,11 +96,8 @@ const isToolbarOptionalItemId = (value: string): value is ToolbarOptionalItemId 
 const isDevUserRole = (value: string | null): value is DevUserRole =>
   value !== null && Object.prototype.hasOwnProperty.call(DEV_USER_ROLES, value);
 
-// note:
-// Or set worker globally outside the component.
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
-/* For local dev */
 const superdoc = shallowRef<SuperDoc | null>(null);
 const activeEditor = shallowRef<DevEditor | null>(null);
 const bulkDecisionToast = ref<string | null>(null);
@@ -114,7 +111,6 @@ const dismissBulkDecisionToast = () => {
 
 const pluralizeChanges = (count: number) => (count === 1 ? 'change' : 'changes');
 
-// Example of how one might handle the bulk tracked change event
 const formatBulkDecisionToast = (event: SuperDocTrackedChangesBulkDecisionPayload) => {
   const action = event.decision === 'accept' ? 'Accepted' : 'Rejected';
   const deniedVerb = event.permissionDeniedCount === 1 ? 'was' : 'were';
@@ -163,15 +159,12 @@ const normalizeBooleanParam = (raw: string | null, fallback = true) => {
   if (['1', 'true', 'on', 'yes'].includes(value)) return true;
   return fallback;
 };
-// Painter plan P7: the windowed paint owner IS vertical-paginated flow (no
-// flag). `?v2Hud=1`: per-paint counter HUD + dark reuse tripwire.
 const paintHud = normalizeBooleanParam(urlParams.get('v2Hud'), false);
 const trackChangesReplacementMode = ref<TrackChangesReplacementMode>(
   urlParams.get('replacementMode') === 'separate' || urlParams.get('replacements') === 'independent'
     ? 'separate'
     : 'grouped',
 );
-// Opt-in toolbar controls, e.g. `?toolbarInclude=page-number,watermark`.
 const toolbarIncludeItems = (urlParams.get('toolbarInclude') || '')
   .split(',')
   .map((item) => item.trim())
@@ -189,7 +182,6 @@ const activeCollaborationRoomMode = ref<DevResolvedCollaborationRoomMode | null>
 );
 const selectedTheme = ref('default');
 
-// Collaboration state
 const collaborationEvents = ref<DevCollaborationEvent[]>([]);
 const collaborationProviderStatus = ref(useCollaboration ? 'connecting' : 'disabled');
 const COLLABORATION_EVENT_LOG_LIMIT = 250;
@@ -232,7 +224,6 @@ const applyDevTheme = (theme: string) => {
   if (theme !== 'default') html.classList.add(`sd-theme-${theme}`);
 };
 
-// URL loading
 const documentUrl = ref('');
 const isLoadingUrl = ref(false);
 
@@ -268,7 +259,6 @@ const commentPermissionResolver = ({ permission, comment: rawComment, defaultDec
   const comment: DevPermissionComment | null = rawComment;
   if (!comment) return defaultDecision;
 
-  // Example: hide tracked-change buttons for matching author email domain
   if (
     comment.trackedChange &&
     comment.creatorEmail?.endsWith('@example.com') &&
@@ -277,34 +267,27 @@ const commentPermissionResolver = ({ permission, comment: rawComment, defaultDec
     return false;
   }
 
-  // Allow default behaviour for everything else
   return defaultDecision;
 };
 
 const handleNewFile = async (file: File) => {
   uploadedFileName.value = file?.name || '';
 
-  // Detect file type by extension
   const fileExtension = file.name.split('.').pop()?.toLowerCase();
   const isMarkdown = fileExtension === 'md';
   const isHtml = fileExtension === 'html' || fileExtension === 'htm';
 
   if (isMarkdown || isHtml) {
-    // For text-based files, read the content and use a blank DOCX as base
     const content = await readFileAsText(file);
     const blankFile: DevDocumentFile = await getFileObject(BlankDOCX, 'blank.docx', DOCX);
     currentFile.value = blankFile;
 
-    // Store the content to be passed to SuperDoc
     if (isMarkdown) {
       blankFile.markdownContent = content;
     } else if (isHtml) {
       blankFile.htmlContent = content;
     }
   } else {
-    // For binary files (DOCX, PDF), keep the browser File as-is. Re-fetching a
-    // blob URL clones large uploads before SuperDoc sees them and can fail for
-    // huge DOCX files.
     currentFile.value = file;
   }
 
@@ -505,11 +488,6 @@ const handleCompareFile = async (event: Event) => {
   }
 };
 
-/**
- * Read a file as text content
- * @param {File} file - The file to read
- * @returns {Promise<string>} The file content as text
- */
 const readFileAsText = (file: File) => {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -546,8 +524,6 @@ const onCollaborationReady = () => {
     summary: `V2 collaboration ready (${openedWithRoomMode})`,
   });
 
-  // Creation is a one-shot operation. Keep copied/reloaded dev URLs in auto
-  // mode so they join live rooms but can recreate rooms after server restarts.
   if (openedWithRoomMode === 'create') {
     collabRoomMode.value = 'auto';
     activeCollaborationRoomMode.value = 'join';
@@ -620,7 +596,6 @@ const onAwarenessUpdate = ({ states = [], added = [], removed = [] }: SuperDocAw
 };
 
 const init = async () => {
-  // If the dev shell re-initializes (e.g. on file upload), tear down the previous instance first.
   superdoc.value?.destroy?.();
   superdoc.value = null;
   activeEditor.value = null;
@@ -631,9 +606,6 @@ const init = async () => {
 
   const testId = 'document-123';
 
-  // V2 collaboration is document-owned, so the dev harness must provide an
-  // explicit DOCX even when the user has not uploaded one. Non-collaborative
-  // opens retain the normal implicit-blank behavior.
   const documentSource = useCollaboration
     ? currentFile.value || (await getFileObject(BlankDOCX, 'blank.docx', DOCX))
     : currentFile.value;
@@ -657,14 +629,9 @@ const init = async () => {
     selector: '#superdoc',
     toolbar: 'toolbar',
     role: userRole,
-    // Dev-shell render lifecycle diagnostics are forwarded once per named
-    // code/reason so large-document failures are visible without DOM probes.
     isDebug: true,
     documentMode: 'editing',
     licenseKey: 'public_license_key_superdocinternal_ad7035140c4b',
-    // Word-parity QA must load reviewed metric-compatible substitutes before
-    // the first measurement pass. Production consumers opt into the same pack
-    // with `@superdoc/fonts`; the dev harness enables it by default.
     fonts: superdocFonts,
     telemetry: {
       enabled: true,
@@ -681,7 +648,6 @@ const init = async () => {
       : {}),
     pagination: useLayoutEngine.value && !useWebLayout.value,
     viewOptions: { layout: useWebLayout.value ? 'web' : 'print' },
-    // Web layout + layout engine now uses semantic flow mode.
     useLayoutEngine: useLayoutEngine.value,
     layoutEngineOptions: {
       flowMode: useWebLayout.value ? 'semantic' : 'paginated',
@@ -692,75 +658,36 @@ const init = async () => {
     rulers: true,
     rulerContainer: '#ruler-container',
     annotations: true,
-    // Diagnostic kill switch for parity runs; product behavior defaults on.
     ...(urlParams.get('deferDerived') === '0' ? { experimental: { deferDerivedInvalidations: false } } : {}),
     isInternal,
-    // disableContextMenu: true,
-    // format: 'docx',
-    // html: '<p>Hello world</p>',
-    // isDev: true,
-    // allowSelectionInViewMode: true,
     user,
     title: 'Test document',
     users: [
       { name: 'Internal Reviewer', email: 'internal@example.com', access: 'internal' },
       { name: 'External Reviewer', email: 'external@example.com', access: 'external' },
     ],
-    // Collaboration always supplies a concrete blank DOCX so the V2 room can
-    // be created or joined through document.v2Collaboration.
     ...(documentConfig ? { document: documentConfig } : {}),
-    // documents: [
-    //   {
-    //     data: currentFile.value,
-    //     id: testId,
-    //   },
-    // ],
-    // cspNonce: 'testnonce123',
     trackChanges: { replacementMode: trackChangesReplacementMode.value },
     viewing: { trackedChanges: 'markup' },
     modules: {
       comments: {
-        // comments: sampleComments,
-        // overflow: true,
-        // selector: 'comments-panel',
-        // useInternalExternalComments: true,
-        // suppressInternalExternal: true,
         permissionResolver: commentPermissionResolver,
         layout: 'auto',
-        // responsive: { target: '#superdoc', breakpoint: 1400 },
       },
       toolbar: {
         selector: 'toolbar',
         toolbarGroups: ['left', 'center', 'right'],
-        // groups: {
-        //   center: ['bold'],
-        //   right: ['documentMode']
-        // },
-        // fonts: null,
-        // hideButtons: false,
-        // responsiveToContainer: true,
-        excludeItems: [], // ['italic', 'bold'],
-        // texts: {},
+        excludeItems: [],
       },
       surfaces: {
         findReplace: true,
       },
       contextMenu: {},
-      // 'hrbr-fields': {},
 
-      ai: {
-        // Provide your Harbour API key here for direct endpoint access
-        // apiKey: 'test',
-        // Optional: Provide a custom endpoint for AI services
-        // endpoint: 'https://sd-dev-express-gateway-i6xtm.ondigitalocean.app/insights',
-
-      },
+      ai: {},
       pdf: {
         pdfLib: pdfjsLib,
         setWorker: false,
-        // workerSrc: getWorkerSrcFromCDN(pdfjsLib.version),
-        // textLayer: true,
-        // outputScale: 1.5,
       },
       ...(useWhiteboardModule
         ? {
@@ -778,20 +705,13 @@ const init = async () => {
       baseEditorSignalsReady.value = true;
     },
     onContentError,
-    // handleImageUpload: async (file) => url,
 
-    // Override icons.
     toolbarIcons: {},
   };
 
   superdoc.value = new SuperDoc(config);
   superdoc.value?.on('exception', (error) => {
     if (handleCollaborationException(error)) return;
-    // SuperDoc Diagnostics MVP: the structured diagnostic payload is emitted IN ADDITION to whatever
-    // legacy `exception` payload a given failure already produces, so this
-    // handler fires once for each. Narrow with 'diagnosticCode in error' to
-    // tell them apart -- upload a corrupt/non-DOCX file (e.g. a .docx that
-    // isn't actually a zip) to see a PARSE_ERROR/unzip diagnostic here.
     if (error && typeof error === 'object' && 'diagnosticCode' in error) {
       console.warn(`[SuperDoc Diagnostics] ${error.diagnosticCode}`, {
         diagnosticCode: error.diagnosticCode,
@@ -813,8 +733,6 @@ const init = async () => {
   });
 
   superdoc.value?.on('viewport-change', ({ availableWidth, documentWidth, fitZoom }) => {
-    // Passive demo: custom consumers clamp and apply fitZoom themselves via
-    // setZoom(). For automatic behavior, configure `zoom: { mode: 'fit-width' }`.
     console.log('[viewport-change]', { availableWidth, documentWidth, fitZoom });
   });
 
@@ -829,21 +747,17 @@ const exportHTML = async () => {
   if (!superdoc.value) return;
   const html = (await superdoc.value.activeEditor?.doc?.getHtml?.({})) ?? '';
 
-  // Create a Blob from the HTML
   const blob = new Blob([html], { type: 'text/html' });
 
-  // Create a download link and trigger the download
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = `${exportFileStem.value}.html`;
 
-  // Trigger the download
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 
-  // Clean up the URL
   URL.revokeObjectURL(url);
 };
 
@@ -927,7 +841,6 @@ onBeforeUnmount(() => {
   applyDevTheme('default');
   dismissBulkDecisionToast();
 
-  // Ensure SuperDoc tears down global listeners (e.g., DocumentRendererRuntime input bridge)
   superdoc.value?.destroy?.();
   superdoc.value = null;
   activeEditor.value = null;
@@ -1049,10 +962,8 @@ const setActiveSidebar = (id: DevSidebarId) => {
   closeSidebarMenu();
 };
 
-// Scroll test mode - adds content above editor to make page scrollable (for testing focus scroll bugs)
 const scrollTestMode = ref(urlParams.get('scrolltest') === '1');
 
-// Debug: Track all scroll changes when in scroll test mode
 if (scrollTestMode.value) {
   let lastScrollY = 0;
   window.addEventListener('scroll', () => {
@@ -1063,7 +974,6 @@ if (scrollTestMode.value) {
     }
   });
 
-  // Also intercept scrollTo calls
   const originalScrollTo = window.scrollTo.bind(window);
   window.scrollTo = function (...args: [ScrollToOptions?] | [number, number]) {
     console.log('[SCROLL-DEBUG] scrollTo called:', args);
@@ -1265,7 +1175,6 @@ if (scrollTestMode.value) {
         </div>
       </div>
 
-      <!-- Spacer to push content down and make page scrollable (for testing focus scroll bugs) -->
       <div v-if="scrollTestMode" class="dev-app__scroll-test-spacer">
         <div class="dev-app__scroll-test-notice">
           <strong>⚠️ SCROLL TEST MODE</strong>

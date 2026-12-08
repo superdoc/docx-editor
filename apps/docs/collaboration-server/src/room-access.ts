@@ -25,11 +25,13 @@ export async function issueRoom(secret: string, now = Date.now()): Promise<DemoR
 export async function authorizeRoom(url: URL, secret: string, now = Date.now()): Promise<string | null> {
   const match = ROOM_PATH.exec(url.pathname);
   const token = url.searchParams.get('token') ?? '';
-  if (!match || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const documentId = match[1]!;
-  const expiresAt = Number(match[2]);
+  const documentId = match?.[1];
+  if (!documentId || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const expiresAt = Number(match?.[2]);
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= now || expiresAt > now + ROOM_LIFETIME_MS) return null;
-  const signature = Uint8Array.from(token.match(/../g)!, (byte) => parseInt(byte, 16));
+  const signature = Uint8Array.from({ length: token.length / 2 }, (_, index) =>
+    parseInt(token.slice(index * 2, index * 2 + 2), 16),
+  );
   return (await crypto.subtle.verify('HMAC', await signingKey(secret), signature, new TextEncoder().encode(documentId)))
     ? documentId
     : null;

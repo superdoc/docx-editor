@@ -16,6 +16,12 @@ import { renderContentControlAuthoringMarkdown } from './content-control-authori
 import { renderContentControlLocksMarkdown } from './content-control-locks';
 import { renderContentControlPatternsMarkdown } from './content-control-patterns';
 import { renderFontResolutionExplorerMarkdown } from './font-resolution-explorer';
+import { renderIconGalleryMarkdown } from './icon-gallery';
+import {
+  renderDeprecatedClassesMarkdown,
+  renderDeprecatedTokensMarkdown,
+  renderStylingHooksMarkdown,
+} from './styling-hooks';
 import { renderLifecycleJourneyMarkdown } from './lifecycle-journey';
 import { commentsConfigExplorer } from './comments-config-explorer';
 import { editorConfigExplorer } from './editor-config-explorer';
@@ -24,6 +30,8 @@ import { rulerConfigExplorer } from './ruler-config-explorer';
 import { searchConfigExplorer } from './search-config-explorer';
 import { toolbarConfigExplorer } from './toolbar-config-explorer';
 import { renderTemplatePopulationMarkdown } from './template-population';
+import { renderThemeTokenReferenceMarkdown } from './theme-token-reference';
+import { renderWordCompatibilityMarkdown } from './word-compatibility';
 
 export const llmPlaceholderComponents = [
   'Callout',
@@ -50,6 +58,8 @@ export const llmPlaceholderComponents = [
   'CustomTrackChangesDemo',
   'CustomToolbarDemo',
   'CustomUiArchitecture',
+  'DeprecatedClassNames',
+  'DeprecatedTokenNames',
   'CollaborationOverview',
   'CollaborationDemo',
   'DocumentPreview',
@@ -59,12 +69,15 @@ export const llmPlaceholderComponents = [
   'EditorDemo',
   'FileDownload',
   'FontResolutionExplorer',
+  'WordCompatibilityTable',
   'FrameworkExample',
   'FrameworkExampleTabs',
   'HyperlinksConfigReference',
+  'IconGallery',
   'InterfaceOwnership',
   'LifecycleJourney',
   'LoadingConfigReference',
+  'LocalizationPlayground',
   'MigrationAgentPrompt',
   'MigrationExplorer',
   'ProofingConfigReference',
@@ -73,8 +86,10 @@ export const llmPlaceholderComponents = [
   'RuntimeExampleTabs',
   'RulerConfigReference',
   'SearchConfigReference',
+  'StylingHooks',
   'SurfaceLifecycleDemo',
   'ThemePlayground',
+  'ThemeTokenReference',
   'ToolbarConfigReference',
   'TemplatePopulationDemo',
   'MigrationExample',
@@ -103,15 +118,6 @@ function quoteMarkdown(content: string) {
     .join('\n');
 }
 
-/**
- * Strips MDX comments from agent-facing Markdown.
- *
- * AIDEV-NOTE: `{/* ... *\/}` is a note to whoever edits the page — a "generated,
- * do not hand-edit" banner, a recorded media decision. It is meaningless to an
- * agent reading `/md/...` or `llms-full.txt`, and it leaks MDX syntax into a
- * surface that should be plain Markdown. Stripped here rather than at each
- * call site so every page benefits, including generated ones.
- */
 function stripMdxComments(markdown: string) {
   return markdown.replace(/^[ \t]*\{\/\*[\s\S]*?\*\/\}[ \t]*\r?\n/gm, '');
 }
@@ -171,6 +177,18 @@ export function renderLLMMarkdown(markdown: string) {
     },
     HyperlinksConfigReference() {
       return renderConfigReferenceMarkdown(hyperlinksConfigExplorer);
+    },
+    IconGallery() {
+      return renderIconGalleryMarkdown();
+    },
+    StylingHooks() {
+      return renderStylingHooksMarkdown();
+    },
+    DeprecatedClassNames() {
+      return renderDeprecatedClassesMarkdown();
+    },
+    DeprecatedTokenNames() {
+      return renderDeprecatedTokensMarkdown();
     },
     LoadingConfigReference() {
       return renderConfigReferenceMarkdown(loadingConfigExplorer);
@@ -375,6 +393,9 @@ export function renderLLMMarkdown(markdown: string) {
     FontResolutionExplorer() {
       return renderFontResolutionExplorerMarkdown();
     },
+    WordCompatibilityTable() {
+      return renderWordCompatibilityMarkdown();
+    },
     FrameworkExample({ attributes, children }) {
       const framework = textAttribute(attributes, 'framework') ?? 'Framework';
       const filename = textAttribute(attributes, 'filename');
@@ -387,14 +408,19 @@ export function renderLLMMarkdown(markdown: string) {
     LifecycleJourney() {
       return renderLifecycleJourneyMarkdown();
     },
+    LocalizationPlayground() {
+      return [
+        '> **Live example: one document in three interface languages**',
+        '>',
+        '> English, Português, and Español buttons open the same sample DOCX with that `locale`. SuperDoc reads `locale` when the Editor is created, so each choice destroys the Editor and creates a new one. Only the built-in interface follows the choice — the toolbar, the context menu, the comment card, the review card, and the comment timestamp. The document text, the comment text, and the author names stay as written.',
+        '>',
+        '> **With `locale: \'en\'`:** The Editor in English: a context menu with Cut, Copy, and Insert link, a comment, and a review card that reads Replaced "30" with "60".',
+        '>',
+        '> **With `locale: \'pt-BR\'`:** The same Editor in Brazilian Portuguese: the context menu reads Recortar, Copiar, and Inserir Link, the comment timestamp reads 24 de nov., and the review card reads Substituído: "30" por "60". The document text and the comment stay as written.',
+        '',
+      ].join('\n');
+    },
     MigrationAgentPrompt() {
-      // AIDEV-NOTE: The prompt itself, not a description of it. An agent
-      // reading this export IS the audience the card exists for, so rendering
-      // "copy the prompt to have your agent inspect the project" and omitting
-      // the prompt would be the one failure that matters here.
-      //
-      // Relative URLs: this corpus is served from the same origin as the pages,
-      // and unlike a clipboard paste the reader already has that context.
       return [
         '**Migrating with an AI coding agent?** Use this prompt:',
         '',
@@ -419,9 +445,6 @@ export function renderLLMMarkdown(markdown: string) {
       ].join('\n');
     },
     MigrationExplorer() {
-      // The explorer is a filter over the table that follows it on the page.
-      // Restating every row here would duplicate that table in every machine-
-      // readable projection, so this points at the data instead.
       return [
         '> **Searchable migration reference.**',
         '>',
@@ -452,9 +475,12 @@ export function renderLLMMarkdown(markdown: string) {
       return [
         '> **Live example: theme the Editor UI**',
         '>',
-        '> Change the semantic action, surface, text, border, or radius value and the real Editor updates. The dialog inherits the same theme because the generated class is applied to `<html>`. Turning on Toolbar override adds `--sd-ui-toolbar-bg` after the semantic values. The generated `ThemeConfig` code updates with each choice.',
+        '> Pick a preset (None, Word, Docs, or Blueprint) and a Light or Dark appearance, then change the accent, background, text, border, radius, or font. The real Editor toolbar, its menus, the comments, and a dialog update because the generated class is applied to `<html>`. Turning on Toolbar override adds `--sd-ui-toolbar-bg` after the semantic values. The result can be copied as `createTheme()` code or as the CSS `buildTheme()` returns.',
         '',
       ].join('\n');
+    },
+    ThemeTokenReference() {
+      return renderThemeTokenReferenceMarkdown();
     },
     ToolbarConfigReference() {
       return renderConfigReferenceMarkdown(toolbarConfigExplorer);
@@ -472,11 +498,6 @@ export function renderLLMMarkdown(markdown: string) {
       return `${children.trim()}\n`;
     },
     MigrationExample({ attributes, children }) {
-      // AIDEV-NOTE: A bold label, not a heading. Every migration operation is a
-      // `####` on the page, so emitting `###` here closed the operation section
-      // before its own examples: all 44 V1/V2 snippets became peers of the API
-      // categories instead of children of the operation they demonstrate.
-      // `RuntimeExample` keeps `###` because its operations are `##`.
       const version = textAttribute(attributes, 'version') ?? 'Version';
       return `**${version}**\n\n${children.trim()}\n\n`;
     },

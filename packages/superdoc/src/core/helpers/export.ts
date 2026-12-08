@@ -69,7 +69,6 @@ export const createDownload = (data: DownloadData, name: string, extension: stri
   a.href = url;
   a.download = `${name}.${extension}`;
 
-  // Some browsers require the link to be in the DOM for the click to trigger.
   const shouldAppend = document.body && typeof document.body.appendChild === 'function';
   if (shouldAppend) document.body.appendChild(a);
 

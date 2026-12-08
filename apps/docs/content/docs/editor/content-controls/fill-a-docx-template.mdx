@@ -61,6 +61,45 @@ No matches means the template is missing the expected field. A locked or incompa
 occurrences have changed: these individual updates are not one atomic transaction. The example reports partial results
 and blocks export until failed fields are corrected.
 
+## Refresh fields mapped to Custom XML
+
+A template can instead use Word's `w:dataBinding` metadata to map plain-text controls to values in a Custom XML part.
+After opening that template, or after changing its stored XML, explicitly call `contentControls.refreshBindings()`.
+Changing a tag, opening a document, and patching a Custom XML part do not refresh visible fields automatically.
+
+```ts
+const doc = superdoc.activeEditor.doc;
+const storeItemId = '{11111111-2222-4333-8444-555555555555}';
+const patched = await doc.customXml.parts.patch({
+  target: { id: storeItemId },
+  content: '<p:product xmlns:p="urn:product"><p:name>Tea</p:name></p:product>',
+});
+
+if (patched.success) {
+  const refreshed = await doc.contentControls.refreshBindings({ storeItemId });
+  if (!refreshed.success) throw new Error(refreshed.failure.message);
+}
+```
+
+Each mapped occurrence has its own control ID. The binding's store GUID and namespace URIs determine its source;
+unbound controls with the same tag stay unchanged. Omit `storeItemId` to refresh all supported mappings.
+
+Refresh supports plain-text controls and absolute child paths such as `/p:product[1]/p:name[1]`, with optional positive
+indexes and terminal `text()` or `@attribute` steps. Prefixes come from the binding's `prefixMappings`; unprefixed
+names select elements without a namespace. Axes, wildcards, functions other than terminal `text()`, and arbitrary
+predicates are unsupported. A valid empty element clears the mapped value. A missing node, invalid mapping, ambiguous
+store, incompatible control, or locked target fails preflight without clearing other fields.
+
+The receipt reports matched, updated, and unchanged counts plus affected stories. At most 1,000 changed controls per
+story are supported; larger groups fail preflight. Changes within one supported story
+form one undoable update; refresh across stories does not promise a single transaction. Supported story writes follow
+`replaceContent` capabilities: tracked replacement requires body controls. Mapped footnotes and endnotes fail explicitly.
+A failure after an earlier story committed includes the counts and stories already changed.
+
+Pass `{ changeMode: 'tracked' }` as the second argument to propose refreshed body text for review. Rejecting that proposal
+restores the previous displayed text; the separately patched XML store keeps its new value. Another explicit refresh
+proposes the stored value again. Save and reopen in SuperDoc and Word to verify the mapped values and review decisions.
+
 ## Export and check the result
 
 In the standalone example, choose **Export DOCX** after the updates finish. Reopen the file in SuperDoc or Word and

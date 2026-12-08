@@ -57,19 +57,6 @@ function toOrdinal(value: number): string {
   }
 }
 
-// Word's Hebrew numerals cover 1-392 and stop there. A list marker wraps back
-// to א past that bound, but a PAGE field does not: Word replaces the number
-// with an error string localized to the Word UI language. Measured on a
-// document whose sectPr carries <w:pgNumType w:fmt="hebrew1"/> (and hebrew2 in
-// a second section), page 392 is the last one numbered and 393 onward read
-// "שגיאה! אין אפשרות לייצג את המספר בתבנית שצוינה." on a Hebrew-UI Word 16.
-// There is no locale-independent string to reproduce, so fall back to decimal
-// and keep the page readable. In range, the output is byte-identical to Word.
-//
-// hebrew1 is gematria, with 15 and 16 spelled טו and טז at every hundreds level
-// so they do not spell the divine names יה and יו. hebrew2 counts the 22-letter
-// alphabet, adding a ת prefix per completed pass, and carries a leading U+200F
-// that hebrew1 does not.
 const HEBREW_PAGE_NUMBER_MAX = 392;
 const HEBREW_HUNDREDS = ['', 'ק', 'ר', 'ש'];
 const HEBREW_TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
@@ -171,11 +158,6 @@ export function formatSectionPageNumberText(args: {
   });
 }
 
-/**
- * Formats integer page field values with a Word numeric picture subset.
- * Unsupported ECMA features are intentionally out of scope here: backtick
- * numbered-item references, localized separators, and fractional rounding.
- */
 export function formatIntegerWithNumericPicture(value: number, picture: string): string {
   const integerValue = Math.trunc(Number.isFinite(value) ? value : 0);
   const sections = splitPictureSections(typeof picture === 'string' && picture.length > 0 ? picture : '0');
@@ -343,7 +325,16 @@ function formatFractionalPictureTokens(tokens: PictureToken[]): string {
 }
 
 function applyGrouping(value: string): string {
-  const match = value.match(/^([^0-9]*)([0-9]+)(.*)$/);
+  const match = value.match(/^([^0-9]*)([0-9]+)(?![0-9])(.*)$/);
   if (!match) return value;
-  return `${match[1]}${match[2].replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${match[3]}`;
+  return `${match[1]}${groupThousands(match[2])}${match[3]}`;
+}
+
+function groupThousands(digits: string): string {
+  const headLength = digits.length % 3 || 3;
+  let output = digits.slice(0, headLength);
+  for (let index = headLength; index < digits.length; index += 3) {
+    output += `,${digits.slice(index, index + 3)}`;
+  }
+  return output;
 }

@@ -24,7 +24,6 @@ function makeAdapter(): CaptionsAdapter {
 const validTarget = { kind: 'block', nodeType: 'paragraph', nodeId: 'cap-1' };
 
 describe('captions validation', () => {
-  // ── Target validation ───────────────────────────────────────────────
   describe('validateCaptionTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -78,7 +77,6 @@ describe('captions validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeCaptionsInsert', () => {
     it('throws INVALID_INPUT when label is missing', () => {
       const adapter = makeAdapter();
@@ -132,7 +130,6 @@ describe('captions validation', () => {
     });
   });
 
-  // ── Delegation tests ────────────────────────────────────────────────
   describe('executeCaptionsList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();

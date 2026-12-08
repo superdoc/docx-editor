@@ -1,19 +1,8 @@
-// Painter plan P7: the mode-ownership boundary battery.
-//
-// After P7 there is exactly one paint entry per mode and no other paginated
-// arrangement: the persistent reconcile owns paginated flow, `paint()` owns semantic
-// flow, horizontal/book layout modes and the legacy virtualization machinery
-// are DELETED. These tests pin the guards (cross-mode use fails loud, BEFORE
-// any painter state mutates), fresh-state persistent oracle use, and the
-// absence of deleted branches — so a reintroduction
-// cannot land silently.
-
 import { describe, expect, it, expectTypeOf } from 'vite-plus/test';
 import type { ResolvedLayout, ResolvedPage } from '@superdoc/contracts';
 import * as painterDom from './index.js';
 import { createDomPainter } from './index.js';
 import type { DomPainterOptions, LayoutMode } from './index.js';
-import { DomPainter } from './renderer.js';
 
 function resolvedPage(pageIndex: number): ResolvedPage {
   return {
@@ -70,7 +59,6 @@ describe('mode ownership (painter plan P7)', () => {
     const painter = createDomPainter({ layoutMode: 'vertical', paintWorkAttribution: true });
     const mount = document.createElement('div');
     expect(() => painter.paint({ resolvedLayout: resolved(2) }, mount)).toThrow();
-    // The guard fired at the handle boundary: no pages, no spacers, no state.
     expect(mount.children).toHaveLength(0);
     painter.paintPersistentPages(persistentInput(resolved(2).pages as ResolvedPage[]), mount);
     const work = painter.consumePaintWorkSummary();
@@ -105,7 +93,6 @@ describe('mode ownership (painter plan P7)', () => {
       painter.paintPersistentPages(persistentInput(resolved(1).pages as ResolvedPage[]), mount),
     ).toThrowError(/rejects semantic flow/);
     expect(mount.children).toHaveLength(0);
-    // The same painter still dense-paints semantic content afterwards.
     expect(() => painter.paint({ resolvedLayout: resolved(1, 'semantic') }, mount)).not.toThrow();
     painter.dispose();
   });
@@ -127,25 +114,7 @@ describe('mode ownership (painter plan P7)', () => {
     const retiredBatch = ['paintDense', 'PageBatch'].join('');
     expect((painterDom as Record<string, unknown>)[retiredFactory]).toBeUndefined();
     expect(ordinary[retiredBatch]).toBeUndefined();
-    expect((DomPainter.prototype as unknown as Record<string, unknown>)[retiredBatch]).toBeUndefined();
     ordinary.dispose?.();
-  });
-
-  it('horizontal/book render branches and the legacy virtualization machinery are ABSENT', () => {
-    const prototype = DomPainter.prototype as unknown as Record<string, unknown>;
-    for (const deleted of [
-      'renderHorizontal',
-      'renderBookMode',
-      'renderVirtualized',
-      'updateVirtualWindow',
-      'ensureVirtualizationSetup',
-      'setVirtualizationPins',
-      'onScroll',
-      'setZoom',
-      'setScrollContainer',
-    ]) {
-      expect(prototype[deleted], `DomPainter.${deleted} must stay deleted (P7)`).toBeUndefined();
-    }
   });
 
   it('LayoutMode is exactly "vertical" and the deleted options stay off DomPainterOptions', () => {

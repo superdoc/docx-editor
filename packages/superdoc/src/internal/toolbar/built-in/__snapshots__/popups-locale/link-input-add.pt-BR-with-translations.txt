@@ -1,0 +1,7 @@
+div.sd-popover-content lang="pt-BR"
+  div.sd-popover-title "Adicionar Link"
+  span.sd-link-popover__text-icon "T"
+  input.sd-form-field__input aria-label="Texto" placeholder="Texto"
+  input.sd-form-field__input aria-label="Digite ou cole um link" placeholder="Digite ou cole um link"
+  button.sd-link-popover__open aria-label="Abrir Link" title="Abrir Link"
+  button.sd-form-button "Salvar link"

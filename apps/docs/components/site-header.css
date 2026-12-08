@@ -5,22 +5,16 @@
   grid-area: header;
   height: 64px;
   border-bottom: 1px solid #e2e8f0;
-  background: color-mix(in srgb, var(--sd-background) 80%, transparent);
+  background: color-mix(in srgb, var(--site-background) 80%, transparent);
   backdrop-filter: blur(12px);
 }
 
 .sd-site-header-inner {
   display: grid;
-  /* The center column must be allowed to shrink below its comfortable width,
-     otherwise the three columns overflow between 1024px and 1280px and the
-     brand, links, and search overlap. clamp() lets the gaps close first. */
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: clamp(12px, 2.2vw, 32px);
   width: 100%;
-  /* Matches --fd-layout-width from the docs grid, so the brand sits on the same
-     left edge as the sidebar instead of drifting inward on wide screens. The
-     home page has no sidebar and is unaffected. */
   max-width: var(--fd-layout-width, 97rem);
   height: 64px;
   margin: 0 auto;
@@ -32,25 +26,21 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  color: var(--sd-blue);
+  color: var(--site-blue);
   text-decoration: none;
 }
 
-/* The wordmark's cap-height band centers ~1.5px lower than the mark's ink,
-   because the artwork's own bounding box is taller than its visual mass. A
-   flex-centered box therefore leaves the mark reading high against the text.
-   Measured from a rendered header: mark ink rows 13-51 (center 32.0) vs
-   wordmark rows 24-43 (center 33.5). */
 .sd-site-brand-mark {
+  --site-brand-mark-optical-offset: 1.5px;
   position: relative;
-  top: 1.5px;
+  top: var(--site-brand-mark-optical-offset);
   width: 36px;
   height: 40px;
   object-fit: contain;
 }
 
 .sd-site-wordmark {
-  color: var(--sd-blue);
+  color: var(--site-blue);
   font-size: 20px;
   font-weight: 700;
   line-height: 28px;
@@ -78,11 +68,11 @@
 }
 
 .sd-site-nav-link:hover {
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
 }
 
 .sd-site-nav-link[data-active='true'] {
-  color: var(--sd-blue);
+  color: var(--site-blue);
 }
 
 .sd-site-actions {
@@ -151,7 +141,7 @@
 .sd-site-icon-link:hover,
 .sd-site-menu-button:hover {
   background: var(--color-fd-secondary);
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
 }
 
 .sd-site-icon-link svg,
@@ -180,7 +170,7 @@
   min-height: 36px;
   padding: 8px 20px;
   border-radius: 9999px;
-  background: var(--sd-blue);
+  background: var(--site-blue);
   color: white;
   font-size: 14px;
   font-weight: 600;
@@ -192,7 +182,7 @@
 }
 
 .sd-site-contact:hover {
-  background: var(--sd-blue-hover);
+  background: var(--site-blue-hover);
   color: white;
 }
 
@@ -206,7 +196,7 @@
 }
 
 .sd-sidebar-title {
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-weight: 600;
 }
 
@@ -215,24 +205,8 @@
   height: calc(100dvh - 64px);
 }
 
-/* The sidebar stacks a section list (Get started, Editor, ...) above the pages
-   of the open section. A section entry links to its own first page, so on that
-   page Fumadocs marks both entries active and they read as two selected pages.
-   The section keeps a quieter treatment - blue text, no fill - so only the
-   current page carries the filled selection.
-
-   Fumadocs renders both lists as flat siblings and ends the section block with
-   an `mb-4` spacer link, so that link and everything before it is the section
-   list. Matching on the spacer rather than a link count means adding or
-   reordering a section cannot silently break this. */
-.sd-branded-docs-layout [data-radix-scroll-area-viewport] a:has(~ a.mb-4)[data-active='true'],
-.sd-branded-docs-layout [data-radix-scroll-area-viewport] a.mb-4[data-active='true'] {
-  background: transparent;
-  font-weight: 600;
-}
-
 .dark .sd-site-wordmark {
-  color: var(--sd-blue-400);
+  color: var(--site-blue-400);
 }
 
 .dark .sd-site-header {
@@ -256,10 +230,6 @@
   color: #ffffff;
 }
 
-/* Below 1280px the brand, four nav links, a full search field, and the full
-   contact label cannot share a row without colliding. Search collapses to its
-   icon and the contact button drops to its short label so the links keep their
-   space. */
 @media (max-width: 1279px) {
   .sd-site-search {
     display: none;
@@ -308,9 +278,9 @@
     display: grid;
     gap: 16px;
     padding: 16px;
-    border-bottom: 1px solid var(--sd-border-soft);
-    background: var(--sd-background);
-    box-shadow: var(--sd-shadow-md);
+    border-bottom: 1px solid var(--site-border-soft);
+    background: var(--site-background);
+    box-shadow: var(--site-shadow-md);
   }
 
   .sd-site-mobile-menu nav {
@@ -321,7 +291,7 @@
   .sd-site-mobile-link {
     padding: 10px 8px;
     border-radius: 8px;
-    color: var(--sd-text-secondary);
+    color: var(--site-text-secondary);
     font-size: 15px;
     font-weight: 500;
     text-decoration: none;
@@ -330,7 +300,7 @@
   .sd-site-mobile-link:hover,
   .sd-site-mobile-link[data-active='true'] {
     background: var(--color-fd-accent);
-    color: var(--sd-blue);
+    color: var(--site-blue);
   }
 
   .sd-site-mobile-utilities {
@@ -338,7 +308,7 @@
     align-items: center;
     gap: 8px;
     padding-top: 12px;
-    border-top: 1px solid var(--sd-border-soft);
+    border-top: 1px solid var(--site-border-soft);
   }
 
   .sd-site-mobile-utilities > a:not(.sd-site-contact) {
@@ -348,7 +318,7 @@
     min-height: 36px;
     padding: 8px 10px;
     border-radius: 8px;
-    color: var(--sd-text-secondary);
+    color: var(--site-text-secondary);
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
@@ -392,8 +362,6 @@
   }
 }
 
-/* Brand and version occupy a single grid item, so the header keeps the three
-   columns its template declares. */
 .sd-site-brand-group {
   display: inline-flex;
   flex: none;
@@ -401,8 +369,6 @@
   gap: 8px;
 }
 
-/* The version sits beside the wordmark so it reads as part of the product name
-   rather than as one more nav item. */
 .sd-version {
   position: relative;
   flex: none;
@@ -413,10 +379,10 @@
   align-items: center;
   gap: 3px;
   padding: 2px 6px 2px 8px;
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 999px;
   background: transparent;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -426,8 +392,8 @@
 
 .sd-version-trigger:hover,
 .sd-version-trigger[aria-expanded='true'] {
-  border-color: var(--sd-blue);
-  color: var(--sd-blue);
+  border-color: var(--site-blue);
+  color: var(--site-blue);
 }
 
 .sd-version-chevron {
@@ -442,10 +408,10 @@
   left: 0;
   min-width: 176px;
   padding: 6px;
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 10px;
-  background: var(--sd-background);
-  box-shadow: var(--sd-shadow-md);
+  background: var(--site-background);
+  box-shadow: var(--site-shadow-md);
 }
 
 .sd-version-link {
@@ -455,7 +421,7 @@
   margin: 0;
   padding: 7px 9px;
   border-radius: 6px;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-size: 13px;
   line-height: 18px;
   text-decoration: none;
@@ -466,16 +432,13 @@
   width: 12px;
   height: 12px;
   margin-left: auto;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
 }
 
 .sd-version-link:hover {
   background: var(--color-fd-accent);
 }
 
-/* On a narrow screen the trigger sits far enough right that a left-anchored
-   panel reaches the viewport edge. Anchoring to the right keeps it inside the
-   padding the header already uses. */
 @media (max-width: 419px) {
   .sd-version-panel {
     right: 0;
@@ -490,8 +453,8 @@
 
 .dark .sd-version-trigger:hover,
 .dark .sd-version-trigger[aria-expanded='true'] {
-  border-color: var(--sd-blue-400);
-  color: var(--sd-blue-400);
+  border-color: var(--site-blue-400);
+  color: var(--site-blue-400);
 }
 
 .dark .sd-version-link {

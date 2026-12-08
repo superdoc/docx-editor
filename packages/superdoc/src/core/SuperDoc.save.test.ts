@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX, PDF } from '@superdoc/common';
-import { SuperDoc } from './SuperDoc.js';
+import { SuperDoc } from '../public/index.js';
 
 const instances: SuperDoc[] = [];
 
@@ -33,7 +33,7 @@ describe('SuperDoc.save', () => {
 
     const saving = instance.save().then(settled);
     await Promise.resolve();
-    expect(editor.save).toHaveBeenCalledOnce();
+    expect(editor.save).toHaveBeenCalledExactlyOnceWith({ purpose: 'working-copy' });
     expect(settled).not.toHaveBeenCalled();
 
     finishSave(new ArrayBuffer(1));

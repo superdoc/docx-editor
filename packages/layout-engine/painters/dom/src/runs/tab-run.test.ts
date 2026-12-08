@@ -9,12 +9,6 @@ import {
   underlineOffsetFromLineTop,
 } from './tab-run.js';
 
-// A line with leading: lineHeight (24) exceeds ascent (12) + descent (4) by 8px.
-// Adjacent text draws its `text-decoration` underline near the baseline, which
-// sits at ascent + half-leading = 12 + 4 = 16px from the line-box top — well
-// above the line-box bottom at 24px. SD-3330: a tab underline drawn at the
-// line-box bottom lands ~8px below the text underline and the combined line
-// looks broken. The tab underline must land in the baseline region instead.
 const LINE: Line = {
   fromRun: 0,
   fromChar: 0,
@@ -54,9 +48,6 @@ describe('tab underline alignment (SD-3330)', () => {
   it('anchors the inline tab underline to the baseline region, not the line-box bottom', () => {
     const el = renderInlineTabRun(underlinedTab(), LINE, document, 0);
 
-    // Border-bottom (not a selectable text-decoration filler) at the box bottom; the box
-    // top is pinned to the line-box top and ends at the underline offset, so the border
-    // lands near the baseline rather than the line-box bottom.
     expect(el.style.borderBottom).toContain('solid');
     expect(el.style.verticalAlign).toBe('top');
     const offset = parseFloat(el.style.height);
@@ -66,7 +57,6 @@ describe('tab underline alignment (SD-3330)', () => {
 
   it('matches the tab underline weight to the text underline (shared font-scaled thickness)', () => {
     const el = renderInlineTabRun(underlinedTab(48), LINE, document, 0);
-    // 48 / 14 rounds to 3px — the same value applyRunStyles sets on text-decoration-thickness.
     expect(parseFloat(el.style.borderBottomWidth)).toBe(3);
   });
 
@@ -137,9 +127,6 @@ describe('vanished tab rendering', () => {
 
 const withStyle = (style: string) => ({ underline: { style } });
 
-// SD-3330: the line-level underline overlay is intentionally scoped to the styles a single CSS
-// border-top reproduces. These guards stop a future change from quietly widening the allowlist
-// (which would flatten a wavy/heavy style to solid inside a "continuous" line) or narrowing it.
 describe('canPaintUnderlineOverlay - overlay scope', () => {
   it('accepts the styles a border-top reproduces', () => {
     for (const style of ['single', 'double', 'dotted', 'dashed']) {
@@ -172,8 +159,6 @@ describe('canPaintUnderlineOverlay - overlay scope', () => {
     expect(canPaintUnderlineOverlay({})).toBe(false);
   });
 
-  // wave/heavy still get a (degraded, solid-ish) border on the legacy per-run path - the overlay
-  // simply does not own them. words/none paint no border on either path.
   it('keeps wave on the border path while excluding it from the overlay', () => {
     expect(canPaintUnderlineAsBorder(withStyle('wave'))).toBe(true);
     expect(canPaintUnderlineOverlay(withStyle('wave'))).toBe(false);
@@ -182,11 +167,6 @@ describe('canPaintUnderlineOverlay - overlay scope', () => {
   });
 });
 
-// SD-3347: tab width must be reliable on initial render, before any re-render triggered by
-// editing. run.width is set as a side-effect mutation during measuring, but when FlowBlock
-// re-projection creates fresh run objects and the measuring cache returns a hit, run.width is
-// never re-set. The caller pre-resolves the width from Line.tabWidths (keyed by block.runs
-// index, which is stable across pmStart shifts) and passes it as tabWidthFromCache.
 describe('tab width source priority (SD-3347)', () => {
   it('uses the measured width for a frozen trailing positioned tab', () => {
     const tab = Object.freeze({ kind: 'tab', text: '\t' }) as TabRun;

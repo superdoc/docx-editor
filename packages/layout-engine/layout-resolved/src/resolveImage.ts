@@ -1,14 +1,10 @@
 import type { ImageFragment, ResolvedImageItem } from '@superdoc/contracts';
 import { requireResolvedBlockAndMeasure, type BlockMapEntry } from './resolvedBlockLookup.js';
 
-/** Mirrors fragmentKey() for image fragments. */
 function resolveImageFragmentId(fragment: ImageFragment): string {
   return `image:${fragment.blockId}:${fragment.x}:${fragment.y}`;
 }
 
-/**
- * Resolves an image fragment into a ResolvedImageItem with the pre-extracted ImageBlock.
- */
 export function resolveImageItem(
   fragment: ImageFragment,
   fragmentIndex: number,

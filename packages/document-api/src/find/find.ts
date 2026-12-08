@@ -39,10 +39,6 @@ export interface FindAdapter {
   find(input: SDFindInput): SDFindResult;
 }
 
-/** Normalizes a selector shorthand into its canonical discriminated-union form.
- *  Strips any non-selector properties so callers that pass an object with extra
- *  fields (e.g. SDK-shaped flat params) don't pollute the select object.
- *  Rejects legacy `nodeKind` and `kind: 'content'` vocabulary with actionable errors. */
 function normalizeSelector(selector: Selector): NodeSelector | TextSelector {
   if ('type' in selector) {
     if (selector.type === 'text') {

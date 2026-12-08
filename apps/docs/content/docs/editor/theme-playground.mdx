@@ -1,0 +1,45 @@
+---
+title: Theme playground
+navTitle: Theme playground
+description: Pick a preset, appearance, colors, radius, and font, watch the real Editor UI update, and copy the theme as createTheme() code or CSS.
+---
+
+Choose a preset and appearance, then adjust the accent, background, text, border, radius, and font. The toolbar,
+its menus, the comments, and a dialog update as you go. Copy the result as `createTheme()` code or as plain CSS.
+
+<ThemePlayground />
+
+## What each value sets
+
+| Control    | Theme field     | CSS variable          |
+| ---------- | --------------- | --------------------- |
+| Accent     | `colors.action` | `--sd-ui-action`      |
+| Background | `colors.bg`     | `--sd-ui-bg`          |
+| Text       | `colors.text`   | `--sd-ui-text`        |
+| Border     | `colors.border` | `--sd-ui-border`      |
+| Radius     | `radius`        | `--sd-ui-radius`      |
+| Font       | `font`          | `--sd-ui-font-family` |
+
+A preset is a class shipped in `superdoc/style.css`, such as `sd-theme-word`. `createTheme()` adds its rule after
+that stylesheet, so your values replace the preset's while the preset's other variables stay. **Dark** fills in a dark
+set of interface colors and comment card backgrounds, and sets `colorScheme: 'dark'` so native controls and scrollbars
+match. The Word, Docs, and Blueprint presets are light designs that set their own toolbar, menu, and comment colors, so
+choosing **Dark** switches the preset to **None**. The generated config only lists values that differ from
+the preset, and it pins `--sd-layout-page-bg` whenever the background changes, so the document page stays white.
+
+The document itself does not change. Themes style SuperDoc's interface, not the DOCX content or the fonts stored in
+it.
+
+## Use the result
+
+The `createTheme` tab applies the theme to `<html>`, so dialogs and menus mounted under `document.body` follow it. To
+theme one Editor instead, use that Editor's `theme` option; see [Theme one Editor](/editor/theming#theme-one-editor).
+The option takes one class:
+
+- With **None** selected, pass the class `createTheme()` returns.
+- With a preset and no changed values, pass the preset class itself, such as `theme: 'sd-theme-word'`. The generated
+  config has only a name in that case, so the class `createTheme()` returns adds no styles.
+- A preset combined with your own values needs both classes. Apply them to `<html>`, as the generated code does.
+
+The CSS tab is the same rule `buildTheme()` returns. Load it after `superdoc/style.css` and add the classes it names
+to `<html>`. See [Theming](/editor/theming) for component overrides, host design tokens, and Tailwind CSS layers.

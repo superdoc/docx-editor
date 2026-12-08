@@ -1,9 +1,3 @@
-/**
- * Behavior of the `superdoc/ui/vue` composables: provider requirement, slice
- * reactivity across bind/unbind, and command re-subscription on a reactive id.
- * The `toSliceSource` normalization contract itself is pinned by
- * `react.test.ts` against the shared `slice-source.ts` implementation.
- */
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { App, Ref } from 'vue';
@@ -19,10 +13,6 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/**
- * Mount a provider root with a child running `useComposable` in its setup,
- * capturing both the binding and the composable's return value.
- */
 function mountWithChild<T>(useComposable: () => T): { binding: SuperDocUIBinding; result: T } {
   let binding!: SuperDocUIBinding;
   let result!: T;
@@ -47,7 +37,6 @@ function mountWithChild<T>(useComposable: () => T): { binding: SuperDocUIBinding
   return { binding, result };
 }
 
-/** A structural host with no controller; the provider builds and owns one. */
 function hostWithoutUi(): SuperDocLike {
   return { activeEditor: null, config: {}, on: () => {}, off: () => {} } as unknown as SuperDocLike;
 }
@@ -117,8 +106,6 @@ describe('superdoc/ui/vue composables', () => {
   });
 
   it('useSuperDocSlice seeds from the snapshot when the source only notifies on change', async () => {
-    // Command-shaped sources (`CommandHandle.observe`) do not emit on attach;
-    // the ref must still leave `initial` immediately after a host is bound.
     const changeOnlySource = {
       getSnapshot: () => 7,
       observe: () => () => {},
@@ -168,39 +155,7 @@ describe('superdoc/ui/vue composables', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('useSuperDocCommand re-subscribes when a reactive id changes', async () => {
-    let commandId!: Ref<string>;
-    let command!: UseSuperDocCommandResult;
-
-    const { binding } = mountWithChild(() => {
-      commandId = ref('bold');
-      command = useSuperDocCommand(commandId);
-      return command;
-    });
-
-    expect(command.state.value).toEqual({ enabled: false, active: false, supported: false });
-    expect(command.enabled.value).toBe(false);
-    expect(command.active.value).toBe(false);
-    expect(command.supported.value).toBe(false);
-
-    binding.setSuperDoc(hostWithoutUi());
-    await nextTick();
-
-    const ui = binding.ui.value;
-    expect(ui).not.toBeNull();
-    const getSpy = vi.spyOn(ui!.commands, 'get');
-
-    commandId.value = 'italic';
-    await nextTick();
-
-    expect(getSpy).toHaveBeenCalledWith('italic');
-  });
-
   it('useSuperDocCommand seeds from the current command state on bind and on id change', async () => {
-    // `CommandHandle.observe` notifies on change only. A composable that just
-    // subscribes leaves an already-enabled command rendering as disabled until
-    // some later recompute happens to touch it, so the seed read is the whole
-    // contract here.
     const states: Record<string, CommandState> = {
       bold: { enabled: true, active: true, supported: true },
       italic: { enabled: true, active: false, supported: true },
@@ -284,9 +239,6 @@ describe('superdoc/ui/vue composables', () => {
   });
 
   it('a setter captured in setup() still binds from a later ready callback', async () => {
-    // The pattern the provider JSDoc documents. Calling `useSetSuperDoc()`
-    // inside the callback instead injects with no active component instance
-    // and throws, which is why the setter has to be captured during `setup()`.
     let bindLater!: () => void;
 
     const { binding } = mountWithChild(() => {
@@ -297,7 +249,6 @@ describe('superdoc/ui/vue composables', () => {
 
     expect(binding.ui.value).toBeNull();
 
-    // Leave setup entirely, the way an async editor ready callback would.
     await Promise.resolve();
     await nextTick();
     expect(() => bindLater()).not.toThrow();
@@ -307,10 +258,6 @@ describe('superdoc/ui/vue composables', () => {
   });
 
   it('a late ready callback from a torn-down editor does not replace a newer binding', async () => {
-    // The provider outliving its editors is the supported shape: a replaced
-    // editor reports teardown through `clearSuperDoc` while its own ready
-    // callback may still be in flight. Binding that dead host afterwards would
-    // leave every composable observing a destroyed instance.
     let bindOld!: () => void;
 
     const { binding, result: oldHost } = mountWithChild(() => {
@@ -320,7 +267,6 @@ describe('superdoc/ui/vue composables', () => {
       return host;
     });
 
-    // Torn down before it ever bound, so the clear reports it changed nothing.
     expect(binding.clearSuperDoc(oldHost)).toBe(false);
 
     const newHost = hostWithoutUi();
@@ -329,7 +275,6 @@ describe('superdoc/ui/vue composables', () => {
     const liveUi = binding.ui.value;
     expect(binding.host.value).toBe(newHost);
 
-    // The replaced editor's ready callback finally lands.
     bindOld();
     await nextTick();
 

@@ -1,10 +1,3 @@
-/**
- * Purpose: Generate an internal-only schema snapshot keyed by operation ID.
- * Caller: Local tooling/debugging; not part of published/generated docs outputs.
- * Reads: Contract snapshot + schema dialect from `../src/index.js`.
- * Writes: `packages/document-api/.generated-internal/contract-schemas/index.json`.
- * Output: Deterministic internal artifact for local inspection/tooling workflows.
- */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { JSON_SCHEMA_DIALECT } from '../src/index.js';

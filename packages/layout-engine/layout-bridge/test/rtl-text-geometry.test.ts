@@ -6,7 +6,6 @@ import {
 } from '../src/rtl-text-geometry.ts';
 
 describe('rtl-text-geometry mapping helpers', () => {
-  // Content box: contentLeft = 100, contentWidth = 30.
   const LEFT = 100;
   const WIDTH = 30;
 
@@ -18,10 +17,8 @@ describe('rtl-text-geometry mapping helpers', () => {
     });
 
     it('mirrors about the content box for RTL (logical start at the visual right)', () => {
-      // advance 0 (before the first logical char) -> visual RIGHT edge.
       expect(logicalAdvanceToContainerX('rtl', LEFT, WIDTH, 0)).toBe(130);
       expect(logicalAdvanceToContainerX('rtl', LEFT, WIDTH, 10)).toBe(120);
-      // advance == contentWidth (after the last logical char) -> visual LEFT edge.
       expect(logicalAdvanceToContainerX('rtl', LEFT, WIDTH, 30)).toBe(100);
     });
   });
@@ -31,7 +28,6 @@ describe('rtl-text-geometry mapping helpers', () => {
       expect(containerXToLogicalAdvance('ltr', LEFT, WIDTH, 100)).toBe(0);
       expect(containerXToLogicalAdvance('ltr', LEFT, WIDTH, 115)).toBe(15);
       expect(containerXToLogicalAdvance('ltr', LEFT, WIDTH, 130)).toBe(30);
-      // out of the box clamps.
       expect(containerXToLogicalAdvance('ltr', LEFT, WIDTH, 90)).toBe(0);
       expect(containerXToLogicalAdvance('ltr', LEFT, WIDTH, 200)).toBe(30);
     });
@@ -40,7 +36,6 @@ describe('rtl-text-geometry mapping helpers', () => {
       expect(containerXToLogicalAdvance('rtl', LEFT, WIDTH, 130)).toBe(0);
       expect(containerXToLogicalAdvance('rtl', LEFT, WIDTH, 115)).toBe(15);
       expect(containerXToLogicalAdvance('rtl', LEFT, WIDTH, 100)).toBe(30);
-      // out of the box clamps to the box on both ends.
       expect(containerXToLogicalAdvance('rtl', LEFT, WIDTH, 200)).toBe(0);
       expect(containerXToLogicalAdvance('rtl', LEFT, WIDTH, 90)).toBe(30);
     });
@@ -63,7 +58,6 @@ describe('rtl-text-geometry mapping helpers', () => {
     it('treats pure Hebrew/Arabic + neutral punctuation as simple (false)', () => {
       expect(lineHasComplexBidiContent('שלום')).toBe(false);
       expect(lineHasComplexBidiContent('مرحبا')).toBe(false);
-      // leading/trailing neutral punctuation + whitespace + RTL mark stay simple.
       expect(lineHasComplexBidiContent('  «שלום, עולם!» ')).toBe(false);
       expect(lineHasComplexBidiContent('')).toBe(false);
     });
@@ -76,12 +70,10 @@ describe('rtl-text-geometry mapping helpers', () => {
     it('flags Unicode numbers as complex (numeric runs are not a simple reverse)', () => {
       expect(lineHasComplexBidiContent('שלום 2026')).toBe(true);
       expect(lineHasComplexBidiContent('123')).toBe(true);
-      // Arabic-Indic, Extended Arabic-Indic, Devanagari, and fullwidth digits.
       expect(lineHasComplexBidiContent('שלום ٢٠٢٦')).toBe(true);
       expect(lineHasComplexBidiContent('שלום ۲۰۲۶')).toBe(true);
       expect(lineHasComplexBidiContent('שלום २०२६')).toBe(true);
       expect(lineHasComplexBidiContent('שלום ２０２６')).toBe(true);
-      // Non-decimal Unicode numeric classes are also conservative fail-closed.
       expect(lineHasComplexBidiContent('שלום Ⅻ')).toBe(true);
     });
   });

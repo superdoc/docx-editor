@@ -7,6 +7,7 @@ describe('normalizeInteractionConfig', () => {
     expect(normalizeInteractionConfig({})).toEqual({
       comments: { level: 'resolve', readOnly: false, allowResolve: true },
       trackedChanges: { allowDecisions: true },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -58,6 +59,7 @@ describe('normalizeInteractionConfig', () => {
     expect(policy).toEqual({
       comments: { level: 'read', readOnly: true, allowResolve: false },
       trackedChanges: { allowDecisions: false },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -71,6 +73,7 @@ describe('normalizeInteractionConfig', () => {
     expect(policy).toEqual({
       comments: { level: 'read', readOnly: true, allowResolve: true },
       trackedChanges: { allowDecisions: false },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -88,6 +91,7 @@ describe('normalizeInteractionConfig', () => {
     expect(policy).toEqual({
       comments: { level: 'write', readOnly: false, allowResolve: false },
       trackedChanges: { allowDecisions: true },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -102,11 +106,10 @@ describe('normalizeInteractionConfig', () => {
   });
 
   it('survives modules.comments: false without reading it as permissive', () => {
-    // Disabling the built-in UI says nothing about policy. The defaults apply,
-    // and an explicit interaction block still wins.
     expect(normalizeInteractionConfig({ modules: { comments: false } })).toEqual({
       comments: { level: 'resolve', readOnly: false, allowResolve: true },
       trackedChanges: { allowDecisions: true },
+      contentControls: { atomicLockedBlocks: false },
       touch: { gestures: false },
       writingAssistance: { enabled: false, autocorrect: false, autocapitalize: 'off', spellcheck: false },
     });
@@ -122,8 +125,6 @@ describe('normalizeInteractionConfig', () => {
   });
 
   it('keeps policy independent of whether SuperDoc renders comments', () => {
-    // The case that motivates the split: a custom comment UI needs readOnly
-    // enforced even though no built-in comment surface exists.
     const policy = normalizeInteractionConfig({ ui: false, interaction: { comments: { readOnly: true } } });
 
     expect(policy.comments.readOnly).toBe(true);
@@ -204,9 +205,6 @@ describe('normalizeSurfacesConfig', () => {
   });
 
   it('lets an explicit null resolver clear the legacy one', () => {
-    // Clearing a resolver inherited from the old spelling is the whole point
-    // of writing `resolver: null` during a migration. Nullish-coalescing would
-    // read that as "unset" and quietly keep the legacy function alive.
     const legacy = () => ({ type: 'none' });
     const surfaces = normalizeSurfacesConfig({
       surfaces: { resolver: null },
@@ -217,9 +215,6 @@ describe('normalizeSurfacesConfig', () => {
   });
 
   it('treats an undefined nested preset as unset rather than an override', () => {
-    // Same rule as the resolver: a config built from optional properties can
-    // carry `closeOnEscape: undefined` without meaning anything by it, and a
-    // plain spread would erase the legacy value underneath.
     const undefinedOption = undefined;
     const surfaces = normalizeSurfacesConfig({
       surfaces: { dialog: { closeOnEscape: undefinedOption, maxWidth: 480 } },
@@ -230,9 +225,6 @@ describe('normalizeSurfacesConfig', () => {
   });
 
   it('treats an undefined resolver as unset rather than a clear', () => {
-    // A config assembled with a spread or an optional property can carry
-    // `resolver: undefined` without meaning anything by it, so presence alone
-    // must not clear the legacy value. Only an explicit null clears.
     const legacy = () => ({ type: 'none' });
     const surfaces = normalizeSurfacesConfig({
       surfaces: { resolver: undefined },
@@ -243,8 +235,6 @@ describe('normalizeSurfacesConfig', () => {
   });
 
   it('stays live under ui: false', () => {
-    // Turning off built-in chrome must not disable the mechanism the
-    // application uses to open its own surfaces.
     const resolver = () => null;
     const surfaces = normalizeSurfacesConfig({ ui: false, surfaces: { resolver, floating: { placement: 'top' } } });
 
@@ -253,7 +243,6 @@ describe('normalizeSurfacesConfig', () => {
   });
 
   it('does not carry built-in surface intents', () => {
-    // findReplace is `ui.search` now; it must not leak back in through here.
     const surfaces = normalizeSurfacesConfig({ modules: { surfaces: { findReplace: true } } });
 
     expect(surfaces).toEqual({ resolver: null, dialog: {}, floating: {} });

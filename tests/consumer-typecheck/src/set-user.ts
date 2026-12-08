@@ -39,3 +39,15 @@ const _normalizedPair: AssertEqual<
 > = true;
 const _normalizedIdentity: User['commentIdentity'] = normalizeCommentIdentity({ providerId: 'AD', userId: 'opaque' });
 void [_normalizedPair, _normalizedIdentity];
+
+const _initials: AssertEqual<User['initials'], string | null | undefined> = true;
+const _color: AssertEqual<User['color'], string | undefined> = true;
+const _styledUser: User = { id: 'u-3', name: 'Ada', initials: 'AL', color: '#0969da' };
+const _styledSwitch: Promise<void> = sd.setUser(_styledUser);
+const _readInitials: string | null | undefined = _styledUser.initials;
+const _readColor: string | undefined = _styledUser.color;
+// @ts-expect-error initials is a string, not a number.
+const _numericInitials: User = { name: 'Ada', initials: 7 };
+// @ts-expect-error color is a CSS color string, not null.
+const _nullColor: User = { name: 'Ada', color: null };
+void [_initials, _color, _styledSwitch, _readInitials, _readColor, _numericInitials, _nullColor];

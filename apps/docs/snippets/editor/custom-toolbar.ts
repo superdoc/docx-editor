@@ -24,14 +24,10 @@ function syncOptions(
   selectedValue: unknown,
 ) {
   const selected = typeof selectedValue === 'string' || typeof selectedValue === 'number' ? String(selectedValue) : '';
-  // `Mixed` describes a selection with no single value. It is not a command
-  // payload, so it stays visible but cannot be chosen.
   const mixed = document.createElement('option');
   mixed.value = '';
   mixed.textContent = 'Mixed';
   mixed.disabled = true;
-  // A uniform value outside the preset list is still one value. Keep it
-  // selectable so the picker shows what the document has.
   const choices =
     selected && !options.some(({ value }) => value === selected)
       ? [{ value: selected, label: selected }, ...options]
@@ -84,9 +80,6 @@ const superdoc = new SuperDoc({
       fontSizeSelect.disabled = pending || !sizeState.enabled;
     };
 
-    // One action at a time. A second click before the first settles would
-    // dispatch a second toggle, and overlapping picker changes could report
-    // their results out of order.
     const run = async (action: () => Promise<CommandExecutionResult>, message: string) => {
       if (pending) return;
       pending = true;
@@ -101,8 +94,6 @@ const superdoc = new SuperDoc({
 
     const preserveSelection = (event: MouseEvent) => event.preventDefault();
     const toggleBold = () => run(() => bold.executeAsync(), bold.getState().active ? 'Bold removed.' : 'Bold applied.');
-    // Read the chosen value before `run()` rerenders the select, which resets
-    // it to the command's current value.
     const setFontFamily = () => {
       const value = fontFamilySelect.value;
       return run(() => fontFamily.executeAsync(value), 'Font updated.');

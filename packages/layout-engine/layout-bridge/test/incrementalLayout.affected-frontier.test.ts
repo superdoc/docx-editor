@@ -416,8 +416,6 @@ describe('contiguous paragraph-range layout reuse', () => {
     async ({ removedCount, churn }) => {
       const before = documentBlocks(60);
       const head = 8;
-      // Each single line fills most of a page: both range sizes have an exact
-      // shifted tail boundary, independent of half-page line wrapping.
       const measureRangeBlock = async (block: FlowBlock): Promise<ParagraphMeasure> => {
         const measured = measureFor(block);
         return { ...measured, totalHeight: 60, lines: measured.lines.map((line) => ({ ...line, lineHeight: 60 })) };
@@ -478,15 +476,11 @@ describe('contiguous paragraph-range layout reuse', () => {
         if (index !== head) expect(measurement).toBe(previous.measures[index < head ? index : index + removedCount]);
       });
 
-      // Undo restores the exact ordered range, not just the first paragraph.
-      // Keep both the untouched measure plane and cold-layout geometry exact.
       const restoredIds = before.slice(head + 1, head + removedCount + 1).map((block) => block.id);
       const restoredDirty = [before[head]!.id, ...restoredIds];
       const restoreReuse = {
         ...provedReuse(after, before, result.layout),
         allowBlockIdChurn: true,
-        // This miniature puts each restored paragraph on its own page. Give
-        // the bounded probe room to pass the genuinely changed range.
         maxRelaidPages: removedCount + 2,
         previousBlockIndexById: new Map(after.map((block, index) => [block.id, index])),
         blockIdRewrites: { previousToCurrent: currentToPrevious, currentToPrevious: previousToCurrent },
@@ -1269,8 +1263,6 @@ describe('incrementalLayout affected frontier', () => {
     expect(previous.footnoteReserveSeed?.notePageIndexes?.length).toBeLessThan(previous.layout.pages.length);
     const retainedSeedWithDerivedHeightDrift = {
       ...previous.footnoteReserveSeed!,
-      // The proved-dirty path deliberately skips the whole-body section scan.
-      // This aggregate constraint is not an input to an exactly retained note plane.
       measurementHeight: previous.footnoteReserveSeed!.measurementHeight + 1,
     };
 
@@ -1501,7 +1493,6 @@ describe('incrementalLayout affected frontier', () => {
       const previousBlocks = documentBlocks(14);
       const measureBlock = async (block: FlowBlock) => measureFor(block);
       const previous = await incrementalLayout([], null, previousBlocks, numberedOptions, measureBlock);
-      // Exercise incomplete or differing retained metadata at the actual producer boundary.
       if (caseName !== 'chapter-numbering') {
         const dirtyPage = blockPageIndex(previous.layout).get('p6')!.lastPage;
         for (const page of previous.layout.pages.slice(dirtyPage + 1)) {
@@ -1647,16 +1638,10 @@ describe('incrementalLayout affected frontier', () => {
   });
 
   it('admits a page-zero MID-PAGE partial checkpoint (suffix resolves by block id, not document start)', async () => {
-    // Plan 09 admission regression: a partial (mid-page) checkpoint ON PAGE
-    // ZERO resumes at the checkpoint's own paragraph boundary. The former
-    // `checkpointPageIndex === 0 → suffix index 0` shortcut assumed every
-    // page-zero checkpoint was a document-start checkpoint and mislabeled
-    // this class `current-block-index-stale`, falling to full layout on
-    // every keystroke (observed on real first-page targets).
     const previousBlocks = documentBlocks(8);
     const measureBlock = vi.fn(async (block: FlowBlock) => measureFor(block));
     const previous = await incrementalLayout([], null, previousBlocks, options, measureBlock);
-    const dirtyIndex = 1; // mid page zero, a stable paragraph before it
+    const dirtyIndex = 1;
     const nextBlocks = replaceParagraphText(previousBlocks, dirtyIndex, `text-${dirtyIndex}!`);
 
     const incremental = await incrementalLayout(
@@ -1692,9 +1677,6 @@ describe('incrementalLayout affected frontier', () => {
   });
 
   it('carries leading-section geometry into a page-zero partial checkpoint', async () => {
-    // The resumed suffix starts at p1 and therefore does not replay the
-    // leading section carrier. Its page-zero checkpoint must seed the exact
-    // stamped geometry instead of falling back to the document defaults.
     const initialSection: FlowBlock = {
       kind: 'sectionBreak',
       id: 'initial-section',
@@ -1836,9 +1818,6 @@ describe('incrementalLayout affected frontier', () => {
       undefined,
       {
         ...provedReuse(previousBlocks, nextBlocks, previous.layout),
-        // A retained lazy index can miss when its block→page sidecar only
-        // covers the materialized window. The complete lazy key plane remains
-        // authoritative inside the bounded convergence window.
         previousPageStartKeyIndex: new Map(),
         pmShift: { atChar: 1 + `text-${dirtyIndex}`.length, delta: 1 },
         dirtyBlockIds: [`p${dirtyIndex}`],
@@ -1878,7 +1857,6 @@ describe('incrementalLayout affected frontier', () => {
         renderInputsUnchanged: true as const,
         pageReferencesAbsent: true as const,
       },
-      // Zero is the measuring contract's exact unbounded-height constraint.
       provedDirtyMeasureConstraints: new Map([['p0', { maxWidth: 180, maxHeight: 0 }]]),
       pmShift: { atChar: 1 + 'text-0'.length, delta: 1 },
       dirtyBlockIds: ['p0'],
@@ -2738,8 +2716,6 @@ describe('incrementalLayout affected frontier', () => {
       },
     );
     expect(staleOrdinal.layoutReuse).toMatchObject({ mode: 'full' });
-    // The reason carries a named diagnostic detail (which identity diverged,
-    // at which index) so admission failures are attributable from artifacts.
     expect((staleOrdinal.layoutReuse as { reason?: string }).reason).toMatch(
       /^m4-layout-reuse-disabled-current-block-index-stale:dirty=p6@7 saw=p7/,
     );
@@ -2898,9 +2874,6 @@ describe('incrementalLayout affected frontier', () => {
     let currentMeasures = cold.measures;
     currentLayout.layoutEpoch = 1;
 
-    // Retained indexes are generation-stable for this same-length edit chain.
-    // Building them here models the one cold snapshot; no warm call may scan
-    // the 1,000-block tail to reconstruct them.
     const retainedPageStartKeys = currentLayout.pages.map(pageStartKey);
     const retainedBlockPageIndex = blockPageIndex(currentLayout);
     const retainedPageStartKeyIndex = pageStartKeyIndex(currentLayout);
@@ -2972,8 +2945,6 @@ describe('incrementalLayout affected frontier', () => {
     }
 
     expect(warmMeasure).toHaveBeenCalledTimes(1_000);
-    // A deep retained read after 1,000 generations must not recurse through
-    // 1,000 proxy layers; the flattened page sequence reveals it directly.
     expect(currentLayout.pages.at(-1)?.fragments.at(-1)?.blockId).toBe('p999');
 
     measureCache.clear();

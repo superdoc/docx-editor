@@ -21,8 +21,6 @@ type ChangeTarget = { id: string; story?: unknown };
 let ui: BorrowedSuperDocUI | null = null;
 let changeTarget: ChangeTarget | null = null;
 let decisionPending = false;
-// Each open menu gets its own id, and dismissal retires it, so a decision
-// that settles late closes only the menu that started it and is still open.
 let menuId = 0;
 let stopSelectionObserver: (() => void) | null = null;
 
@@ -35,8 +33,6 @@ const describeResult = (result: CommandExecutionResult, success: string): string
 };
 
 const closeMenu = (restoreEditorFocus: boolean) => {
-  // Any dismissal retires the current menu, so an action still in flight
-  // cannot close it later or move focus away from wherever the user went.
   menuId += 1;
   menu.hidden = true;
   changeTarget = null;
@@ -74,8 +70,6 @@ const openMenu = (point: { x: number; y: number }) => {
 
   menuId += 1;
   syncDecisionButtons();
-  // The selection can still be settling when the menu opens. Follow it while
-  // the menu is open so Copy enables once it is ready.
   stopSelectionObserver?.();
   stopSelectionObserver = ui.selection.observe((selection) => {
     copyButton.disabled = selection.status !== 'ready' || selection.empty || selection.quotedText.length === 0;
@@ -145,13 +139,14 @@ const handleMenuKey = (event: KeyboardEvent) => {
   event.preventDefault();
 
   const available = menuItems.filter((item) => !item.disabled);
-  const current = available.indexOf(document.activeElement as HTMLButtonElement);
+  const current = available.findIndex((item) => item === document.activeElement);
   const direction = event.key === 'ArrowDown' ? 1 : -1;
   available[(current + direction + available.length) % available.length]?.focus();
 };
 
 const handleOutsidePointer = (event: PointerEvent) => {
-  if (!menu.hidden && !menu.contains(event.target as Node)) closeMenu(false);
+  if (menu.hidden || (event.target instanceof Node && menu.contains(event.target))) return;
+  closeMenu(false);
 };
 
 const handleViewportChange = () => {

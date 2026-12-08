@@ -3,7 +3,6 @@ import type { LayoutWorkCheckpoint } from './execution.js';
 import type { FootnoteAnchorRef } from './layout-paragraph.js';
 
 export type FootnoteAnchorIndexInput = {
-  /** Use proved native paragraph/run ownership in the coupled page path. */
   nativeRunOwnership?: boolean;
   refs?: Array<{ id: string; pos: number; blockId?: string; runOrdinal?: number | null }>;
   bodyHeightById?: Map<string, number>;
@@ -21,9 +20,6 @@ export type FootnoteAnchorIndexDiagnostics = {
 type PmRange = { pmStart: number; pmEnd: number };
 
 const MAX_SYNCHRONOUS_SORT_ITEMS = 1024;
-// These work units are scalar lookups/comparisons, not measured body blocks.
-// Yielding after each one makes scheduling dominate large reference indexes.
-// Keep batches bounded without changing the paginator's block/page cadence.
 const MIN_SCALAR_CHECKPOINT_INTERVAL = 64;
 
 const validBodyHeight = (value: unknown): value is number =>
@@ -106,9 +102,6 @@ export function* buildFootnoteAnchorIndexSteps(
     return { pmStart, pmEnd: pmEnd ?? pmStart + 1 };
   }
 
-  // Native references already prove their paragraph/run owner. Their positions
-  // can be synthetic or shared by zero-width markers, so do not key them by PM
-  // position. Nested table references keep the conservative table-level path.
   const paragraphsById = new Map<string, ParagraphBlock>();
   for (const block of footnotes?.nativeRunOwnership ? blocks : []) {
     const checkpoint = nextCheckpoint();

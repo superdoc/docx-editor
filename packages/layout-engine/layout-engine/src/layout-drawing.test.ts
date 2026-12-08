@@ -5,19 +5,6 @@ import type { DrawingLayoutContext } from './layout-drawing.js';
 import type { NormalizedColumns } from './layout-image.js';
 import type { PageState } from './paginator.js';
 
-/**
- * Unit tests for layoutDrawingBlock function.
- *
- * Tests cover:
- * - Anchored drawings (early return)
- * - Basic inline placement at cursor position
- * - Width scaling when drawing exceeds column width
- * - Height scaling when drawing exceeds page content height
- * - Page overflow handling (advance column)
- * - Margin calculations (top, bottom, left, right)
- * - Negative margin guards (Math.max protection)
- * - Fragment creation with correct geometry and PM ranges
- */
 describe('layoutDrawingBlock', () => {
   const mockColumns: NormalizedColumns = { width: 600, gap: 20, count: 1 };
 
@@ -122,7 +109,7 @@ describe('layoutDrawingBlock', () => {
 
       const stateAfter = context.ensurePage();
       expect(stateAfter.page.fragments.length).toBe(fragmentCountBefore);
-      expect(stateAfter.cursorY).toBe(100); // Cursor should not move
+      expect(stateAfter.cursorY).toBe(100);
     });
 
     it('should skip layout when anchor.isAnchored is true even with undefined other anchor properties', () => {
@@ -198,8 +185,8 @@ describe('layoutDrawingBlock', () => {
       expect(state.page.fragments.length).toBe(1);
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.kind).toBe('drawing');
-      expect(fragment.x).toBe(0); // columnX(0) + marginLeft(0)
-      expect(fragment.y).toBe(100); // cursorY(100) + marginTop(0)
+      expect(fragment.x).toBe(0);
+      expect(fragment.y).toBe(100);
       expect(fragment.width).toBe(200);
       expect(fragment.height).toBe(150);
     });
@@ -210,7 +197,7 @@ describe('layoutDrawingBlock', () => {
 
       layoutDrawingBlock(context);
 
-      expect(state.cursorY).toBe(250); // 100 + 0(marginTop) + 150(height) + 0(marginBottom)
+      expect(state.cursorY).toBe(250);
     });
 
     it('should preserve geometry and scale from measure', () => {
@@ -242,18 +229,15 @@ describe('layoutDrawingBlock', () => {
 
   describe('Width scaling', () => {
     it('should scale down drawing when width exceeds column width', () => {
-      const context = createMockContext(
-        {},
-        { width: 800, height: 600 }, // 800 > 600 (column width)
-      );
+      const context = createMockContext({}, { width: 800, height: 600 });
       const state = context.ensurePage();
 
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      const expectedScale = 600 / 800; // maxWidth / width
-      expect(fragment.width).toBe(600); // Scaled to column width
-      expect(fragment.height).toBe(600 * expectedScale); // Height scaled proportionally (450)
+      const expectedScale = 600 / 800;
+      expect(fragment.width).toBe(600);
+      expect(fragment.height).toBe(600 * expectedScale);
     });
 
     it('should scale drawing that is wider than column after accounting for margins', () => {
@@ -267,11 +251,11 @@ describe('layoutDrawingBlock', () => {
 
       layoutDrawingBlock(context);
 
-      const maxWidth = 600 - 50 - 50; // 500
-      const expectedScale = maxWidth / 600; // 500/600
+      const maxWidth = 600 - 50 - 50;
+      const expectedScale = maxWidth / 600;
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.width).toBe(maxWidth); // 500
-      expect(fragment.height).toBe(300 * expectedScale); // 250
+      expect(fragment.width).toBe(maxWidth);
+      expect(fragment.height).toBe(300 * expectedScale);
     });
 
     it('should not scale down if drawing width equals column width', () => {
@@ -282,7 +266,7 @@ describe('layoutDrawingBlock', () => {
 
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.width).toBe(600);
-      expect(fragment.height).toBe(400); // No scaling
+      expect(fragment.height).toBe(400);
     });
 
     it('should not scale up small drawings', () => {
@@ -292,14 +276,14 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.width).toBe(100); // Keep original size
+      expect(fragment.width).toBe(100);
       expect(fragment.height).toBe(80);
     });
 
     it('should handle zero maxWidth gracefully (no division by zero)', () => {
       const context = createMockContext(
         {
-          margin: { left: 300, right: 300 }, // Sum equals column width
+          margin: { left: 300, right: 300 },
         },
         { width: 200, height: 150 },
       );
@@ -308,7 +292,6 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // With maxWidth = 0, should not scale
       expect(fragment.width).toBe(200);
       expect(fragment.height).toBe(150);
     });
@@ -316,41 +299,29 @@ describe('layoutDrawingBlock', () => {
 
   describe('Height scaling', () => {
     it('should scale down drawing when height exceeds page content height', () => {
-      const context = createMockContext(
-        {},
-        { width: 400, height: 800 }, // height > contentHeight (700)
-        { topMargin: 50, contentBottom: 750 }, // contentHeight = 750 - 50 = 700
-      );
+      const context = createMockContext({}, { width: 400, height: 800 }, { topMargin: 50, contentBottom: 750 });
       const state = context.ensurePage();
 
       layoutDrawingBlock(context);
 
-      const pageContentHeight = 750 - 50; // 700
-      const expectedScale = pageContentHeight / 800; // 0.875
+      const pageContentHeight = 750 - 50;
+      const expectedScale = pageContentHeight / 800;
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.height).toBe(pageContentHeight); // 700
-      expect(fragment.width).toBe(400 * expectedScale); // 350
+      expect(fragment.height).toBe(pageContentHeight);
+      expect(fragment.width).toBe(400 * expectedScale);
     });
 
     it('should apply both width and height scaling when both are needed', () => {
-      const context = createMockContext(
-        {},
-        { width: 800, height: 900 }, // Both exceed limits
-        { topMargin: 50, contentBottom: 750 }, // contentHeight = 700
-      );
+      const context = createMockContext({}, { width: 800, height: 900 }, { topMargin: 50, contentBottom: 750 });
       const state = context.ensurePage();
 
       layoutDrawingBlock(context);
 
-      // First: width scaling (800 -> 600)
-      const widthScale = 600 / 800; // 0.75
+      const widthScale = 600 / 800;
 
       const _width = 600;
 
-      const _height = 900 * widthScale; // 675
-
-      // Second: height scaling (675 -> 700, but 675 < 700 so no height scaling needed)
-      // Actually height after width scaling is 675, which is less than 700, so no additional scaling
+      const _height = 900 * widthScale;
 
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.width).toBe(600);
@@ -358,24 +329,18 @@ describe('layoutDrawingBlock', () => {
     });
 
     it('should apply height scaling after width scaling', () => {
-      const context = createMockContext(
-        {},
-        { width: 700, height: 900 },
-        { topMargin: 50, contentBottom: 550 }, // contentHeight = 500
-      );
+      const context = createMockContext({}, { width: 700, height: 900 }, { topMargin: 50, contentBottom: 550 });
       const state = context.ensurePage();
 
       layoutDrawingBlock(context);
 
-      // First: width scaling (700 > 600, scale to 600)
       const widthScale = 600 / 700;
       let _width = 600;
-      let _height = 900 * widthScale; // ~771
+      let _height = 900 * widthScale;
 
-      // Second: height scaling (771 > 500, scale to 500)
       const heightScale = 500 / _height;
       _height = 500;
-      _width = _width * heightScale; // ~389
+      _width = _width * heightScale;
 
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.height).toBe(500);
@@ -383,17 +348,12 @@ describe('layoutDrawingBlock', () => {
     });
 
     it('should handle zero content height gracefully', () => {
-      const context = createMockContext(
-        {},
-        { width: 200, height: 300 },
-        { topMargin: 400, contentBottom: 400 }, // contentHeight = 0
-      );
+      const context = createMockContext({}, { width: 200, height: 300 }, { topMargin: 400, contentBottom: 400 });
       const state = context.ensurePage();
 
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // With pageContentHeight = 0, should not scale
       expect(fragment.width).toBe(200);
       expect(fragment.height).toBe(300);
     });
@@ -425,7 +385,7 @@ describe('layoutDrawingBlock', () => {
 
       expect(advanceColumnCalled.length).toBe(1);
       expect(stateRef.columnIndex).toBe(1);
-      expect(stateRef.cursorY).toBe(50 + 200); // Reset to topMargin + drawing height
+      expect(stateRef.cursorY).toBe(50 + 200);
     });
 
     it('should not advance column when drawing fits on current page', () => {
@@ -452,7 +412,7 @@ describe('layoutDrawingBlock', () => {
       const advanceColumnCalled: boolean[] = [];
       const context = createMockContext(
         {},
-        { width: 200, height: 800 }, // Larger than page
+        { width: 200, height: 800 },
         { cursorY: 50, topMargin: 50, contentBottom: 750 },
       );
 
@@ -488,8 +448,6 @@ describe('layoutDrawingBlock', () => {
       context.ensurePage();
       layoutDrawingBlock(context);
 
-      // Required height = 30 + 100 + 20 = 150
-      // cursorY(680) + 150 = 830 > contentBottom(750)
       expect(advanceColumnCalled.length).toBe(1);
     });
   });
@@ -504,7 +462,7 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.y).toBe(125); // cursorY(100) + marginTop(25)
+      expect(fragment.y).toBe(125);
     });
 
     it('should apply bottom margin to cursor advancement', () => {
@@ -518,7 +476,7 @@ describe('layoutDrawingBlock', () => {
 
       layoutDrawingBlock(context);
 
-      expect(state.cursorY).toBe(230); // 100 + 0(top) + 100(height) + 30(bottom)
+      expect(state.cursorY).toBe(230);
     });
 
     it('should apply left margin to X position', () => {
@@ -530,7 +488,7 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.x).toBe(40); // columnX(0) + marginLeft(40)
+      expect(fragment.x).toBe(40);
     });
 
     it('should apply right margin to width calculation', () => {
@@ -544,7 +502,7 @@ describe('layoutDrawingBlock', () => {
 
       layoutDrawingBlock(context);
 
-      const maxWidth = 600 - 0 - 100; // 500
+      const maxWidth = 600 - 0 - 100;
       const expectedScale = maxWidth / 550;
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.width).toBe(maxWidth);
@@ -563,9 +521,9 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.x).toBe(30); // columnX(0) + marginLeft(30)
-      expect(fragment.y).toBe(110); // cursorY(100) + marginTop(10)
-      expect(state.cursorY).toBe(230); // 100 + 10 + 100 + 20
+      expect(fragment.x).toBe(30);
+      expect(fragment.y).toBe(110);
+      expect(state.cursorY).toBe(230);
     });
   });
 
@@ -579,7 +537,7 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.y).toBe(100); // cursorY(100) + Math.max(0, -50) = 100
+      expect(fragment.y).toBe(100);
     });
 
     it('should clamp negative bottom margin to zero', () => {
@@ -593,7 +551,7 @@ describe('layoutDrawingBlock', () => {
 
       layoutDrawingBlock(context);
 
-      expect(state.cursorY).toBe(200); // 100 + 0 + 100 + Math.max(0, -30)
+      expect(state.cursorY).toBe(200);
     });
 
     it('should clamp negative left margin to zero', () => {
@@ -605,7 +563,7 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.x).toBe(0); // columnX(0) + Math.max(0, -40)
+      expect(fragment.x).toBe(0);
     });
 
     it('should clamp negative right margin to zero', () => {
@@ -619,7 +577,7 @@ describe('layoutDrawingBlock', () => {
 
       layoutDrawingBlock(context);
 
-      const maxWidth = 600 - 0 - 0; // Negative margin clamped to 0
+      const maxWidth = 600 - 0 - 0;
       const expectedScale = maxWidth / 650;
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.width).toBe(maxWidth);
@@ -640,8 +598,8 @@ describe('layoutDrawingBlock', () => {
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.x).toBe(0);
       expect(fragment.y).toBe(100);
-      expect(fragment.width).toBe(200); // No scaling needed
-      expect(state.cursorY).toBe(200); // 100 + 0 + 100 + 0
+      expect(fragment.width).toBe(200);
+      expect(state.cursorY).toBe(200);
     });
   });
 
@@ -688,7 +646,7 @@ describe('layoutDrawingBlock', () => {
 
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.pmStart).toBe(100);
-      expect(fragment.pmEnd).toBe(101); // pmStart + 1
+      expect(fragment.pmEnd).toBe(101);
     });
 
     it('should handle missing attrs (pmStart and pmEnd undefined)', () => {
@@ -717,7 +675,6 @@ describe('layoutDrawingBlock', () => {
 
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.pmStart).toBeUndefined();
-      // pmEnd is a valid number (50), so it should be preserved
       expect(fragment.pmEnd).toBe(50);
     });
 
@@ -733,13 +690,13 @@ describe('layoutDrawingBlock', () => {
 
     it('should use correct columnX for multi-column layout', () => {
       const context = createMockContext({}, {}, { columnIndex: 2 });
-      context.columnX = (state: PageState) => state.columnIndex * 620; // width(600) + gap(20)
+      context.columnX = (state: PageState) => state.columnIndex * 620;
 
       const state = context.ensurePage();
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      expect(fragment.x).toBe(1240); // columnX(2) = 2 * 620
+      expect(fragment.x).toBe(1240);
     });
   });
 
@@ -764,7 +721,7 @@ describe('layoutDrawingBlock', () => {
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.width).toBe(200);
       expect(fragment.height).toBe(0);
-      expect(state.cursorY).toBe(100); // Cursor should not move
+      expect(state.cursorY).toBe(100);
     });
 
     it('should handle drawing with both zero dimensions', () => {
@@ -789,12 +746,12 @@ describe('layoutDrawingBlock', () => {
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.x).toBe(0);
       expect(fragment.y).toBe(100);
-      expect(state.cursorY).toBe(250); // 100 + 0 + 150 + 0
+      expect(state.cursorY).toBe(250);
     });
 
     it('should handle partial margin object', () => {
       const context = createMockContext({
-        margin: { left: 10 }, // Only left defined
+        margin: { left: 10 },
       });
       const state = context.ensurePage();
 
@@ -802,7 +759,7 @@ describe('layoutDrawingBlock', () => {
 
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.x).toBe(10);
-      expect(fragment.y).toBe(100); // No top margin
+      expect(fragment.y).toBe(100);
     });
 
     it('should handle very large drawing dimensions', () => {
@@ -812,7 +769,6 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // Should scale to fit both width (600) and height (700) constraints
       expect(fragment.width).toBeLessThanOrEqual(600);
       expect(fragment.height).toBeLessThanOrEqual(700);
     });
@@ -826,7 +782,7 @@ describe('layoutDrawingBlock', () => {
       const expectedScale = 600 / 700;
       const fragment = state.page.fragments[0] as DrawingFragment;
       expect(fragment.width).toBe(600);
-      expect(fragment.height).toBeCloseTo(333 * expectedScale, 10); // Allow floating point precision
+      expect(fragment.height).toBeCloseTo(333 * expectedScale, 10);
     });
 
     it('should center inline shapeGroup drawings using paragraph alignment metadata', () => {
@@ -911,7 +867,6 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // alignBox = 600 - 48 = 552, extra = 552 - 200 = 352, x = 0 + 48 + 176 = 224
       expect(fragment.x).toBe(224);
     });
 
@@ -935,7 +890,6 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // alignBox = 600 - 48 - 48 = 504, extra = 504 - 200 = 304, x = 0 + 48 + 152 = 200
       expect(fragment.x).toBe(200);
     });
 
@@ -958,7 +912,6 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // alignBox = 600 - 96 = 504, extra = 504 - 200 = 304, x = 0 + 96 + 304 = 400
       expect(fragment.x).toBe(400);
     });
 
@@ -1114,7 +1067,6 @@ describe('layoutDrawingBlock', () => {
       layoutDrawingBlock(context);
 
       const fragment = state.page.fragments[0] as DrawingFragment;
-      // Scaled to maxWidthForBlock (600), no slack left, x = 0
       expect(fragment.width).toBe(600);
       expect(fragment.x).toBe(0);
     });

@@ -125,13 +125,9 @@ export function applySdtContainerChrome(
   const shouldShowLabel = boundaryOptions?.showLabel ?? isStart;
 
   if (isStructuredContentMetadata(metadata) && metadata.checkbox) {
-    // Checkbox content controls use their child glyph as the visible control;
-    // do not surround a block checkbox with generic SDT chrome or a label.
     container.classList.add('superdoc-word-checkbox-container');
     container.dataset.wordCheckbox = 'true';
     container.dataset.lockMode = metadata.lockMode || 'unlocked';
-    // Boundary stamps are needed by page-content's fragment-reuse check even
-    // though checkboxes do not render generic chrome or labels.
     container.dataset.sdtContainerStart = String(isStart);
     container.dataset.sdtContainerEnd = String(isEnd);
     container.dataset.sdtContainerLabel = String(shouldShowLabel);
@@ -164,10 +160,6 @@ export function applySdtContainerChrome(
     container.style.setProperty('--sd-sdt-chrome-bottom-extension', `${boundaryOptions.paddingBottomOverride}px`);
   }
 
-  // Rendered-label intent stamp: `shouldRebuildForSdtBoundary` compares it
-  // against the label the next paint WOULD render, so patch/reuse paths
-  // self-correct when the label-bearing page changes (window shifts, dense
-  // repaints where an earlier page newly renders the label).
   container.dataset.sdtContainerLabel = String(shouldShowLabel);
 
   if (shouldShowLabel) {
@@ -196,12 +188,6 @@ export function shouldRebuildForSdtBoundary(element: HTMLElement, boundary: SdtB
   if (startAttr === undefined || endAttr === undefined) {
     return true;
   }
-  // Label placement is cross-page prefix state (which page carries the
-  // container label) that resolve stamps and geometry do not cover — a
-  // reused fragment whose rendered-label state no longer matches what this
-  // paint would render must rebuild. Mirrors `applySdtContainerChrome`'s
-  // `showLabel ?? isStart` default; elements stamped before this attribute
-  // existed rebuild once and gain it.
   const expectedLabel = String(boundary.showLabel ?? boundary.isStart ?? true);
   return startAttr !== expectedStart || endAttr !== expectedEnd || element.dataset.sdtContainerLabel !== expectedLabel;
 }

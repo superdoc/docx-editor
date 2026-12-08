@@ -26,14 +26,14 @@
 .description {
   max-width: 41.25rem;
   margin: 0.65rem 0 0;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font-size: 1.0625rem;
   line-height: 1.6;
 }
 
 .body {
   max-width: 41.25rem;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-size: 1rem;
   line-height: 1.65;
 }
@@ -42,9 +42,6 @@
   max-width: 62rem;
 }
 
-/* The migration explorer is a five-column reference table, not prose. It needs
-   the same wider measure the Document API reference uses; at the 41.25rem
-   reading width the two prose columns collapse to a few characters each. */
 .body:has(:global(.sd-migration-explorer)) {
   max-width: 62rem;
 }
@@ -58,6 +55,22 @@
 }
 
 .body:has(:global(.sd-builtin-map)) > :not(:global(.sd-builtin-map)) {
+  max-width: 41.25rem;
+}
+
+.page:has(:global(.sd-wordcompat)) {
+  --fd-page-width: 100%;
+}
+
+.page:has(:global(.sd-wordcompat)) .header {
+  margin-bottom: 1.25rem;
+}
+
+.body:has(:global(.sd-wordcompat)) {
+  max-width: none;
+}
+
+.body:has(:global(.sd-wordcompat)) > :not(:global(.sd-wordcompat)) {
   max-width: 41.25rem;
 }
 
@@ -76,14 +89,26 @@
 }
 
 .body :global(a) {
-  text-decoration-color: var(--sd-blue-200);
+  text-decoration-color: var(--site-blue-200);
   text-underline-offset: 0.2em;
 }
 
+.description a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--site-blue-200);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.description a:hover {
+  text-decoration-color: var(--site-blue);
+}
+
 .body :global(:not(pre) > code) {
-  border: 1px solid var(--sd-border-soft);
+  border: 1px solid var(--site-border-soft);
   border-radius: 0.3125rem;
-  background: var(--sd-canvas);
+  background: var(--site-canvas);
 }
 
 @media (max-width: 42rem) {

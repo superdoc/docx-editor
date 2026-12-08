@@ -1,10 +1,3 @@
-/**
- * Diff namespace: engine-agnostic public API and adapter contract.
- *
- * Validates wrapper-level shape, then delegates to the engine adapter.
- * Deep payload validation lives in the engine adapter / shared diff service.
- */
-
 import { DocumentApiValidationError } from '../errors.js';
 import type {
   DiffSnapshot,
@@ -16,17 +9,9 @@ import type {
 } from './diff.types.js';
 import { isRecord } from '../object-guards.js';
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 const SNAPSHOT_VERSIONS = new Set(['sd-diff-snapshot/v1', 'sd-diff-snapshot/v2']);
 const PAYLOAD_VERSIONS = new Set(['sd-diff-payload/v1', 'sd-diff-payload/v2']);
 const APPLY_ELIGIBILITY_STATUSES = new Set(['candidate', 'blocked']);
-
-// ---------------------------------------------------------------------------
-// Adapter interface: implemented by each engine
-// ---------------------------------------------------------------------------
 
 export interface DiffAdapter {
   capture(): DiffSnapshot;
@@ -34,19 +19,11 @@ export interface DiffAdapter {
   apply(input: DiffApplyInput, options?: DiffApplyOptions): DiffApplyResult;
 }
 
-// ---------------------------------------------------------------------------
-// Public API shape on DocumentApi
-// ---------------------------------------------------------------------------
-
 export interface DiffApi {
   capture(): DiffSnapshot;
   compare(input: DiffCompareInput): DiffPayload;
   apply(input: DiffApplyInput, options?: DiffApplyOptions): DiffApplyResult;
 }
-
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
 
 function validateSnapshotWrapper(snapshot: unknown): asserts snapshot is DiffSnapshot {
   if (!isRecord(snapshot)) {
@@ -137,10 +114,6 @@ function validateApplyEligibility(value: unknown): void {
     }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute functions: bridge public API to adapter
-// ---------------------------------------------------------------------------
 
 export function executeDiffCapture(adapter: DiffAdapter): DiffSnapshot {
   return adapter.capture();

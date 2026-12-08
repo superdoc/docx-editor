@@ -11,10 +11,6 @@ import {
   type EndnoteStoryLocator,
 } from './story.types.js';
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
 const bodyLocator: BodyStoryLocator = { kind: 'story', storyType: 'body' };
 
 const hfSlotLocator: HeaderFooterSlotStoryLocator = {
@@ -44,10 +40,6 @@ const endnoteLocator: EndnoteStoryLocator = {
 };
 
 const allLocators: StoryLocator[] = [bodyLocator, hfSlotLocator, hfPartLocator, footnoteLocator, endnoteLocator];
-
-// ---------------------------------------------------------------------------
-// isStoryLocator
-// ---------------------------------------------------------------------------
 
 describe('isStoryLocator', () => {
   it.each(allLocators)('returns true for valid locator (storyType=$storyType)', (locator) => {
@@ -121,10 +113,6 @@ describe('isStoryLocator', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// isBodyStory
-// ---------------------------------------------------------------------------
-
 describe('isBodyStory', () => {
   it('returns true for a body locator', () => {
     expect(isBodyStory(bodyLocator)).toBe(true);
@@ -137,10 +125,6 @@ describe('isBodyStory', () => {
     expect(isBodyStory(endnoteLocator)).toBe(false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// storyLocatorToKey
-// ---------------------------------------------------------------------------
 
 describe('storyLocatorToKey', () => {
   it('produces "story:body" for body locator', () => {

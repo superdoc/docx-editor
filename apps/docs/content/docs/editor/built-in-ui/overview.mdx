@@ -16,6 +16,120 @@ Choose a surface to see where it appears, how it starts, and where to configure 
 Start with the toolbar, then choose only the surfaces your product needs. These guides are recipes, not steps that all
 need to be completed. Each names the project files and sample document it uses.
 
+## Show it in the reader's language
+
+Pass the reader's language in `locale`, and SuperDoc shows the toolbar, menus, dialogs, and comment and review cards in
+any of the [languages it ships](/editor/localization#supported-languages). Use `translations` to replace any label with
+your own text.
+
+<Cards>
+  <Card
+    title='Localize the Editor UI'
+    description="Set the reader's language, replace built-in labels, and see which surfaces follow it."
+    href='/editor/localization'
+  />
+</Cards>
+
+## Replace icons
+
+`ui.icons` replaces built-in icons in the toolbar, the context menu, dialogs, find and replace, and on-page controls such
+as the table move handle. Set one icon per `IconId`: a trusted SVG string from any source, or, in `@superdoc/react` and
+`@superdoc/vue`, an SVG icon component from any library. Each key replaces that icon everywhere it appears;
+[Built-in icons](/editor/built-in-ui/icons) lists every key with its default icon. `ui.toolbar.icons` still works and
+wins for the toolbar.
+
+SuperDoc sizes each icon, colors it with `currentColor`, and gives the control its accessible name. It removes `width`
+and `height` from the SVG and keeps a root `fill="none"`, so stroke-only icons stay unfilled. Pass only SVG your
+application controls: SuperDoc inserts the markup as is.
+
+SuperDoc warns in the console, once per icon, about an unknown key, a value that is not SVG markup, and a hard-coded
+`fill` or `stroke` color that ignores the theme. In a browser app, set `isDebug: true` to see these warnings; Node,
+server rendering, and test runners also show them whenever `process.env.NODE_ENV` is not `production`.
+
+### Map icons from any library
+
+The mapping has the same shape whichever library you use: get each icon as SVG markup and set it on its key. Each
+example below replaces the same icons.
+
+Inline SVG:
+
+<include>../../../../snippets/editor/built-in-icons.ts</include>
+
+A package that exports SVG strings, such as `lucide-static`:
+
+```ts
+import { Bold, Check, X } from 'lucide-static';
+
+const ui = {
+  icons: { bold: Bold, close: X, 'accept-change': Check, 'reject-change': X },
+};
+```
+
+Font Awesome, whose `icon()` returns the SVG markup in `html[0]`:
+
+```ts
+import { icon, type IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import { faBold, faCheck, faXmark } from '@fortawesome/free-solid-svg-icons';
+
+const svg = (definition: IconDefinition) => icon(definition).html[0];
+
+const ui = {
+  icons: { bold: svg(faBold), close: svg(faXmark), 'accept-change': svg(faCheck), 'reject-change': svg(faXmark) },
+};
+```
+
+### Use icon components in React and Vue
+
+`@superdoc/react` and `@superdoc/vue` also accept icon components in `ui.icons` and `ui.toolbar.icons`, such as the
+React and Vue packages of Heroicons or Lucide. When the Editor starts, the wrapper renders each component once, without
+props, and passes its SVG markup to SuperDoc. Strings keep working, and both can be mixed.
+
+React, with Lucide:
+
+<include>../../../../snippets/editor/react-built-in-icons.tsx</include>
+
+Vue, with Heroicons:
+
+```vue
+<script setup lang="ts">
+import { h } from 'vue';
+import { SuperDocEditor } from '@superdoc/vue';
+import '@superdoc/vue/style.css';
+import { BoldIcon, CheckIcon, ItalicIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+
+const ThinItalic = () => h(ItalicIcon, { style: { strokeWidth: 1 } });
+
+const ui = {
+  icons: {
+    bold: BoldIcon,
+    italic: ThinItalic,
+    close: XMarkIcon,
+    'accept-change': CheckIcon,
+    'reject-change': XMarkIcon,
+  },
+};
+</script>
+
+<template>
+  <SuperDocEditor document="/sample.docx" :ui="ui" />
+</template>
+```
+
+Pass the component, such as `Bold` or `BoldIcon`, not an element. Each icon component must return one `<svg>` without
+needing props or context from the component tree. React renders it with `react-dom/server`, loaded only when an icon is
+a component. Vue renders it synchronously with your app's context. If an icon component throws or renders no `<svg>`,
+as an async Vue component does, the wrapper logs a warning and SuperDoc keeps its built-in icon.
+
+SuperDoc sizes and colors each icon, so the wrapper passes no props. To change something such as the stroke width,
+wrap the icon in a component that sets it, as `ThinItalic` does in both examples. In Vue, an icon component that
+declares no props, as Heroicons' do, receives only `class`, `style`, and event listeners from its parent, so set the
+stroke width through `style`; an attribute such as `stroke-width` is dropped.
+
+Define icon components and `ui` once, outside the component that renders the Editor, as in both examples. In Vue, a new
+`ui` object starts a new Editor. React compares `ui` by its settings but compares icon components by reference, so a
+new icon component on each render, such as an inline `ThinItalic`, starts a new Editor. A new Editor loses unsaved
+edits.
+
 ## What your application owns
 
 The built-in UI does not choose which documents a person can access, authenticate users, save edits, or define your

@@ -1,32 +1,15 @@
-import {
-  PARAGRAPH_BATCH_MAX_TARGETS,
-  PARAGRAPH_BATCH_MAX_EXPANDED_WRITES,
-  PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES,
-  type DocumentApiCapabilities,
-  type ParagraphBatchOperation,
-  type SDRunProps,
-} from '@superdoc/document-api';
+import { PARAGRAPH_BATCH_MAX_TARGETS, PARAGRAPH_BATCH_MAX_EXPANDED_WRITES } from '@superdoc/document-api';
 import { readViewportBatch } from './viewport-batch.js';
 import { readBuiltInTrackedChangePermissionPolicy } from '../../core/collaboration/permissions.js';
 import { beginInteraction, recordInteraction } from '../../internal/diagnostics/interaction-history.js';
-/**
- * v2-native `createSuperDocUI` controller.
- *
- * A small, truthful layer over the public v2 active-editor facade
- * (`superdoc.activeEditor`), its read-only-guarded Document API
- * (`activeEditor.doc`), and SuperDoc lifecycle events. No v1 editor imports,
- * no private v2 runtime imports. In browser mode the underlying Document API
- * facade is async-capable, so the controller normalizes it into live slices
- * plus promise-capable workflow helpers. Every document read/mutation is
- * attempted through the public Document API and degrades to a stable noop /
- * `false` when the surface is unavailable (view mode, a pre-ready editor, or a
- * host that has not exposed a Document API facade) rather than throwing.
- */
 
 import { shallowEqual } from './equality.js';
+import { stepFontSize } from './font-size-steps.js';
+import { fileToDataUri, isSupportedImageFile } from '../../internal/toolbar/image-upload.js';
 import { createWatermarkController } from './watermark-controller.js';
-import { captureParagraphPaintOperations } from './format-painter-paragraph.js';
-import { sdRunPropsToInlineRunPatch, selectionKey } from './format-painter-helpers.js';
+import { superDocI18nOf } from '../../core/i18n/instance-i18n.js';
+import { internalSurfaceOpenerOf, internalWatermarkSurfaceOf } from '../../core/internal-surface-opener.js';
+import { FORMAT_PAINTER_SELECTION_READ_KEYS, selectionKey } from './format-painter-helpers.js';
 import {
   getV2TrackedChangeMutationImpact,
   mutationCommittedEventChangedDocument,
@@ -35,6 +18,7 @@ import {
 import { isV2EditableTextMutationEvent } from '../../helpers/v2-typing-mutation-event.js';
 import { isSyntheticTrackedChangeCommentLaneItem } from '../../helpers/tracked-change-comment-lane.js';
 import { ALL_BUILT_IN_COMMAND_IDS, getCommandDescriptor, type CommandDescriptor, type UiDocRoute } from './commands.js';
+import type { ResolvedBlockListState } from './paragraph-command-reads.js';
 import { SUPERDOC_UI_REASONS, type SuperDocUIReason } from './reasons.js';
 import { remoteChangeRecordsOf, remoteDocumentChange } from './document-change-records.js';
 import type { ChangeRecord } from '@superdoc/document-api';
@@ -113,12 +97,16 @@ import type {
 } from './types.js';
 import { collectDecorationProvidersFromChain } from './entity-at.js';
 
-import { getParagraphInlineDirection } from '@superdoc/contracts';
+import {
+  getParagraphInlineDirection,
+  trackedChangeListPresentation,
+  translateTrackedChangeLabel,
+} from '@superdoc/contracts';
+import type { SuperDocStringLookup } from '../../core/i18n/create-i18n.js';
 import { isPlainObject } from '../../helpers/object-guards.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import type { SurfaceHandle } from '../../core/types/index.js';
-import { type TextSegment } from '@superdoc/document-api';
-import type { AnyFn, LooseRecord } from './loose-record.js';
+import { readRecord, type AnyFn, type LooseRecord } from './loose-record.js';
 import {
   CLEAR_INLINE_PATCH,
   EFFECTIVE_MARK_KEYS,
@@ -149,13 +137,7 @@ import {
   type ProjectedInlineSelectionValueKey,
   type ProjectedInlineSelectionValues,
 } from './inline-values.js';
-import {
-  FORMAT_PAINTER_BOOLEAN_KEYS,
-  type FormatPainterMode,
-  type FormatPainterParagraphSnapshot,
-  type FormatPainterSnapshot,
-  type FormatPainterState,
-} from './format-painter-state.js';
+import type { FormatPainterMode, FormatPainterSnapshot, FormatPainterState } from './format-painter-state.js';
 import {
   MIRRORED_EDIT_COMMAND_IDS,
   coerceSuperDocUIReason,
@@ -170,6 +152,7 @@ import {
   isSuccessfulReceipt,
   listToggleKind,
   normalizeCommandState,
+  normalizeCommentComposerResult,
   normalizeHostSelectionApplyResult,
   partialLinkEditFailure,
   presetFromToolbarStyleKey,
@@ -180,12 +163,7 @@ import {
   safeCall,
   trackDecisionCommand,
 } from './command-results.js';
-import {
-  PARAGRAPH_INDENT_STEP_TWIPS,
-  buildTableCommandInput,
-  readMergeRange,
-  type ResolvedTableContext,
-} from './block-commands.js';
+import { buildTableCommandInput, readMergeRange, type ResolvedTableContext } from './block-commands.js';
 import {
   entityRowMatchesRequest,
   isHostGeometryTarget,
@@ -202,6 +180,7 @@ import {
 } from './entity-rows.js';
 import {
   acquireSharedUiTrackedChangesCatalog,
+  registerUiTrackedChangesCatalogRead,
   releaseSharedUiTrackedChangesCatalog,
 } from './shared-tracked-changes-catalog.js';
 import {
@@ -229,13 +208,13 @@ import {
   hyperlinkAddressToSelectionTarget,
   hyperlinkTargetFromHref,
   isHeaderFooterCaret,
-  listItemTarget,
   listsBlockTarget,
   paragraphTarget,
   resolveInlineSelectionTarget,
   selectionTouchesDeletedText,
   selectionHasOnlyDeletedText,
   selectionBlockIds,
+  selectionCellParagraphScope,
   selectionBlockRange,
   selectionStory,
   selectionTargetForRestore,
@@ -259,6 +238,7 @@ import { createDocumentPolicy } from './document-policy.js';
 import { createViewportPointQueries } from './viewport-point-queries.js';
 import { createStyleReads, createStylesHandle, documentDefaultParagraphStyleId } from './styles-handle.js';
 import { schedulePostFrame } from './post-frame.js';
+import { getCommentComposerBridge } from '../../helpers/comment-composer-bridge.js';
 
 type FirstPartyCommandMutation = {
   selectionReader?: {
@@ -324,10 +304,6 @@ export function executeFirstPartyShortcutAsync(
   return firstPartyCommandExecutors.get(ui)?.(id, payload, true) ?? Promise.resolve(false);
 }
 
-// ---------------------------------------------------------------------------
-// Controller
-// ---------------------------------------------------------------------------
-
 type DocumentChangeFacts = Omit<SuperDocDocumentChange, 'documentEpoch' | 'seq'>;
 
 function readTxId(value: unknown): string | null {
@@ -363,14 +339,26 @@ function documentChangeFromHostEvent(event: LooseRecord): DocumentChangeFacts | 
   };
 }
 
-function projectTrackChangesItem(item: unknown): TrackChangesItem | null {
+function projectTrackChangesItemFor(item: unknown, lookup: SuperDocStringLookup | undefined): TrackChangesItem | null {
   if (!isPlainObject(item)) return null;
   const change = isPlainObject(item.change) ? item.change : item;
-  const projected: Record<string, unknown> = { ...item, id: item.id ?? change.id, change };
+  const listPresentation = trackedChangeListPresentation(change);
+  const translatedListLabel =
+    listPresentation && lookup ? translateTrackedChangeLabel(listPresentation.labelMessage, lookup) : undefined;
+  const listLabel = translatedListLabel ?? listPresentation?.label;
+  const projected: Record<string, unknown> = {
+    ...item,
+    id: item.id ?? change.id,
+    change,
+    ...(listLabel ? { listLabel } : {}),
+  };
   return projected as unknown as TrackChangesItem;
 }
 
 const FRAME_RECOMPUTE_FALLBACK_MS = 100;
+const CONTROLLER_REVIEW_TARGET_ORIGIN = 'api';
+const isRequestedReviewFocusOrigin = (origin: unknown): boolean =>
+  origin === 'panel' || origin === CONTROLLER_REVIEW_TARGET_ORIGIN;
 const DEFAULT_COMMENTS_LAYOUT_STATE: CommentsLayoutState = Object.freeze({
   requested: 'sidebar',
   effective: 'sidebar',
@@ -378,6 +366,8 @@ const DEFAULT_COMMENTS_LAYOUT_STATE: CommentsLayoutState = Object.freeze({
 
 export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const superdoc = options.superdoc as unknown as LooseRecord;
+  const projectTrackChangesItem = (item: unknown): TrackChangesItem | null =>
+    projectTrackChangesItemFor(item, superDocI18nOf(superdoc)?.lookup);
   const optimisticInlineValues = new Map<ProjectedInlineSelectionValueKey, OptimisticInlineSelectionValue>();
   const optimisticInlineToggles = new Map<string, OptimisticInlineToggle>();
   let optimisticParagraphAlignment: OptimisticParagraphAlignment | null = null;
@@ -400,18 +390,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const paintedInlineTargets = new WeakSet<object>();
   let painterCaptureEpoch = 0;
   let painterSettlement: Promise<boolean> = Promise.resolve(false);
+  let painterMutation: Promise<void> = Promise.resolve();
   let painterSingleApplication: object | null = null;
   let painterCommandDoc: LooseRecord | null = null;
   const painterModeListeners = new Set<(mode: FormatPainterMode) => void>();
-  // Projected inline values frozen at the last settled, non-empty selection recompute,
-  // paired with the selection key they were computed for. captureFormatPainter uses
-  // them only when the key matches the current source selection, guarding against
-  // stale values from an unrelated earlier selection.
   let frozenProjectedValues: ProjectedInlineSelectionValues = {};
   let frozenProjectedValuesKey = '';
   let heldSettledInlineValues: { key: string; values: ProjectedInlineSelectionValues } | null = null;
 
-  /** Read the live active editor (or null). */
   const getEditor = (): LooseRecord | null => {
     const editor = superdoc?.activeEditor;
     return editor && typeof editor === 'object' ? (editor as LooseRecord) : null;
@@ -456,16 +442,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (!close) return;
       try {
         close();
-      } catch {
-        // Closing an unavailable surface is intentionally idempotent.
-      }
+      } catch {}
     },
     contextAt,
   };
 
   let firstPartyCommandDoc: LooseRecord | null | undefined;
 
-  /** Read the live browser Document API facade (or null). */
   const getDoc = (): LooseRecord | null => {
     if (firstPartyCommandDoc !== undefined) return firstPartyCommandDoc;
     const editor = getEditor();
@@ -473,14 +456,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return doc && typeof doc === 'object' ? (doc as LooseRecord) : null;
   };
 
-  /** Read the live v2 tracked-change facade, when exposed. */
   const getV2TrackedChanges = (): LooseRecord | null => {
     const editor = getEditor();
     const trackedChanges = editor?.v2TrackedChanges;
     return trackedChanges && typeof trackedChanges === 'object' ? (trackedChanges as LooseRecord) : null;
   };
 
-  /** Read the committed V2 page-window review feed (never a document catalog). */
   const getV2ReviewWindowSource = (): LooseRecord | null => {
     const editor = getEditor();
     if (editor?.editorVersion !== 2) return null;
@@ -510,18 +491,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return { done, total, stage: typeof analysis.stage === 'string' ? analysis.stage : null };
   };
 
-  /** Read the live v2 editor host (inline mode only), when exposed. */
   const getHost = (): LooseRecord | null => {
     const editor = getEditor();
     const host = editor?.host;
     return host && typeof host === 'object' ? (host as LooseRecord) : null;
   };
 
-  /**
-   * The host selection snapshot a selection read, slice, or capture was
-   * resolved from. The host replaces its snapshot object on every selection
-   * change, so an identical object means the selection has not moved since.
-   */
   const selectionHostSnapshots = new WeakMap<object, object>();
   const reviewWarmingSelections = new WeakSet<SelectionSlice>();
   const selectionInfoReviewWarming = (info: SelectionInfo): boolean => Reflect.get(info, 'reviewWarming') === true;
@@ -614,7 +589,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return null;
   };
 
-  /** Read the host's stored inline marks (SD-3654/SD-3652), when any pending. */
   const readPendingInlineFormat = (): LooseRecord | null => {
     const host = getHost();
     const fn = host?.getPendingInlineFormat;
@@ -623,11 +597,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return pending && typeof pending === 'object' ? (pending as LooseRecord) : null;
   };
 
-  /**
-   * Active state contributed by a stored inline mark for this command, or null
-   * when nothing is pending for it (SD-3654). Only meaningful for a collapsed
-   * caret; the store is cleared on any selection move, so a range never has one.
-   */
   const pendingInlineActive = (descriptor: CommandDescriptor): boolean | null => {
     const method = inlineFormatMethod(descriptor);
     if (!method) return null;
@@ -638,7 +607,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return value != null && value !== '';
   };
 
-  /** The pending caret font/size value for this command's `format.*` method, if any (SD-3652). */
   const pendingInlineValueFor = (descriptor: CommandDescriptor): string | undefined => {
     const method = inlineFormatMethod(descriptor);
     if (!method) return undefined;
@@ -650,7 +618,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return undefined;
   };
 
-  /** Record / clear the stored inline mark for a collapsed-caret pick (SD-3654/SD-3652). */
   const setPendingInlineFormatOnHost = (method: string, value: boolean | string | number | null): void => {
     const host = getHost();
     const fn = host?.setPendingInlineFormat;
@@ -663,15 +630,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (typeof fn === 'function') safeCall(() => fn.call(host, method), undefined);
   };
 
-  /** Inline `format.*` methods whose active state is a boolean mark (name === method). */
   const BOOLEAN_INLINE_FORMAT_METHODS: ReadonlySet<string> = new Set(['bold', 'italic', 'underline', 'strikethrough']);
 
-  /**
-   * Retire a stored inline mark (SD-3654/SD-3652) once the selection's own
-   * formatting has caught up to it: a boolean mark when the live activeMarks
-   * match, a font/size when the projection matches. Runs each recompute so the
-   * toolbar hands off from "pending" to the real marks/value without a gap.
-   */
   const reconcilePendingInlineFormat = (selection: SelectionSlice): void => {
     const pending = readPendingInlineFormat();
     if (!pending) return;
@@ -681,17 +641,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const value = pending[method];
       let matched: boolean;
       if (BOOLEAN_INLINE_FORMAT_METHODS.has(method)) {
-        // An empty caret omits inactive marks, so absence cannot prove that an
-        // explicit off override was consumed. The insert or caret-move path
-        // retires it after the authored run carries the override.
         if (value === false) continue;
         matched = activeMarks.includes(method) === (value === true);
       } else if (isProjectedInlineSelectionValueKey(method)) {
-        // A pending null value-key ("None") is an explicit clear-on-next-insert.
-        // The caret projection can't confirm it (a collapsed caret projects no
-        // value, so `current == null` is spuriously true and would retire it
-        // before the insert applies it), so leave it for the insert / caret-move
-        // paths to retire (SD-3654).
         if (value == null) continue;
         if (!projected) projected = projectSelectionInlineValues(selection);
         const current = projected[method];
@@ -703,7 +655,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /** Read the live v2 edit-command adapters (`activeEditor.editCommands`), when exposed. */
   const getEditCommands = (): LooseRecord | null => {
     const editor = getEditor();
     const editCommands = editor?.editCommands;
@@ -726,7 +677,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return snap;
   };
 
-  /** Read one edit-command snapshot entry (`activeEditor.editCommands.getSnapshot().commands[id]`). */
   const readEditCommandStateEntry = (commandId: string): LooseRecord | null => {
     const snap = readEditCommandSnapshot();
     const commands = isPlainObject(snap) ? snap.commands : undefined;
@@ -734,32 +684,20 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return isPlainObject(entry) ? entry : null;
   };
 
-  /** Read the `lists.apply` command state surfaced by the v2 edit-command snapshot. */
   const readListApplyStateEntry = (): LooseRecord | null => {
     return readEditCommandStateEntry('lists.apply');
   };
 
-  /** Read the additive list active state surfaced by the edit-command snapshot. */
   const readListActiveSeed = (entry: LooseRecord | null): 'bullet' | 'ordered' | null => {
     const seed = (entry?.value as LooseRecord | undefined)?.seed;
     return seed === 'bullet' || seed === 'ordered' ? seed : null;
   };
 
-  /** Read the lower host-state entry mirrored into the public `undo` / `redo` ids. */
   const readMirroredEditCommandStateEntry = (commandId: string): LooseRecord | null => {
     const mirrored = (MIRRORED_EDIT_COMMAND_IDS as Record<string, string | undefined>)[commandId];
     return mirrored ? readEditCommandStateEntry(mirrored) : null;
   };
 
-  /**
-   * Shared table-context resolution. Reads the V2 host table-context facade
-   * (`host.getTableContext()`) — the single public surface that resolves the
-   * current selection's enclosing table without private editor internals — and
-   * normalizes it to the locator inputs the `tables.*` operations need. Returns
-   * `null` when the caret is not inside a table, the host does not expose the
-   * facade, or the snapshot is missing the table node id / indices. Both the
-   * built-in toolbar authority and custom UIs consume this same resolution.
-   */
   const readHostTableContext = (): LooseRecord | null => {
     const getTableContext = hostMethod(getHost(), 'getTableContext');
     if (!getTableContext) return null;
@@ -784,34 +722,23 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const mergeRange = readMergeRange(range);
     const metadata = snapshot.tableSelection as SelectionInfo['tableSelection'];
     const canMerge = metadata == null || (metadata.selectionMode === 'cells' && metadata.isRectangular === true);
-    return { tableNodeId, rowIndex, columnIndex, cellNodeId, mergeRange, canMerge };
+    const selected = metadata?.cells?.find((selected) => selected.nodeId === cellNodeId);
+    let splitCellRows: ResolvedTableContext['splitCellRows'] = 1;
+    if (selected && selected.rowspan > 1) {
+      if (selected.rowspan !== 2 || selected.colspan !== 1) splitCellRows = null;
+      else if (readDocumentMode() !== 'suggesting') splitCellRows = 2;
+    }
+    return { tableNodeId, rowIndex, columnIndex, cellNodeId, mergeRange, canMerge, splitCellRows };
   };
 
-  // -- consumer-registered commands -----------------------------------------
   const customCommands = new Map<string, CustomCommandRegistration>();
 
-  // -- authoritative focus state --------------------------------------------
-  // An explicit `setActive(id)` or host review target takes precedence over
-  // the selection-derived active id so panel navigation and document clicks
-  // can drive focus independently of the caret. `next`/`previous` also write
-  // here. Cleared when the targeted id leaves the loaded list so focus never
-  // points at a stale entity.
   let explicitActiveCommentId: string | null = null;
-  // Tracked-change focus carries the optional painted story so a story-scoped
-  // occurrence (footnote/header) from `getAt` is validated against the fresh
-  // all-story lookup, and an id duplicated across stories stays on the clicked
-  // occurrence. The public `activeId` stays the simple id.
   type ExplicitActiveChange = { id: string; story?: unknown; paintedEntityId?: string };
   let explicitActiveChange: ExplicitActiveChange | null = null;
   let explicitActiveChangeRevision = 0;
   let queuedTrackChangeNavigationInvalidation = 0;
-  // Target resolution crosses an async boundary, so every newer focus or
-  // reveal invalidates unresolved panel reveals before they can restore stale UI.
   let trackChangeRevealInvalidation = 0;
-  // A panel-driven reveal can temporarily unmount the old review carrier
-  // before the target window paints. Ignore only that transient host `null`
-  // while the exact explicit focus is still driving an in-flight reveal.
-  // A non-null host target (for example a document click) still supersedes it.
   const pendingTrackChangeRevealFocuses = new Set<ExplicitActiveChange>();
   const explicitActiveChangesEqual = (
     left: ExplicitActiveChange | null,
@@ -847,7 +774,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             entityType,
             entityId: next.id,
             ...(next.paintedEntityId ? { paintedEntityId: next.paintedEntityId } : {}),
-            origin: 'panel',
+            origin: CONTROLLER_REVIEW_TARGET_ORIGIN,
             layoutEpoch: typeof layout?.generation === 'number' ? layout.generation : 0,
             ...(entityType === 'trackedChange' ? { story: next.story ?? { kind: 'story', storyType: 'body' } } : {}),
           }),
@@ -887,13 +814,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  // -- state store ----------------------------------------------------------
   const listeners = new Set<(state: SuperDocUIState) => void>();
   let state!: SuperDocUIState;
   let disposed = false;
-  // Back-reference to the controller object, set just before it is returned.
-  // Lets the shared custom-command callback context expose `ui` without a
-  // forward declaration; it is only read at command-execution time.
   let controllerRef: SuperDocUI | null = null;
 
   let frameRecompute: { cancel: () => void } | null = null;
@@ -965,7 +888,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const scheduleAsyncRefresh = asyncReadCache.scheduleRefresh;
   const scheduleAsyncReadFailureRetry = asyncReadCache.scheduleFailureRetry;
 
-  // Invalidation tokens.
   const editorIdentityIds = new WeakMap<object, number>();
   let editorIdentityCounter = 0;
   const editorIdentityId = (editor: LooseRecord | null): string => {
@@ -980,29 +902,30 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   let documentMutationRevision = 0;
   let remoteCommentsRevision = 0;
   let contentControlReviewRevision = 0;
-  // Explicit custom-UI list/navigation consumers share one paged directory
-  // transport. Legacy hosts without the committed-window feed also use this
-  // coordinator as their compatibility presentation source. A foreground
-  // review mutation may supersede the paged read at a page boundary; direct
-  // public `doc.trackChanges.list()` calls never receive this signal.
   const uiTrackedChangesCatalogHost = options.superdoc as object;
   const uiTrackedChangesCatalogState = acquireSharedUiTrackedChangesCatalog(uiTrackedChangesCatalogHost);
 
-  const supersedeUiTrackedChangesCatalogRead = (): void => {
-    uiTrackedChangesCatalogState.abortController.abort('review-mutation-started');
-    uiTrackedChangesCatalogState.inFlight = null;
+  const supersedeUiTrackedChangesCatalogRead = (reason: string): void => {
+    uiTrackedChangesCatalogState.generation += 1;
+    for (const read of uiTrackedChangesCatalogState.inFlightByWorker.values()) {
+      read.abortController.abort(reason);
+    }
   };
 
-  const renewUiTrackedChangesCatalogRead = (): void => {
-    uiTrackedChangesCatalogState.generation += 1;
-    uiTrackedChangesCatalogState.abortController = new AbortController();
-    uiTrackedChangesCatalogState.inFlight = null;
+  const retireObsoleteUiTrackedChangesCatalogRead = (source: object | null, worker: object | null): void => {
+    const { generation, inFlightByWorker } = uiTrackedChangesCatalogState;
+    for (const [owner, read] of inFlightByWorker) {
+      if (read.generation === generation && (read.source !== source || owner !== worker)) {
+        supersedeUiTrackedChangesCatalogRead('tracked-change-source-replaced');
+        return;
+      }
+    }
   };
 
   const noteUiTrackedChangesCatalogCommit = (event: object): void => {
     if (uiTrackedChangesCatalogState.countedCommitEvents.has(event)) return;
     uiTrackedChangesCatalogState.countedCommitEvents.add(event);
-    uiTrackedChangesCatalogState.commitSeq += 1;
+    supersedeUiTrackedChangesCatalogRead('document-committed');
   };
 
   const beginUiReviewMutation = (token: unknown): void => {
@@ -1010,22 +933,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (typeof token !== 'string' || token.length === 0 || activeTokens.has(token)) return;
     const firstToken = activeTokens.size === 0;
     activeTokens.add(token);
-    if (firstToken) supersedeUiTrackedChangesCatalogRead();
+    if (firstToken) supersedeUiTrackedChangesCatalogRead('review-mutation-started');
   };
 
   const settleUiReviewMutation = (token: unknown): void => {
     const activeTokens = uiTrackedChangesCatalogState.activeMutationTokens;
-    if (typeof token !== 'string' || !activeTokens.delete(token)) return;
-    if (activeTokens.size === 0) renewUiTrackedChangesCatalogRead();
+    if (typeof token === 'string') activeTokens.delete(token);
+  };
+
+  const readUiTrackedChangesCatalogSource = () => {
+    const adapter = getV2TrackedChanges();
+    // SD-8851: File replacement rebuilds the adapter while its host still owns the queued worker page.
+    return { adapter, worker: getHost() ?? adapter };
   };
 
   const runUiTrackedChangesCatalogRead = (fallback: () => unknown): unknown => {
-    const v2TrackedChanges = getV2TrackedChanges();
-    const listTrackedChanges = v2TrackedChanges?.listTrackedChanges;
-    if (typeof listTrackedChanges !== 'function') {
-      // A v2 bridge attaches asynchronously during editor boot. Do not launch
-      // an unpaged raw fallback in that gap: it can monopolize the serialized
-      // worker for seconds and is immediately redundant once the bridge lands.
+    const { adapter: reviewAdapter, worker } = readUiTrackedChangesCatalogSource();
+    const listTrackedChanges = reviewAdapter?.listTrackedChanges;
+    if (!reviewAdapter || !worker || typeof listTrackedChanges !== 'function') {
       if (getEditor()?.editorVersion === 2) {
         return Promise.reject(new Error('v2-tracked-changes-bridge-pending'));
       }
@@ -1034,18 +959,29 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (uiTrackedChangesCatalogState.activeMutationTokens.size > 0) {
       return Promise.reject(new Error('ui-review-catalog-superseded'));
     }
-    const generation = uiTrackedChangesCatalogState.generation;
-    const commitSeq = uiTrackedChangesCatalogState.commitSeq;
-    const existing = uiTrackedChangesCatalogState.inFlight;
-    if (existing?.generation === generation && existing.commitSeq === commitSeq) return existing.promise;
-    const signal = uiTrackedChangesCatalogState.abortController.signal;
+    retireObsoleteUiTrackedChangesCatalogRead(reviewAdapter, worker);
+    const { generation, inFlightByWorker } = uiTrackedChangesCatalogState;
+    const existing = inFlightByWorker.get(worker);
+    if (existing?.generation === generation) return existing.promise;
+    const isCurrent = () => {
+      if (generation !== uiTrackedChangesCatalogState.generation) return false;
+      const current = readUiTrackedChangesCatalogSource();
+      return current.adapter === reviewAdapter && current.worker === worker;
+    };
+    if (existing) {
+      const afterDrain = () => {
+        if (disposed || !isCurrent()) {
+          throw new Error('ui-review-catalog-superseded');
+        }
+        return runUiTrackedChangesCatalogRead(fallback);
+      };
+      return existing.promise.then(afterDrain, afterDrain);
+    }
+    const abortController = new AbortController();
+    const { signal } = abortController;
     const validateResult = (result: unknown): unknown => {
       const record = isPlainObject(result) ? result : undefined;
-      if (
-        signal.aborted ||
-        generation !== uiTrackedChangesCatalogState.generation ||
-        record?.reason === 'review-hydration-superseded'
-      ) {
+      if (signal.aborted || !isCurrent() || record?.reason === 'review-hydration-superseded') {
         throw new Error('ui-review-catalog-superseded');
       }
       if (record?.ok === false) {
@@ -1059,13 +995,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }) => LooseRecord | PromiseLike<LooseRecord | undefined> | undefined;
     let rawResult: ReturnType<CatalogRead>;
     try {
-      rawResult = (listTrackedChanges as CatalogRead).call(v2TrackedChanges, { blocking: false, signal });
+      rawResult = (listTrackedChanges as CatalogRead).call(reviewAdapter, { blocking: false, signal });
     } catch (error) {
       return Promise.reject(error);
     }
-    // Keep a synchronous bridge result synchronous so an already-loaded
-    // catalog can canonicalize a story-scoped document click immediately.
-    // Worker-backed reads still use the shared cancellable promise below.
     if (!isPromiseLike(rawResult)) {
       try {
         return validateResult(rawResult);
@@ -1074,19 +1007,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     }
     const promise = Promise.resolve(rawResult).then(validateResult);
-    uiTrackedChangesCatalogState.inFlight = { generation, commitSeq, promise };
-    void promise.then(
-      () => {
-        if (uiTrackedChangesCatalogState.inFlight?.promise === promise) {
-          uiTrackedChangesCatalogState.inFlight = null;
-        }
-      },
-      () => {
-        if (uiTrackedChangesCatalogState.inFlight?.promise === promise) {
-          uiTrackedChangesCatalogState.inFlight = null;
-        }
-      },
-    );
+    registerUiTrackedChangesCatalogRead(uiTrackedChangesCatalogHost, uiTrackedChangesCatalogState, worker, {
+      generation,
+      source: reviewAdapter,
+      abortController,
+      promise,
+    });
     return promise;
   };
   let postDecisionTrackChangesToken: string | null = null;
@@ -1094,14 +1020,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   let allTrackedChangesResolvedToken: string | null = null;
   let selectionEpoch = 0;
   let lastCoordinatorEditor: LooseRecord | null = null;
-  /**
-   * Fallback dirty state for editors that do not expose `isDirty` (V2). Kept
-   * per host so switching the active editor away and back does not forget an
-   * edit, and seeded from the host's local mutation revision so a controller
-   * created after the first edit still reports it. A document replacement or
-   * a verified zero revision clears an entry: `save:completed` fires for every DOCX export,
-   * including a download, and producing bytes is not persistence.
-   */
   const dirtyHosts = new WeakSet<object>();
   const hostSeededMutationRevision = new WeakMap<object, number>();
   const seedLocalDocumentMutation = (host: LooseRecord): void => {
@@ -1113,8 +1031,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (seeded > 0) dirtyHosts.add(host);
     else if (revision === 0) dirtyHosts.delete(host);
   };
-  // Seeds on first read as well as on subscription: the initial state is
-  // computed before the host subscription is wired.
   const savedPoint = () => {
     const host = getHost();
     return {
@@ -1132,7 +1048,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return dirtyHosts.has(host);
   };
 
-  /** Token shared by document-content reads (editor identity + mutation revision). */
   const contentToken = (): string => `${editorIdentityId(getEditor())}|m${documentMutationRevision}`;
   const commentsDirectoryToken = (): string => `${contentToken()}|r${remoteCommentsRevision}`;
   const contentControlsReadToken = (): string => `${contentToken()}|${contentControlReviewRevision}`;
@@ -1184,19 +1099,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       typeof readiness?.whenPainted === 'function'
     ) {
       try {
-        // Updating the snapshot/cache is cheap and synchronous, but notifying
-        // an open review surface can schedule hundreds of Vue component
-        // effects. Keep those effects behind the exact receipt paint and its
-        // two-frame presentation boundary so they cannot preempt the
-        // canonical decision frame.
         void Promise.resolve(readiness.whenPainted.call(readiness, record))
           .then(waitForPostPaintTask, () => undefined)
           .then(notify, notify);
         return;
-      } catch {
-        // Inline/legacy readiness implementations may reject the receipt
-        // shape synchronously. Preserve their existing immediate delivery.
-      }
+      } catch {}
     }
     notify();
   };
@@ -1231,14 +1138,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     notifyPostDecisionTrackChanges(receipt);
   };
 
-  /**
-   * Publish the exact empty catalog proved by an all-resolved receipt.
-   * Reject All does not carry one removed ref per logical change, so the
-   * ordinary identity-pruning path cannot clear selection-derived focus or
-   * the slice total. Keep this proof scoped to the current content token: the
-   * next independent document mutation advances the token and resumes normal
-   * catalog/selection reads.
-   */
   const publishAllTrackedChangesResolved = (receipt?: unknown): void => {
     const previous = state.trackChanges;
     const changed =
@@ -1267,10 +1166,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     postDecisionTrackChangesToken = token;
     postDecisionTrackChangeIds = new Set([...alreadyRemoved, ...newlyRemoved]);
     applyPostDecisionTrackChangesToCache(postDecisionTrackChangeIds);
-    // A decision receipt already proves these exact identities are gone.
-    // Publish that one bounded delta without rebuilding every document slice;
-    // the next independent content invalidation clears this suppression and
-    // refreshes the catalog under its new token.
     publishPostDecisionTrackChanges(newlyRemoved, receipt);
   };
 
@@ -1295,10 +1190,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /** Token for the live selection read, including the mode that controls its public projection. */
   const selectionReadToken = (): string => `${contentToken()}|m${readDocumentMode()}|s${selectionEpoch}`;
 
-  /** Stable signature of a settled selection, used to key selection-scoped reads. */
   const selectionSignature = (selection: SelectionSlice): string =>
     JSON.stringify({ t: selection.target ?? null, s: selection.selectionTarget ?? null });
 
@@ -1391,12 +1284,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     for (const key of coldAsyncReadDeferrals.keys()) coldAsyncReadDeferrals.set(key, 'released');
   };
 
-  /**
-   * A large-selection uniformity read walks every covered paragraph. The first
-   * settled selection reads immediately; later distinct selection keys debounce
-   * so pointer-drag/autoscroll updates supersede one another before worker work
-   * starts. Refreshes of the same selection stay immediate.
-   */
   const shouldDeferEffectiveInlineRead = (key: string): boolean => {
     if (lastEffectiveInlineReadKey == null || key === lastEffectiveInlineReadKey) {
       if (pendingEffectiveInlineRead?.timer) clearTimeout(pendingEffectiveInlineRead.timer);
@@ -1430,8 +1317,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return isV2EditableTextMutationEvent(event);
   };
 
-  const invalidateDocumentContentAndRecompute = (): void => {
-    invalidateDocumentContent();
+  const invalidateDocumentContentAndRecompute = (remoteTextBlockId?: string): void => {
+    invalidateDocumentContent(remoteTextBlockId);
     recompute();
   };
 
@@ -1439,6 +1326,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     editor: LooseRecord;
     whenPainted: (...args: unknown[]) => unknown;
     afterEpoch: number | null;
+    remoteTextBlockId: string | undefined;
   } | null = null;
   let pendingPostPaintSelectionRefresh: {
     editor: LooseRecord;
@@ -1462,7 +1350,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     postPaintSelectionRefreshDrainToken += 1;
   };
 
-  const schedulePostPaintContentRefresh = (): void => {
+  const schedulePostPaintContentRefresh = (remoteTextBlockId?: string): void => {
     const editor = getEditor();
     const readiness = editor?.documentMutationReadiness;
     const whenPainted = hostMethod(readiness, 'whenPainted');
@@ -1470,7 +1358,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const getRenderEpoch = hostMethod(readiness, 'getRenderEpoch');
     const epoch = getRenderEpoch ? safeCall<unknown>(() => getRenderEpoch(), null) : null;
     const afterEpoch = typeof epoch === 'number' ? epoch : null;
-    pendingPostPaintContentRefresh = { editor, whenPainted, afterEpoch };
+    if (pendingPostPaintContentRefresh && pendingPostPaintContentRefresh.remoteTextBlockId !== remoteTextBlockId) {
+      remoteTextBlockId = undefined;
+    }
+    pendingPostPaintContentRefresh = { editor, whenPainted, afterEpoch, remoteTextBlockId };
     if (postPaintContentRefreshRunning) return;
     postPaintContentRefreshRunning = true;
     const drainToken = postPaintContentRefreshDrainToken;
@@ -1489,16 +1380,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             typeof request.afterEpoch === 'number' ? { afterEpoch: request.afterEpoch } : undefined,
           );
           paintCompleted = true;
-        } catch {
-          // The immediate refresh already published the latest source state.
-          // A failed readiness observation must not strand later mutation events.
-        }
+        } catch {}
         if (disposed || drainToken !== postPaintContentRefreshDrainToken) return;
         if (getEditor() !== request.editor) {
           resetPostPaintContentRefresh();
           return;
         }
-        if (paintCompleted) invalidateDocumentContentAndRecompute();
+        if (paintCompleted) invalidateDocumentContentAndRecompute(request.remoteTextBlockId);
       }
     };
 
@@ -1532,9 +1420,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             typeof request.afterEpoch === 'number' ? { afterEpoch: request.afterEpoch } : undefined,
           );
           paintCompleted = true;
-        } catch {
-          // Fall through to the ordinary immediate selection refresh.
-        }
+        } catch {}
         if (disposed || drainToken !== postPaintSelectionRefreshDrainToken) return;
         if (getEditor() !== request.editor) {
           resetPostPaintSelectionRefresh();
@@ -1588,6 +1474,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       status: SliceStatus,
     ): { value: T | null; status: SliceStatus } =>
       entry?.hasSettled ? { value: entry.value as T | null, status } : { value: null, status: 'pending' };
+    if (!getEditor()) return serve(null, 'pending');
     const entry = asyncReads.get(key);
     if (entry && entry.token === token && entry.hasSettled) return serve(entry, 'ready');
     if (holdsTypedCaretSelection(key)) {
@@ -1649,13 +1536,16 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /** Drop cached reads when the active editor identity changes (avoids cross-editor leakage). */
   const syncCoordinatorEditor = (): void => {
     const editor = getEditor();
     if (editor === lastCoordinatorEditor) return;
+    const { adapter, worker } = readUiTrackedChangesCatalogSource();
+    retireObsoleteUiTrackedChangesCatalogRead(adapter, worker);
     resetPostPaintContentRefresh();
     resetPostPaintSelectionRefresh();
     lastCoordinatorEditor = editor;
+    // SD-8851: A previous activation can still settle after returning to this editor.
+    if (editor) editorIdentityIds.delete(editor);
     asyncReads.clear();
     asyncReadCache.cancelFailureRetry();
     if (pendingEffectiveInlineRead?.timer) clearTimeout(pendingEffectiveInlineRead.timer);
@@ -1671,20 +1561,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     allTrackedChangesResolvedToken = null;
   };
 
-  /** Bump the document-mutation revision so content reads re-fetch on the next compute. */
-  const invalidateDocumentContent = (): void => {
+  const indentMutationObservers = new Set<(remoteTextBlockId?: string) => void>();
+
+  const invalidateDocumentContent = (remoteTextBlockId?: string): void => {
     documentMutationRevision += 1;
+    for (const observe of indentMutationObservers) observe(remoteTextBlockId);
     heavyReadGate.invalidateSourceCoverage();
     clearPostDecisionTrackChanges();
   };
 
-  /**
-   * Refresh command-derived document slices without discarding an exact
-   * all-resolved catalog received while the async command was settling. Host
-   * mutation events arrive before the command promise resolves; a generic
-   * invalidation at that later boundary would otherwise advance the cache
-   * token and immediately re-list the catalog we already know is empty.
-   */
   const invalidateAfterCommandSettlement = (): void => {
     const carryAllResolvedCatalog = allTrackedChangesResolvedToken === contentToken();
     invalidateDocumentContent();
@@ -1695,12 +1580,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     recompute();
   };
 
-  /**
-   * Insert plain text through the public Document API. The narrow built-in /
-   * custom insertion helper exposed on the custom-command callback context.
-   * Fails closed (failure receipt) in viewing mode or when `doc.insert` is
-   * unavailable — never reaching into `activeEditor.commands`.
-   */
   const insertText = (text: string): WorkflowReceipt => {
     if (typeof text !== 'string' || text.length === 0) {
       return failedReceipt('insertText requires a non-empty string.', 'INVALID_INPUT');
@@ -1741,7 +1620,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return insertAtLiveSelection(selection);
   };
 
-  /** Build the shared V2-truthful callback context for a custom command / button. */
   const buildCustomCommandContext = (payload: unknown, context?: ViewportContext): CustomCommandContext => ({
     payload,
     state,
@@ -1769,13 +1647,33 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const normalizeSelectionInfo = (raw: unknown): SelectionInfo | null =>
     raw && typeof raw === 'object' ? (raw as SelectionInfo) : null;
 
-  const selectionContentLocks = new WeakMap<SelectionSlice, boolean>();
+  const selectionContentLocks = new WeakMap<SelectionSlice, { any: boolean; inline: boolean }>();
+  const selectionParagraphTextLengths = new WeakMap<SelectionSlice, LooseRecord>();
+  const selectionPainterInline = new WeakMap<SelectionSlice, LooseRecord>();
+  const readSelectionParagraphTextLengths = (info: SelectionInfo | null) => {
+    const lengths = readRecord(readRecord(info)?.paragraphTextLengths);
+    if (lengths) return lengths;
+    const presentation = normalizeSelectionInfo(readSelectionPresentation()?.selection);
+    return info && presentation && selectionKey(info) === selectionKey(presentation)
+      ? readRecord(readRecord(presentation)?.paragraphTextLengths)
+      : null;
+  };
 
   const selectionSliceFromInfo = (info: SelectionInfo | null, status: SliceStatus): SelectionSlice => {
     if (!info) return { ...EMPTY_SELECTION, status };
     const slice = buildSelectionSlice(info, status);
+    const painterInline = readRecord(readRecord(info)?.formatPainterInline);
+    if (painterInline) selectionPainterInline.set(slice, painterInline);
+    const paragraphTextLengths = readSelectionParagraphTextLengths(info);
+    if (paragraphTextLengths) selectionParagraphTextLengths.set(slice, paragraphTextLengths);
     if (isPlainObject(info) && typeof info.contentControlLocked === 'boolean') {
-      selectionContentLocks.set(slice, info.contentControlLocked);
+      selectionContentLocks.set(slice, {
+        any: info.contentControlLocked,
+        inline:
+          typeof info.contentControlFormattingLocked === 'boolean'
+            ? info.contentControlFormattingLocked
+            : info.contentControlLocked,
+      });
     }
     if (selectionInfoReviewWarming(info) && !slice.empty && slice.activeChangeIds.length === 0) {
       reviewWarmingSelections.add(slice);
@@ -1808,11 +1706,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     readAsync<SelectionInfo>('selection', selectionReadToken(), selectionCurrentRun, normalizeSelectionInfo);
 
   const computeSelection = (): SelectionSlice => {
-    // Request the model-backed quoted text so `quotedText` is truthful and the
-    // emptiness comes from the selection source (`info.empty`), not from whether
-    // text happened to be extracted. The read flows through the coordinator so a
-    // promise-returning browser selection read settles into the cache rather
-    // than collapsing the slice to empty.
     const { value: info, status } = readSelectionInfoLive();
     return selectionSliceFromInfo(info, status);
   };
@@ -1820,7 +1713,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   function selectionCurrentRun(): unknown {
     const current = hostMethod(getDoc()?.selection, 'current');
     if (!current) return undefined;
-    // Record the host selection this read resolves, before any await.
     const hostSelection = readHostSelectionSnapshot();
     const tag = (info: unknown): unknown => {
       if (hostSelection && info && typeof info === 'object') selectionHostSnapshots.set(info, hostSelection);
@@ -1833,7 +1725,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return isPromiseLike(result) ? Promise.resolve(result).then(tag) : tag(result);
   }
 
-  /** True when a host sync snapshot is a resolved collapsed caret (not a range). */
   const isCollapsedCaretSnapshot = (info: SelectionInfo): boolean => {
     if (info.empty !== true) return false;
     const start = info.selectionTarget?.start;
@@ -1848,24 +1739,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     );
   };
 
-  /**
-   * On a caret move, seed the `selection` read cache synchronously from the
-   * host's local snapshot so the toolbar reflects the NEW caret's block (and the
-   * effective font resolved from it) on the next recompute, instead of serving
-   * the previous selection until the worker `selection.current` round-trip lands
-   * (SD-3652). A resolvable collapsed caret is seeded; a range's snapshot
-   * cannot be resolved synchronously in worker mode, so a new range starts an
-   * authoritative async read without waiting for the input-idle gate (SD-5394).
-   * Seeding an empty value would wrongly disable range-only commands. The
-   * authoritative async read still overwrites marks/text/review overlap, but
-   * foreground typing defers and coalesces that worker hop through the shared
-   * retry gate. Previous marks are carried forward for toolbar continuity. A
-   * tracked-change id is carried only when the host's painted caret proves the
-   * same carrier, or while an active typing dispatch advances the same caret by
-   * one code point. Pending work alone never carries review command context.
-   * Explicit whole-table changes have a complete local source range and also
-   * seed clears, so a delayed worker read cannot retain a cleared table target.
-   */
   function captureWholeTableParagraphSeed(
     host: LooseRecord | null,
     seed: SelectionInfo,
@@ -1891,7 +1764,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     )
       return false;
     if (nativeSelection) {
-      const presentation = safeCall<unknown>(() => hostMethod(host, 'readAppliedSelectionPresentation')?.(), null);
+      const presentation = readSelectionPresentation();
       const applied = normalizeSelectionInfo(isPlainObject(presentation) ? presentation.selection : null);
       if (
         readHostSelectionSnapshot() !== nativeSelection ||
@@ -1943,10 +1816,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const currentSelection =
       hostSelectionSnapshot ?? (wholeTableSelectionChanged ? undefined : readHostSelectionSnapshot());
     if (isNonCollapsedHostSelection(currentSelection) && readHostSelectionSnapshot() === currentSelection) {
-      const presentation = safeCall<unknown>(
-        () => hostMethod(host, 'readAppliedSelectionPresentation')?.({ tableOnly: true }),
-        null,
-      );
+      const presentation = safeCall<unknown>(() => selectionPresentationReader()?.({ tableOnly: true }), null);
       const applied = normalizeSelectionInfo(isPlainObject(presentation) ? presentation.selection : null);
       if (applied?.tableSelection?.kind === 'tableCells' && applied.tableSelection.type === 'table') {
         const seed = normalizeSelectionInfo(
@@ -2105,9 +1975,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
     if (disposed) return selectionSliceFromInfo(null, 'pending');
     const info = normalizeSelectionInfo(raw);
-    // Native ACK and applied-frame notifications can advance the local epoch
-    // while the ordered worker read already describes their final selection.
-    // Accept that advance only when the current host endpoints prove the read.
     if (
       selectionReadToken() !== token &&
       !(
@@ -2196,9 +2063,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       directory?.token === commentsDirectoryToken() && directory.hasSettled && Array.isArray(directory.value)
         ? directory.value
         : null;
-    // An open document-wide consumer may focus an off-window row. Preserve it
-    // while that directory is refreshing, and validate it against the settled
-    // directory rather than against the painted page window.
     const activeValidationItems = directoryLeaseCounts.comments > 0 ? directoryItems : items;
     if (
       explicitActiveCommentId &&
@@ -2262,9 +2126,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return value;
   };
 
-  // Story-scoped interactions validate against the committed window. If an
-  // explicit all-changes consumer has already loaded the current directory,
-  // that directory is also safe to use; this helper never starts a read.
   const readAllStoryTrackChanges = (): readonly TrackChangesItem[] | null => {
     const token = contentToken();
     if (hasV2ReviewWindowFeed()) {
@@ -2294,10 +2155,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const listStatus = hasWindowFeed ? reviewWindowSliceStatus(reviewWindow) : catalog!.status;
     const items = filterPostDecisionTrackChanges(projectTrackChangesItems(value ?? []), postDecisionIds);
     const allStoryItems = readAllStoryTrackChanges();
-    // Drop an explicit focus that no longer exists. A story-scoped active is
-    // validated against the current-token set with the same id+story matcher
-    // `getAt` uses. Never clear it while that read is unsettled (`null`) so a
-    // transient refresh cannot drop focus.
     const active = explicitActiveChange;
     if (active && !pendingTrackChangeRevealFocuses.has(active)) {
       const directory = asyncReads.get('trackChanges');
@@ -2336,10 +2193,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : buildTrackedChangeIdContext(publicIdItems);
       explicitActiveId = explicitActiveIdContext.toPublicId(explicitActiveChange.id) ?? explicitActiveChange.id;
     }
-    // #939 maps selection ids to public ids through the selection's own story.
-    // This resolver then applies the story guards on top: a non-body selection
-    // must not fall back to unscoped body aliasing, and a body selection must not
-    // alias onto a row that never declared a story.
     const selectionActiveId = resolveSelectionActiveChangeId({
       selectionIds: selectionActiveChangeIds,
       publicIds: selectionPublicChangeIds,
@@ -2459,12 +2312,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     };
   };
 
-  /**
-   * Lock mode of every content control overlapping the current selection's
-   * block range, keyed by control id. Powers `contentControlLockReason` so the
-   * toolbar can disable styling controls when the selection touches a
-   * `contentLocked`/`sdtContentLocked` control (SD-3274) — block-range scoped.
-   */
   const computeActiveContentControlLockModes = (
     ccApi: LooseRecord | undefined,
     selection: SelectionSlice,
@@ -2497,8 +2344,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const computeSelectionContentControlLockModes = (
     ccApi: LooseRecord | undefined,
     selection: SelectionSlice,
+    inline = false,
   ): { lockModesById: ReadonlyMap<string, string> } => {
-    const locked = selectionContentLocks.get(selection);
+    const locks = selectionContentLocks.get(selection);
+    const locked = inline ? locks?.inline : locks?.any;
     return locked === undefined
       ? computeActiveContentControlLockModes(ccApi, selection)
       : { lockModesById: new Map(locked ? [['selection', 'contentLocked']] : []) };
@@ -2631,16 +2480,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const computeFonts = (): FontsSlice => {
     const getDocumentFontOptions = hostMethod(superdoc?.fonts, 'getDocumentFontOptions');
     const getFontFamilyOptions = hostMethod(superdoc?.fonts, 'getFontFamilyOptions');
-    // Merge document-used families ahead of the runtime picker list (first wins
-    // on case-insensitive value). `getFontFamilyOptions()` remains the source
-    // for the default picker rows; the static defaults below are only an older
-    // host / unavailable-runtime fallback.
-    //
-    //  1. Document-used families (`getDocumentFontOptions`) — e.g. theme Cambria (SD-3887)
-    //  2. Runtime picker rows (`getFontFamilyOptions`) — the existing default picker list
-    //
-    // `getDocumentFontOptions` returns `{ logicalFamily, previewFamily }`; normalize before
-    // compose so those rows are not dropped (the old `option.value` check caused SD-3887).
     const documentOptions = normalizeDocumentFontOptions(
       safeCall<unknown>(getDocumentFontOptions ? () => getDocumentFontOptions() : undefined, []),
     );
@@ -2682,8 +2521,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const fit = isPlainObject(state?.fitWidth) ? state.fitWidth : undefined;
     const min = typeof fit?.min === 'number' ? fit.min : typeof state?.min === 'number' ? state.min : 10;
     const max = typeof fit?.max === 'number' ? fit.max : typeof state?.max === 'number' ? state.max : 100;
-    // Slice subscriptions use shallow equality. Reuse unchanged policy metadata
-    // so unrelated editor updates do not notify every zoom consumer.
     if (!zoomFitWidth || zoomFitWidth.min !== min || zoomFitWidth.max !== max) zoomFitWidth = { min, max };
     return { mode, value, fitWidth: zoomFitWidth, min, max };
   };
@@ -2704,12 +2541,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     };
   };
 
-  /**
-   * Resolve the `query.match` row covering the current selection through the
-   * async read coordinator. The promise-capable browser `query.match` is read
-   * via the cache (keyed by selection signature + content revision), so inline
-   * value projection no longer collapses to empty when the read is async.
-   */
   const selectionTextQueryRequest = (selection: SelectionSlice): LooseRecord | null => {
     const pattern = selection.quotedText;
     if (typeof pattern !== 'string' || pattern.length === 0) return null;
@@ -2737,20 +2568,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return pickSelectionTextQueryItem(value, selection);
   };
 
+  const selectionPresentationReader = () => hostMethod(getDoc()?.selection, 'readPresentation');
+
   const readSelectionPresentation = (): LooseRecord | null => {
-    const read =
-      hostMethod(getDoc()?.selection, 'readPresentation') ?? hostMethod(getHost(), 'readAppliedSelectionPresentation');
+    const read = selectionPresentationReader();
     if (!read) return null;
     const raw = safeCall<unknown>(read, null);
     return isPlainObject(raw) ? raw : null;
   };
 
-  /**
-   * Effective (cascade-resolved) font family / size for the selection, read from
-   * the mounted layout and matched by source node id (SD-3652). The Document API
-   * query surfaces only DIRECT run properties, so inherited fonts have no
-   * projected value; the layout has already resolved them for painting.
-   */
   const appliedSelectionPresentation = (selection: SelectionSlice): LooseRecord | null => {
     const value = readSelectionPresentation();
     const info = normalizeSelectionInfo(value?.selection);
@@ -2797,7 +2623,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return story ? readByIds.call(host, [...blockIds], story) : readByIds.call(host, [...blockIds]);
     }, null);
     if (!Array.isArray(blocks)) return {};
-    // Flatten nested (table-cell) blocks and match by sourceNodeId OR block.id.
     const flatBlocks = collectProjectionTextBlocks(blocks);
     const runFontValues = (run: LooseRecord): ProjectedInlineSelectionValues => {
       const out: ProjectedInlineSelectionValues = {};
@@ -2805,20 +2630,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (family) out.fontFamily = family;
       const size = normalizeLayoutFontSizePt(run.fontSize as number);
       if (size) out.fontSize = size;
-      // Color / highlight resolved effective-at-caret like font/size, so the swatch
-      // reflects the caret's run after a pending mark is consumed (SD-3654).
-      // Uppercased to match the direct-query normalization.
       if (typeof run.color === 'string' && run.color.trim() !== '') out.color = run.color.trim().toUpperCase();
       if (typeof run.highlight === 'string' && run.highlight.trim() !== '')
         out.highlight = run.highlight.trim().toUpperCase();
       return out;
     };
 
-    // Collapsed caret: use the font of the run AT the caret, not whole-block
-    // uniformity (a caret in a mixed-font paragraph would otherwise blank).
-    // Text and tab runs both carry a `text` payload (a tab is `'\t'`, one
-    // selectable char). Deleted revision runs are painted but occupy zero
-    // selection offsets; projectionRunSelectionLength keeps later runs aligned.
     const caret = collapsedTextAddressFromSelection(selection);
     const caretOffset =
       caret && typeof (caret.range as LooseRecord)?.start === 'number'
@@ -2828,12 +2645,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const block = flatBlocks.find((b) => projectionBlockMatchesId(b, caret.blockId as string));
       const runs = block && Array.isArray(block.runs) ? (block.runs as LooseRecord[]) : null;
       if (runs && runs.length > 0 && runs.every((r) => r?.kind === 'text' || r?.kind === 'tab')) {
-        // Half-open run intervals [start, end) for all but the final run: a
-        // caret at a run boundary reports the FOLLOWING run. At the boundary
-        // after a leading tab this deliberately diverges from Word's
-        // preceding-character rule (the tab is list-marker chrome, not text
-        // the user formatted); at paragraph end the caret reports the final
-        // text-bearing run.
+        // SD-3706: Word takes caret formatting from the preceding character; we take the following run.
         let acc = 0;
         let chosen: LooseRecord | null = null;
         for (const run of runs) {
@@ -2855,9 +2667,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     }
 
-    // Range selection: uniformity across only the runs WITHIN the selected offset
-    // range per block, not the whole block (a paragraph can mix fonts around the
-    // selection). Painted deletions occupy zero selection offsets.
     const segments = selectionTextSegments(selection);
     if (segments.length > 0) {
       const rangeFamilies = new Set<string>();
@@ -2866,17 +2675,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       let offsetSafe = true;
       for (const seg of segments) {
         const block = flatBlocks.find((b) => projectionBlockMatchesId(b, seg.blockId));
-        // A selected block absent from the mounted projection (e.g. only part
-        // of a long selection is materialized) makes uniformity unknowable
-        // HERE - fail closed rather than report the mounted subset as
-        // representative of the full selection. The async effective-inline
-        // uniformity read (worker-side, layout-independent) is the authority
-        // for those selections (SD-3706).
         if (!block) return {};
         const runs = Array.isArray(block.runs) ? (block.runs as LooseRecord[]) : [];
         if (runs.length === 0) continue;
-        // Text and tab runs both carry a `text` payload so offsets stay aligned
-        // (SD-3706); any other run kind (object/field/break) is offset-unsafe.
         if (!runs.every((r) => r?.kind === 'text' || r?.kind === 'tab')) {
           offsetSafe = false;
           break;
@@ -2886,7 +2687,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           const len = projectionRunSelectionLength(run);
           const runStart = acc;
           const runEnd = acc + len;
-          // Run overlaps the selected [start, end) range.
           if (runStart < seg.end && runEnd > seg.start) {
             rangeSawRun = true;
             const values = runFontValues(run);
@@ -2904,7 +2704,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     }
 
-    // Fallback (object-bearing block / unresolved segments): whole-block uniformity.
     const families = new Set<string>();
     const sizes = new Set<string>();
     let sawRun = false;
@@ -2927,19 +2726,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return projection;
   };
 
-  /**
-   * Effective (cascade-resolved) toggle-mark state read from the mounted
-   * projection (SD-3860). `run.bold`/`run.italic`/`run.strike`/`run.underline`
-   * on a projected run are already the FINAL merged value (style cascade +
-   * any direct rPr override) — the same values `DomPainter` paints with — so
-   * unlike the raw-rPr-only `selection.activeMarks` scan, this correctly
-   * reports `false` for an explicit `<w:b w:val="0"/>` override even when a
-   * paragraph/table style says bold. A key is left `undefined` when the
-   * covered runs disagree (genuine mixed selection) or nothing could be read,
-   * so the caller falls through to the worker-side uniformity read rather
-   * than guessing. Mounted-projection `underline` is an object (`{}` /
-   * `{ style: 'single' }`) when active, never a bare `true` — check presence.
-   */
   const resolveEffectiveMarkValuesFromLayout = (selection: SelectionSlice): EffectiveMarkValues => {
     const applied = appliedSelectionPresentation(selection);
     if (applied) return applied.inlineStyle ?? {};
@@ -2971,8 +2757,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return out;
     };
 
-    // Collapsed caret: the run AT the caret, mirroring the font caret pick
-    // above (same run-boundary rule, same tab/hanging-indent handling).
     const caret = collapsedTextAddressFromSelection(selection);
     const caretOffset =
       caret && typeof (caret.range as LooseRecord)?.start === 'number'
@@ -3003,8 +2787,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     }
 
-    // Range selection: uniformity across only the runs WITHIN the selected
-    // offset range per block (mirrors the font range pass above).
     const segments = selectionTextSegments(selection);
     if (segments.length > 0) {
       const rangeSets: Record<EffectiveMarkKey, Set<boolean>> = {
@@ -3040,7 +2822,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (offsetSafe && rangeSawRun) return collapseMarkSets(rangeSets);
     }
 
-    // Fallback (object-bearing block / unresolved segments): whole-block uniformity.
     const wholeSets: Record<EffectiveMarkKey, Set<boolean>> = {
       bold: new Set(),
       italic: new Set(),
@@ -3073,10 +2854,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     direct: ProjectedInlineSelectionValues,
     effectiveInput = effectiveInlineUniformityInput(selection),
   ): ProjectedInlineValuesRead => {
-    // Direct run overrides win; fill inherited font/size/color/highlight from the
-    // resolved layout (so a caret reflects its run's effective values). The
-    // direct query returns nothing at a collapsed caret, so the resolver is the
-    // only source there.
     if (
       direct.fontFamily !== undefined &&
       direct.fontSize !== undefined &&
@@ -3093,12 +2870,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       ...(resolved.highlight !== undefined ? { highlight: resolved.highlight } : {}),
       ...direct,
     };
-    // Full-selection resolution for unmounted blocks (SD-3706): effective
-    // fonts are only readable from the mounted layout, and a large selection
-    // never mounts its tail. When neither the direct query nor the layout
-    // resolves font family/size, consult the internal worker-side
-    // effective-inline uniformity read - uniform fills the value; a settled
-    // mixed verdict stays blank (never a mounted subset as representative).
     if (!selection.empty && (combined.fontFamily === undefined || combined.fontSize === undefined)) {
       const uniformity = resolveEffectiveInlineUniformityValues(selection, effectiveInput);
       if (uniformity.values) {
@@ -3111,31 +2882,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
       return { values: combined, effectiveUniformityStatus: uniformity.status };
     }
-    // A strict worker presentation read can be unavailable between native
-    // input acceptance and its paint. An unresolved caret is still pending.
-    if (
-      selection.empty &&
-      typeof getHost()?.readAppliedSelectionPresentation === 'function' &&
-      !appliedSelectionPresentation(selection)
-    ) {
+    if (selection.empty && selectionPresentationReader() && !appliedSelectionPresentation(selection)) {
       return { values: combined, effectiveUniformityStatus: 'pending' };
     }
     return { values: combined, effectiveUniformityStatus: 'ready' };
   };
 
-  /**
-   * Cached async access to the INTERNAL `format.readEffectiveInlineUniformity`
-   * read (duck-typed; absent on hosts that do not provide it). Returns only
-   * settled UNIFORM values - mixed and unresolvable keys stay undefined so the
-   * toolbar renders its mixed/blank state, and a pending read serves nothing
-   * (the held-value logic covers the transition).
-   */
-  // Full superset of keys the shared `effInline:` cache entry is always
-  // populated with (SD-3860). The cache below (`readAsync`) is keyed only by
-  // selection signature + content token, NOT by which `keys` were requested —
-  // every caller MUST request this same fixed superset, or whichever caller
-  // settles the cache first would starve a later caller of fields it never
-  // asked for (e.g. a font-only read settling before a marks read needs it).
   const EFFECTIVE_INLINE_UNIFORMITY_KEYS = [
     'fontFamily',
     'fontSize',
@@ -3206,7 +2958,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     };
   };
 
-  /** Worker-side cascade-resolved mark uniformity, for selections whose tail isn't mounted (SD-3860). */
   const resolveEffectiveMarkUniformityValues = (
     selection: SelectionSlice,
   ): { values: EffectiveMarkValues | null; status: SliceStatus } => {
@@ -3222,13 +2973,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return { values, status };
   };
 
-  /**
-   * Effective active state for a toggle-mark command (bold/italic/underline/
-   * strikethrough), SD-3860: the mounted-layout read is tried first (fast,
-   * synchronous), then the worker uniformity read for unmounted content.
-   * Returns `null` (no opinion) only when neither source has resolved yet,
-   * in which case the caller falls back to the raw direct-only check.
-   */
   const effectiveMarkActiveState = (descriptor: CommandDescriptor, selection: SelectionSlice): boolean | null => {
     const mark = descriptor.activeMark;
     if (!mark || !(EFFECTIVE_MARK_KEYS as readonly string[]).includes(mark)) return null;
@@ -3246,9 +2990,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (!mark || !(EFFECTIVE_MARK_KEYS as readonly string[]).includes(mark)) return true;
     if (resolveEffectiveMarkValuesFromLayout(selection)[mark as EffectiveMarkKey] !== undefined) return true;
     if (!resolveDocOperation(getDoc(), 'format.readEffectiveInlineUniformity')) return true;
-    // Selection readiness does not certify formatting. A prior content token's
-    // uniformity result can remain cached while the committed selection is ready.
-    // Hand off only to this revision's verdict, including mixed/failed reads.
     const { status } = readEffectiveInlineUniformityCached(selection);
     const key = effectiveInlineUniformityCacheKey(selection);
     return status === 'ready' || (key != null && asyncReads.get(key)?.failedToken === contentToken());
@@ -3262,6 +3003,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (!op) return null;
     try {
       return readEffectiveInlineUniformityStates(await Promise.resolve(op(input)));
+    } catch {
+      return null;
+    }
+  };
+
+  const readFormatPainterSourceSelection = async (selection: SelectionSlice): Promise<LooseRecord | null> => {
+    const captured = selectionPainterInline.get(selection);
+    if (captured) return captured;
+    if (!selection.selectionTarget) return null;
+    const op = resolveDocOperation(getDoc(), 'format.readSelection');
+    if (!op) return null;
+    try {
+      const result = op({
+        target: selection.selectionTarget,
+        keys: FORMAT_PAINTER_SELECTION_READ_KEYS,
+        view: 'effective',
+      });
+      return readRecord(readRecord(await Promise.resolve(result))?.properties) ?? null;
     } catch {
       return null;
     }
@@ -3287,7 +3046,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     selection: SelectionSlice,
     effectiveInput = effectiveInlineUniformityInput(selection),
   ): ProjectedInlineValuesRead => {
-    if (!selection.empty && hostMethod(getDoc()?.selection, 'readPresentation')) {
+    if (!selection.empty && selectionPresentationReader()) {
       if (!appliedSelectionPresentation(selection)) return { values: {}, effectiveUniformityStatus: 'pending' };
       return completeProjectedInlineValues(selection, {}, effectiveInput);
     }
@@ -3303,13 +3062,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     effectiveInput = effectiveInlineUniformityInput(selection),
   ): ProjectedInlineSelectionValues => projectSelectionInlineValuesWithStatus(selection, effectiveInput).values;
 
-  /**
-   * Read command-critical inline values for format-painter capture. Reactive
-   * command state intentionally serves stale values while its worker read is
-   * refreshing, but arming the painter must snapshot the mutation that just
-   * settled. A direct, bounded query here makes the async capture authoritative
-   * without changing the non-blocking toolbar snapshot policy.
-   */
   const readFormatPainterInlineValues = async (selection: SelectionSlice): Promise<ProjectedInlineSelectionValues> => {
     const effectiveInput = effectiveInlineUniformityInput(selection);
     const doc = getDoc();
@@ -3354,13 +3106,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return isPlainObject(raw) ? raw : undefined;
   };
 
-  /**
-   * Returns the settled status of the query.match read backing the current
-   * selection's inline-value projection. Called after resolveSelectionTextQueryItem
-   * so readAsync always finds an existing cache entry — this is a status-only lookup.
-   */
   const selectionQueryStatus = (selection: SelectionSlice): SliceStatus => {
-    if (!selection.empty && hostMethod(getDoc()?.selection, 'readPresentation'))
+    if (!selection.empty && selectionPresentationReader())
       return appliedSelectionPresentation(selection) ? 'ready' : 'pending';
     const doc = getDoc();
     const queryMatch = hostMethod(doc?.query, 'match');
@@ -3376,23 +3123,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return status;
   };
 
-  /**
-   * Last fully-settled inline projection, keyed by the selection's inline
-   * signature (content-token-free: the SAME selection across content
-   * revisions keeps its key). While a refresh of the same selection is
-   * pending/stale, settled values fill keys the in-flight projection has not
-   * resolved yet, so the toolbar font field does not flicker blank mid-edit.
-   * A NEW selection never reads a previous selection's held values, and a
-   * SETTLED mixed selection overwrites the hold (blank is then correct).
-   */
   const projectInlineValuesWithSettledHold = (selection: SelectionSlice): ProjectedInlineValuesRead => {
     const projection = projectSelectionInlineValuesWithStatus(selection);
     const projected = projection.values;
     const signature = selectionInlineValueSignature(selection);
     if (!signature) return projection;
     if (heldSettledInlineValues?.key !== signature) heldSettledInlineValues = null;
-    // NOTE: called after projectSelectionInlineValues so the query read is
-    // seeded; this is a status-only lookup.
     if (
       selection.status === 'ready' &&
       selectionQueryStatus(selection) === 'ready' &&
@@ -3411,10 +3147,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const doc = getDoc();
     const projectedInlineRead = projectInlineValuesWithSettledHold(selection);
     const projectedInlineValues = projectedInlineRead.values;
-    // Freeze for format painter capture: only when both the selection read AND the
-    // backing query.match read are fully settled for the current content revision.
-    // Including contentToken() in the key ensures stale frozen values from a prior
-    // content revision are not reused after an edit.
     if (
       selection.status === 'ready' &&
       !selection.empty &&
@@ -3425,11 +3157,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       frozenProjectedValuesKey = `${selectionKey(selection)}:${contentToken()}`;
     }
     const ccApi = doc?.contentControls as LooseRecord | undefined;
-    const { lockModesById } = computeSelectionContentControlLockModes(ccApi, selection);
+    const { lockModesById } = computeSelectionContentControlLockModes(ccApi, selection, true);
+    const locksForWholeFormat = selectionContentLocks.has(selection)
+      ? computeSelectionContentControlLockModes(ccApi, selection).lockModesById
+      : lockModesById;
     const states: Record<string, CommandState> = {};
     const previous = state?.toolbar.commands;
     for (const id of allCommandIds()) {
-      const computed = computeCommandState(id, doc, selection, projectedInlineValues, lockModesById);
+      const computed = computeCommandState(
+        id,
+        doc,
+        selection,
+        projectedInlineValues,
+        lockModesById,
+        locksForWholeFormat,
+      );
       const prior = previous?.[id];
       const value = computed.value;
       if (
@@ -3444,35 +3186,18 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         computed.value = prior.value;
       states[id] = prior && shallowEqual(prior, computed) ? prior : computed;
     }
-    // Selection coordinates change on each key; toolbar consumers only need a
-    // notification when the computed command facts actually change.
     return previous && shallowEqual(previous, states) ? (previous as Record<string, CommandState>) : states;
   };
 
-  /** Stable reason a routed command cannot reach its Document API operation. */
   const unavailableRouteReason = (doc: LooseRecord | null): SuperDocUIReason => {
     if (doc) return SUPERDOC_UI_REASONS.operationUnavailable;
     return getEditor() ? SUPERDOC_UI_REASONS.documentApiUnavailable : SUPERDOC_UI_REASONS.notReady;
   };
 
-  /**
-   * Lock modes that block run-level styling mutations (bold/italic/font/etc.),
-   * mirroring the content-mutation axis the content-controls adapter's
-   * `guardContentUnlocked` enforces server-side (`contentLocked` /
-   * `sdtContentLocked`). `sdtLocked` protects only the wrapper, not styling.
-   */
+  // SD-3274: Word forbids formatting content inside contentLocked and sdtContentLocked controls.
   const blocksContentStyling = (lockMode: string | undefined): boolean =>
     lockMode === 'contentLocked' || lockMode === 'sdtContentLocked';
 
-  /**
-   * Stable reason an inline (run-level) styling command is disabled because the
-   * selection overlaps a content control whose lock forbids styling it — Word
-   * parity (SD-3274): SuperDoc must not leave styling controls clickable when
-   * the mutation cannot apply. Block-range scoped (same precision as
-   * `computeActiveContentControlLockModes`), so this can over-disable when an
-   * unrelated selection shares a block with a locked control — accepted for
-   * now; alignment/paragraph-level commands are never gated here.
-   */
   const contentControlLockReason = (lockModesById: ReadonlyMap<string, string>): SuperDocUIReason | undefined => {
     for (const lockMode of lockModesById.values()) {
       if (blocksContentStyling(lockMode)) return SUPERDOC_UI_REASONS.contentControlLocked;
@@ -3480,7 +3205,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return undefined;
   };
 
-  /** Stable reason a tracked-change decision command is disabled, or undefined when enabled. */
   const trackDecisionReason = (
     command: { kind: 'accept' | 'reject'; scope: 'id' | 'all' },
     supported: boolean,
@@ -3489,7 +3213,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     doc: LooseRecord | null,
   ): SuperDocUIReason | undefined => {
     if (!supported) {
-      // Bulk accept/reject is opt-in on the v2 host; single decisions need a real route.
       return command.scope === 'all' ? SUPERDOC_UI_REASONS.bulkDecisionsDisabled : unavailableRouteReason(doc);
     }
     if (disabledReason) return disabledReason;
@@ -3532,13 +3255,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     let items: readonly unknown[] | null;
     if (hasV2ReviewWindowFeed()) {
       current = rowsByIdForRevision(permissionCurrentRowsById, readAllStoryTrackChanges());
-      // An explicit directory consumer may know an off-window author while
-      // its catalog refreshes. Passive permission checks must not start I/O.
       const directory = asyncReads.get('trackChanges');
       items = directory?.hasSettled && Array.isArray(directory.value) ? directory.value : null;
     } else {
-      // Retain known ownership during refresh; treating it as unknown can
-      // change OWN to OTHER and incorrectly enable a denied decision.
       items = readTrackChangesDirectory('trackChanges:all').value;
     }
     let rows: Map<unknown, unknown> | null = null;
@@ -3718,6 +3437,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     selection: SelectionSlice,
     projectedInlineValues: ProjectedInlineSelectionValues,
     lockModesById: ReadonlyMap<string, string> = new Map(),
+    locksForWholeFormat = lockModesById,
   ): CommandState => {
     if (customCommands.has(id)) {
       const partial = safeCall<Partial<CommandState>>(
@@ -3776,12 +3496,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const reason =
         bulkTrackDecisionBlockedReason(trackCommand, tcApi) ??
         trackDecisionReason(trackCommand, supported, trackedChangeDecisionDisabledReason(), selection, doc) ??
-        // SD-3845 option A — Accept All / Reject All stay enabled.
-        // Denied items are skipped at decide, not by greying the bulk command.
         (trackCommand.scope === 'all'
           ? undefined
           : trackedChangeDecisionPermissionReason(trackCommand.kind, selection.activeChangeIds));
       return normalizeCommandState({ enabled: reason == null, active: false, supported, reason }, 'builtin');
+    }
+    if (id === 'apply-format') {
+      return normalizeCommandState(
+        {
+          supported: true,
+          enabled: !readonly && !!getEditor() && painter.mode !== 'idle',
+          active: false,
+          ...(readonly ? { reason: SUPERDOC_UI_REASONS.documentReadonly } : {}),
+        },
+        'builtin',
+      );
     }
     if (id === 'copy-format') {
       if (readonly) {
@@ -3796,17 +3525,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return normalizeCommandState({ supported: true, enabled: true, active: painter.mode !== 'idle' }, 'builtin');
     }
     const descriptor = getCommandDescriptor(id);
-    // Unknown id → unsupported by v2.
     if (!descriptor) {
       return normalizeCommandState(
         { enabled: false, active: false, supported: false, reason: SUPERDOC_UI_REASONS.commandUnsupported },
         'unsupported',
       );
     }
-    // Recognized but not routed. Surfaced visibly in the catalog and failing
-    // closed with a stable reason: `table-context-unavailable` for the table
-    // context-facade gap, `command-unsupported` for product decisions with no
-    // clear v2 equivalent.
     if (descriptor.disposition !== 'routed') {
       return normalizeCommandState(
         {
@@ -3815,14 +3539,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           supported: false,
           reason: descriptor.reason ?? SUPERDOC_UI_REASONS.commandUnsupported,
         },
-        // `deferred` / `context-gap` are recognized v2 commands (builtin source);
-        // only `unsupported` (product decision / unknown) is non-v2.
         descriptor.disposition === 'unsupported' ? 'unsupported' : 'builtin',
       );
     }
-    // Routed via a public SuperDoc-instance method (zoom, document mode, ruler,
-    // formatting marks). These are controls / host chrome, not document
-    // mutations, so they stay enabled in viewing mode.
     if (inlineFormattingRefused(descriptor, selection)) {
       return normalizeCommandState(
         {
@@ -3839,16 +3558,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (descriptor.instanceRoute) {
       return computeInstanceCommandState(descriptor);
     }
-    // Table cell-context commands route through `tables.*` once the shared
-    // table-context facade resolves the current table. They are real v2
-    // operations, so `supported` is true; with no resolvable context (or no
-    // resolved cell for split) they fail closed with `table-context-unavailable`.
     if (descriptor.table) {
       return computeTableCommandState(descriptor, doc, readonly);
     }
-    // The clear-formatting command resolves its own operations internally and
-    // does not need a single docRoute op to be available. Gate only on whether
-    // there is a block or range to act on.
     if (descriptor.inline?.kind === 'clear') {
       if (descriptor.mutates && readonly) {
         return normalizeCommandState(
@@ -3856,7 +3568,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           'builtin',
         );
       }
-      const lockReason = contentControlLockReason(lockModesById);
+      const lockReason = contentControlLockReason(locksForWholeFormat);
       if (lockReason) {
         return normalizeCommandState({ enabled: false, active: false, supported: true, reason: lockReason }, 'builtin');
       }
@@ -3871,8 +3583,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         'builtin',
       );
     }
-    // Routed Document-API-backed command. Distinguish not-ready / missing API /
-    // missing operation / read-only so the disabled state is never opaque.
     const route = descriptor.docRoute;
     if (!route) {
       return normalizeCommandState(
@@ -3891,25 +3601,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (mirroredEditCommandState) {
       const shippedStatus = mirroredEditCommandState.shippedStatus;
       const supported = shippedStatus !== 'not-shipped' && shippedStatus !== 'disabled';
-      // The lower host reports an empty history stack as `reason: null` — the
-      // absence of a blocking cause, not an unsupported command (see
-      // `withHistoryEnabledState` in the v2 edit-command adapters, which relies
-      // on that null to let history no-ops through `rejectIfBlocked`). Coercing
-      // it would surface `command-unsupported`, the reason reserved for
-      // permanently-unavailable commands like `table-fix`, and a consumer
-      // branching on it would hide undo/redo forever instead of re-enabling
-      // them once the user edits.
-      //
-      // Every part of the empty-stack shape is required before claiming it: a
-      // history command that the host reported as unsupported, or one that is
-      // enabled, is not an empty stack, and must not borrow that reason just
-      // because its `reason` field happens to be null.
-      //
-      // `historyResolved` is the last part. A pending, unavailable, or failed
-      // history read also lands here as `{ enabled: false, reason: null }`, and
-      // calling that "empty" would tell the application the stack is genuinely
-      // exhausted when it was never read. Those fall through to `not-ready`,
-      // which is retryable and clears when the read settles.
       const mirroredEnabled =
         typeof mirroredEditCommandState.enabled === 'boolean' ? mirroredEditCommandState.enabled : true;
       const isHistoryCommand = id === 'undo' || id === 'redo';
@@ -3958,16 +3649,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         'builtin',
       );
     }
-    // Inline-format commands operate on the live selection target. With a range
-    // they mutate it directly; with a collapsed caret in a block they store the
-    // pick for the next typed text (stored marks, SD-3654/SD-3652) - a mark
-    // toggle or a font/size - so they stay enabled at a caret. The combobox shows
-    // the effective font (the `value` below), so font/size are never blank.
+    if (descriptor.fontStep && value !== undefined && stepFontSize(Number(value), descriptor.fontStep) === null) {
+      return normalizeCommandState(
+        { enabled: false, active, supported: true, value, reason: SUPERDOC_UI_REASONS.operationUnavailable },
+        'builtin',
+      );
+    }
     if (descriptor.inline && !resolveInlineCommandTarget(selection)) {
-      // Word parity (SD-3274): a collapsed caret is the common case for a
-      // locked content control (no range to resolve a target from) — must
-      // not report the button as clickable here only for `executeCommand`'s
-      // matching lock check to silently no-op the click.
       const lockReason = contentControlLockReason(lockModesById);
       if (lockReason) {
         return normalizeCommandState({ enabled: false, active, supported: true, value, reason: lockReason }, 'builtin');
@@ -3979,33 +3667,35 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         'builtin',
       );
     }
-    // Block-level paragraph / list commands resolve the current paragraph
-    // block(s) from the selection. A caret is enough (it still has a block id);
-    // with no resolvable block they fail closed with `selection-required`.
-    if ((descriptor.blockParagraph || descriptor.list) && selectionBlockIds(selection).length === 0) {
+    const cellParagraphScope = descriptor.blockParagraph ? selectionCellParagraphScope(selection) : null;
+    if (
+      (descriptor.blockParagraph || descriptor.list) &&
+      selectionBlockIds(selection).length === 0 &&
+      !cellParagraphScope
+    ) {
       return normalizeCommandState(
         { enabled: false, active, supported: true, value, reason: SUPERDOC_UI_REASONS.selectionRequired },
         'builtin',
       );
     }
-    // Field commands insert at a collapsed caret in the active header or
-    // footer. The body and ranges have no field target.
+    if (cellParagraphScope && typeof doc?.find !== 'function') {
+      return normalizeCommandState(
+        { enabled: false, active, supported: false, value, reason: unavailableRouteReason(doc) },
+        'builtin',
+      );
+    }
     if (descriptor.field && !isHeaderFooterCaret(selection)) {
       return normalizeCommandState(
         { enabled: false, active, supported: true, reason: SUPERDOC_UI_REASONS.contextUnavailable },
         'builtin',
       );
     }
-    // Page numbers add header/footer structure, which has no tracked-change
-    // form, so they are unavailable while suggesting.
     if (descriptor.pageNumbers && readDocumentMode() === 'suggesting') {
       return normalizeCommandState(
         { enabled: false, active, supported: true, reason: SUPERDOC_UI_REASONS.operationUnavailable },
         'builtin',
       );
     }
-    // Link commands need a range selection (to wrap), an active link (to patch /
-    // remove), or a collapsed text target (to insert linked text from payload).
     if (
       descriptor.link &&
       !active &&
@@ -4017,12 +3707,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         'builtin',
       );
     }
-    // Word parity (SD-3274): a range/caret selection that resolved an inline
-    // target (the branch above only covers the no-target case) must not leave
-    // run-level styling controls clickable when the selection overlaps a
-    // content control whose lock forbids styling — alignment/paragraph-level
-    // commands (`descriptor.blockParagraph`/`descriptor.list`) are never
-    // reached here and stay unaffected.
     if (descriptor.inline) {
       const lockReason = contentControlLockReason(lockModesById);
       if (lockReason) {
@@ -4068,11 +3752,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return false;
   }
 
-  /**
-   * Resolve the hyperlink overlapping the current selection/caret via
-   * `hyperlinks.list({ within })` scoped to the selection's covered blocks.
-   * Returns the first overlapping list row (`{ address, properties }`) or null.
-   */
   const resolveCurrentHyperlink = (doc: LooseRecord | null, selection: SelectionSlice): LooseRecord | null => {
     const listLinks = hostMethod(doc?.hyperlinks, 'list');
     if (!listLinks) return null;
@@ -4094,12 +3773,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return null;
   };
 
-  /**
-   * Active state for a routed command. Links resolve by public hyperlink
-   * address overlap; list commands read the current block's list state and
-   * match the seeded kind. Other inline marks use the selection mark set when
-   * the host exposes it.
-   */
   const commandActiveState = (
     descriptor: CommandDescriptor,
     doc: LooseRecord | null,
@@ -4109,30 +3782,17 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (descriptor.list?.mode === 'toggle-seed' && descriptor.list.seed) {
       return readListSeed(doc, selection) === descriptor.list.seed;
     }
-    // A stored inline mark (SD-3654) drives the button's active state whenever one
-    // is pending — not gated on `selection.empty`. The store is only ever set for
-    // a collapsed-caret toggle and is cleared on a genuine caret move, so while it
-    // is present it is authoritative. Checking it unconditionally keeps the button
-    // stable across the insert that consumes it: the format apply briefly retargets
-    // a range (selection not empty), and an `empty`-gated check would blink the
-    // button inactive mid-keystroke.
     const pending = pendingInlineActive(descriptor);
     if (pending !== null) return pending;
     const optimistic = optimisticInlineToggles.get(descriptor.id);
-    const selectionSignature = selectionInlineValueSignature(selection);
-    if (selectionSignature && optimistic?.selectionSignature === selectionSignature) return optimistic.active;
-    // Cascade-resolved mark state (SD-3860): a style-inherited bold/italic/
-    // underline/strikethrough must show active even with no direct rPr on the
-    // run, and must NOT show active when a direct override turns off a
-    // style-inherited mark. Falls back to the raw direct-only check below only
-    // when neither the mounted projection nor a settled worker read has an
-    // opinion yet (first paint / degraded host).
+    if (optimistic && optimistic.selectionSignature === selectionInlineValueSignature(selection)) {
+      return optimistic.active;
+    }
     const effective = effectiveMarkActiveState(descriptor, selection);
     if (effective !== null) return effective;
     return commandIsActive(descriptor, selection);
   };
 
-  /** Live `value` for a routed command, when modeled (current paragraph style / link href). */
   const routedCommandValue = (
     descriptor: CommandDescriptor,
     doc: LooseRecord | null,
@@ -4140,15 +3800,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     projectedInlineValues: ProjectedInlineSelectionValues,
   ): unknown => {
     if (descriptor.inline && isProjectedInlineSelectionValueKey(descriptor.inline.key)) {
-      // A pending caret pick wins over the projection (which lags until the next
-      // insert repaints), so the combobox reflects the choice immediately (SD-3652).
       const pending = pendingInlineValueFor(descriptor);
       if (pending !== undefined) return pending;
       const projected = projectedInlineValues[descriptor.inline.key];
       if (projected !== undefined) return projected;
-      const signature = selectionInlineValueSignature(selection);
-      const cached = signature ? optimisticInlineValues.get(descriptor.inline.key) : undefined;
-      if (signature && cached?.selectionSignature === signature) return cached.value;
+      const cached = optimisticInlineValues.get(descriptor.inline.key);
+      if (cached && cached.selectionSignature === selectionInlineValueSignature(selection)) return cached.value;
     }
     if (descriptor.id === 'linked-style') {
       const { style: active } = styleReads.activeParagraphStyle(selection);
@@ -4160,7 +3817,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return undefined;
   };
 
-  /** Read one block's list state and cache status through the selected story's list-state seam. */
   const readListStateSnapshotForBlock = (
     doc: LooseRecord | null,
     blockId: string,
@@ -4198,7 +3854,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return { value: result?.success === true ? result : null, status };
   };
 
-  /** Read one block's settled list state through the selected story's list-state seam. */
   const readListStateForBlock = (
     doc: LooseRecord | null,
     blockId: string,
@@ -4208,7 +3863,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return readListStateSnapshotForBlock(doc, blockId, story, selection).value;
   };
 
-  /** Read one block's list seed (`'bullet'` / `'ordered'`) in the selected story. */
   const readListSeedForBlock = (
     doc: LooseRecord | null,
     blockId: string,
@@ -4220,12 +3874,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return result.seed === 'bullet' || result.seed === 'ordered' ? result.seed : null;
   };
 
-  /**
-   * Read whether a block is a list item. `null` means the authoritative state is
-   * unavailable or has not settled yet; it must never be interpreted as a plain
-   * paragraph. A list item may legitimately have no bullet/ordered seed (for
-   * example, a linked Word numbering definition).
-   */
   const readListMembershipSnapshotForBlock = (
     doc: LooseRecord | null,
     blockId: string,
@@ -4240,7 +3888,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     };
   };
 
-  /** Read a uniform list seed across the covered blocks, or null when mixed / non-list. */
   const readListSeed = (doc: LooseRecord | null, selection: SelectionSlice): 'bullet' | 'ordered' | null => {
     const blockIds = selectionBlockIds(selection);
     if (blockIds.length === 0 || !canProbeEverySelectedBlock(blockIds)) return null;
@@ -4253,7 +3900,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return firstSeed;
   };
 
-  /** Read a paragraph node in its story through the async read coordinator. */
   const readNodeById = (
     doc: LooseRecord | null,
     blockId: string,
@@ -4309,7 +3955,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     );
   };
 
-  /** Read effective paragraph alignments from the mounted, style-resolved layout. */
   const readEffectiveParagraphAlignments = (
     selection: SelectionSlice,
     blockIds: readonly string[],
@@ -4345,7 +3990,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return alignments;
   };
 
-  /** Read public paragraph alignment, then fall back to the resolved projection. */
   const readParagraphAlignment = (
     doc: LooseRecord | null,
     blockId: string,
@@ -4357,13 +4001,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (status === 'pending') {
       return effective ? { status: 'uniform', value: effective } : { status: 'pending' };
     }
-    // A promise-backed node refresh still carries the last settled node. Keep
-    // that value only for the active first attempt; failed retries and a new
-    // selection must fail closed instead of extending an obsolete alignment.
     if (status === 'stale' && !refreshing) return { status: 'pending' };
-    // The mounted projection may already reflect the new commit while its node
-    // read is in flight, so its effective value (including mixed selections)
-    // remains authoritative over the stale direct-formatting payload.
     if (status === 'stale' && effective) {
       return { status: 'uniform', value: effective };
     }
@@ -4389,7 +4027,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return { status: 'unavailable' };
   };
 
-  /** Resolve a uniform effective alignment across every selected paragraph. */
   const readUniformParagraphAlignment = (
     doc: LooseRecord | null,
     selection: SelectionSlice,
@@ -4414,7 +4051,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return `${storyLocatorSignature(selectionStory(selection))}:${blockIds.join(',')}`;
   };
 
-  /** Keep a toolbar pick stable until its painted paragraph state is readable. */
   const readToolbarParagraphAlignment = (
     doc: LooseRecord | null,
     selection: SelectionSlice,
@@ -4428,8 +4064,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       optimisticParagraphAlignment = null;
       return resolved;
     }
-    // Toolbar focus can briefly make the editor selection unreadable. Retain
-    // only the value; command enablement still fails closed as selection-required.
     if (!selectionSignature) return optimistic.value;
     if (!optimistic.settled) return optimistic.value;
     if (resolution.status !== 'pending') {
@@ -4471,72 +4105,29 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     optimistic.settled = true;
   };
 
-  /**
-   * Await a block's list membership authoritatively. Membership comes from
-   * `isListItem`, not `seed`: linked/custom Word numbering can be a valid list
-   * item while returning `seed: null`. Command execution must also fail closed
-   * when membership cannot be resolved instead of assuming a plain paragraph.
-   *
-   * The read resolves directly instead of peeking at the async cache. Only the
-   * first selected block is warmed by the command-state snapshot, so command
-   * execution cannot depend on that cache being warm (SD-3659).
-   */
-  const resolveListMembershipForBlockAsync = async (
+  const resolveListStateForBlock = (
     doc: LooseRecord | null,
     blockId: string,
     story: LooseRecord,
-  ): Promise<boolean | null> => {
-    const listsApi = doc?.lists as LooseRecord | undefined;
-    if (!listsApi) return null;
-    try {
-      const isBodyStory = story.storyType === 'body';
-      const raw =
-        typeof listsApi.getStateInStory === 'function'
-          ? await listsApi.getStateInStory({ target: listsBlockTarget(blockId), story })
-          : isBodyStory && typeof listsApi.getState === 'function'
-            ? await listsApi.getState({ target: listsBlockTarget(blockId) })
-            : null;
-      const result = raw && typeof raw === 'object' ? (raw as LooseRecord) : null;
-      if (!result || result.success !== true || typeof result.isListItem !== 'boolean') return null;
-      return result.isListItem;
-    } catch {
-      return null;
-    }
-  };
+  ): ResolvedBlockListState | Promise<ResolvedBlockListState> => {
+    const unavailable: ResolvedBlockListState = { isListItem: null, seed: null };
 
-  type ResolvedListSeed = {
-    resolved: boolean;
-    seed: 'bullet' | 'ordered' | null;
-  };
-
-  /** Read a list seed directly for mutation planning instead of trusting the reactive cache. */
-  const resolveListSeedForBlock = (
-    doc: LooseRecord | null,
-    blockId: string,
-    story: LooseRecord,
-  ): ResolvedListSeed | Promise<ResolvedListSeed> => {
-    const unavailable: ResolvedListSeed = { resolved: false, seed: null };
-    const getStateInStory = hostMethod(doc?.lists, 'getStateInStory');
-    const getState = hostMethod(doc?.lists, 'getState');
-    if (!getStateInStory && !getState) return unavailable;
-    const isBodyStory = story.storyType === 'body';
-    const readState = getStateInStory
-      ? () => getStateInStory({ target: listsBlockTarget(blockId), story })
-      : isBodyStory && getState
-        ? () => getState({ target: listsBlockTarget(blockId) })
-        : null;
-    if (!readState) return unavailable;
-
-    const normalize = (raw: unknown): ResolvedListSeed => {
-      const result = raw && typeof raw === 'object' ? (raw as LooseRecord) : null;
+    const normalize = (raw: unknown): ResolvedBlockListState => {
+      const result = readRecord(raw);
       if (!result || result.success !== true || typeof result.isListItem !== 'boolean') return unavailable;
       const seed =
         result.isListItem === true && (result.seed === 'bullet' || result.seed === 'ordered') ? result.seed : null;
-      return { resolved: true, seed };
+      return { isListItem: result.isListItem, seed };
     };
 
     try {
-      const raw = readState();
+      const getStateInStory = hostMethod(doc?.lists, 'getStateInStory');
+      const target = listsBlockTarget(blockId);
+      const raw = getStateInStory
+        ? getStateInStory({ target, story })
+        : story.storyType === 'body'
+          ? hostMethod(doc?.lists, 'getState')?.({ target })
+          : null;
       return isPromiseLike(raw) ? Promise.resolve(raw).then(normalize, () => unavailable) : normalize(raw);
     } catch {
       return unavailable;
@@ -4559,7 +4150,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
 
     const blockIds = selectionBlockIds(selection);
-    if (blockIds.length === 0) {
+    const cellScope = selectionCellParagraphScope(selection);
+    if (blockIds.length === 0 && !cellScope) {
       return normalizeCommandState(
         { enabled: false, active, supported: true, value, reason: SUPERDOC_UI_REASONS.selectionRequired },
         'builtin',
@@ -4570,15 +4162,32 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const paragraphSetIndent = resolveDocOperation(doc, 'format.paragraph.setIndentation');
     const mode = descriptor.list?.mode;
     const paragraphOpAvailable = paragraphSetIndent != null;
+    if (blockIds.length === 0 && cellScope) {
+      let enabled = typeof doc?.find === 'function' && (listOp != null || paragraphOpAvailable);
+      if (enabled && cellScope.story.storyType !== 'body') {
+        const suggesting = readDocumentMode() === 'suggesting';
+        const snapshot = readAsync<boolean>(
+          `cellIndent:${mode}`,
+          `${selectionReadToken()}|${JSON.stringify(cellScope)}`,
+          async () => {
+            const { canIndentCellParagraphs } = await loadParagraphCommandReads();
+            return canIndentCellParagraphs(doc, cellScope, mode, suggesting, paragraphOpAvailable);
+          },
+          (raw) => (typeof raw === 'boolean' ? raw : null),
+        );
+        enabled = snapshot.status === 'ready' && snapshot.value === true;
+      }
+      return normalizeCommandState(
+        { enabled, active, supported: enabled, value, ...(!enabled ? { reason: unavailableRouteReason(doc) } : {}) },
+        'builtin',
+      );
+    }
     const story = selectionStory(selection);
     let listMembership: Array<boolean | null> | null = null;
     if (story.storyType !== 'body') {
       listMembership = [];
       for (const blockId of blockIds) {
         const { value: isListItem, status } = readListMembershipSnapshotForBlock(doc, blockId, story, selection);
-        // A pending read will invalidate command state when it settles. Until
-        // then, preserve the existing available posture without probing later
-        // blocks or guessing which mutation family applies.
         if (isListItem === null) {
           if (status !== 'ready' && (listOp != null || paragraphOpAvailable)) {
             return normalizeCommandState({ enabled: true, active, supported: true, value }, 'builtin');
@@ -4631,9 +4240,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return normalizeCommandState({ enabled: true, active, supported: true, value }, 'builtin');
       }
       if (isListItem === null) {
-        // Pending membership is resolved authoritatively on execute. Keep the
-        // control available when either route exists, but never treat a settled
-        // unavailable read as a plain paragraph.
         if (membership.status !== 'ready' && (listOp != null || paragraphOpAvailable)) {
           return normalizeCommandState({ enabled: true, active, supported: true, value }, 'builtin');
         }
@@ -4730,14 +4336,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     );
   };
 
-  /** Read the active hyperlink's href overlapping the selection, when present. */
   const readActiveLinkHref = (doc: LooseRecord | null, selection: SelectionSlice): string | null => {
     const link = resolveCurrentHyperlink(doc, selection);
     const href = (link?.properties as LooseRecord | undefined)?.href;
     return typeof href === 'string' ? href : null;
   };
 
-  /** State for a command routed through a public SuperDoc-instance method. */
   const computeInstanceCommandState = (descriptor: CommandDescriptor): CommandState => {
     if (!getEditor()) {
       return normalizeCommandState(
@@ -4759,7 +4363,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     );
   };
 
-  /** Live active state for a host-owned chrome control (`ruler`, `formatting-marks`). */
   const chromeActiveState = (descriptor: CommandDescriptor): boolean => {
     const config = (superdoc?.config as LooseRecord | undefined) ?? undefined;
     if (descriptor.valueFrom === 'ruler') return Boolean(config?.rulers);
@@ -4769,35 +4372,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return false;
   };
 
-  /** State for a table cell-context command routed through `tables.*`. */
   const computeTableCommandState = (
     descriptor: CommandDescriptor,
     doc: LooseRecord | null,
     readonly: boolean,
   ): CommandState => {
-    // A mutating table command is read-only guarded first.
     if (readonly) {
       return normalizeCommandState(
         { enabled: false, active: false, supported: true, reason: SUPERDOC_UI_REASONS.documentReadonly },
         'builtin',
       );
     }
-    // The defining fail-closed reason for the table family is the absence of a
-    // resolvable table context (caret not in a table, host facade absent, or no
-    // resolved cell for split). Report it before the route-availability check so
-    // a custom UI sees the precise, named context reason.
     const context = resolveTableContext();
-    const ready =
-      context != null &&
-      (!descriptor.table!.requiresCell || context.cellNodeId != null) &&
-      (descriptor.table!.action !== 'merge-cells' || context.canMerge);
-    if (!ready) {
+    if (!context || !descriptor.table || !buildTableCommandInput(descriptor.table, context)) {
       return normalizeCommandState(
         { enabled: false, active: false, supported: true, reason: SUPERDOC_UI_REASONS.tableContextUnavailable },
         'builtin',
       );
     }
-    // Context resolved but the Document API tables operation is missing on this host.
     const op = descriptor.docRoute ? resolveDocOperation(doc, descriptor.docRoute) : null;
     if (op == null) {
       return normalizeCommandState(
@@ -4808,7 +4400,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return normalizeCommandState({ enabled: true, active: false, supported: true }, 'builtin');
   };
 
-  /** Resolve a descriptor's live `value` from public controller state, when modeled. */
   const descriptorValue = (descriptor: CommandDescriptor): unknown => {
     if (descriptor.valueFrom === 'zoom') return computeZoom().value;
     if (descriptor.valueFrom === 'documentMode') return readDocumentMode();
@@ -4819,7 +4410,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return undefined;
   };
 
-  /** Validate normalized payloads before invoking public SuperDoc-instance methods. */
   const instanceCommandPayloadIsValid = (descriptor: CommandDescriptor, payload: unknown): boolean => {
     if (descriptor.id === 'zoom') return isFiniteNumber(payload) && payload > 0;
     if (descriptor.id === 'document-mode') {
@@ -4839,6 +4429,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     contentToken,
     readAsync,
     readNodeById,
+    readAsyncEntry: (key) => asyncReads.get(key),
   });
 
   const computeStateSnapshot = (reason: string): SuperDocUIState => {
@@ -4859,8 +4450,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (selection.status === 'ready') {
       pruneSelectionScopedAsyncReads(selection);
     }
-    // Retire stored inline marks (SD-3654/SD-3652) once the live selection
-    // reflects them, so the toolbar hands off from pending to real marks/value.
     reconcilePendingInlineFormat(selection);
     const selectionSignature = selectionInlineValueSignature(selection);
     for (const [commandId, optimistic] of optimisticInlineToggles) {
@@ -4940,12 +4529,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   let currentHostSelectionSource: LooseRecord | null = null;
   let detachHostSelection: (() => void) | null = null;
 
-  // The v2 edit-command adapters own state the controller mirrors but does not
-  // drive: undo/redo enablement comes from an async `history.get()` read that
-  // settles on its own schedule. The adapter recomputes its snapshot when that
-  // read lands, but none of the SuperDoc lifecycle events above fire for it, so
-  // without this subscription a freshly opened document could sit on the
-  // pre-read reason until something unrelated forced a recompute.
   let currentEditCommandsSource: LooseRecord | null = null;
   let detachEditCommands: (() => void) | null = null;
   let currentV2ReviewWindowSource: LooseRecord | null = null;
@@ -5044,19 +4627,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         next,
         'subscribe',
       )?.((snapshot: unknown) => {
-        // A foreground text mutation can move the caret before its new block is
-        // in the mounted projection. Publish that selection after the exact
-        // paint boundary so command state never describes unpainted content.
         if (foregroundMutationActive() && caretSelectionNeedsProjectionPaint() && schedulePostPaintSelectionRefresh()) {
           return;
         }
-        // A caret/selection move invalidates the live selection read (and the
-        // selection-scoped reads keyed off its signature) without changing the
-        // document-content revision.
         selectionEpoch += 1;
-        // Seed a collapsed caret synchronously so the toolbar reflects the new
-        // caret immediately instead of after the worker round-trip (SD-3652);
-        // ranges refresh authoritatively without seeding unresolved worker data.
         refreshSelectionFromHost(snapshot);
         recompute('host-selection');
       });
@@ -5147,8 +4721,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     let next: ExplicitActiveChange | null = null;
     if (target?.entityType === 'trackedChange' && typeof target.entityId === 'string' && target.entityId.length > 0) {
       const targetStory = target.story && typeof target.story === 'object' ? target.story : undefined;
-      // Body clicks remain id-only. Retaining an explicit body
-      // story would unnecessarily make focus depend on the all-story read.
       const story =
         targetStory && storyLocatorSignature(targetStory) !== storyLocatorSignature(null) ? targetStory : undefined;
       const rawPaintedEntityId =
@@ -5181,15 +4753,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     ) {
       return false;
     }
-    // Capability and paint notifications can republish the unchanged held
-    // target while panel navigation is awaiting its new target. That same
-    // host publication is not a newer focus request.
     const previousPublication = lastPublishedHostReviewTarget;
     if (
       previousPublication &&
       (isRepublishedHostReviewTarget(rawTarget, previousPublication.raw) ||
-        (target?.origin === 'panel' &&
-          previousPublication.origin === 'panel' &&
+        (isRequestedReviewFocusOrigin(target?.origin) &&
+          isRequestedReviewFocusOrigin(previousPublication.origin) &&
           next &&
           previousPublication.focus &&
           explicitActiveChangesEqual(previousPublication.focus, next)))
@@ -5198,7 +4767,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     lastPublishedHostReviewTarget = { raw: rawTarget, focus: next, origin: target?.origin };
     if (explicitActiveChangesEqual(explicitActiveChange, next)) return false;
     if (
-      target?.origin === 'panel' &&
+      isRequestedReviewFocusOrigin(target?.origin) &&
       explicitActiveChange &&
       next &&
       explicitActiveChange.id === next.id &&
@@ -5206,8 +4775,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       !explicitActiveChange.paintedEntityId &&
       next.paintedEntityId
     ) {
-      // Resolving the same panel target to its painted carrier enriches the
-      // held request; it does not supersede that request or its queued steps.
       explicitActiveChange.paintedEntityId = next.paintedEntityId;
       return false;
     }
@@ -5239,9 +4806,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           snapshotRecord && Object.prototype.hasOwnProperty.call(snapshotRecord, 'activeReviewTarget')
             ? snapshotRecord.activeReviewTarget
             : readHostActiveReviewTarget(next);
-        // Deleted paint is not editable model content, so its caret can resolve
-        // to an adjacent insertion. The review target is the click authority;
-        // only a semantic target change needs a controller recompute.
         if (!syncTrackedChangeFocusFromHostReviewTarget(target, snapshot) || attaching) return;
         recompute();
       });
@@ -5294,13 +4858,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   state = computeState('initial');
   lastOptimisticInlineSelectionSignature = selectionInlineValueSignature(state.selection);
 
-  // Recompute document-derived slices (comments, tracked changes, content
-  // controls, selection) when the v2 host commits a document mutation. This is
-  // the doc-changed signal — distinct from geometry invalidation (scroll /
-  // resize / zoom), which only drives overlay re-measurement via
-  // `viewport.observe`. Without it, slices like contentControls never tick
-  // after a programmatic mutation (e.g. `metadata.attach`), so consumer UI that
-  // re-lists on slice change would stay stale.
   let scheduleActiveSearchRefresh = (): void => {};
   const documentChangeListeners = new Set<(change: SuperDocDocumentChange) => void>();
   type DocumentChangeCounter = { epoch: string; seq: number; replacement: unknown };
@@ -5357,12 +4914,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return;
     }
     if (event.type === 'changes:recorded') {
+      if (event.displayOnly === true) return;
       const records = remoteChangeRecordsOf(event);
       if (records.length > 0) holdRemoteChangeRecords(host, records);
       return;
     }
     if (event.type === 'collaboration:remote-changed') {
-      emitDocumentChange(host, remoteDocumentChange(takePendingRemoteChangeRecords(host)));
+      if (event.displayOnly === true) {
+        pendingRemoteChangeRecords.delete(host);
+        return;
+      }
+      const records = takePendingRemoteChangeRecords(host);
+      const ids = new Set(records.map((record) => record.id));
+      records.push(...remoteChangeRecordsOf(event).filter((record) => !ids.has(record.id)));
+      records.sort((a, b) => a.seq - b.seq);
+      emitDocumentChange(host, remoteDocumentChange(records));
       return;
     }
     const facts = documentChangeFromHostEvent(event);
@@ -5381,7 +4947,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     currentHostEventsSource = next;
     if (!next) return;
     if (host) {
-      // The host can commit edits while another editor owns this subscription.
       hostSeededMutationRevision.delete(host);
       seedLocalDocumentMutation(host);
     }
@@ -5400,14 +4965,20 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         if (host) publishDocumentChange(host, event);
         const isStandaloneDocumentMutation = type === 'document:mutated' && event.hasCommitEvent !== true;
         if (
+          (type === 'document:mutated' && (isStandaloneDocumentMutation || event.remoteOnly !== true)) ||
+          type === 'mutation:committed' ||
+          type === 'collaboration:document-replaced'
+        ) {
+          // SD-7235: Local typing can defer the cache invalidation below.
+          for (const observe of indentMutationObservers) observe();
+        }
+        if (
           type === 'collaboration:document-replaced' ||
           isStandaloneDocumentMutation ||
           (type === 'mutation:committed' && mutationCommittedEventChangedVisibleContent(event)) ||
           type === 'collaboration:remote-changed'
         ) {
           noteUiTrackedChangesCatalogCommit(event);
-          // A confirmed toggle belongs to its source revision. A later actual
-          // mutation must not inherit it while that revision's read is pending.
           for (const [commandId, optimistic] of optimisticInlineToggles) {
             if (optimistic.settled || type === 'collaboration:document-replaced') {
               optimisticInlineToggles.delete(commandId);
@@ -5423,10 +4994,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         ) {
           scheduleActiveSearchRefresh();
         }
-        // `document:mutated` covers every committed family, including the
-        // non-receipt Document API results that never emit
-        // `mutation:committed`. The receipt event stays as a fallback for
-        // hosts that predate the dedicated signal.
         const documentEdited =
           type === 'document:mutated' ||
           (type === 'mutation:committed' && mutationCommittedEventChangedDocument(event));
@@ -5439,9 +5006,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         }
         if (type === 'document:saved-point-changed') recompute('document-dirty');
         if (type === 'collaboration:document-replaced' && host) {
-          // The host reopened the authoritative remote document under the
-          // same identity and reset its local revision. Local edits made to
-          // the previous document are gone with it.
           dirtyHosts.delete(host);
           hostSeededMutationRevision.delete(host);
           seedLocalDocumentMutation(host);
@@ -5476,19 +5040,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           type === 'save:completed' ||
           type === 'collaboration:remote-changed'
         ) {
-          // A document mutation can change content reads (comments, tracked
-          // changes, content controls, styles catalogue, node/list/hyperlink
-          // reads), so bump the content revision before recomputing; the
-          // coordinator then re-fetches them. Remote collaboration applies
-          // are document mutations too, but do not emit `mutation:committed`.
           const impact = type === 'mutation:committed' ? getV2TrackedChangeMutationImpact(event) : null;
           if (impact?.allResolved) {
-            // The exact receipt proves the complete cross-story catalog is
-            // empty. Seed both cached projections and publish that bounded
-            // delta directly. Falling through to generic content invalidation
-            // would immediately start the redundant full list that this proof
-            // makes unnecessary (notably for Reject All, whose receipt does
-            // not enumerate every removed logical identity).
             replaceTrackedChangeItemsInCache([]);
             publishAllTrackedChangesResolved(event.receipt);
             contentControlReviewRevision += 1;
@@ -5497,8 +5050,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             return;
           }
           if (impact?.removedIds.size) {
-            // Decision rows disappear synchronously; they do not need a paint
-            // barrier because their canonical identity is no longer live.
             markPostDecisionTrackChanges(new Set(impact.removedIds), event.receipt);
           }
           const isTypingBurst =
@@ -5507,11 +5058,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
               Array.isArray(event.changedStoryIds) &&
               event.changedStoryIds.length > 0);
           if (isTypingBurst) {
-            // Remote story changes do not identify the originating operation.
-            // Treat them as typing-class for heavy catalogs while allowing
-            // part-only review updates (for example comments.xml) to refresh
-            // promptly. Preserve the immediate recompute below for lightweight
-            // selection/block state such as paragraph alignment.
             heavyReadGate.noteTypingBurst();
           }
           if (type === 'mutation:committed' && isTypingBurst) {
@@ -5524,16 +5070,16 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             if (event.cause === 'preview') invalidateDocumentContent();
             return;
           }
+          const remoteTextBlockId =
+            type === 'collaboration:remote-changed' && typeof event.remoteTextBlockId === 'string'
+              ? event.remoteTextBlockId
+              : undefined;
           if (
             isStandaloneDocumentMutation ||
             type === 'collaboration:remote-changed' ||
             (type === 'mutation:committed' && !isTypingBurst)
           ) {
-            // These events follow source application but precede the scheduler
-            // paint. Refresh immediately for direct source values, then once
-            // more after mounted projection catches up so inherited paragraph
-            // formatting cannot remain stale.
-            schedulePostPaintContentRefresh();
+            schedulePostPaintContentRefresh(remoteTextBlockId);
           }
           const remoteCommentsPartChanged =
             type === 'collaboration:remote-changed' &&
@@ -5547,19 +5093,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             event.changedStoryIds.length > 0 &&
             heavyReadGate.commentsCatalogMayHaveRows();
           if (remoteCommentsPartChanged && !isTypingBurst) {
-            // A part-only review update still advances the shared content
-            // token. Hold passive catalogs behind the normal idle gate while
-            // the demanded comments read below refreshes immediately.
             heavyReadGate.holdHeavyReadsUntilIdle();
           }
-          invalidateDocumentContent();
+          invalidateDocumentContent(remoteTextBlockId);
           if (remoteCommentsPartChanged && !isTypingBurst) {
-            // Comments-part changes are authoritative for the catalog. Story
-            // edits also require a refresh when loaded rows may carry shifted
-            // anchors, but that refresh must stay behind the typing-idle gate:
-            // on annotation-heavy documents a rich comments.list can occupy
-            // the shared mutation worker for seconds. A comments-part-only
-            // update is not a typing burst and remains prompt.
             demandHeavyDocRead('comments');
           } else if (loadedCommentAnchorsMayHaveChanged) {
             heavyReadGate.holdHeavyReadsUntilIdle();
@@ -5624,45 +5161,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  // -- event wiring ---------------------------------------------------------
-  /**
-   * Work that is bound to one specific active editor and cannot survive a swap.
-   * Recomputing aggregate state is not enough for these: a geometry
-   * subscription points at a DOM host that is going away, and an in-flight
-   * async query would publish the old document's result into the new one.
-   *
-   * Populated by the viewport and search handles further down. The handler only
-   * runs on a host event, which cannot happen during construction, so
-   * registering later than `attach` is safe.
-   */
   const activeEditorResetHooks: Array<() => void> = [];
-  /**
-   * The subset bound to the DOCUMENT rather than to the editor.
-   *
-   * `replaceFile()` swaps content in place: the editor object and its host both
-   * survive, so a geometry subscription is still attached to the thing now
-   * rendering the replacement and must be left alone. Search state describes
-   * content that is gone and must not be.
-   *
-   * Measured rather than assumed — after an in-place replace the geometry
-   * subscription is never detached and keeps firing, while `search.total` still
-   * reports the previous document's match count.
-   */
   const documentResetHooks: Array<() => void> = [];
-  /**
-   * Slices that publish through their own listener set rather than the
-   * aggregate `listeners`. `recompute()` never reaches them, so a mode change
-   * that alters what the host reports must republish them explicitly.
-   */
   const documentModeChangeHooks: Array<() => void> = [];
 
   const runHooks = (hooks: Array<() => void>): void => {
     for (const reset of hooks) {
       try {
         reset();
-      } catch {
-        /* one stale subscription must not stop the others from being released */
-      }
+      } catch {}
     }
   };
   const runActiveEditorResetHooks = (): void => runHooks(activeEditorResetHooks);
@@ -5676,49 +5183,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const handler =
         event === 'active-editor-change'
           ? () => {
-              // An editor swap invalidates everything scoped to the old editor,
-              // documents included.
               runActiveEditorResetHooks();
               runDocumentResetHooks();
               recompute();
             }
           : event === 'document-replaced'
             ? (payload?: unknown) => {
-                // A replace is asynchronous, so the active editor can move while
-                // it is in flight. Reset only on a positive identity match: an
-                // event that does not name THIS controller's editor cannot be
-                // confirmed as ours, and acting on it would clear a search the
-                // user just opened on something else.
-                // Match on either identity, because which one survives depends
-                // on the path. A plain in-place replace keeps the editor object.
-                // The V2 browser path does not: it emits its ready payload before
-                // `replaceFile()` resolves, so the shell installs a new facade
-                // first and the captured facade is one this controller no longer
-                // holds — matching on the editor alone makes the reset a no-op
-                // exactly where it matters most. The HOST survives both.
                 const detail = payload && typeof payload === 'object' ? (payload as LooseRecord) : null;
                 const replacedEditor = detail?.['editor'];
                 const replacedHost = detail?.['host'];
                 const matchesEditor = Boolean(replacedEditor) && replacedEditor === getEditor();
-                const matchesHost = Boolean(replacedHost) && replacedHost === getHost();
-                // Still a positive match: an event naming neither is not ours.
+                const host = getHost();
+                const matchesHost = Boolean(replacedHost) && replacedHost === host;
                 if (!matchesEditor && !matchesHost) return;
-                // The replaced document starts clean. This is not part of
-                // `documentResetHooks`: those also run on `active-editor-change`,
-                // where the previous editor's unsaved edits must survive.
-                const replacedDirtyHost = (matchesHost ? replacedHost : getHost()) as object | null;
-                if (replacedDirtyHost) {
-                  dirtyHosts.delete(replacedDirtyHost);
-                  hostSeededMutationRevision.delete(replacedDirtyHost);
+                if (host) {
+                  dirtyHosts.delete(host);
+                  hostSeededMutationRevision.delete(host);
                 }
 
-                // Search state is the visible half; the async read caches are the
-                // quiet half. They are keyed by `contentToken()` — editor identity
-                // plus mutation revision — and a replace changes neither, so
-                // comments and the rest keep serving the previous document.
-                // Measured: without the clear, `doc.comments.list` is never called
-                // again after a replace, and `readAsync()` serves a settled entry
-                // from any token as `stale` while its replacement is in flight.
                 runDocumentResetHooks();
                 optimisticInlineToggles.clear();
                 asyncReads.clear();
@@ -5738,13 +5220,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         detachers.push(() => {
           try {
             if (typeof source.off === 'function') source.off(event, handler);
-          } catch {
-            /* ignore */
-          }
+          } catch {}
         });
-      } catch {
-        /* ignore unsupported event names */
-      }
+      } catch {}
     }
   };
   attach(superdoc, HOST_EVENTS);
@@ -5756,7 +5234,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   syncDocumentSelectionFallbackSubscription();
   syncHostEventsSubscription();
 
-  // -- select / subscribe ---------------------------------------------------
   const select = <TSlice>(
     selector: SelectorFn<SuperDocUIState, TSlice>,
     equality: EqualityFn<TSlice> = shallowEqual as EqualityFn<TSlice>,
@@ -5780,45 +5257,18 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const sliceHandle = <TSlice>(selector: SelectorFn<SuperDocUIState, TSlice>): Subscribable<TSlice> => select(selector);
 
-  /**
-   * Wrap an underlying selector {@link Subscribable} (raw `get` + value
-   * `subscribe`) in the main-compatible domain-handle subscription shape so
-   * every customer-facing handle exposes the same contract main does:
-   *
-   *   - `getSnapshot()` reads the current slice;
-   *   - `observe(listener)` emits the current value immediately, then on each
-   *     change (the listener receives the snapshot directly);
-   *   - `subscribe(listener)` is the `{ snapshot }`-shaped alias of `observe`,
-   *     likewise emitting immediately then on change.
-   *
-   * The generic `select(...)` substrate stays raw-value and unchanged; only the
-   * domain handles are composed from this.
-   */
   const snapshotHandle = <TSlice>(sub: Subscribable<TSlice>): SnapshotSubscribable<TSlice> => {
     const observe = (listener: (snapshot: TSlice) => void): (() => void) => {
-      // Isolate listener errors on BOTH the immediate emit and subsequent change
-      // emits: the raw substrate notify loop (`recompute`) does not guard
-      // per-listener, so a throwing observer would otherwise break its siblings
-      // on a change.
       const safe = (snapshot: TSlice): void => {
         try {
           listener(snapshot);
-        } catch {
-          /* isolate listener errors, matching select() */
-        }
+        } catch {}
       };
-      // Subscribe BEFORE the immediate emit so a synchronous recompute
-      // triggered by the first listener (e.g. an observer whose first callback
-      // calls `setActive`) is not missed: the raw substrate's own `subscribe`
-      // does not emit on attach, so this yields exactly one immediate emit plus
-      // future change emits.
       const unsubscribe = sub.subscribe(safe);
       safe(sub.get());
       return unsubscribe;
     };
     return {
-      // `get` is an undocumented retained alias of `getSnapshot` for existing v2
-      // callers; `getSnapshot` is the canonical, main-compatible name.
       get: () => sub.get(),
       getSnapshot: () => sub.get(),
       observe,
@@ -5835,10 +5285,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const directory = snapshotHandle(directorySub);
     const observe = (listener: (snapshot: TSlice) => void): (() => void) => {
       const release = acquireDirectoryLease(family);
-      // Refresh host/editor bindings before the first directory selector runs.
-      // React observers can attach during V2 bridge installation; without this
-      // sync they can cold-start a catalog against the bootstrap editor and
-      // retain that partial result after source streaming completes.
       recompute();
       const unsubscribe = directory.observe(listener);
       return () => {
@@ -5854,7 +5300,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     };
   };
 
-  // -- command execution ----------------------------------------------------
   function readTrackDecisionTargetId(target: unknown): string | null {
     return target && typeof target === 'object' && typeof (target as LooseRecord).id === 'string'
       ? String((target as LooseRecord).id)
@@ -5870,15 +5315,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return { kind: 'id', id: changeId, ...(story ? { story } : {}) };
   }
 
-  /**
-   * Build the Document API range target for a partial tracked-change decision.
-   * The explicit selection target is authoritative and labels its coordinates:
-   * ordinary/insertion selections are visible-space, while a selection that
-   * reaches painted deleted text is projected in tracked space by the host.
-   *
-   * Cross-block and object-containing coverage use the model-backed tracked
-   * target when the explicit text selection cannot represent the range.
-   */
   function trackDecisionRangeFromSelection(selection: SelectionSlice): LooseRecord | null {
     if (selection.empty) return null;
     if (!selection.selectionTarget && selection.trackedTarget) {
@@ -5953,8 +5389,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const activeId = selection.activeChangeIds[0];
     if (!activeId) return 'unavailable';
     const story = selectionStoryLocator(selection);
-    // The command gate can run during the first state computation, before
-    // `state` exists; the catalog reads below cover that case.
     const trackChanges = state?.trackChanges;
     const bodyItem =
       trackChanges?.status === 'ready'
@@ -5968,6 +5402,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const change = trackChangesItemPayload(item);
     const type = change.type;
     const grouping = change.grouping;
+    if (type === 'formatting' && change.subtype === 'run-formatting') return 'range';
     if (selectedTextCoversTrackChangeText(selection, item)) return 'id';
     if (type === 'replacement' && grouping === 'replacement-pair') return 'range';
     return (type === 'insertion' || type === 'deletion' || type === 'insert' || type === 'delete') &&
@@ -5976,7 +5411,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       : 'id';
   }
 
-  /** A decision target carried by the payload itself, independent of the selection. */
   function explicitTrackDecisionTarget(
     payload: unknown,
   ): { target: LooseRecord; changeId: string | null; story?: unknown } | null {
@@ -6009,13 +5443,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return selectedId ? { target: trackDecisionIdTarget(selectedId, story), changeId: selectedId, story } : null;
   }
 
-  /**
-   * The selection-derived decision for a review command. The command gate and
-   * execution share these rules so an enabled command always has a target.
-   * `null` means the selection does not drive the decision (no active change
-   * or a collapsed caret) and the caller falls back to the active change id.
-   * `gateOnly` stops after the blocking rules and returns only a block or null.
-   */
   function planSelectionTrackDecision(selection: SelectionSlice, gateOnly = false): SelectionTrackDecisionPlan | null {
     if (
       selection.tableSelection?.kind === 'tableCells' &&
@@ -6025,8 +5452,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     const ids = selection.activeChangeIds;
     if (ids.length > 1) {
-      // Wholly selected changes are decided by id so move and grouped
-      // revisions keep their atomic id semantics; a range would refuse them.
       if (selection.empty || selection.trackedChangesWhollySelected === true) return { kind: 'ids', ids };
       if (selection.trackedChangeRangeDecisionSupported === false) {
         return { kind: 'blocked', reason: SUPERDOC_UI_REASONS.operationUnavailable };
@@ -6038,8 +5463,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     if (ids.length !== 1 || selection.empty) return null;
     const activeId = ids[0]!;
-    // The route may read the catalog, so the gate resolves it only when a
-    // blocking rule depends on it.
     let routeValue: 'range' | 'id' | 'unavailable' | undefined;
     const route = () =>
       (routeValue ??=
@@ -6055,8 +5478,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (gateOnly) return null;
     if (route() === 'id') {
       const selectedStory = selectionStoryLocator(selection);
-      // Whole-change id routes need the non-body story to avoid the legacy
-      // unscoped mutation path. Body routes intentionally omit it.
       const story =
         selectedStory && storyLocatorSignature(selectedStory) !== storyLocatorSignature(null)
           ? selectedStory
@@ -6137,8 +5558,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const host = getHost();
     const read = host?.readLiveSelectionSyncSnapshot;
     if (typeof read !== 'function') return false;
-    // Public active text can be empty while the worker retains a resumable
-    // body caret. Toolbar block targets must not borrow that private caret.
     const info = safeCall<LooseRecord | null>(() => read.call(host), null);
     return !info || (info.empty === true && !info.target && !info.selectionTarget);
   };
@@ -6157,9 +5576,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       requiresRegisteredMutation && host ? firstPartyCommandMutations.get(superdoc)?.get(host) : null;
     if (requiresRegisteredMutation && !firstPartyMutation) return false;
     if (!firstPartyMutation && !apply) return false;
-    // The style dropdowns emit a bare style-key string (e.g. 'upper-roman');
-    // the public command surface also accepts an options object. Normalize both
-    // into { behavior?, preset?, continuity? }. The command id owns `kind`.
     const overrides: LooseRecord =
       typeof payload === 'string'
         ? presetFromToolbarStyleKey(payload)
@@ -6240,11 +5656,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const txId = typeof result.txId === 'string' ? result.txId : undefined;
     try {
       await whenPainted.call(readiness, txId ? { txId } : undefined);
-    } catch {
-      // The document mutation already committed. Readiness is an observation
-      // boundary, so a paint-wait failure must not turn a success receipt into
-      // an execution failure.
-    }
+    } catch {}
     return result;
   };
 
@@ -6317,10 +5729,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     }
 
-    // Canonical rendering intentionally coalesces adjacent receipts. Keep one
-    // latest-wins request per command and selection behind the active paint so
-    // alternating shortcuts cannot build a long visual replay queue, while
-    // retaining the target captured at each command's most recent gesture.
     const pending = pendingInlineToggleMutations.find((mutation) => mutation.key === key);
     if (pending) {
       pending.mutate = mutate;
@@ -6344,17 +5752,18 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const unsupportedTrackedMutationReceipt = (route: string): SuperDocUIFailureReceipt =>
     failedReceipt(`Tracked authoring is not supported for ${route}.`);
 
-  const editorMutationOptionsForRoute = (route: string): LooseRecord | SuperDocUIFailureReceipt | undefined => {
+  const editorMutationOptionsForRoute = (
+    route: string,
+  ): { changeMode: 'tracked'; success?: never } | SuperDocUIFailureReceipt | undefined => {
     if (readDocumentMode() !== 'suggesting') return undefined;
     if (UNSUPPORTED_TRACKED_UI_MUTATION_ROUTES.has(route)) return unsupportedTrackedMutationReceipt(route);
     return { changeMode: 'tracked' };
   };
 
-  /** Clear-patch to send for the current document mode (see TRACKED_CLEAR_INLINE_PATCH). */
   const clearInlinePatchForMode = (): Readonly<Record<string, null>> =>
     readDocumentMode() === 'suggesting' ? TRACKED_CLEAR_INLINE_PATCH : CLEAR_INLINE_PATCH;
 
-  const callEditorMutation = (route: string, op: AnyFn, input: unknown): unknown => {
+  const callEditorMutation = (route: string, op: AnyFn, input: unknown, expectedRevision?: string): unknown => {
     if (
       (route.startsWith('format.paragraph.') || route.startsWith('lists.') || route.startsWith('styles.paragraph.')) &&
       hasInactiveTextSelection()
@@ -6362,6 +5771,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return false;
     const options = editorMutationOptionsForRoute(route);
     if (options && options.success === false) return options;
+    if (expectedRevision !== undefined) return op(input, { ...options, expectedRevision });
     return options ? op(input, options) : op(input);
   };
 
@@ -6404,10 +5814,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return resolved;
       });
     }
-    // Synchronous results settle inside this call; the authoritative re-read
-    // comes from finalizeCommandSettlement's invalidate + recompute, so the
-    // optimistic capture applies only after a promise-backed receipt resolves
-    // (a failed async mutation then never publishes an optimistic value).
     return result;
   };
 
@@ -6459,9 +5865,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     promise.then(
       (settled) => {
         onSettled?.(settled);
-        // A command settled: its document work may have changed content reads, so
-        // refresh dependent slices while retaining any exact all-resolved
-        // tracked-change catalog published by the host event for this command.
         invalidateAfterCommandSettlement();
         return settled;
       },
@@ -6517,8 +5920,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       );
     }
     const normalizedReceipt = normalizeWorkflowReceipt(receipt, fallback);
-    // A workflow receipt is a document mutation (comment create/reply/delete,
-    // insert, …): invalidate content reads so dependent slices re-fetch.
     invalidateDocumentContent();
     if (isSuccessfulReceipt(normalizedReceipt)) {
       if (refreshComments) {
@@ -6536,63 +5937,115 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return normalizedReceipt;
   };
 
-  /**
-   * Apply a Document API operation once per covered block, building the input
-   * from the block id. Returns the last success receipt (or `true`), else the
-   * last result (or `false`). Recompute is the caller's responsibility.
-   */
-  const applyPerBlock = (
+  const applyPerAddress = <Address>(
+    route: string,
+    op: AnyFn,
+    addresses: readonly Address[],
+    buildInput: (address: Address) => LooseRecord | null,
+    mutate = callEditorMutation,
+  ) => {
+    const writes = [];
+    for (const address of addresses) {
+      const input = buildInput(address);
+      if (!input) continue;
+      try {
+        writes.push(settleOperationResult(mutate(route, op, input)));
+      } catch {
+        writes.push(settleOperationResult(false));
+      }
+    }
+    return {
+      immediate: combineCommandResults(writes.map(({ immediate }) => immediate)),
+      committed: Promise.all(writes.map(({ committed }) => committed)),
+      settled: Promise.all(writes.map(({ settled }) => settled)).then(combineCommandResults),
+    };
+  };
+
+  const finishAddressWrites = (attempt: ReturnType<typeof applyPerAddress>): CommandExecutionResult => {
+    pendingCommandSettlement = attempt.settled;
+    return attempt.immediate;
+  };
+
+  const paragraphBatchAvailability = (doc: LooseRecord | null): boolean | Promise<boolean> => {
+    const getCapabilities = resolveDocOperation(doc, 'capabilities.get');
+    if (!getCapabilities) return false;
+    const read = (capabilities: unknown) =>
+      readRecord(readRecord(readRecord(capabilities)?.operations)?.['format.paragraph.applyBatch'])?.available === true;
+    try {
+      const capabilities: unknown = getCapabilities();
+      return isPromiseLike(capabilities) ? Promise.resolve(capabilities).then(read, () => false) : read(capabilities);
+    } catch {
+      return false;
+    }
+  };
+
+  const nestedCommandSettlement = (
+    run: () => CommandExecutionResult,
+  ): CommandExecutionResult | Promise<CommandExecutionResult> => {
+    const previous = pendingCommandSettlement;
+    pendingCommandSettlement = null;
+    try {
+      const immediate = run();
+      return pendingCommandSettlement ?? immediate;
+    } finally {
+      pendingCommandSettlement = previous;
+    }
+  };
+
+  const applyBlockParagraphCommand = (
     route: string,
     op: AnyFn,
     blockIds: readonly string[],
     buildInput: (blockId: string) => LooseRecord | null,
+    context: Partial<CellParagraphCommandContext> & { firstParty: boolean; selection: SelectionSlice },
   ): CommandExecutionResult => {
-    const immediateResults: CommandExecutionResult[] = [];
-    const settledResults: Array<Promise<CommandExecutionResult>> = [];
-    for (const blockId of blockIds) {
-      const input = buildInput(blockId);
-      if (!input) continue;
-      try {
-        const result = settleOperationResult(callEditorMutation(route, op, input));
-        immediateResults.push(result.immediate);
-        settledResults.push(result.settled);
-      } catch {
-        immediateResults.push(false);
-        settledResults.push(Promise.resolve(false));
-      }
-    }
-    pendingCommandSettlement = settledResults.length
-      ? Promise.all(settledResults).then((results) => combineCommandResults(results))
-      : null;
-    return combineCommandResults(immediateResults);
+    const { mutate = callEditorMutation, doc = getDoc(), isCurrent, ownerIsCurrent, firstParty, selection } = context;
+    const perBlock = () => applyPerAddress(route, op, blockIds, buildInput, mutate);
+    const writePerBlock = () => finishAddressWrites(perBlock());
+    if (blockIds.length < 2 || !route.startsWith('format.paragraph.')) return writePerBlock();
+    const firstBlockId = blockIds[0];
+    if (firstBlockId === undefined || !buildInput(firstBlockId)?.target) return false;
+    const commandIsCurrent = isCurrent ?? captureCommandOwnerIsCurrent();
+    const generation = selectionRequestGeneration();
+    const available = paragraphBatchAvailability(doc);
+    if (available === false) return commandIsCurrent() ? writePerBlock() : false;
+    pendingCommandSettlement = import('./paragraph-command-reads.js').then(
+      async ({ executeParagraphBatchCommand, paragraphSelectionRecovery }) => {
+        const supported = await available;
+        return executeParagraphBatchCommand({
+          route,
+          doc,
+          blockIds,
+          buildInput,
+          batchTargetLimit: PARAGRAPH_BATCH_MAX_TARGETS,
+          supported,
+          firstParty,
+          isCurrent: commandIsCurrent,
+          canRecover: paragraphSelectionRecovery(
+            selection,
+            readSelectionInfoFresh,
+            () =>
+              (ownerIsCurrent ?? commandIsCurrent)() &&
+              !hasInactiveTextSelection() &&
+              selectionRequestGate() === 'open' &&
+              selectionRequestGeneration() === generation,
+          ),
+          perBlock,
+          mutate,
+          settle: settleOperationResult,
+        });
+      },
+      () => false,
+    );
+    return true;
   };
 
-  /** Apply a Document API operation once per covered text segment. */
   const applyPerTextAddress = (
     route: string,
     op: AnyFn,
     targets: readonly LooseRecord[],
     buildInput: (target: LooseRecord) => LooseRecord | null,
-  ): CommandExecutionResult => {
-    const immediateResults: CommandExecutionResult[] = [];
-    const settledResults: Array<Promise<CommandExecutionResult>> = [];
-    for (const target of targets) {
-      const input = buildInput(target);
-      if (!input) continue;
-      try {
-        const result = settleOperationResult(callEditorMutation(route, op, input));
-        immediateResults.push(result.immediate);
-        settledResults.push(result.settled);
-      } catch {
-        immediateResults.push(false);
-        settledResults.push(Promise.resolve(false));
-      }
-    }
-    pendingCommandSettlement = settledResults.length
-      ? Promise.all(settledResults).then((results) => combineCommandResults(results))
-      : null;
-    return combineCommandResults(immediateResults);
-  };
+  ): CommandExecutionResult => finishAddressWrites(applyPerAddress(route, op, targets, buildInput));
 
   function currentCellSelectionTarget(): TextSelectionTarget | null {
     return captureInputSelectionTarget(true);
@@ -6677,7 +6130,156 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return op(input, { ...options, offsetSpace: 'kernel' });
   };
 
-  /** Build the `format.paragraph.*` / `styles.paragraph.*` input for a block. */
+  const executeFontStep = async (
+    descriptor: CommandDescriptor,
+    op: AnyFn,
+    selection: SelectionSlice,
+  ): Promise<unknown> => {
+    const direction = descriptor.fontStep;
+    if (!direction || documentIsReadOnly()) return false;
+    const doc = getDoc(),
+      editor = getEditor(),
+      sourceDoc = editor?.doc;
+    const token = contentToken(),
+      mode = readDocumentMode(),
+      key = selectionKey(selection);
+    const current = () =>
+      !disposed &&
+      getEditor() === editor &&
+      editor?.doc === sourceDoc &&
+      contentToken() === token &&
+      readDocumentMode() === mode &&
+      selectionKey(state.selection) === key;
+    const selectionIsCurrent = async () => {
+      const read = resolveDocOperation(doc, 'selection.current');
+      const fresh = read
+        ? normalizeSelectionInfo(
+            await read({ includeText: true, ...(editor?.editorVersion === 2 ? { offsetSpace: 'selection' } : {}) }),
+          )
+        : null;
+      return current() && fresh !== null && selectionKey(fresh) === key;
+    };
+    const locked = () => {
+      const controls = doc?.contentControls;
+      return contentControlLockReason(
+        computeActiveContentControlLockModes(isPlainObject(controls) ? controls : undefined, selection).lockModesById,
+      );
+    };
+    if (locked()) return false;
+    const target = resolveInlineCommandTarget(selection);
+    if (!target) {
+      if (!canStorePendingInlineFormat(selection)) return false;
+      const pending = pendingInlineValueFor(descriptor);
+      const values = pending === undefined ? await readFormatPainterInlineValues(selection) : null;
+      const next = stepFontSize(Number(pending ?? values?.fontSize), direction);
+      return (await selectionIsCurrent()) && pendingInlineValueFor(descriptor) === pending && !locked() && next !== null
+        ? storePendingInlineFormat(descriptor, next, selection)
+        : false;
+    }
+    const info = resolveDocOperation(doc, 'info');
+    const documentInfo: unknown = info ? await info() : null;
+    const revision =
+      isPlainObject(documentInfo) && typeof documentInfo.revision === 'string' ? documentInfo.revision : undefined;
+    const uniformity = await readEffectiveInlineUniformityNow({
+      ...effectiveInlineUniformityInput(selection),
+      keys: ['fontSize'],
+    });
+    const size = uniformity?.fontSize;
+    if (size?.state === 'uniform') {
+      const next = stepFontSize(Number(size.value), direction);
+      if (next === null || !(await selectionIsCurrent()) || locked()) return false;
+      return callInlineFormatMutation(
+        'format.fontSize',
+        (input: unknown, options?: unknown) =>
+          op(input, {
+            ...(isPlainObject(options) ? options : {}),
+            ...(revision !== undefined ? { expectedRevision: revision } : {}),
+          }),
+        { target, value: next },
+        selection,
+      );
+    }
+    if (size && size.state !== 'mixed') return false;
+    const query = resolveDocOperation(doc, 'query.match');
+    const execute = resolveDocOperation(doc, 'plan.execute');
+    const segments = selectionTextSegments(selection).filter((segment) => segment.end > segment.start);
+    if (
+      !query ||
+      !execute ||
+      segments.length === 0 ||
+      tableCellSelectionForTarget(target) ||
+      (isPlainObject(target) && target.coordinateSpace === 'tracked')
+    )
+      return false;
+    const options = editorMutationOptionsForRoute('format.fontSize');
+    if (options?.success === false) return false;
+    const story = selectionStoryLocator(selection);
+    const entries: Array<{ operationId: string; input: LooseRecord; options: LooseRecord }> = [];
+    for (const segment of segments) {
+      const result: unknown = await query({
+        select: { type: 'text', pattern: '[\\s\\S]+', mode: 'regex' },
+        ...(story ? { in: story } : {}),
+        within: paragraphTarget(segment.blockId, story),
+        require: 'any',
+      });
+      if (
+        !isPlainObject(result) ||
+        !isPlainObject(result.meta) ||
+        result.meta.effectiveResolved !== true ||
+        !Array.isArray(result.items)
+      )
+        return false;
+      let covered = segment.start;
+      for (const item of result.items) {
+        if (!isPlainObject(item) || !Array.isArray(item.blocks)) return false;
+        for (const block of item.blocks) {
+          if (!isPlainObject(block) || block.blockId !== segment.blockId || !Array.isArray(block.runs)) return false;
+          for (const run of block.runs) {
+            if (
+              !isPlainObject(run) ||
+              !isPlainObject(run.range) ||
+              typeof run.range.start !== 'number' ||
+              typeof run.range.end !== 'number'
+            )
+              return false;
+            const start = Math.max(segment.start, run.range.start),
+              end = Math.min(segment.end, run.range.end);
+            if (end <= start) continue;
+            if (
+              start !== covered ||
+              !isPlainObject(run.styles) ||
+              !isPlainObject(run.styles.effective) ||
+              typeof run.styles.effective.fontSizePt !== 'number'
+            )
+              return false;
+            const value = stepFontSize(run.styles.effective.fontSizePt, direction);
+            if (value !== null)
+              entries.push({
+                operationId: 'format.apply',
+                input: {
+                  target: {
+                    kind: 'selection',
+                    ...(story ? { story } : {}),
+                    start: { kind: 'text', blockId: segment.blockId, offset: start },
+                    end: { kind: 'text', blockId: segment.blockId, offset: end },
+                  },
+                  inline: { fontSize: value, fontSizeCs: value },
+                },
+                options: { ...options, offsetSpace: 'kernel' },
+              });
+            else if (run.styles.effective.fontSizePt !== (direction === 'grow' ? 1638 : 1)) return false;
+            covered = end;
+          }
+        }
+      }
+      if (covered !== segment.end || entries.length > PARAGRAPH_BATCH_MAX_EXPANDED_WRITES) return false;
+    }
+    if (entries.length === 0 || !(await selectionIsCurrent()) || locked()) return false;
+    if (revision !== undefined) entries[0].options.expectedRevision = revision;
+    const result: unknown = await execute({ atomic: true, entries });
+    return isPlainObject(result) && !result.failure && result.success !== false ? true : false;
+  };
+
   const buildBlockParagraphInput = (
     spec: NonNullable<CommandDescriptor['blockParagraph']>,
     blockId: string,
@@ -6716,14 +6318,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /**
-   * Store a caret pick as a pending mark (SD-3654/SD-3652) so the next typed text
-   * carries it. Mirrors ProseMirror `storedMarks`: a toggle flips the stored
-   * value against the current active state; a value command (color/font/size)
-   * stores the value or clears it on a null/empty ("None") payload; a clear
-   * command drops all stored marks. The host applies the store to the created
-   * span on the next insert; settleCommandExecution drives the recompute.
-   */
   const storePendingInlineFormat = (
     descriptor: CommandDescriptor,
     payload: unknown,
@@ -6755,9 +6349,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         value = typeof raw === 'string' && raw.trim() !== '' ? raw : null;
       }
       if (value === null) {
-        // A "None" / cleared value command (e.g. color -> None) at a caret stores
-        // a pending null so the next typed text is explicitly cleared, rather than
-        // inheriting the neighbouring run's value (SD-3654).
         setPendingInlineFormatOnHost(method, null);
         return true;
       }
@@ -6804,7 +6395,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : selectedTarget;
     if (rangeTarget) {
       const inlineOp = resolveDocOperation(doc, 'format.apply');
-      // One cross-block-capable format.apply call for the whole selection
       if (inlineOp) {
         try {
           record(
@@ -6829,28 +6419,17 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     for (const blockId of selectionBlockIds(state.selection)) {
       const target = paragraphTarget(blockId, story);
       if (resetOp) run(resetOp, { target }, true);
-      // List removal is best-effort: non-list paragraphs are rejected by the kernel with
-      // 'list-not-a-list-item'. Filter failures at the settled level so that both sync
-      // and promise-backed (worker) implementations cannot surface as a command failure —
-      // for promise-backed ops r.immediate is always `true` regardless of outcome.
       if (listsRemoveOp) {
         try {
           const listTarget = listsBlockTarget(blockId);
           const input = isBodyStory ? { target: listTarget } : { target: listTarget, story };
           const r = settleOperationResult(listsRemoveOp(input));
           settledResults.push(r.settled.then((s) => (commandResultSucceeded(s) ? s : true)));
-        } catch {
-          /* ignore */
-        }
+        } catch {}
       }
       if (setStyleRefOp) run(setStyleRefOp, { target, styleId: defaultStyleId });
     }
 
-    // Option E: clear paragraph mark run props so future typing at a caret does not
-    // inherit old rPr. Skipped in suggesting mode — setMarkRunProps is not tracked-capable.
-    // SDRunProps does not accept null, so booleans use `false` (explicit off) and vertAlign
-    // uses 'baseline'. Non-boolean props (color, fontFamily, fontSize, letterSpacing) cannot
-    // be cleared via this path and remain a known limitation.
     if (!rangeTarget && readDocumentMode() !== 'suggesting') {
       const setMarkRunPropsOp = resolveDocOperation(doc, 'format.paragraph.setMarkRunProps');
       if (setMarkRunPropsOp) {
@@ -6919,267 +6498,267 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const result = combineCommandResults(results);
       if (!commandResultSucceeded(result)) return result;
       if (!isCurrent()) return false;
-      const previousSettlement = pendingCommandSettlement;
-      pendingCommandSettlement = null;
-      try {
-        const immediate = applyClearFormattingCommand(doc);
-        return pendingCommandSettlement ?? immediate;
-      } finally {
-        pendingCommandSettlement = previousSettlement;
-      }
+      return nestedCommandSettlement(() => applyClearFormattingCommand(doc));
     });
     return true;
   };
 
-  /** Route a block-level paragraph command (`format.paragraph.*` / `styles.paragraph.*`). */
+  const loadParagraphCommandReads = async () => {
+    const { createParagraphCommandReads } = await import('./paragraph-command-reads.js');
+    return createParagraphCommandReads(resolveListStateForBlock);
+  };
+
+  type CellParagraphCommandContext = {
+    doc: LooseRecord | null;
+    selection: SelectionSlice;
+    isCurrent: () => boolean;
+    ownerIsCurrent?: () => boolean;
+    firstParty?: boolean;
+    mutate: typeof callEditorMutation;
+  };
+
+  function captureCommandOwnerIsCurrent(checkMountedHandle = false): () => boolean {
+    const editor = getEditor(),
+      sourceDoc = editor?.doc,
+      host = editor?.host;
+    const mode = readDocumentMode();
+    const mount = checkMountedHandle
+      ? safeCall<unknown>(() => hostMethod(host, 'getMountedHandle')?.(), undefined)
+      : undefined;
+    const rawLifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
+    const lifetime = hasAbortedFlag(rawLifetime) ? rawLifetime : undefined;
+    return () =>
+      !disposed &&
+      !lifetime?.aborted &&
+      getEditor() === editor &&
+      editor?.doc === sourceDoc &&
+      editor?.host === host &&
+      readDocumentMode() === mode &&
+      (!checkMountedHandle || safeCall<unknown>(() => hostMethod(host, 'getMountedHandle')?.(), undefined) === mount);
+  }
+
+  const executeCellParagraphCommand = (
+    descriptor: CommandDescriptor,
+    op: AnyFn,
+    payload: unknown,
+    selection: SelectionSlice,
+    firstParty: boolean,
+  ): CommandExecutionResult => {
+    const scope = selectionCellParagraphScope(selection);
+    if (!scope) return false;
+    const doc = getDoc();
+    const ownerIsCurrent = captureCommandOwnerIsCurrent(true);
+    const sourceToken = contentToken(),
+      epoch = selectionEpoch;
+    const generation = selectionRequestGeneration();
+    const scopeKey = JSON.stringify(scope);
+    const options = editorMutationOptionsForRoute(descriptor.docRoute ?? '');
+    if (options?.success === false) return false;
+    const isCurrent = () =>
+      ownerIsCurrent() &&
+      contentToken() === sourceToken &&
+      selectionEpoch === epoch &&
+      selectionRequestGeneration() === generation &&
+      selectionRequestGate() === 'open' &&
+      JSON.stringify(selectionCellParagraphScope(state.selection)) === scopeKey;
+    const mutate: typeof callEditorMutation = (_route, operation, input) =>
+      options ? operation(input, options) : operation(input);
+    pendingCommandSettlement = (async () => {
+      const { resolveCellParagraphIds } = await loadParagraphCommandReads();
+      const blockIds = await resolveCellParagraphIds(doc, scope);
+      if (!blockIds?.length || !isCurrent() || hasInactiveTextSelection()) return false;
+      return nestedCommandSettlement(() => {
+        const spec = descriptor.blockParagraph,
+          route = descriptor.docRoute;
+        if (descriptor.list)
+          executeHybridIndentCommand(descriptor, op, blockIds, { doc, selection, isCurrent, mutate });
+        else if (spec && route)
+          applyBlockParagraphCommand(
+            route,
+            op,
+            blockIds,
+            (blockId) => buildBlockParagraphInput(spec, blockId, payload, scope.story),
+            {
+              mutate,
+              doc,
+              selection,
+              ownerIsCurrent,
+              firstParty,
+              isCurrent: () => isCurrent() && !hasInactiveTextSelection(),
+            },
+          );
+        return false;
+      });
+    })().catch(() => false);
+    return true;
+  };
 
   const executeBlockParagraph = (
     descriptor: CommandDescriptor,
     op: AnyFn,
     payload: unknown,
+    selection: SelectionSlice,
+    firstParty: boolean,
   ): CommandExecutionResult => {
-    const blockIds = selectionBlockIds(state.selection);
+    const blockIds = selectionBlockIds(selection);
+    if (blockIds.length === 0 && selectionCellParagraphScope(selection)) {
+      return executeCellParagraphCommand(descriptor, op, payload, selection, firstParty);
+    }
     if (blockIds.length === 0) return false;
-    const story = selectionStoryLocator(state.selection);
-    return applyPerBlock(descriptor.docRoute!, op, blockIds, (blockId) =>
-      buildBlockParagraphInput(descriptor.blockParagraph!, blockId, payload, story),
+    const story = selectionStoryLocator(selection);
+    return applyBlockParagraphCommand(
+      descriptor.docRoute!,
+      op,
+      blockIds,
+      (blockId) => buildBlockParagraphInput(descriptor.blockParagraph!, blockId, payload, story),
+      { selection, firstParty },
     );
-  };
-
-  const captureCommandOwner = () => {
-    const editor = getEditor();
-    const sourceDoc = editor?.doc;
-    const host = editor?.host;
-    const mode = readDocumentMode();
-    const rawLifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
-    const lifetime = hasAbortedFlag(rawLifetime) ? rawLifetime : undefined;
-    return () =>
-      !disposed &&
-      getEditor() === editor &&
-      editor?.doc === sourceDoc &&
-      editor?.host === host &&
-      readDocumentMode() === mode &&
-      !lifetime?.aborted;
   };
 
   const executeHybridIndentCommand = (
     descriptor: CommandDescriptor,
     listOp: AnyFn,
     blockIds: readonly string[],
+    context?: CellParagraphCommandContext,
   ): CommandExecutionResult => {
-    const doc = getDoc();
-    const paragraphSetIndent = resolveDocOperation(doc, 'format.paragraph.setIndentation');
+    const doc = context?.doc ?? getDoc();
+    const selection = context?.selection ?? state.selection;
+    const mutate = context?.mutate ?? callEditorMutation;
     const mode = descriptor.list?.mode;
-    const story = selectionStory(state.selection);
-    const targetStory = selectionStoryLocator(state.selection);
+    const listRoute = descriptor.docRoute ?? '';
+    const targetStory = context ? selectionCellParagraphScope(selection)?.story : selectionStoryLocator(selection);
+    const story = readRecord(targetStory) ?? selectionStory(selection);
 
-    const ownerIsCurrent = captureCommandOwner();
-    const selectionAddressKey = (ignoreOffsets = false) => {
-      const target = state.selection?.selectionTarget ?? state.selection?.target;
+    const ownerIsCurrent = captureCommandOwnerIsCurrent();
+    const selectionAddressKey = () => {
+      const target: unknown = state.selection?.selectionTarget ?? state.selection?.target;
       if (!isPlainObject(target)) return selectionKey(state.selection);
       const { captureState: _captureState, ...address } = target;
-      if (ignoreOffsets && address.kind === 'selection') {
-        const withoutOffset = (point: unknown) =>
-          isPlainObject(point) && typeof point.offset === 'number' ? { ...point, offset: 0 } : point;
-        return selectionKey({
-          selectionTarget: { ...address, start: withoutOffset(address.start), end: withoutOffset(address.end) },
-        });
-      }
-      if (ignoreOffsets && address.kind === 'text' && Array.isArray(address.segments)) {
-        const segments = address.segments.map((segment: unknown) => {
-          if (!isPlainObject(segment) || !isPlainObject(segment.range)) return segment;
-          const { range } = segment;
-          return {
-            ...segment,
-            range: {
-              ...range,
-              ...(typeof range.start === 'number' ? { start: 0 } : {}),
-              ...(typeof range.end === 'number' ? { end: 0 } : {}),
-            },
-          };
-        });
-        return selectionKey({ selectionTarget: { ...address, segments } });
-      }
       return selectionKey({ selectionTarget: address });
     };
-    let selectionAddress = selectionAddressKey();
-    const selectionAddressShape = selectionAddressKey(true);
+    const currentSelectionToken = () => selectionKey(state.selection);
+    const selectionAddress = selectionAddressKey();
     const selectionGeneration = selectionRequestGeneration();
     const ownerAndSelectionAreCurrent = () =>
       ownerIsCurrent() &&
       selectionRequestGeneration() === selectionGeneration &&
-      JSON.stringify(selectionBlockIds(state.selection)) === JSON.stringify(blockIds) &&
-      storyLocatorSignature(selectionStory(state.selection)) === storyLocatorSignature(story);
-    const find = hostMethod(doc, 'find');
-    const useResolved =
-      (find || typeof doc?.get === 'function') &&
-      (story.storyType === 'body' || story.storyType === 'headerFooterPart' || story.storyType === 'headerFooterSlot');
-
-    let indentationReads: Promise<typeof import('./paragraph-indentation.js')> | undefined;
-
-    type HybridIndentPlan =
-      | { kind: 'list'; routeToCall: string; opToCall: AnyFn; input: LooseRecord }
-      | { kind: 'paragraph'; routeToCall: string; opToCall: AnyFn; input: LooseRecord };
-
-    // Resolve each selected block's routing family (list item vs paragraph) by
-    // awaiting the authoritative Document API reads before dispatching, rather
-    // than peeking at the synchronous read cache.
-    // Only the first block is warmed by the command-state snapshot, so a sync
-    // decision misroutes every later block of a multi-item list selection to a
-    // paragraph indent that a list item ignores - the SD-3659 symptom. Awaiting
-    // makes routing correct regardless of cache warmth or block count. The
-    // command-critical reads use the story-aware host route, which is not held
-    // behind the passive `lists.getState` idle delay.
-    const planBlock = async (blockId: string): Promise<HybridIndentPlan | null> => {
-      const isListItem = await resolveListMembershipForBlockAsync(doc, blockId, story);
-      if (isListItem === true) {
-        return {
-          kind: 'list',
-          routeToCall: descriptor.docRoute!,
-          opToCall: listOp,
-          input: { target: listItemTarget(blockId) },
-        };
-      }
-      // An unavailable/malformed list-state read is not evidence that this is a
-      // plain paragraph. Fail this block closed so toolbar indent cannot write a
-      // direct paragraph indent onto a list item.
-      if (isListItem === null) return null;
-      if (!paragraphSetIndent) return null;
-      const { readParagraphLeftIndent, readResolvedParagraphFind } = await (indentationReads ??=
-        import('./paragraph-indentation.js'));
-      let current: number | null;
-      if (useResolved) {
-        if (!find) return null;
-        const readSource = async (kind: 'paragraph' | 'heading') =>
-          readResolvedParagraphFind(
-            await find({
-              select: { type: 'node', nodeType: kind },
-              within: { ...paragraphTarget(blockId, targetStory), nodeType: kind },
-              in: story,
-              options: { includeResolved: true },
-              limit: 2,
-              offset: 0,
-            }),
-            blockId,
-            kind,
-            story,
-          );
-        let source = await readSource('paragraph');
-        if (source === 'empty') source = await readSource('heading');
-        if (typeof source !== 'number') return null;
-        current = source;
-      } else {
-        const getNode = hostMethod(doc, 'getNode');
-        if (story.storyType !== 'body' && !getNode) return null;
-        /** Await a block's current paragraph indentation authoritatively. */
-        try {
-          const raw =
-            targetStory && getNode
-              ? await getNode(paragraphTarget(blockId, targetStory))
-              : story.storyType === 'body'
-                ? await hostMethod(doc, 'getNodeById')?.({ nodeId: blockId, nodeType: 'paragraph', story })
-                : null;
-          current = readParagraphLeftIndent(raw);
-        } catch {
-          current = null;
-        }
-      }
-      const left = current ?? 0;
-      return {
-        kind: 'paragraph',
-        routeToCall: 'format.paragraph.setIndentation',
-        opToCall: paragraphSetIndent,
-        input: {
-          target: paragraphTarget(blockId, targetStory),
-          left: Math.max(0, left + (mode === 'indent' ? PARAGRAPH_INDENT_STEP_TWIPS : -PARAGRAPH_INDENT_STEP_TWIPS)),
-        },
-      };
-    };
-
+      (context
+        ? context.isCurrent()
+        : shallowEqual(selectionBlockIds(state.selection), blockIds) &&
+          storyLocatorSignature(selectionStory(state.selection)) === storyLocatorSignature(story));
     pendingCommandSettlement = (async (): Promise<CommandExecutionResult> => {
-      let plans: (HybridIndentPlan | null)[];
-      for (let attempt = 0; ; attempt++) {
+      const scopedTarget =
+        !context && selectionGeneration !== undefined && blockIds.length === 1 && story.storyType === 'body'
+          ? blockIds[0]
+          : undefined;
+      let sawScopedMutation = false;
+      let relevantMutation = false;
+      const observeMutation = (remoteTextBlockId?: string) => {
+        if (remoteTextBlockId && remoteTextBlockId !== scopedTarget) sawScopedMutation = true;
+        else relevantMutation = true;
+      };
+      if (scopedTarget) indentMutationObservers.add(observeMutation);
+      const readAttempt = () => {
+        sawScopedMutation = false;
+        relevantMutation = false;
         const sourceToken = contentToken();
-        const selectionToken = selectionKey(state.selection);
-        plans = await Promise.all(blockIds.map((blockId) => planBlock(blockId).catch(() => null)));
-        if (!ownerAndSelectionAreCurrent()) return false;
-        const contentChanged = contentToken() !== sourceToken;
-        const currentAddress = selectionAddressKey();
-        if (currentAddress !== selectionAddress) {
-          if (
-            !contentChanged ||
-            selectionGeneration === undefined ||
-            selectionAddressKey(true) !== selectionAddressShape
-          )
-            return false;
-          selectionAddress = currentAddress;
-        }
-        if (!contentChanged && selectionKey(state.selection) === selectionToken) break;
-        if (selectionGeneration === undefined || !contentChanged || attempt >= 2) return false;
-      }
-      const allListItems = plans.length === blockIds.length && plans.every((plan) => plan?.kind === 'list');
-      const preserveFirstItemLevel = blockIds.length === 1 && story.storyType === 'body';
-      if (allListItems && (readDocumentMode() !== 'suggesting' || preserveFirstItemLevel)) {
-        const rangeRoute = mode === 'indent' ? 'lists.indentRange' : 'lists.outdentRange';
-        const rangeOp = resolveDocOperation(doc, rangeRoute);
-        if (rangeOp) {
-          try {
-            return await settleOperationResult(
-              callEditorMutation(rangeRoute, rangeOp, {
+        const selectionToken = currentSelectionToken();
+        const listStates = Promise.all(blockIds.map((blockId) => resolveListStateForBlock(doc, blockId, story)));
+        return { sourceToken, selectionToken, listStates };
+      };
+      const stopObserving = () => {
+        indentMutationObservers.delete(observeMutation);
+      };
+      const settleMutation = (route: string, operation: AnyFn, input: LooseRecord) =>
+        settleOperationResult(mutate(route, operation, input)).settled;
+      try {
+        const firstAttempt = readAttempt();
+        const states = await firstAttempt.listStates;
+        if (
+          !context &&
+          listRoute &&
+          story.storyType === 'body' &&
+          states.every(({ isListItem }) => isListItem === true) &&
+          ownerAndSelectionAreCurrent() &&
+          contentToken() === firstAttempt.sourceToken &&
+          selectionAddressKey() === selectionAddress &&
+          currentSelectionToken() === firstAttempt.selectionToken
+        ) {
+          const preserveFirstItemLevel = blockIds.length === 1;
+          const rangeRoute = mode === 'indent' ? 'lists.indentRange' : 'lists.outdentRange';
+          const rangeOp = resolveDocOperation(doc, rangeRoute);
+          if (rangeOp && (preserveFirstItemLevel || readDocumentMode() !== 'suggesting')) {
+            stopObserving();
+            try {
+              return await settleMutation(rangeRoute, rangeOp, {
                 paraIds: blockIds,
                 story,
                 ...(preserveFirstItemLevel ? { preserveFirstItemLevel: true } : {}),
-              }),
-            ).settled;
-          } catch {
-            return false;
+              });
+            } catch {
+              return false;
+            }
           }
         }
+        const reader = await loadParagraphCommandReads();
+        return await reader.executeHybridIndent({
+          doc,
+          mode,
+          listRoute,
+          listOp,
+          targetStory,
+          story,
+          blockIds,
+          cell: context != null,
+          settleMutation,
+          firstAttempt,
+          readAttempt,
+          contentToken,
+          currentSelectionToken,
+          selectionAddress,
+          selectionAddressKey,
+          selectionGeneration,
+          ownerAndSelectionAreCurrent,
+          onlyUnrelatedTextChanged: () => sawScopedMutation && !relevantMutation,
+          stopObserving,
+          hasInactiveTextSelection,
+          readDocumentMode,
+        });
+      } finally {
+        stopObserving();
       }
-      const nonBodyListPlans = story.storyType !== 'body' && plans.some((plan) => plan?.kind === 'list');
-      const outdentInStory =
-        nonBodyListPlans && mode === 'outdent' ? resolveDocOperation(doc, 'lists.outdentInStory') : null;
-      if (nonBodyListPlans && !outdentInStory) return false;
-      const settledResults = plans.map((plan) => {
-        if (!plan) return Promise.resolve<CommandExecutionResult>(false);
-        try {
-          if (plan.kind === 'list' && outdentInStory) {
-            return settleOperationResult(
-              callEditorMutation('lists.outdentInStory', outdentInStory, { target: plan.input.target, story }),
-            ).settled;
-          }
-          return settleOperationResult(callEditorMutation(plan.routeToCall, plan.opToCall, plan.input)).settled;
-        } catch {
-          return Promise.resolve<CommandExecutionResult>(false);
-        }
-      });
-      return combineCommandResults(await Promise.all(settledResults));
     })();
 
     return true;
   };
 
-  /** Route a list command (`lists.apply` / `lists.remove` / list level changes). */
-  const executeListCommand = (descriptor: CommandDescriptor, op: AnyFn): CommandExecutionResult => {
+  const executeListCommand = (
+    descriptor: CommandDescriptor,
+    op: AnyFn,
+    selection: SelectionSlice,
+    firstParty: boolean,
+  ): CommandExecutionResult => {
     const spec = descriptor.list!;
     const doc = getDoc();
-    const blockIds = selectionBlockIds(state.selection);
+    const blockIds = selectionBlockIds(selection);
+    if (
+      blockIds.length === 0 &&
+      (spec.mode === 'indent' || spec.mode === 'outdent') &&
+      selectionCellParagraphScope(selection)
+    ) {
+      return executeCellParagraphCommand(descriptor, op, undefined, selection, firstParty);
+    }
     if (blockIds.length === 0) return false;
     const story = selectionStory(state.selection);
     const isBodyStory = story.storyType === 'body';
     if (spec.mode === 'indent' || spec.mode === 'outdent') {
-      // Indent buttons mirror the legacy toolbar posture: an all-list selection
-      // uses one range mutation (with per-item compatibility fallback), while
-      // plain paragraphs change direct indentation through `format.paragraph.*`.
       return executeHybridIndentCommand(descriptor, op, blockIds);
     }
-    // toggle-seed: when every covered block is already this list kind, remove;
-    // otherwise seed only the blocks that are not already that kind.
     const seed = spec.seed!;
     const executeResolved = (
-      states: readonly ResolvedListSeed[],
+      states: readonly ResolvedBlockListState[],
     ): { immediate: CommandExecutionResult; settled: Promise<CommandExecutionResult> | null } => {
-      if (states.some((listState) => !listState.resolved)) return { immediate: false, settled: null };
+      if (states.some((listState) => listState.isListItem === null)) return { immediate: false, settled: null };
       const shouldRemove = states.every((listState) => listState.seed === seed);
       if (!shouldRemove && !isBodyStory) return { immediate: false, settled: null };
 
@@ -7211,17 +6790,17 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       };
     };
 
-    const stateReads = blockIds.map((blockId) => resolveListSeedForBlock(doc, blockId, story));
-    if (stateReads.some(isPromiseLike)) {
-      pendingCommandSettlement = Promise.all(stateReads).then(async (states) => {
-        const result = executeResolved(states);
-        return result.settled ? await result.settled : result.immediate;
-      });
-      return true;
+    const stateReads = blockIds.map((blockId) => resolveListStateForBlock(doc, blockId, story));
+    if (stateReads.every((listState) => 'isListItem' in listState)) {
+      const result = executeResolved(stateReads);
+      pendingCommandSettlement = result.settled;
+      return result.immediate;
     }
-    const result = executeResolved(stateReads as ResolvedListSeed[]);
-    pendingCommandSettlement = result.settled;
-    return result.immediate;
+    pendingCommandSettlement = Promise.all(stateReads).then(async (states) => {
+      const result = executeResolved(states);
+      return result.settled ? await result.settled : result.immediate;
+    });
+    return true;
   };
 
   function readLinkPayloadRecord(payload: unknown): LooseRecord {
@@ -7255,7 +6834,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     );
   }
 
-  /** Route a link command (`hyperlinks.wrap` / `insert` / `patch` / `remove`). */
   const executeLinkCommand = (payload: unknown): unknown => {
     const doc = getDoc();
     const linksApi = doc?.hyperlinks as LooseRecord | undefined;
@@ -7284,8 +6862,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const caretTarget = collapsedTextAddressFromTarget(payloadTarget);
     if (payloadTarget !== null && !textTargets.length && !caretTarget && !hasRequestedHyperlinkTarget) return false;
     const addresses = textTargets.length ? textTargets : caretTarget ? [caretTarget] : [];
-    // An explicit target supplies the command's context as well as its mutation
-    // address. Cached live selection must never select a different hyperlink.
     const linkSelection: SelectionSlice =
       payloadTarget !== null
         ? {
@@ -7312,7 +6888,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           return false;
         }
       }
-      // Active link + explicit null href → unwrap.
       if (existing && href === null) {
         const remove = trustedLinksApi?.remove as AnyFn | undefined;
         if (typeof remove !== 'function') return false;
@@ -7322,7 +6897,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           return false;
         }
       }
-      // Active link + new href → patch target, optionally replacing display text atomically when requested.
       if ((existing || requestedHyperlinkTarget) && typeof href === 'string' && href.trim() !== '') {
         const patch = trustedLinksApi?.patch as AnyFn | undefined;
         const updateTarget = linksApi.updateTarget as AnyFn | undefined;
@@ -7439,7 +7013,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         }
         return combineCommandResults(results);
       }
-      // No active link + range selection + href → wrap the selected text.
       if (typeof href === 'string' && href.trim() !== '') {
         const normalizedHref = href.trim();
         const wrap = trustedLinksApi?.wrap as AnyFn | undefined;
@@ -7504,8 +7077,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       commandContent = contentToken();
     const story = selectionStoryLocator(linkSelection);
     try {
-      // A user command reads its explicit target now; passive toolbar read
-      // deferral must not turn an unknown hyperlink into a plain-text wrap.
       const reads = blockIds.map((blockId) => listLinks({ within: paragraphTarget(blockId, story) }));
       const validReports = (reports: unknown[]) =>
         reports.every((report) => isPlainObject(report) && Array.isArray(report.items));
@@ -7539,7 +7110,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /** Route a create command (`create.table` / `create.image` / `create.tableOfContents`). */
   const executeCreateCommand = (descriptor: CommandDescriptor, op: AnyFn, payload: unknown): unknown => {
     const kind = descriptor.create!.kind;
     const record = payload && typeof payload === 'object' ? (payload as LooseRecord) : {};
@@ -7547,14 +7117,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const rows = Number(record.rows ?? (record as LooseRecord).rowCount);
       const columns = Number(record.columns ?? record.cols ?? (record as LooseRecord).colCount);
       if (!Number.isInteger(rows) || rows < 1 || !Number.isInteger(columns) || columns < 1) return false;
-      // A caret inserts the table at the text offset (Word parity): the
-      // target paragraph splits and the table lands between the head/tail
-      // halves. Suggesting mode splits the same way (mirrors the image
-      // branch's caret-vs-block split below) — the table's rows are marked
-      // as tracked insertions and the split reviews as one `paragraph-split`
-      // structural change for 2+ row tables (a 1-row table stays a plain
-      // `table-row-insertion` — a pre-existing `detectFullTableRowGroup`
-      // limitation, not specific to this path).
       const caret = collapsedTextAddressFromSelection(state.selection);
       const at =
         caret && typeof caret.blockId === 'string'
@@ -7572,11 +7134,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     if (kind === 'image') {
       const src = record.src ?? record.value;
-      if (typeof src !== 'string' || src.trim() === '') return false;
-      // A caret inserts INLINE at the text offset (Word parity, and matching
-      // the drag-drop/paste path); without a usable text caret the insert
-      // falls back to the block-level location (a new paragraph after the
-      // current block, or documentEnd).
+      const blob = typeof Blob !== 'undefined' && src instanceof Blob ? src : null;
+      if (blob ? blob.size === 0 || !isSupportedImageFile(blob) : typeof src !== 'string' || src.trim() === '')
+        return false;
       const caret = collapsedTextAddressFromSelection(state.selection);
       const story = selectionStory(state.selection);
       const nonBodyStory = story.storyType === 'body' ? null : story;
@@ -7608,13 +7168,60 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : null;
       const create = firstPartyCommandDoc ? trustedImageCommands?.create : op;
       if (typeof create !== 'function') return false;
+      if (blob) {
+        const editor = getEditor(),
+          sourceDoc = editor?.doc,
+          token = contentToken();
+        const mode = readDocumentMode(),
+          key = selectionKey(state.selection);
+        const info = resolveDocOperation(getDoc(), 'info');
+        const readSelection = resolveDocOperation(getDoc(), 'selection.current');
+        const current = () =>
+          !disposed &&
+          getEditor() === editor &&
+          editor?.doc === sourceDoc &&
+          contentToken() === token &&
+          readDocumentMode() === mode &&
+          !documentIsReadOnly() &&
+          selectionKey(state.selection) === key;
+        return (async () => {
+          if (!info || !readSelection) return false;
+          const before: unknown = await info();
+          if (!isPlainObject(before) || typeof before.revision !== 'string' || !current()) return false;
+          const beforeSelection = normalizeSelectionInfo(
+            await readSelection({
+              includeText: true,
+              ...(editor?.editorVersion === 2 ? { offsetSpace: 'selection' } : {}),
+            }),
+          );
+          if (!beforeSelection || selectionKey(beforeSelection) !== key || !current()) return false;
+          const dataUri = await fileToDataUri(blob);
+          const after: unknown = await info();
+          const afterSelection = normalizeSelectionInfo(
+            await readSelection({
+              includeText: true,
+              ...(editor?.editorVersion === 2 ? { offsetSpace: 'selection' } : {}),
+            }),
+          );
+          if (
+            !current() ||
+            !afterSelection ||
+            selectionKey(afterSelection) !== key ||
+            !isPlainObject(after) ||
+            after.revision !== before.revision
+          )
+            return false;
+          const options = editorMutationOptionsForRoute('create.image');
+          if (options?.success === false) return false;
+          return create({ ...input, src: dataUri }, { ...options, expectedRevision: before.revision });
+        })().catch(() => false);
+      }
       try {
         return callEditorMutation(descriptor.docRoute!, create as AnyFn, input);
       } catch {
         return false;
       }
     }
-    // toc
     const input: LooseRecord = { at: createLocationAt(state.selection, 'target') };
     if (typeof record.instruction === 'string') input.instruction = record.instruction;
     if (record.config && typeof record.config === 'object') input.config = record.config;
@@ -7625,38 +7232,31 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /**
-   * Header/footer field commands owned by the host. They insert in the same
-   * lane as typing and leave the caret after the new field. A built-in control
-   * gets the human-attributed handle; a public call gets the code one.
-   */
-  const fieldEditingCommands = (): LooseRecord | null => {
+  const hostEditingCommands = (
+    group: 'fields' | 'pageNumbers' | 'tables',
+    codeMethod: 'getCodeFieldEditingCommands' | 'getCodePageNumberEditingCommands' | 'getCodeTableEditingCommands',
+  ): LooseRecord | null => {
     if (firstPartyCommandDoc === null) return null;
     const host = getHost();
     if (!host) return null;
+    let commands: unknown;
     if (firstPartyCommandDoc !== undefined) {
       const handles = hostMethod(host, 'getHandles')?.();
       const editing = isPlainObject(handles) ? handles.editing : undefined;
-      const commands = isPlainObject(editing) ? editing.fields : undefined;
-      return isPlainObject(commands) ? commands : null;
+      commands = isPlainObject(editing) ? editing[group] : undefined;
+    } else {
+      commands = hostMethod(host, codeMethod)?.();
     }
-    const commands = hostMethod(host, 'getCodeFieldEditingCommands')?.();
     return isPlainObject(commands) ? commands : null;
   };
 
-  /**
-   * Route a header/footer field command (`fields.insert` at the active caret).
-   * It never waits for a selection read. The host checks its own caret when the
-   * command leaves its queue, so text typed after the command lands after the field.
-   */
   const executeFieldCommand = (descriptor: CommandDescriptor): unknown => {
     if (state.selection.status === 'ready' && !isHeaderFooterCaret(state.selection)) return false;
     const options = editorMutationOptionsForRoute(descriptor.docRoute!);
     if (options && options.success === false) return options;
     const input = { instruction: descriptor.field!.instruction };
     try {
-      // `getHandles()` throws while the host boots or after it is disposed.
-      const fieldCommands = fieldEditingCommands();
+      const fieldCommands = hostEditingCommands('fields', 'getCodeFieldEditingCommands');
       if (typeof fieldCommands?.insertAtSelection !== 'function') return false;
       return options ? fieldCommands.insertAtSelection(input, options) : fieldCommands.insertAtSelection(input);
     } catch {
@@ -7664,34 +7264,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /**
-   * Page numbering owned by the host. It resolves the section under the caret
-   * when it runs. A built-in control gets the human-attributed handle; a public
-   * call gets the code one.
-   */
-  const pageNumberCommands = (): LooseRecord | null => {
-    if (firstPartyCommandDoc === null) return null;
-    const host = getHost();
-    if (!host) return null;
-    if (firstPartyCommandDoc !== undefined) {
-      const handles = hostMethod(host, 'getHandles')?.();
-      const editing = isPlainObject(handles) ? handles.editing : undefined;
-      const commands = isPlainObject(editing) ? editing.pageNumbers : undefined;
-      return isPlainObject(commands) ? commands : null;
-    }
-    const commands = hostMethod(host, 'getCodePageNumberEditingCommands')?.();
-    return isPlainObject(commands) ? commands : null;
-  };
-
-  /** Route a page-numbers command (`headerFooters.pageNumbers.set` or `.remove` for the caret's section). */
   const executePageNumbersCommand = (descriptor: CommandDescriptor, input: unknown): unknown => {
     if (!input) return false;
     const options = editorMutationOptionsForRoute(descriptor.docRoute!);
     if (options && options.success === false) return options;
     const method = descriptor.pageNumbers!;
     try {
-      // `getHandles()` throws while the host boots or after it is disposed.
-      const commands = pageNumberCommands();
+      const commands = hostEditingCommands('pageNumbers', 'getCodePageNumberEditingCommands');
       if (typeof commands?.[method] !== 'function') return false;
       const run = commands[method] as (input: unknown, options?: unknown) => unknown;
       return options ? run(input, options) : run(input);
@@ -7700,10 +7279,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  /** The caret section's page numbers for the built-in popover, or null when unknown. */
   const readPageNumbers = async (): Promise<unknown> => {
     try {
-      const commands = pageNumberCommands();
+      const commands = hostEditingCommands('pageNumbers', 'getCodePageNumberEditingCommands');
       if (typeof commands?.get !== 'function') return null;
       return (await (commands.get as () => unknown)()) ?? null;
     } catch {
@@ -7711,52 +7289,39 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
   };
 
-  const tableInsertionCommands = (): LooseRecord | null => {
-    if (firstPartyCommandDoc === null) return null;
-    const host = getHost();
-    if (!host) return null;
-    if (firstPartyCommandDoc !== undefined) {
-      const handles = hostMethod(host, 'getHandles')?.();
-      const editing = isPlainObject(handles) ? handles.editing : undefined;
-      const commands = isPlainObject(editing) ? editing.tables : undefined;
-      return isPlainObject(commands) ? commands : null;
-    }
-    const commands = hostMethod(host, 'getCodeTableEditingCommands')?.();
-    return isPlainObject(commands) ? commands : null;
-  };
-
-  /**
-   * Route a table cell-context command (`tables.*`) against the live table
-   * context resolved from the shared facade. Fails closed (`false`) when the
-   * caret is not in a table, the context is incomplete, or the action's
-   * required cell is missing — never calling the operation with a malformed
-   * locator.
-   */
-  const executeTableCommand = (descriptor: CommandDescriptor, op: AnyFn): unknown => {
-    const spec = descriptor.table!;
+  const executeTableCommand = (
+    action: Parameters<typeof buildTableCommandInput>[0],
+    route: UiDocRoute,
+    op: AnyFn,
+  ): unknown => {
     const context = resolveTableContext();
     if (!context) return false;
-    if (spec.requiresCell && !context.cellNodeId) return false;
-    const input = buildTableCommandInput(spec.action, context);
+    const input = buildTableCommandInput(action, context);
     if (!input) return false;
     try {
-      if (spec.action === 'insert-row-before' || spec.action === 'insert-row-after') {
-        const tableCommands = tableInsertionCommands();
-        if (typeof tableCommands?.insertRow !== 'function') return false;
-        const options = editorMutationOptionsForRoute(descriptor.docRoute!);
-        if (options && options.success === false) return options;
-        return options ? tableCommands.insertRow(input, options) : tableCommands.insertRow(input);
+      if (route === 'tables.insertRow' || route === 'tables.insertColumn') {
+        const commands = hostEditingCommands('tables', 'getCodeTableEditingCommands');
+        const isRow = route === 'tables.insertRow';
+        const insert = isRow ? commands?.insertRow : commands?.insertColumn;
+        if (typeof insert !== 'function') return false;
+        const options = editorMutationOptionsForRoute(route);
+        if (options?.success === false) return options;
+        const args = isRow ? [input] : [input, context.rowIndex];
+        if (options) args.push(options);
+        return Reflect.apply(insert, commands, args);
       }
-      if (spec.action === 'insert-column-before' || spec.action === 'insert-column-after') {
-        const tableCommands = tableInsertionCommands();
-        if (typeof tableCommands?.insertColumn !== 'function') return false;
-        const options = editorMutationOptionsForRoute(descriptor.docRoute!);
-        if (options && options.success === false) return options;
-        return options
-          ? tableCommands.insertColumn(input, context.rowIndex, options)
-          : tableCommands.insertColumn(input, context.rowIndex);
+      if (action === 'split-cell' && context.splitCellRows === 2) {
+        const token = selectionReadToken();
+        return Promise.resolve(resolveDocOperation(getDoc(), 'info')?.())
+          .then((snapshot: unknown) => {
+            const revision = readRecord(snapshot)?.revision;
+            if (typeof revision !== 'string' || disposed || documentIsReadOnly() || token !== selectionReadToken())
+              return false;
+            return callEditorMutation(route, op, input, revision);
+          })
+          .catch(() => false);
       }
-      return callEditorMutation(descriptor.docRoute!, op, input);
+      return callEditorMutation(route, op, input);
     } catch {
       return false;
     }
@@ -7804,8 +7369,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       selectionSignature(state.selection) !== selectionSignature(selectionSliceFromInfo(owner.info, 'ready'))
     )
       return null;
-    // This host read is available only at its current applied source/input
-    // frontier. A delayed quoted-text read does not invalidate that paragraph scope.
     const applied = appliedSelectionPresentation(state.selection);
     const info = normalizeSelectionInfo(applied?.selection);
     return info && JSON.stringify(info.tableSelection) === JSON.stringify(owner.info.tableSelection)
@@ -7824,8 +7387,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const commandSelectionIsReady = (id: string, descriptor: CommandDescriptor | null, payload: unknown): boolean => {
     if (descriptorNeedsFreshSelection(descriptor) && selectionRequestGate() !== 'open') return false;
     const foreground = foregroundMutationState();
-    // A cached painted caret can precede an already captured native range.
-    // Resolve through the ordered worker reader before choosing range vs marks.
     if (foreground && (foreground.active > 0 || foreground.pending > 0)) return false;
     if (descriptor?.blockParagraph && currentWholeTableParagraphSelection()) return true;
     if (
@@ -7841,12 +7402,16 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (descriptor.inline?.kind === 'clear') {
       return selectionBlockIds(state.selection).length > 0 || resolveInlineCommandTarget(state.selection) != null;
     }
-    // Inline: a range mutates directly; a collapsed caret in a block stores the
-    // pick (mark toggle or font/size) for the next typed text (SD-3654/SD-3652).
     if (descriptor.inline) {
       return resolveInlineCommandTarget(state.selection) != null || canStorePendingInlineFormat(state.selection);
     }
-    if (descriptor.blockParagraph || descriptor.list) return selectionBlockIds(state.selection).length > 0;
+    if (descriptor.blockParagraph || descriptor.list) {
+      return (
+        selectionBlockIds(state.selection).length > 0 ||
+        (!!selectionCellParagraphScope(state.selection) &&
+          (!!descriptor.blockParagraph || descriptor.list?.mode === 'indent' || descriptor.list?.mode === 'outdent'))
+      );
+    }
     if (descriptor.link) {
       return (
         linkPayloadHasExplicitTarget(payload) ||
@@ -7861,10 +7426,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const commandNeedsFreshSelection = (id: string, payload: unknown): boolean => {
     const trackCommand = trackDecisionCommand(id);
     const descriptor = getCommandDescriptor(id);
-    // An explicit change id is a complete target. Only a selection-derived
-    // decision has to wait for the selection read to settle.
+    if ((id === 'apply-format' && !customCommands.has(id)) || descriptor?.fontStep) return true;
+    if (
+      descriptor?.create?.kind === 'image' &&
+      isPlainObject(payload) &&
+      typeof Blob !== 'undefined' &&
+      (payload.src ?? payload.value) instanceof Blob
+    )
+      return true;
     if (trackCommand?.scope === 'id' && explicitTrackDecisionTarget(payload)) return false;
-    // Link popovers retain their own target after the live selection is gone.
     if (descriptor?.link && linkPayloadHasExplicitTarget(payload)) return false;
     if (trackCommand?.scope !== 'id' && !descriptorNeedsFreshSelection(descriptor)) return false;
     return !commandSelectionIsReady(id, descriptor, payload);
@@ -7872,9 +7442,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const executeCommandInternal = (
     id: string,
-    payload?: unknown,
-    context?: ViewportContext,
-    preparedSelection?: SelectionSlice,
+    payload: unknown,
+    context: ViewportContext | undefined,
+    preparedSelection: SelectionSlice | undefined,
+    firstParty: boolean,
   ): CommandExecutionResult => {
     pendingCommandSettlement = null;
     lastCommandSettlement = Promise.resolve(false);
@@ -7898,13 +7469,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const trackCommand = trackDecisionCommand(id);
     if (trackCommand) return executeTrackDecisionCommand(trackCommand, payload);
     if (id === 'copy-format') return documentIsReadOnly() ? false : settleCommandExecution(executeCopyFormat());
+    if (id === 'apply-format') return documentIsReadOnly() ? false : settleCommandExecution(startPainterApplication());
     const descriptor = getCommandDescriptor(id);
-    // Deferred / unsupported / unknown ids fail closed and never mutate.
     if (!descriptor || descriptor.disposition !== 'routed') return false;
     if (inlineFormattingRefused(descriptor, preparedSelection ?? state.selection)) return false;
     const normalized = descriptor.normalizePayload ? descriptor.normalizePayload(payload) : payload;
-    // Routed via a public SuperDoc-instance method (zoom, document mode). These
-    // are controls, not mutations, so they are not blocked in viewing mode.
     if (descriptor.instanceRoute) {
       if (!getEditor()) return false;
       if (!instanceCommandPayloadIsValid(descriptor, normalized)) return false;
@@ -7918,49 +7487,35 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return false;
       }
     }
-    // The clear-formatting command resolves its own sub-operations internally.
     if (descriptor.inline?.kind === 'clear') {
       if (descriptor.mutates && documentIsReadOnly()) return false;
       return settleCommandExecution(executeClearFormattingCommand());
     }
-    // Routed via a Document API operation. Mutating commands are read-only guarded.
     const route = descriptor.docRoute;
     if (!route) return false;
     if (descriptor.mutates && documentIsReadOnly()) return false;
     const doc = getDoc();
     const op = resolveDocOperation(doc, route);
     if (!op) return false;
-    // Inline-format commands route through `format.*` against the live selection
-    // target with an explicit `{ target, value }` input (the public Document API
-    // does not default the selection). They fail closed without a range
-    // selection or with an invalid payload rather than calling with a missing
-    // target.
+    if (descriptor.fontStep) {
+      return settleCommandExecution(executeFontStep(descriptor, op, preparedSelection ?? state.selection));
+    }
     if (descriptor.inline) {
       const selection = preparedSelection ?? state.selection;
-      // Word parity (SD-3274): mirrors the read-only guard above — fail closed
-      // rather than let a style change silently no-op against locked content.
       const { lockModesById } = computeSelectionContentControlLockModes(
         doc?.contentControls as LooseRecord | undefined,
         selection,
+        true,
       );
       if (contentControlLockReason(lockModesById)) return false;
       const target = resolveInlineCommandTarget(selection);
-      // Pending formatting belongs to a resolved collapsed text caret.
-      // Missing or unresolved selections must not arm the next insertion.
       if (!target) {
         if (!canStorePendingInlineFormat(selection)) return settleCommandExecution(false);
         return settleCommandExecution(storePendingInlineFormat(descriptor, normalized, selection));
       }
       const active = commandActiveState(descriptor, doc, selection);
-      // One `format.*` call regardless of paragraph count: a cross-block
-      // selection passes the host's original `selectionTarget` through and the
-      // v2 adapter resolves it centrally into one multi-range transaction
-      // (SD-3706) — one receipt, one repaint, one undo unit. No per-block
-      // fan-out or plan composition exists in the UI.
       const input = buildInlineFormatInput(descriptor.inline, target, normalized, active);
       if (!input) return false;
-      // A queued toggle must retain the accepted scope even when the user
-      // moves the caret or selects a different cell rectangle before paint.
       const commandSelection = selection;
       const tableCellSelection = tableCellSelectionForTarget(target);
       let releaseScheduledMutation: (() => void) | null = null;
@@ -8000,11 +7555,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return false;
       }
     }
-    // Block-level paragraph / list / link / create commands resolve their target
-    // and context from the live selection rather than forwarding the raw payload.
     if ((descriptor.blockParagraph || descriptor.list) && hasInactiveTextSelection()) return false;
     if (descriptor.blockParagraph) {
-      const result = executeBlockParagraph(descriptor, op, normalized);
+      const result = executeBlockParagraph(
+        descriptor,
+        op,
+        normalized,
+        preparedSelection ?? state.selection,
+        firstParty,
+      );
       const optimisticAlignmentGeneration =
         descriptor.blockParagraph.kind === 'alignment' && commandResultSucceeded(result)
           ? armOptimisticParagraphAlignment(state.selection, normalized)
@@ -8014,7 +7573,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       });
     }
     if (descriptor.list) {
-      const result = executeListCommand(descriptor, op);
+      const result = executeListCommand(descriptor, op, preparedSelection ?? state.selection, firstParty);
       return settleCommandExecution(result);
     }
     if (descriptor.link) {
@@ -8026,8 +7585,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return settleCommandExecution(result);
     }
     if (descriptor.field) {
-      // A second click or shortcut while the insertion is still pending is
-      // treated as a repeat of the same request, not a request for a second field.
       if (pendingFieldInsertion) return false;
       const immediate = settleCommandExecution(executeFieldCommand(descriptor));
       const settlement = lastCommandSettlement;
@@ -8038,8 +7595,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return immediate;
     }
     if (descriptor.pageNumbers) {
-      // A repeated activation while numbering is still pending is the same
-      // request, not a request for a second number.
       if (pendingPageNumbering) return false;
       const immediate = settleCommandExecution(executePageNumbersCommand(descriptor, normalized));
       const settlement = lastCommandSettlement;
@@ -8050,7 +7605,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return immediate;
     }
     if (descriptor.table) {
-      const result = executeTableCommand(descriptor, op);
+      const result = executeTableCommand(descriptor.table, route, op);
       return settleCommandExecution(result);
     }
     try {
@@ -8059,10 +7614,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return false;
     }
   };
-
-  // ---------------------------------------------------------------------------
-  // Format-painter state machine
-  // ---------------------------------------------------------------------------
 
   const runCommand = (
     id: string,
@@ -8080,7 +7631,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const previousCommandDoc = firstPartyCommandDoc;
     firstPartyCommandDoc = firstParty && !customCommands.has(id) ? createFirstPartyCommandDoc() : undefined;
     try {
-      result = executeCommandInternal(id, payload, context, preparedSelection);
+      result = executeCommandInternal(id, payload, context, preparedSelection, firstParty);
     } catch (error) {
       recordInteraction(superdoc, 'command:settled', () => ({ actionId, commandId: id, outcome: 'threw' }));
       throw error;
@@ -8094,14 +7645,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         outcome: commandResultSucceeded(value) ? 'succeeded' : 'rejected',
         result: value,
       }));
-    // Observe the real settlement without replacing either return value or promise.
     if (result === false) settled(result);
     else {
       try {
         void lastCommandSettlement.then(settled, () => settled(false));
-      } catch {
-        /* Capture is optional. */
-      }
+      } catch {}
     }
     return result;
   };
@@ -8127,11 +7675,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const executeCopyFormat = async (): Promise<boolean> => {
     const commandDoc = firstPartyCommandDoc ?? null;
-    const isCurrent = captureCommandOwner();
-    // Toolbar state is optimistic, but format-painter capture must snapshot the
-    // authoritative source formatting. An async toolbar command may still be
-    // preparing its selection before the mutation scheduler becomes active, so
-    // wait for both the whole prior toggle command and the scheduler itself.
+    const isCurrent = captureCommandOwnerIsCurrent();
     const visibleActiveMarksAtClick = ['bold', 'italic', 'underline', 'strikethrough'].filter(
       (id) => state.toolbar.commands[id]?.active === true,
     );
@@ -8142,35 +7686,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const DOUBLE_CLICK_MS = 500;
     const now = Date.now();
     if (painter.mode !== 'idle') {
-      // Second click within the double-click window while armed → upgrade to persistent.
       if (painter.mode === 'armed' && now - painter.lastClickAt < DOUBLE_CLICK_MS) {
         painter = { ...painter, mode: 'persistent', lastClickAt: now };
         for (const cb of painterModeListeners) cb('persistent');
         recompute();
         return true;
       }
-      // Otherwise cancel (re-click cancels any active painter).
       exitFormatPainter();
       return false;
     }
     const persistent = now - painter.lastClickAt < DOUBLE_CLICK_MS;
     const captureEpoch = ++painterCaptureEpoch;
-    // Record the click before capture yields. A real browser double-click can
-    // dispatch its second click while the first async snapshot is still being
-    // collected; leaving this at the prior value makes both executions arm
-    // independently instead of upgrading the newest one to persistent mode.
     painter = { ...painter, lastClickAt: now };
 
     const captureSlice = await readSelectionInfoFresh();
-    // Key includes both selection position and content revision so that frozen values
-    // from a prior edit (different contentToken) are never used for the current source.
     const sourceKey = `${selectionKey(captureSlice)}:${contentToken()}`;
     const captureProjected = sourceKey && sourceKey === frozenProjectedValuesKey ? frozenProjectedValues : undefined;
-    const painterSnapshot = await captureFormatPainter(null, captureSlice, captureProjected, visibleActiveMarks);
+    const painterSnapshot = await captureFormatPainter(captureSlice, captureProjected, visibleActiveMarks);
     if (!isCurrent()) return false;
-    // Only the newest overlapping capture may publish painter state. Without
-    // this guard, whichever async click settles last can overwrite a newer
-    // persistent capture with stale armed state.
     if (captureEpoch !== painterCaptureEpoch) return true;
 
     painter = {
@@ -8187,255 +7720,39 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return true;
   };
 
+  let painterParagraphModule: typeof import('./format-painter-paragraph.js') | undefined;
+
   const captureFormatPainter = async (
-    selection: SelectionInfo | null,
-    captureSlice?: SelectionSlice,
-    captureProjected?: ProjectedInlineSelectionValues,
-    visibleActiveMarks: readonly string[] = [],
+    selection: SelectionSlice,
+    projected: ProjectedInlineSelectionValues | undefined,
+    visibleActiveMarks: readonly string[],
   ): Promise<FormatPainterSnapshot | null> => {
-    // Prefer captureSlice.target (frozen at executeCopyFormat call time from
-    // state.selection) over the fresh live sel, which may be null or no longer a
-    // text selection after the toolbar click shifts focus.
-    const selTarget = captureSlice?.target ?? selection?.target;
-    if (!selTarget || selTarget.kind !== 'text') return null;
-    const segments: readonly TextSegment[] = Array.isArray(selTarget.segments) ? selTarget.segments : [];
-    if (segments.length === 0) return null;
-
+    const target = selection.target;
     const doc = getDoc();
-    if (!doc) return null;
-    const sourceStory = selTarget.story;
-
-    const sourceSelection = captureSlice ?? selectionSliceFromInfo(selection, 'ready');
-    const effectiveInput = effectiveInlineUniformityInput(sourceSelection);
-    const sourceWholeCells = Boolean(effectiveInput?.tableCellSelection);
-    const coveredRunProps: Record<string, unknown>[] = [];
-    // A terminal zero-width segment locates the selected paragraph mark; its
-    // following paragraph contributes neither text nor formatting to the source.
-    for (const segment of formatPainterTextSegments(segments)) {
-      const nodeResult = (await readBlockNode(paragraphTarget(segment.blockId, sourceStory))) as
-        | LooseRecord
-        | undefined;
-      const node = (nodeResult?.['node'] as LooseRecord | undefined) ?? null;
-      if (!node) return null;
-      const para = getParagraphLikeData(node);
-      const runs = (Array.isArray(para?.['inlines']) ? para!['inlines'] : []) as LooseRecord[];
-      coveredRunProps.push(...sliceRunProps(runs, segment.range));
-    }
-    const mergedRunProps = coveredRunProps.length
-      ? intersectRunProps(coveredRunProps[0], ...coveredRunProps.slice(1))
-      : {};
-    const inlinePatch = sdRunPropsToInlineRunPatch(mergedRunProps);
-    const presentKeys = new Set(coveredRunProps.flatMap((props) => Object.keys(sdRunPropsToInlineRunPatch(props))));
-    // A mixed value is intentionally omitted. Uniform absence instead permits
-    // clearing the corresponding target property when the snapshot is applied.
-    const mixedInlineKeys = new Set([...presentKeys].filter((key) => !(key in inlinePatch)));
-
-    // Backfill inline marks that are cascade-resolved by the controller but may
-    // be absent from raw run props (style-inherited formatting).
-    const MARK_TO_PATCH: Record<string, string> = {
-      bold: 'bold',
-      italic: 'italic',
-      underline: 'underline',
-      strikethrough: 'strike',
-    };
-    // Prefer captureSlice.activeMarks — same freeze-time snapshot used for target above.
-    const activeMarks = new Set([
-      ...(captureSlice?.activeMarks ?? (Array.isArray(selection?.activeMarks) ? selection.activeMarks : [])),
-      ...visibleActiveMarks,
-    ]);
-    for (const [markName, patchKey] of Object.entries(MARK_TO_PATCH)) {
-      if (activeMarks.has(markName)) inlinePatch[patchKey] = true;
-    }
-
-    // Value properties (fontFamily, fontSize, color, highlight) from projected inline
-    // values, which are cascade-resolved from the document's text query.
-    // Use captureProjected when provided — it was verified by the caller to match
-    // the current source selection key, avoiding stale values from an unrelated
-    // selection. Fall back to live re-computation when unavailable.
-    const projectedInlineValues =
-      captureProjected ??
-      (await readFormatPainterInlineValues(captureSlice ?? selectionSliceFromInfo(selection, 'ready')));
-    if (projectedInlineValues.fontFamily) inlinePatch['fontFamily'] = projectedInlineValues.fontFamily;
-    if (projectedInlineValues.color) inlinePatch['color'] = projectedInlineValues.color;
-    if (projectedInlineValues.highlight) inlinePatch['highlight'] = projectedInlineValues.highlight;
-    if (projectedInlineValues.fontSize) {
-      const fontSize = Number.parseFloat(projectedInlineValues.fontSize);
-      if (!Number.isNaN(fontSize)) inlinePatch['fontSize'] = fontSize;
-    }
-
-    const effective = await readEffectiveInlineUniformityNow(
-      effectiveInput
-        ? { ...effectiveInput, keys: [...EFFECTIVE_INLINE_UNIFORMITY_KEYS, 'highlight'], includeCaret: true }
-        : null,
-    );
-    for (const [markName, patchKey] of Object.entries(MARK_TO_PATCH)) {
-      const entry = effective?.[markName];
-      if (!entry) continue;
-      if (entry.state === 'uniform' && (entry.value === 'true' || entry.value === 'false')) {
-        inlinePatch[patchKey] = entry.value === 'true';
-        mixedInlineKeys.delete(patchKey);
-      } else {
-        delete inlinePatch[patchKey];
-        mixedInlineKeys.add(patchKey);
-      }
-    }
-
-    const fontFamily = effective?.fontFamily;
-    if (fontFamily?.state === 'uniform' && typeof fontFamily.value === 'string') {
-      inlinePatch.fontFamily = fontFamily.value;
-      mixedInlineKeys.delete('fontFamily');
-    } else if (fontFamily) {
-      delete inlinePatch.fontFamily;
-      delete inlinePatch.rFonts;
-      mixedInlineKeys.add('fontFamily');
-      mixedInlineKeys.add('rFonts');
-    }
-
-    // getNode may expose text-only runs. Resolve highlight absence explicitly
-    // rather than relying on raw target properties to discover its reset key.
-    const highlight = effective?.highlight;
-    if (highlight?.state === 'uniform') {
-      // Explicit none suppresses inherited highlighting; null would restore it.
-      inlinePatch.highlight = highlight.value;
-      mixedInlineKeys.delete('highlight');
-    } else if (highlight) {
-      delete inlinePatch.highlight;
-      mixedInlineKeys.add('highlight');
-    }
-
-    // Paragraph properties belong to a caret, whole-cell source, or selected paragraph mark.
-    // Selecting visible characters alone must not copy paragraph formatting.
-    let paragraphSnapshot: FormatPainterParagraphSnapshot | null = null;
-    const paragraphSegments = formatPainterParagraphSegments(segments, sourceWholeCells);
-    if (paragraphSegments.length > 0) {
-      const segment = paragraphSegments[0];
-      const nodeResult = (await readBlockNode(paragraphTarget(segment.blockId, sourceStory))) as
-        | LooseRecord
-        | undefined;
-      const node = (nodeResult?.['node'] as LooseRecord | undefined) ?? null;
-      if (node && getParagraphLikeData(node)) {
-        paragraphSnapshot = await extractParagraphSnapshot(node, segment.blockId, doc, sourceStory);
-      }
-    }
-    if (paragraphSnapshot?.styleId && effectiveInput) {
-      const authored = await readEffectiveInlineUniformityNow({
-        ...effectiveInput,
-        keys: ['fontFamily', 'fontSize'],
-        includeCaret: true,
-        includeDefaultFloor: false,
-      });
-      paragraphSnapshot.inheritedFontKeys = (['fontFamily', 'fontSize'] as const).filter(
-        (key) => authored?.[key]?.state === 'absent',
-      );
-    }
-
-    return {
-      story: sourceStory ?? null,
-      inline: inlinePatch,
-      mixedInlineKeys: [...mixedInlineKeys],
-      paragraph: paragraphSnapshot,
-    };
-  };
-
-  const getParagraphLikeData = (node: LooseRecord): LooseRecord | null => {
-    if (!node) return null;
-    if (node['kind'] === 'paragraph') return (node['paragraph'] as LooseRecord) ?? null;
-    if (node['kind'] === 'heading') return (node['heading'] as LooseRecord) ?? null;
-    return null;
-  };
-
-  const formatPainterTextSegments = (segments: readonly TextSegment[]): readonly TextSegment[] =>
-    segments.length > 1 && segments.at(-1)?.range?.start === segments.at(-1)?.range?.end
-      ? segments.slice(0, -1)
-      : segments;
-
-  const formatPainterParagraphSegments = (
-    segments: readonly TextSegment[],
-    wholeCells = false,
-  ): readonly TextSegment[] => {
-    if (wholeCells) return formatPainterTextSegments(segments);
-    if (segments.length === 1 && segments[0].range?.start === segments[0].range?.end) return segments;
-    // Every segment before the endpoint crosses its paragraph mark. The final
-    // segment has no selected paragraph mark, even when all its text is selected.
-    return segments.slice(0, -1);
-  };
-
-  const sliceRunProps = (runs: LooseRecord[], range: { start: number; end: number }): Record<string, unknown>[] => {
-    let offset = 0;
-    const covered: Record<string, unknown>[] = [];
-    for (const run of runs) {
-      const inner = run['run'] as LooseRecord | undefined;
-      const text = typeof inner?.['text'] === 'string' ? inner['text'] : '';
-      const start = offset;
-      const end = offset + text.length;
-      offset = end;
-      const props = (inner?.['props'] as Record<string, unknown> | undefined) ?? {};
-      if (range.start === range.end) {
-        if (range.start >= start && range.start <= end) return [{ ...props }];
-      } else if (end > range.start && start < range.end) {
-        // Plain runs are part of the intersection too; missing props is not a
-        // missing run and must not make a mixed source look uniformly formatted.
-        covered.push(props);
-      }
-    }
-    return covered;
-  };
-
-  const intersectRunProps = (
-    base: Record<string, unknown>,
-    ...rest: Record<string, unknown>[]
-  ): Record<string, unknown> => {
-    const result: Record<string, unknown> = { ...base };
-    for (const other of rest) {
-      for (const key of Object.keys(result)) {
-        if (!(key in other)) {
-          delete result[key];
-          continue;
-        }
-        const a = result[key];
-        const b = other[key];
-        if (typeof a !== typeof b || JSON.stringify(a) !== JSON.stringify(b)) {
-          delete result[key];
-        }
-      }
-    }
-    return result;
-  };
-
-  const extractParagraphSnapshot = async (
-    node: LooseRecord,
-    blockId: string,
-    doc: LooseRecord,
-    story?: unknown,
-  ): Promise<FormatPainterParagraphSnapshot> => {
-    const para = getParagraphLikeData(node)!;
-    const props = (para['props'] as LooseRecord | undefined) ?? {};
-    const styleId = (para['styleRef'] as string | null) ?? null;
-    const operations = captureParagraphPaintOperations(props, (operationId) =>
-      Boolean(resolveDocOperation(doc, operationId)),
-    );
-    const markRunProps = (props['markRunProps'] as SDRunProps | undefined) ?? null;
-
-    const rawNumId = (props['numbering'] as LooseRecord | undefined)?.['numId'];
-    const numId = typeof rawNumId === 'string' ? parseInt(rawNumId, 10) : typeof rawNumId === 'number' ? rawNumId : NaN;
-    const level = (props['numbering'] as LooseRecord | undefined)?.['level'] as number | undefined;
-    const numbering = !isNaN(numId) ? { numId, ...(level != null ? { level } : {}) } : null;
-
-    let listStyle: unknown = null;
-    const getListState = resolveDocOperation(doc, 'lists.getState');
-    if (numbering && getListState) {
-      try {
-        const listState = await getListState({ target: paragraphTarget(blockId, story) });
-        const getListStyle = resolveDocOperation(doc, 'lists.getStyle');
-        if (listState && getListStyle) {
-          listStyle = (await getListStyle(listState)) ?? null;
-        }
-      } catch {
-        /* no list state — skip */
-      }
-    }
-
-    return { styleId, operations, markRunProps, numbering, listStyle };
+    if (!doc || target?.kind !== 'text' || !Array.isArray(target.segments) || target.segments.length === 0) return null;
+    const effectiveInput = effectiveInlineUniformityInput(selection);
+    const usesVisibleTextOffsets = getEditor()?.editorVersion === 2;
+    const paragraphTextLengths = selectionParagraphTextLengths.get(selection);
+    const sourceSelectionRead = effectiveInput?.tableCellSelection
+      ? Promise.resolve(null)
+      : readFormatPainterSourceSelection(selection);
+    const { captureFormatPainterSnapshot } = (painterParagraphModule ??= await import('./format-painter-paragraph.js'));
+    return captureFormatPainterSnapshot({
+      doc,
+      segments: target.segments,
+      sourceStory: target.story,
+      sourceActiveMarks: selection.activeMarks,
+      visibleActiveMarks,
+      effectiveInput,
+      effectiveInlineKeys: EFFECTIVE_INLINE_UNIFORMITY_KEYS,
+      usesVisibleTextOffsets,
+      paragraphTextLengths,
+      readBlockNode,
+      projected,
+      readProjectedInlineValues: () => readFormatPainterInlineValues(selection),
+      readEffectiveInlineUniformityNow,
+      sourceSelectionRead,
+    });
   };
 
   const maybeApply = async (): Promise<boolean> => {
@@ -8518,13 +7835,25 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       (selection.empty && !snapshot?.paragraph)
     )
       return false;
-    return applyFormatPainter(
-      selection,
-      cellTarget,
-      tableCellSelection,
-      selection.selectionTarget ? null : paintedTarget,
-      snapshot,
-    );
+    const previousMutation = painterMutation;
+    let releaseMutation = () => {};
+    painterMutation = new Promise<void>((resolve) => {
+      releaseMutation = resolve;
+    });
+    try {
+      await previousMutation;
+      if (!ownerIsCurrent()) return false;
+      return await applyFormatPainter(
+        selection,
+        cellTarget,
+        tableCellSelection,
+        selection.selectionTarget ? null : paintedTarget,
+        snapshot,
+        releaseMutation,
+      );
+    } finally {
+      releaseMutation();
+    }
   };
 
   const startPainterApplication = (): Promise<boolean> => {
@@ -8547,6 +7876,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     tableCellSelection: ReturnType<typeof tableCellSelectionForTarget>,
     paintedTarget: TextSelectionTarget | null,
     snap: FormatPainterSnapshot | null,
+    writesSettled: () => void = () => {},
   ): Promise<boolean> => {
     if (!snap) {
       if (painter.mode === 'armed') exitFormatPainter();
@@ -8558,6 +7888,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const ownerEditor = getEditor();
     const ownerDoc = ownerEditor?.doc;
     const ownerMode = readDocumentMode();
+    const ownerToken = contentToken();
+    const ownerSelection = selectionKey(state.selection);
 
     const targetSelection = selectionSliceFromInfo(selection, 'ready');
     const { lockModesById } = computeSelectionContentControlLockModes(
@@ -8569,38 +7901,41 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return false;
     }
 
-    // TextTarget (segments/blockIds) for paragraph apply; SelectionTarget for inline apply
-    const selTarget = selection.target;
-    const selectionTarget = cellTarget ?? paintedTarget ?? selection.selectionTarget;
-
-    const selectionIsEmpty = selection.empty === true;
-
-    const segments: readonly TextSegment[] = Array.isArray(selTarget?.segments) ? selTarget.segments : [];
-    const targetStory = selTarget?.story;
-    const inline = { ...snap.inline };
-    const contiguousTextLengths = new Map<string, number>();
-    if (!selectionIsEmpty) {
-      for (const segment of formatPainterTextSegments(segments)) {
-        const result = await readBlockNode(paragraphTarget(segment.blockId, targetStory));
-        const node = result?.node as LooseRecord | undefined;
-        const para = node ? getParagraphLikeData(node) : null;
-        const runs = (Array.isArray(para?.inlines) ? para.inlines : []) as LooseRecord[];
-        if (runs.every((run) => typeof (run.run as LooseRecord | undefined)?.text === 'string')) {
-          contiguousTextLengths.set(
-            segment.blockId,
-            runs.reduce((length, run) => length + ((run.run as LooseRecord).text as string).length, 0),
-          );
-        }
-        for (const props of sliceRunProps(runs, segment.range)) {
-          for (const key of Object.keys(sdRunPropsToInlineRunPatch(props))) {
-            const fontAlias = key === 'rFonts' ? 'fontFamily' : key === 'fontFamily' ? 'rFonts' : null;
-            const capturedFontAlias = fontAlias && (fontAlias in inline || snap.mixedInlineKeys.includes(fontAlias));
-            if (!(key in inline) && !snap.mixedInlineKeys.includes(key) && !capturedFontAlias) {
-              inline[key] = FORMAT_PAINTER_BOOLEAN_KEYS.has(key) ? false : null;
-            }
-          }
-        }
-      }
+    const ownerIsCurrent = () =>
+      !disposed &&
+      painter.snapshot === snap &&
+      getEditor() === ownerEditor &&
+      ownerEditor?.doc === ownerDoc &&
+      readDocumentMode() === ownerMode &&
+      contentToken() === ownerToken &&
+      selectionKey(state.selection) === ownerSelection;
+    const paragraphTextLengths = readSelectionParagraphTextLengths(selection);
+    const { buildFormatPainterEntries, commitFormatPainterEntries } = (painterParagraphModule ??=
+      await import('./format-painter-paragraph.js'));
+    if (!ownerIsCurrent()) return false;
+    const entries = await buildFormatPainterEntries({
+      selection,
+      cellTarget,
+      tableCellSelection,
+      paintedTarget,
+      snap,
+      doc,
+      editorVersion: ownerEditor?.editorVersion,
+      ownerMode,
+      ownerIsCurrent,
+      paragraphTextLengths,
+      readBlockNode,
+      getMutationOptions: () => editorMutationOptionsForRoute('format.apply'),
+      recompute,
+    });
+    if (!entries || !ownerIsCurrent() || ownerMode === 'viewing') return false;
+    const currentLocks = computeSelectionContentControlLockModes(
+      doc.contentControls as LooseRecord | undefined,
+      targetSelection,
+    );
+    if (contentControlLockReason(currentLocks.lockModesById)) return false;
+    return commitFormatPainterEntries(doc, entries, ownerEditor?.editorVersion, recompute, async (receipt) => {
+      writesSettled();
       if (
         disposed ||
         painter.snapshot !== snap ||
@@ -8608,236 +7943,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         ownerEditor?.doc !== ownerDoc ||
         readDocumentMode() !== ownerMode
       )
-        return false;
-    }
+        return true;
 
-    const entries: Array<{ operationId: UiDocRoute; input: LooseRecord; options?: unknown }> = [];
-    const options = editorMutationOptionsForRoute('format.apply');
-    if (options?.success === false) return false;
-    const inlineOptions = {
-      ...options,
-      ...(tableCellSelection || paintedTarget || (selectionTarget as LooseRecord | null)?.coordinateSpace === 'tracked'
-        ? { offsetSpace: 'selection' }
-        : selection.selectionTarget
-          ? { offsetSpace: 'kernel' }
-          : {}),
-      ...(tableCellSelection ? { tableCellSelection } : {}),
-    };
-    const add = (operationId: UiDocRoute, input: LooseRecord, entryOptions: unknown = options) => {
-      entries.push({ operationId, input, ...(entryOptions ? { options: entryOptions } : {}) });
-    };
-    if (
-      !selectionIsEmpty &&
-      Object.keys(inline).length > 0 &&
-      selectionTarget &&
-      resolveDocOperation(doc, 'format.apply')
-    ) {
-      const inheritedFontKeys = snap.paragraph?.inheritedFontKeys ?? [];
-      const styledBlocks = new Set(
-        formatPainterParagraphSegments(segments, Boolean(tableCellSelection)).map((segment) => segment.blockId),
-      );
-      if (inheritedFontKeys.length > 0 && styledBlocks.size > 0 && !tableCellSelection) {
-        const textSegments = formatPainterTextSegments(segments);
-        const original = selectionTarget as LooseRecord;
-        const start = original.start as LooseRecord | undefined;
-        const end = original.end as LooseRecord | undefined;
-        const first = segments[0];
-        const last = segments.at(-1);
-        const canonical =
-          original.kind === 'selection' &&
-          start?.kind === 'text' &&
-          end?.kind === 'text' &&
-          start.blockId === first?.blockId &&
-          start.offset === first?.range.start &&
-          end.blockId === last?.blockId &&
-          end.offset === last?.range.end &&
-          JSON.stringify(original.story ?? null) === JSON.stringify(targetStory ?? null) &&
-          new Set(segments.map((segment) => segment.blockId)).size === segments.length &&
-          segments.every(
-            (segment, index) =>
-              segment.range.start >= 0 &&
-              segment.range.end >= segment.range.start &&
-              (index === 0 || segment.range.start === 0) &&
-              (index === segments.length - 1 || contiguousTextLengths.get(segment.blockId) === segment.range.end),
-          );
-        if (canonical) {
-          const styledInline = { ...inline };
-          for (const key of inheritedFontKeys) styledInline[key] = null;
-          const partial = textSegments.at(-1);
-          if (partial && !styledBlocks.has(partial.blockId)) {
-            const marked = textSegments.slice(0, -1);
-            const markedEnd = marked.at(-1);
-            if (markedEnd)
-              add(
-                'format.apply',
-                {
-                  target: { ...original, end: { ...end, blockId: markedEnd.blockId, offset: markedEnd.range.end } },
-                  inline: styledInline,
-                },
-                inlineOptions,
-              );
-            add(
-              'format.apply',
-              {
-                target: { ...original, start: { ...start, blockId: partial.blockId, offset: partial.range.start } },
-                inline,
-              },
-              inlineOptions,
-            );
-          } else {
-            add('format.apply', { target: selectionTarget, inline: styledInline }, inlineOptions);
-          }
-        } else {
-          for (const segment of textSegments) {
-            const segmentInline = { ...inline };
-            if (styledBlocks.has(segment.blockId)) for (const key of inheritedFontKeys) segmentInline[key] = null;
-            add(
-              'format.apply',
-              {
-                target: {
-                  kind: 'selection',
-                  ...(targetStory ? { story: targetStory } : {}),
-                  start: { kind: 'text', blockId: segment.blockId, offset: segment.range.start },
-                  end: { kind: 'text', blockId: segment.blockId, offset: segment.range.end },
-                },
-                inline: segmentInline,
-              },
-              { ...options, offsetSpace: 'kernel' },
-            );
-          }
-        }
-      } else {
-        if (tableCellSelection && styledBlocks.size > 0) for (const key of inheritedFontKeys) inline[key] = null;
-        add('format.apply', { target: selectionTarget, inline }, inlineOptions);
-      }
-    }
-    if (snap.paragraph) {
-      const capabilities = (await resolveDocOperation(doc, 'capabilities.get')?.()) as
-        | DocumentApiCapabilities
-        | undefined;
-      const batchSupported =
-        capabilities?.operations?.['format.paragraph.applyBatch']?.available === true &&
-        Boolean(resolveDocOperation(doc, 'format.paragraph.applyBatch'));
-      const batchTargets: LooseRecord[] = [];
-      const { styleId, operations, markRunProps, numbering, listStyle } = snap.paragraph;
-      const batchOperations: ParagraphBatchOperation[] = [
-        ...(styleId
-          ? [{ operationId: 'styles.paragraph.setStyleRef' as const, input: { styleId } }]
-          : [{ operationId: 'styles.paragraph.clearStyle' as const, input: {} }]),
-        ...operations,
-        ...(markRunProps
-          ? [{ operationId: 'format.paragraph.setMarkRunProps' as const, input: { markRunProps } }]
-          : []),
-      ];
-      for (const segment of formatPainterParagraphSegments(segments, Boolean(tableCellSelection))) {
-        const blockAddress = paragraphTarget(segment.blockId, targetStory);
-        const nodeResult = await readBlockNode(blockAddress);
-        const node = nodeResult?.node as LooseRecord | undefined;
-        const para = node ? getParagraphLikeData(node) : null;
-        if (!para) continue;
-        const target = {
-          ...blockAddress,
-          nodeType: (nodeResult?.address as LooseRecord | undefined)?.nodeType ?? node?.kind ?? 'paragraph',
-        };
-        if (batchSupported) batchTargets.push(target);
-        else {
-          if (styleId) add('styles.paragraph.setStyleRef', { target, styleId });
-          else if (para.styleRef) add('styles.paragraph.clearStyle', { target });
-          for (const operation of operations) add(operation.operationId, { target, ...operation.input });
-          if (markRunProps) add('format.paragraph.setMarkRunProps', { target, markRunProps });
-        }
-        if (numbering) add('format.paragraph.setNumbering', { target, ...numbering });
-        if (listStyle && target.nodeType === 'listItem')
-          add('lists.applyStyle', {
-            target: listItemTarget(segment.blockId, targetStory),
-            style: listStyle,
-          });
-      }
-      if (batchSupported) {
-        if (batchTargets.length * batchOperations.length > PARAGRAPH_BATCH_MAX_EXPANDED_WRITES) {
-          recompute();
-          return false;
-        }
-        let payloadBytes = 0;
-        for (let index = 0; index < batchTargets.length; index += PARAGRAPH_BATCH_MAX_TARGETS) {
-          const input = {
-            targets: batchTargets.slice(index, index + PARAGRAPH_BATCH_MAX_TARGETS),
-            operations: batchOperations,
-          };
-          payloadBytes += new TextEncoder().encode(JSON.stringify(input)).length;
-          if (payloadBytes > PARAGRAPH_BATCH_MAX_PAYLOAD_BYTES) {
-            recompute();
-            return false;
-          }
-          add('format.paragraph.applyBatch', input);
-        }
-      }
-    }
-    if (
-      disposed ||
-      painter.snapshot !== snap ||
-      getEditor() !== ownerEditor ||
-      ownerEditor?.doc !== ownerDoc ||
-      readDocumentMode() !== ownerMode ||
-      readDocumentMode() === 'viewing'
-    )
-      return false;
-    const currentLocks = computeSelectionContentControlLockModes(
-      doc.contentControls as LooseRecord | undefined,
-      targetSelection,
-    );
-    if (contentControlLockReason(currentLocks.lockModesById)) return false;
-    if (entries.length === 0) return false;
-    let receipt: CommandExecutionResult = true;
-    try {
-      const execute = resolveDocOperation(doc, 'plan.execute');
-      if (entries.length === 1 && entries[0].operationId === 'format.apply') {
-        const apply = resolveDocOperation(doc, 'format.apply');
-        if (!apply) return false;
-        const result = await apply(entries[0].input, entries[0].options);
-        receipt = commandResultFromOperationResult(result);
-        if (!commandResultSucceeded(receipt)) {
-          recompute();
-          return false;
-        }
-      } else if (execute) {
-        const result = await execute({ atomic: true, entries });
-        if (!result || (result as LooseRecord).failure || (result as LooseRecord).success === false) {
-          recompute();
-          return false;
-        }
-        receipt = commandResultFromOperationResult(result);
-      } else {
-        if (ownerEditor?.editorVersion === 2) return false;
-        for (const entry of entries) {
-          const operation = resolveDocOperation(doc, entry.operationId);
-          if (!operation) continue;
-          const result = entry.options ? await operation(entry.input, entry.options) : await operation(entry.input);
-          receipt = commandResultFromOperationResult(result);
-          if (!commandResultSucceeded(receipt)) {
-            recompute();
-            return false;
-          }
-        }
-      }
-    } catch {
+      await awaitMutationReadiness(receipt);
+      if (disposed || getEditor() !== ownerEditor || ownerEditor?.doc !== ownerDoc) return true;
+      if (painter.mode === 'armed' && painter.snapshot === snap) exitFormatPainter();
       recompute();
-      return false;
-    }
-    if (
-      disposed ||
-      painter.snapshot !== snap ||
-      getEditor() !== ownerEditor ||
-      ownerEditor?.doc !== ownerDoc ||
-      readDocumentMode() !== ownerMode
-    )
-      return false;
-
-    await awaitMutationReadiness(receipt);
-    if (disposed || getEditor() !== ownerEditor || ownerEditor?.doc !== ownerDoc) return false;
-    if (painter.mode === 'armed' && painter.snapshot === snap) exitFormatPainter();
-    recompute();
-    return true;
+      return true;
+    });
   };
 
   const runListCommandAsync = (
@@ -9125,14 +8238,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : null;
     let rawSelection: unknown;
     const needsSelection = !!reader || commandNeedsFreshSelection(id, payload);
-    const needsForeground = needsSelection || (id === 'copy-format' && !customCommands.has(id));
+    const needsForeground =
+      needsSelection || ((id === 'copy-format' || id === 'apply-format') && !customCommands.has(id));
     const selectionGeneration = needsSelection ? selectionRequestGeneration() : undefined;
     const selectionConfirmation =
       needsSelection && selectionRequestGate() !== 'open' ? whenSelectionRequestSettled() : null;
     const execute = async () => {
       if (selectionConfirmation && (await selectionConfirmation) !== 'open') return false;
       if (needsSelection && selectionGeneration !== selectionRequestGeneration()) return false;
-      // Ordered reads participate in the same admitted task as their mutation.
       const prepared = reader
         ? reader.read().then(
             (raw) => {
@@ -9237,18 +8350,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     });
   };
 
-  // -- handles --------------------------------------------------------------
   const selectionSub = sliceHandle((s) => s.selection);
   const selectionSnap = snapshotHandle(selectionSub);
-  /**
-   * Resolve the host-owned selection apply helper. Prefer the editable mount
-   * (`editing.selectionTargets`); fall back to review-safe `selection.apply`
-   * so viewing-mode restore / select still works for comment create (SD-4470).
-   * `host.getHandles()` throws a `V2EditorHostError` with a lifecycle `reason`
-   * while the host is booting or disposed — that is a readiness condition, not
-   * a missing capability, so it maps to `not-ready` instead of being swallowed
-   * into `host-capability-unavailable`.
-   */
   const getSelectionApplyHelper = (): { helper: Record<string, unknown> } | { reason: SuperDocUIReason } => {
     const readHandles = hostMethod(getHost(), 'getHandles');
     if (!readHandles) {
@@ -9300,7 +8403,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     void whenSelectionRequestSettled().then(recompute);
   };
 
-  /** Live host SelectionTarget from editable or review-safe selection handles. */
   const readHostSelectionTarget = (): SelectionTarget | null => {
     const readHandles = hostMethod(getHost(), 'getHandles');
     if (!readHandles) return null;
@@ -9326,9 +8428,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (typeof contentControls?.activate === 'function') {
         contentControls.activate({ id });
       }
-    } catch {
-      // Native chrome is best-effort for hosts that predate this capability.
-    }
+    } catch {}
   };
   const selection: SelectionHandle = {
     get: selectionSnap.get,
@@ -9354,18 +8454,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         ...(cells ? { _tableCellSelectionTarget: cells } : {}),
         ...(painted ? { _paintedSelectionTarget: painted } : {}),
       };
-      // Record the host selection the captured slice was resolved from, not
-      // the current one: a pending refresh can leave the slice behind the host.
       if (hostSelection) selectionHostSnapshots.set(capture, hostSelection);
       return capture;
     },
     restore: (capture: SelectionCapture): SelectionRestoreResult => {
-      // Best-effort: re-apply the captured selection target onto the live v2
-      // selection controller through the product-owned host helper. Failures
-      // are reported through the v1/main-parity `{ success }` result (with
-      // v2's `{ ok, reason }` detail) instead of thrown, and recompute() runs
-      // on every path so the snapshot stays fresh for non-v2 / pre-ready
-      // hosts (SD-3607).
       const done = (result: WorkflowActionResult): SelectionRestoreResult => {
         recompute();
         return { ...result, success: result.ok };
@@ -9386,11 +8478,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (hasPaintedTarget && !paintedTarget) return done({ ok: false, reason: SUPERDOC_UI_REASONS.targetUnresolved });
       const target = cellTarget ?? paintedTarget ?? selectionTargetForRestore(capture);
       if (!target) return done({ ok: false, reason: SUPERDOC_UI_REASONS.targetUnresolved });
-      // A tracked-space range whose host selection is still the one it was
-      // resolved from is already restored. Rebuilding it from public offsets
-      // would drop the dual visible/tracked endpoints the host keeps for a
-      // range that touches deleted text. Any host movement fails the identity
-      // check and falls through to a normal re-apply.
       const heldHostSelection = selectionHostSnapshots.get(capture);
       if (
         !hasCellTarget &&
@@ -9464,8 +8551,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
     },
     getAnchorRect: (input?: { placement?: 'start' | 'end' | 'center' }): ViewportRect | null => {
-      // Prefer the v2 painted/edit-geometry selection rect from the host so the
-      // anchor matches the painted layout (not the offscreen ProseMirror DOM).
       const getSelectionAnchorRect = hostMethod(getHost(), 'getSelectionAnchorRect');
       if (getSelectionAnchorRect) {
         const fromHost = safeCall<unknown>(() => getSelectionAnchorRect(input), null);
@@ -9474,17 +8559,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         }
         return null;
       }
-      // Geometry is host-owned in this public v2 surface. Hosts without the
-      // hook fail closed instead of deriving a potentially stale DOM selection.
       return null;
     },
     getRects: (input?: { relativeTo?: HTMLElement }): readonly ViewportRect[] => {
-      // Resolve every painted rect covering the live selection through the
-      // host target-geometry surface. Fails closed to [] (never fabricates).
       const snapshot = selectionSub.get();
       const target = snapshot.selectionTarget ?? snapshot.target;
-      // Explicit targets can retain valid painted geometry while this live
-      // selection snapshot still describes the previous range.
       if (snapshot.status !== 'ready' || snapshot.empty || !target) return [];
       const result = viewport.getRect({
         target: target as ViewportGetRectInput['target'],
@@ -9533,16 +8612,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     executeAsync: executeCommandAsync,
   };
 
-  /**
-   * Scroll a resolved document target into view through the host navigation
-   * surface (`host.scrollTargetIntoView`). Shared by comments / tracked changes /
-   * content controls and the generic `viewport.scrollIntoView`. Alignment
-   * defaults to `block: 'center'` / `behavior: 'smooth'` (matching the generic
-   * method and v1) so every scroll path lands consistently; callers may
-   * override. Fails closed with a stable reason rather than a no-op recompute;
-   * a resolved target that cannot be made visible is `target-not-visible`, not
-   * `target-unresolved`.
-   */
   const scrollFailure = (reason: SuperDocUIReason): WorkflowScrollResult => ({ success: false, ok: false, reason });
   const scrollTargetIntoView = async (
     target: unknown,
@@ -9640,8 +8709,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         localContentToken() === token;
       const run = async (): Promise<WorkflowScrollResult> => {
         try {
-          // bookmarks.get picks the first duplicate; navigation must not silently
-          // choose a different occurrence when an imported name is ambiguous.
           const directory = await listBookmarks(address.story ? { in: address.story } : {});
           if (!current()) return unresolved();
           const items: unknown[] = isPlainObject(directory) && Array.isArray(directory.items) ? directory.items : [];
@@ -9706,16 +8773,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     },
   };
 
-  /**
-   * Derive the browser-shell's `importedId` carrier-lookup alias from a
-   * public list row's `wordRevisionIds` / `sourceIds` provenance fields,
-   * mirroring `create-v2-tracked-changes-adapter.js`'s own derivation
-   * (`wordRevisionIds.insert ?? .delete ?? .format ?? sourceIds.wordIdInsert
-   * ?? .wordIdDelete ?? .wordIdOther[0]`). A carrier imported from a legacy
-   * Word revision id is painted with THIS id, not the canonical public id —
-   * `focusTrackedChange`'s carrier lookup only tries it when explicitly
-   * passed as `importedId` on an object input (see `scrollTrackChangeIntoView`).
-   */
   const deriveTrackedChangeImportedId = (row: unknown): string | null => {
     if (!row || typeof row !== 'object') return null;
     const record = row as LooseRecord;
@@ -9736,27 +8793,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
   };
 
-  /**
-   * Scroll a tracked-change target into view, falling back to the v2
-   * browser-shell's `focusTrackedChange` (the same mechanism the built-in
-   * comments/tracked-changes sidebar uses via `CommentDialog.vue`'s
-   * `setFocus`) when the shared host geometry path can't resolve the target.
-   * The host's `normalizeGeometryTarget` only understands `text`/`replacement`
-   * targets (enriched with painted `segments`) and never `structural`/
-   * `formatting` targets, so those always fail the primary path and need this
-   * fallback.
-   *
-   * `story`, when present, is threaded into the fallback input as
-   * `trackedChangeStory` — a bare id always resolves to the body story in
-   * `focusTrackedChange`'s target resolver, which would collapse a non-body
-   * (footnote/header/footer) occurrence onto its body counterpart sharing the
-   * same raw id. `importedId`, when present, is threaded in too: the carrier
-   * lookup (`buildTrackChangeCarrierLookupIds`) tries it as an ADDITIONAL alias
-   * alongside the canonical id, for rows whose painted carrier only matches
-   * through a legacy-imported Word revision id, not the canonical public id
-   * (`create-v2-tracked-changes-adapter.test.js` pins this alias path as
-   * necessary for some rows).
-   */
   const scrollTrackChangeIntoView = async (
     changeId: string,
     target: unknown,
@@ -9789,17 +8825,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (fallbackResult && typeof fallbackResult === 'object' && (fallbackResult as LooseRecord).ok === true) {
         return { success: true, ok: true };
       }
-    } catch {
-      // Fall through to the primary path's failure below.
-    }
+    } catch {}
     return primary;
   };
 
-  /**
-   * Resolve a document entity (comment / tracked change) to its anchor target.
-   * Prefers the already-loaded list row, falling back to a live `get({ id })`
-   * read when the list does not carry the row.
-   */
   const resolveEntityTarget = async (
     namespace: 'comments' | 'trackChanges',
     id: string,
@@ -9807,15 +8836,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     request?: { story?: unknown; matchStory?: unknown },
   ): Promise<unknown | null> => {
     const requestedStory = namespace === 'trackChanges' ? request?.story : undefined;
-    // Row matching may use a stricter locator than the one stamped onto the
-    // target: an explicit body request must select the body row even though
-    // body is never threaded into host calls.
     const rowStory = namespace === 'trackChanges' ? (request?.matchStory ?? requestedStory) : undefined;
-    // Stamp the requested story onto a story-less resolved target so the host
-    // scroll surface resolves the target (and its painted carriers) within the
-    // requested story instead of defaulting to body. A target that already
-    // carries a story (directly or via its address) is returned unchanged, so
-    // body / story-less requests stay byte-for-byte identical.
     const withRequestedStory = (target: unknown): unknown => {
       if (!requestedStory || !target || typeof target !== 'object') return target;
       const record = target as LooseRecord;
@@ -9837,18 +8858,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return readMoveSideTarget(readEntityTarget(row), moveSide.side);
     };
     const fromList = readTarget(loadedRow);
-    // A tracked-change list can settle while a large document is still
-    // streaming. Its semantic row stays valid, but a list-only block anchor
-    // can reflect the then-mounted carrier instead of the logical change's
-    // authoritative start. Synthetic move-side rows can likewise inherit
-    // stale streamed geometry and need their side selected from the canonical
-    // move. Keep other geometric targets fast and use narrow per-change reads.
     const listTargetIsAuthoritative =
       namespace !== 'trackChanges' || (!moveSide && isHostGeometryTarget(readEntityTarget(loadedRow)));
     if (fromList && listTargetIsAuthoritative) return withRequestedStory(fromList);
     const doc = getDoc();
     const api = doc?.[namespace] as LooseRecord | undefined;
-    // `comments.get` takes `{ commentId }`; `trackChanges.get` takes `{ id }`.
     const input =
       namespace === 'comments'
         ? { commentId: id }
@@ -9864,8 +8878,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   function patchCommentStatus(commentId: string, status: string): WorkflowReceipt {
-    // Both `resolve` and `reopen` route through here, so the policy checks
-    // belong on the helper rather than on each caller.
     if (commentMutationsAreReadOnly()) return failedReceipt('Comments are read-only.', 'DOCUMENT_READONLY');
     if (resolveIsForbidden()) {
       return failedReceipt('Resolving comments is disabled.', 'DOCUMENT_READONLY');
@@ -9881,18 +8893,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     );
   }
 
-  /**
-   * The refusal every comment write shares, or `null` when the policy permits.
-   *
-   * The resolved read-only flag is policy rather than presentation, so the
-   * built-in dialog cannot enforce it alone. A custom comment UI calls
-   * `createFromCapture`, `createFromSelection`, `reply`, and `delete` directly,
-   * and the Document API underneath carries no policy of its own. Missing one
-   * route fails open on exactly the surface the policy exists for.
-   *
-   * `allowResolve` is deliberately not checked here — it forbids only the
-   * resolve/reopen transition, which `patchCommentStatus` owns.
-   */
   const commentWriteRefusal = (): WorkflowReceipt | null =>
     commentMutationsAreReadOnly() ? failedReceipt('Comments are read-only.', 'DOCUMENT_READONLY') : null;
 
@@ -9956,20 +8956,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       const commentsApi = doc?.comments as LooseRecord | undefined;
       const op = commentsApi?.create;
       if (typeof op !== 'function') return failedReceipt('comments.create is unavailable.');
-      // Read the capture inside `safeCall` like every other route on this
-      // handle. A hostile or revoked capture (throwing getter, Proxy) must come
-      // back as a receipt, not as an exception through a public method that
-      // consumers are told never throws.
       const fallback = failedReceipt('comments.create failed.');
       return safeCall<WorkflowReceipt>(() => {
-        // A capture with no target at all is the same user-visible mistake as
-        // commenting with an empty selection, so it mints the same NO_SELECTION
-        // receipt `createFromSelection` does rather than letting the Document
-        // API reject it as INVALID_TARGET.
-        //
-        // A target that IS present but no longer resolves deliberately falls
-        // through: the Document API's own receipt names that failure precisely,
-        // and re-labelling it here would lose the distinction.
         const target = capture && typeof capture === 'object' ? (capture.target ?? capture.selectionTarget) : null;
         if (target == null) {
           return failedReceipt('A range selection is required to comment.', 'NO_SELECTION');
@@ -10010,9 +8998,39 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
       const snapshot = selectionSub.get();
       let target = snapshot.target ?? snapshot.selectionTarget;
-      // Viewing-mode programmatic SelectionTarget applies update the host
-      // controller before the UI selection slice necessarily refreshes. Prefer
-      // the live host range so createFromSelection stays available (SD-4470).
+      if (!snapshot.empty && target && 'captureState' in target) {
+        const generation = selectionRequestGeneration();
+        const fallback = failedReceipt('comments.create failed.');
+        const createFromCurrent = (raw: unknown): WorkflowReceipt => {
+          const current = normalizeSelectionInfo(raw);
+          const range = current?.target ?? current?.selectionTarget;
+          if (
+            disposed ||
+            getDoc() !== doc ||
+            selectionRequestGeneration() !== generation ||
+            selectionRequestGate() !== 'open' ||
+            !range ||
+            current?.empty
+          ) {
+            return failedReceipt('A range selection is required to comment.', 'NO_SELECTION');
+          }
+          if (!('captureState' in range)) {
+            return failedReceipt('The current selection cannot be verified.', 'PRECONDITION_FAILED');
+          }
+          return (
+            commentWriteRefusal() ??
+            settleWorkflowReceipt(op.call(commentsApi, { target: range, text: input.text }), fallback)
+          );
+        };
+        return safeCall<WorkflowReceipt>(() => {
+          const current = selectionCurrentRun();
+          return isPromiseLike(current)
+            ? Promise.resolve(current)
+                .then(createFromCurrent)
+                .catch(() => fallback)
+            : createFromCurrent(current);
+        }, fallback);
+      }
       if (snapshot.empty || !target) {
         const hostTarget = readHostSelectionTarget();
         if (hostTarget) target = hostTarget;
@@ -10025,6 +9043,20 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         () => settleWorkflowReceipt(op.call(commentsApi, { target, text: input.text }), fallback),
         fallback,
       );
+    },
+    openComposer: async (): Promise<WorkflowActionResult> => {
+      if (disposed || !getEditor()) return { ok: false, reason: SUPERDOC_UI_REASONS.notReady };
+      if (commentMutationsAreReadOnly()) return { ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly };
+      const composer = getCommentComposerBridge(superdoc);
+      if (!composer) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+      try {
+        return normalizeCommentComposerResult(await composer.open());
+      } catch {
+        return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+      }
+    },
+    closeComposer: (): void => {
+      if (!disposed) getCommentComposerBridge(superdoc)?.close();
     },
     reply: (commentId, input): WorkflowReceipt => {
       const refusal = commentWriteRefusal();
@@ -10046,11 +9078,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       );
     },
     edit: (commentId, input): WorkflowReceipt => {
-      // Shares `commentWriteRefusal` with create/reply/delete, so `readOnly`
-      // blocks a body edit too. `resolveIsForbidden` is intentionally not
-      // consulted: `allowResolve: false` forbids the resolve/reopen transition
-      // only (see `patchCommentStatus`), and an author correcting their own
-      // wording is not that transition.
       const refusal = commentWriteRefusal();
       if (refusal) return refusal;
       const doc = getDoc();
@@ -10079,14 +9106,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       );
     },
     setActive: (commentId): boolean => {
-      // `null` clears the explicit focus; clearing is always accepted.
       if (commentId == null) {
         explicitActiveCommentId = null;
         mirrorReviewFocusToHost('comment', null);
         recompute();
         return true;
       }
-      // A non-null activation needs a mounted editor to resolve the comment list.
       if (!getEditor()) return false;
       const snapshot = commentsSub.get();
       const directory = asyncReads.get('comments');
@@ -10095,25 +9120,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           ? (directory.value as CommentInfo[])
           : null;
       const items = directoryItems ?? snapshot.items;
-      // Gate on the comment list's own readiness, not the combined `status`
-      // (which also factors in the live selection read). A selection change
-      // can hold the combined status at `pending`/`stale` even though the
-      // comment list itself is loaded, which would otherwise block activating
-      // an already-loaded comment until the unrelated selection read settles.
       if (!directoryItems && snapshot.listStatus !== 'ready') return false;
-      // Resolve a bare id, an `importedId` alias, or a reply's id to the
-      // thread-root comment id, matching main's accepted aliases. A request
-      // that matches no currently loaded comment under either alias fails
-      // closed without touching the explicit focus.
       const resolvedId = resolveActiveCommentId(items, commentId);
       if (!resolvedId) return false;
-      // Decide acceptance from this synchronous snapshot (the same items
-      // recompute's computeComments will read, since the content token
-      // hasn't changed) BEFORE calling recompute. recompute() notifies
-      // subscribers synchronously, and a listener can reentrantly call
-      // setActive again before this call returns; reading the shared
-      // `explicitActiveCommentId` after recompute would then reflect that
-      // reentrant call's outcome instead of this request's own acceptance.
       const accepted = items.some((entry) => readEntityId(entry) === resolvedId);
       if (!accepted) return false;
       setExplicitActiveChange(null);
@@ -10146,16 +9155,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       .filter((item): item is TrackChangesItem => item != null && readEntityId(item) !== null);
     if (allRows.length === 0) return null;
     const currentId = state.trackChanges.activeId;
-    // Locate the CURRENT occurrence story-scoped when the explicit focus carries
-    // a story, so an id repeated across stories steps from THIS occurrence
-    // rather than the first row sharing the raw id. A stale story (occurrence
-    // no longer loaded) falls back to id-only matching, like main.
     const currentStory = explicitActiveChange?.id === currentId ? explicitActiveChange.story : undefined;
     const bodyRows = allRows.filter((row) => readEntityRequestStory(row) == null);
-    // Preserve IT-1250's body-navigation contract when a document has body
-    // changes and no non-body occurrence is explicitly focused. A story-only
-    // document, or a user who clicked a header/footer/note change, navigates the
-    // complete feed with each row's story threaded through target resolution.
     const rows = currentStory || bodyRows.length === 0 ? allRows : bodyRows;
     let currentIdx = currentId ? rows.findIndex((row) => entityRowMatchesRequest(row, currentId, currentStory)) : -1;
     if (currentIdx === -1 && currentId && currentStory) {
@@ -10165,8 +9166,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       currentIdx === -1 ? (step > 0 ? 0 : rows.length - 1) : (currentIdx + step + rows.length) % rows.length;
     const nextRow = rows[nextIdx];
     const activeId = readEntityId(nextRow) as string;
-    // Carry the resolved row's non-body story so the follow-up target / carrier
-    // resolution stays scoped to THIS occurrence (matching getAt / setActive).
     const story = readEntityRequestStory(nextRow);
     setExplicitActiveChange(story ? { id: activeId, story } : { id: activeId }, options);
     recompute();
@@ -10186,19 +9185,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           blocking: true,
         }),
       );
-    } catch {
-      // Best-effort alias restamp: the host focus mirror below still fails
-      // closed if the carrier is not painted/resolvable.
-    }
+    } catch {}
   };
 
-  // Atomically advance `activeId` (via `navigateTrackChange`, preserving the
-  // synchronous `next`/`previous` contract) and await viewport navigation to the
-  // freshly-active change, scrolling instantly (`behavior: 'auto'`). Navigation
-  // calls are serialized so overlapping failures cannot strand an optimistic
-  // active id. Each async boundary is also revision-guarded so a newer
-  // `setActive` / `next` / `previous` focus update prevents stale scrolls and
-  // stale rollbacks.
   let trackChangeNavigationTail: Promise<void> = Promise.resolve();
   const navigateAndScrollNow = (step: 1 | -1): Promise<ScrollIntoViewOutput> => {
     const requestedAtInvalidation = queuedTrackChangeNavigationInvalidation;
@@ -10314,9 +9303,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const trackChangesDirectorySub = select((s) => computeTrackChangesDirectorySnapshot(s.selection, s.trackChanges));
   const trackChangesSnap = directorySnapshotHandle(trackChangesSub, trackChangesDirectorySub, 'trackChanges');
   const trackChanges: TrackChangesHandle = {
-    // Snapshot reads remain passive. A domain observer is an explicit request
-    // for a reactive document inventory, so it holds directory demand until
-    // its disposer runs; the generic select() substrate remains page-bounded.
     get: trackChangesSnap.get,
     getSnapshot: trackChangesSnap.getSnapshot,
     subscribe: trackChangesSnap.subscribe,
@@ -10347,78 +9333,49 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     navigateNext: (): Promise<ScrollIntoViewOutput> => navigateAndScroll(1),
     navigatePrevious: (): Promise<ScrollIntoViewOutput> => navigateAndScroll(-1),
     getAt: (input): TrackChangePointHit | null => {
-      // Fail closed on malformed input. `entityAt` routes a non-object argument
-      // to its number overload (returns an address/null), so without this guard
-      // `hits.length` below would throw on e.g. `getAt('x' as any)`.
       if (!input || typeof input !== 'object' || typeof input.x !== 'number' || typeof input.y !== 'number') {
         return null;
       }
       const hits = entityAt(input);
       if (hits.length === 0) return null;
       const items = trackChangesSub.get().items;
-      // Story-carrying hits resolve against the current-token validation set.
-      // Read once (cached), and only when a hit actually carries a story.
       let allStoryItems: readonly TrackChangesItem[] | null | undefined;
       for (const hit of hits) {
         if (hit.type !== 'trackedChange') continue;
-        // Match by id AND painted story so a tracked-change id that repeats
-        // across stories (body, footnote, header/footer) resolves to the row
-        // under the point. Falls back to id-only when the hit carries no story.
         let candidates: readonly TrackChangesItem[];
         if (hit.story) {
           if (allStoryItems === undefined) allStoryItems = readAllStoryTrackChanges();
-          // Fail closed: skip while the all-story read is unsettled (`null`) so
-          // getAt returns null rather than fabricating a body-row fallback.
           if (!allStoryItems) continue;
           candidates = allStoryItems;
         } else {
           candidates = items;
         }
         const item = candidates.find((candidate) => entityRowMatchesRequest(candidate, hit.id, hit.story));
-        // Surface the story the hit resolved with so a follow-up
-        // `setActive({ id, story })` activates THIS occurrence. Body / story-less
-        // hits omit it; the returned `item` is unchanged either way.
         if (item) return hit.story ? { id: item.id, item, story: hit.story } : { id: item.id, item };
       }
       return null;
     },
     setActive: (input): boolean => {
-      // `null` clears the explicit focus; clearing is always accepted.
       if (input == null) {
         setExplicitActiveChange(null);
         mirrorTrackedChangeFocusToHost(null);
         recompute();
         return true;
       }
-      // A non-null activation needs a mounted editor to resolve the change list.
       if (!getEditor()) return false;
-      // A `{ id, story }` input pins an exact painted occurrence. A bare
-      // canonical id (the common custom-panel case) resolves its story from the
-      // public all-story feed before focus is mirrored to the host.
       const requested: ExplicitActiveChange =
         typeof input === 'string' ? { id: input } : { id: input.id, story: input.story };
       if (typeof requested.id !== 'string' || requested.id.length === 0) return false;
       const paintedEntityId = requested.id;
-      // Reconcile a source-level alias (e.g. a painted `imported:<w:id>` id, or
-      // one Word side id of a replacement) to the public list id before
-      // validating, so a consumer can `setActive` whatever id the DOM handed it.
-      // Falls back to the raw id (a genuine public id, or one still to validate).
       if (requested.story) {
         const allStoryItems = readAllStoryTrackChanges();
         if (!allStoryItems) return false;
-        // Reconcile the alias within the requested story's rows so a `w:id`
-        // reused across stories resolves to THIS story's public id, not the
-        // first story that happened to expose the same raw id.
         const publicId =
           buildStoryScopedTrackedChangeIdContext(allStoryItems, requested.story).toPublicId(requested.id) ??
           requested.id;
         if (!allStoryItems.some((row) => entityRowMatchesRequest(row, publicId, requested.story))) return false;
         requested.id = publicId;
       } else {
-        // A document-wide panel activates rows outside the painted window.
-        // Validate against its already-settled directory without starting a
-        // new read; pointer-originated aliases still resolve from the bounded
-        // window when no directory is available.
         const items = readAllStoryTrackChanges() ?? trackChangesSub.get().items;
         const publicId = buildTrackedChangeIdContext(items).toPublicId(requested.id) ?? requested.id;
         const item = items.find((candidate) => readEntityId(candidate) === publicId);
@@ -10442,10 +9399,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         };
       }
       const changeId = typeof input === 'string' ? input : input.id;
-      // A supplied locator, body included, is kept for row matching so an
-      // explicit body request cannot land on a same-id footnote or header row
-      // that happens to be listed first. Only host calls drop the body story,
-      // which is their documented default.
       const matchStory =
         typeof input === 'string' || !input.story || typeof input.story !== 'object' ? undefined : input.story;
       const requestedStory = matchStory ? readEntityRequestStory({ address: { story: matchStory } }) : undefined;
@@ -10455,28 +9408,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       queuedTrackChangeNavigationInvalidation += 1;
       trackChangeRevealInvalidation += 1;
       const requestedAtInvalidation = trackChangeRevealInvalidation;
-      // Scope the request to the row's own (non-body) story so a
-      // header/footer/footnote row scrolls to ITS occurrence, matching the
-      // story threading in navigateNext / navigatePrevious. A requested story
-      // wins; otherwise the story comes from the first matching loaded row.
-      // Rows outside the painted window are only in the directory, so a
-      // story-scoped request also consults it.
       const loadedItems = matchStory
         ? (readAllStoryTrackChanges() ?? trackChangesSub.get().items)
         : trackChangesSub.get().items;
-      // Custom review panels commonly retain the nested change/source id
-      // (`item.change.id`) instead of the canonical row id (`item.id`). Keep
-      // the raw id as the painter alias, but use the canonical id for target
-      // resolution and explicit focus so recompute does not discard the
-      // pending reveal as an unknown change.
       const publicId = matchStory
         ? (buildStoryScopedTrackedChangeIdContext(loadedItems, matchStory).toPublicId(changeId) ?? changeId)
         : (buildTrackedChangeIdContext(loadedItems).toPublicId(changeId) ?? changeId);
       const matchingRow = matchStory
         ? loadedItems.find((item) => entityRowMatchesRequest(item, publicId, matchStory))
         : loadedItems.find((item) => readEntityId(item) === publicId);
-      // Thread the requested story when it is non-body; otherwise the matched
-      // row's own story (undefined for an explicit or implicit body request).
       const story = matchStory ? requestedStory : readEntityRequestStory(matchingRow);
       const importedId = deriveTrackedChangeImportedId(matchingRow);
       const previousFocus = readReviewFocus();
@@ -10546,24 +9486,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     kind: 'accept' | 'reject',
     input: string | { id: string; story?: unknown },
   ): CommandExecutionResult => {
-    // Normalize the widened input the same way `setActive` does: a canonical id
-    // is globally unique; a `{ id, story }` record (e.g. a `getAt`/`setActive`
-    // hit) additionally pins the painted occurrence when a source id repeats
-    // across stories.
     const { id, story } = typeof input === 'string' ? { id: input, story: undefined } : input;
-    // An empty id names nothing. Fail closed rather than let a later resolver
-    // substitute whichever change happens to be selected.
     if (typeof id !== 'string' || id.length === 0) return false;
     const target: LooseRecord = { kind: 'id', id, ...(story ? { story } : {}) };
     return executeTrackDecisionTarget(kind, target, id, story);
   };
 
-  /**
-   * Run a domain decision and resolve with its settled result. The domain
-   * helpers call the decision route directly so an application command that
-   * reuses a built-in tracked-change id cannot intercept them; only the command
-   * registry (`commands.execute*`) honours those overrides.
-   */
   const settleTrackDecision = (run: () => CommandExecutionResult): Promise<CommandExecutionResult> => {
     pendingCommandSettlement = null;
     lastCommandSettlement = Promise.resolve(false);
@@ -10618,10 +9546,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return decide ? decide({ decision: kind, target }) : false;
     }
     const legacyName = isAllTarget ? `${kind}All` : kind;
-    // A story-scoped per-id decision MUST go through `decide`: the legacy
-    // `tcApi[kind](id)` method takes only a bare id and would silently drop the
-    // story, deciding a same-id body occurrence instead of the painted one. With
-    // no story the legacy-preferred path is kept exactly as before.
     const op =
       !isRangeTarget && !isMultiIdTarget && !story && tcApi && typeof tcApi[legacyName] === 'function'
         ? (tcApi[legacyName] as AnyFn)
@@ -10691,9 +9615,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         try {
           superdoc.setZoom(value);
           recompute();
-        } catch {
-          /* ignore */
-        }
+        } catch {}
       }
     },
     setMode: (mode) => {
@@ -10701,9 +9623,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         try {
           superdoc.setZoomMode(mode);
           recompute();
-        } catch {
-          /* ignore */
-        }
+        } catch {}
       }
     },
   };
@@ -10720,9 +9640,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         try {
           superdoc.setDocumentMode(mode);
           recompute();
-        } catch {
-          /* ignore */
-        }
+        } catch {}
       }
     },
     export: (input) => {
@@ -10786,14 +9704,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     },
   };
 
-  /**
-   * One live `viewport.observe()` subscription. `detach` releases the geometry
-   * binding only; the state subscription is owned by the closure in `observe`.
-   */
   interface GeometryObserver {
     schedule: () => void;
     detach: (() => void) | null;
-    /** The host this observer is currently attached to, or null when unbound. */
     boundHost: LooseRecord | null;
   }
 
@@ -10803,55 +9716,31 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const bindGeometryObserver = (entry: GeometryObserver): void => {
     const host = getHost();
     if (typeof host?.observeGeometry !== 'function') return;
-    // Recorded only when the subscription actually took effect. Setting it
-    // unconditionally means a throwing `observeGeometry()` still looks bound, and
-    // the rebind skip below then never retries it — leaving the observer
-    // permanently without geometry updates on that host.
-    //
-    // Tracked separately from `detach` because the two differ: a host may
-    // subscribe successfully and return no unsubscribe function, and treating
-    // that as a failed bind would rebind on top of a live subscription.
-    let subscribed = false;
-    const off = safeCall<unknown>(() => {
-      const result = hostMethod(host, 'observeGeometry')?.(() => entry.schedule());
-      subscribed = true;
-      return result;
+    const ownerDocument = resolveVisibleHost()?.ownerDocument;
+    const onScroll = ({ target }: Event): void => {
+      if (target instanceof Node && target.contains(resolveVisibleHost())) entry.schedule();
+    };
+    safeCall(() => {
+      const off = hostMethod(host, 'observeGeometry')?.(entry.schedule);
+      ownerDocument?.addEventListener('scroll', onScroll, true);
+      entry.boundHost = host;
+      entry.detach = () => {
+        ownerDocument?.removeEventListener('scroll', onScroll, true);
+        if (typeof off === 'function') off();
+      };
     }, null);
-    entry.detach = typeof off === 'function' ? (off as () => void) : null;
-    entry.boundHost = subscribed ? host : null;
   };
 
   const detachGeometryObserver = (entry: GeometryObserver): void => {
     if (entry.detach) {
       try {
         entry.detach();
-      } catch {
-        /* a host that already tore itself down is not an error here */
-      }
+      } catch {}
       entry.detach = null;
     }
-    // Cleared regardless of whether there was an unsubscribe to call. A host may
-    // subscribe successfully and return nothing, so a null `detach` does not mean
-    // there is no binding state — and leaving a stale host here makes the rebind
-    // skip suppress a genuinely needed rebind later.
     entry.boundHost = null;
   };
 
-  /**
-   * Move every live geometry subscription to the editor that is now active.
-   * Without this, scroll and repaint on the replacement editor never reach a
-   * listener that was registered against the previous one, so overlays stop
-   * tracking the document while still responding to selection and zoom.
-   */
-  /**
-   * Release every geometry subscription once a hostless moment turns out to be
-   * permanent. Deferred rather than immediate because a null host is ambiguous
-   * at the instant it arrives: `registerV2Runtime` unregisters the outgoing
-   * runtime and installs the replacement in ONE synchronous block, so a refresh
-   * shows up here as a null followed by the new host with nothing in between.
-   * By the time a microtask runs, a refresh has already installed its host and a
-   * true clear (`removeDocument()`, a fail-closed projection) still has none.
-   */
   const releaseGeometryObserversIfStillHostless = (): void => {
     geometryReleaseScheduled = false;
     if (disposed || getHost()) return;
@@ -10861,35 +9750,17 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const scheduleGeometryRelease = (): void => {
     if (geometryReleaseScheduled) return;
     geometryReleaseScheduled = true;
-    if (typeof queueMicrotask === 'function') {
-      queueMicrotask(releaseGeometryObserversIfStillHostless);
-      return;
-    }
     void Promise.resolve().then(releaseGeometryObserversIfStillHostless);
   };
 
   const rebindGeometryObservers = (): void => {
     const host = getHost();
-    // Nothing to bind to right now, and no way to tell yet whether that is
-    // permanent. Detaching immediately is wrong for a refresh: measured on the
-    // real sequence, detach fired on the null step and `observeGeometry` ran
-    // again on the next, which is the churn the same-host guard exists to
-    // prevent. Keeping the binding forever is wrong for a true clear: measured,
-    // the departed host went on driving `ui.viewport.observe()` consumers. So
-    // hold the subscription and let the deferred check above settle it.
     if (!host) {
       scheduleGeometryRelease();
       return;
     }
     for (const entry of geometryObservers) {
-      // Only when the host actually changed. A V2 facade refresh installs a new
-      // editor object over the SAME host and fires `active-editor-change`, which
-      // lands here before `document-replaced` does — so rebinding unconditionally
-      // tore a live subscription off its own host and put it straight back,
-      // defeating the preservation this split exists to provide. The re-measure
-      // below is justified by "the new host's geometry has nothing to do with the
-      // old one's", which is simply untrue when the host is unchanged.
-      if (entry.boundHost && entry.boundHost === host) continue;
+      if (entry.boundHost === host) continue;
       detachGeometryObserver(entry);
       bindGeometryObserver(entry);
       entry.schedule();
@@ -11151,9 +10022,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           relativeTo: input.relativeTo,
         });
       }
-      // v2 path: resolve through the v2 host target-geometry surface. This
-      // replaces the old v1 entity-rect probe and fails closed (no synthesized
-      // boxes) for unmounted / unresolved / unpainted targets.
       const host = getHost();
       const getTargetRects = host?.getTargetRects;
       if (typeof getTargetRects === 'function') {
@@ -11167,35 +10035,24 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         }
         return rectFailure('unresolved');
       }
-      // v2-native: geometry is host-owned. There is NO v1 entity-rect fallback
-      // (the v1 presentation runtime is not restored in superdoc@2), so a host
-      // without the geometry surface fails closed (`unavailable`) rather than
-      // DOM-scraping or reaching into v1 internals.
       return rectFailure('unavailable');
     },
     observe: (listener: () => void): (() => void) => {
-      // Coalesce geometry invalidations into one callback per animation frame so
-      // a burst of repaint/scroll/resize/zoom events triggers a single re-measure.
-      const unsubs: Array<() => void> = [];
+      if (disposed) return () => {};
       let frame = 0;
-      const hasRaf = typeof requestAnimationFrame === 'function';
       const schedule = (): void => {
-        if (!hasRaf) {
+        if (disposed || frame) return;
+        if (typeof requestAnimationFrame !== 'function') {
           listener();
           return;
         }
-        if (frame) return;
         frame = requestAnimationFrame(() => {
           frame = 0;
-          listener();
+          if (!disposed) listener();
         });
       };
       const sub = select((s) => ({ ready: s.ready, selection: s.selection, zoom: s.zoom }));
-      unsubs.push(sub.subscribe(() => schedule()));
-      // Registered rather than bound inline: the geometry half of this
-      // subscription belongs to one host, so an active-editor swap has to move
-      // it. The state half above keeps firing on its own, which is why a stale
-      // binding degrades quietly instead of failing.
+      const unsubscribe = sub.subscribe(schedule);
       const entry: GeometryObserver = { schedule, detach: null, boundHost: null };
       bindGeometryObserver(entry);
       geometryObservers.add(entry);
@@ -11203,13 +10060,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         geometryObservers.delete(entry);
         detachGeometryObserver(entry);
         if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
-        for (const unsub of unsubs.splice(0)) {
-          try {
-            unsub();
-          } catch {
-            /* ignore */
-          }
-        }
+        safeCall(unsubscribe, null);
       };
     },
     getHost: (): HTMLElement | null => resolveVisibleHost(),
@@ -11224,19 +10075,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (rawTarget.kind === 'entity' && rawTarget.entityType === 'footnote') {
         target = rawTarget;
       } else if (rawTarget.kind === 'entity') {
-        // Resolve the input target into the segment-shaped text target the host
-        // scroll surface consumes, then route through the shared helper so this
-        // fails closed identically to the per-entity `scrollTo` methods.
-        // Comment / tracked-change id — resolve to its stored target exactly as
-        // `comments.scrollTo` / `trackChanges.scrollTo` do.
         const namespace = rawTarget.entityType === 'comment' ? 'comments' : 'trackChanges';
         const items = namespace === 'comments' ? commentsSub.get().items : trackChangesSub.get().items;
         const request =
           rawTarget.entityType === 'trackedChange' && rawTarget.story ? { story: rawTarget.story } : undefined;
         target = await resolveEntityTarget(namespace, rawTarget.entityId, items, request);
       } else {
-        // Text range. A `TextTarget` is already segment-shaped; a single-block
-        // `TextAddress` wraps into one segment (the same discrimination v1 used).
         const asTarget = rawTarget as TextTarget;
         const asAddress = rawTarget as TextAddress;
         const segments =
@@ -11257,7 +10101,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
 
       if (!target) return { success: false };
-      // Match the v1 viewport defaults: center alignment, smooth scrolling.
       const result = await scrollTargetIntoView(target, {
         block: input.block ?? 'center',
         behavior: input.behavior ?? 'smooth',
@@ -11280,7 +10123,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return `${contentToken()}|local:${typeof localRevision === 'number' ? localRevision : 'unknown'}`;
   };
 
-  /** Resolve a metadata id to its SelectionTarget, or null when unresolved. */
   const resolveMetadataTarget = (id: string): unknown | null => {
     const doc = getDoc();
     const resolveMetadata = hostMethod(doc?.metadata, 'resolve');
@@ -11333,7 +10175,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     },
   };
 
-  // -- tables (shared table-context facade) ---------------------------------
   const EMPTY_TABLE_CONTEXT: TableContextInfo = {
     inTable: false,
     tableNodeId: null,
@@ -11398,8 +10239,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         const context = publicTableContext(snapshot);
         if (context.status === 'stale') continue;
         if (token !== selectionReadToken()) {
-          // Queued selection paints can catch up while an ordered worker read
-          // resolves. Accept it only when current fenced facts prove the same context.
           const appliedSnapshot = readHostTableContext();
           if (appliedSnapshot?.status !== 'ready') continue;
           const applied = publicTableContext(appliedSnapshot);
@@ -11424,7 +10263,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     clearListeners: clearSearchListeners,
     invalidateInFlightRequests: invalidateInFlightSearchRequests,
   } = createSearchHandle({
-    hostSearch: () => getHost()?.search,
     editCommandSearch: () => getEditCommands()?.search,
     editCommandState: readEditCommandStateEntry,
     snapshotHandle,
@@ -11453,18 +10291,19 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     settleWorkflowReceipt,
   });
 
-  const openWatermarkSurface = hostMethod(superdoc, 'openSurface');
+  const openWatermarkSurface = internalSurfaceOpenerOf(superdoc) ?? hostMethod(superdoc, 'openSurface');
   const watermark = createWatermarkController({
     getEditor: getEditor as Parameters<typeof createWatermarkController>[0]['getEditor'],
     getMode: readDocumentMode,
     getFonts: () => fonts.getFamilyOptions(),
     getContainer: () => (superdoc.element ?? null) as HTMLElement | null,
+    getStrings: () => superDocI18nOf(superdoc),
     openSurface: openWatermarkSurface ? (request) => openWatermarkSurface(request) as SurfaceHandle : null,
+    createSurfaceRuntime: internalWatermarkSurfaceOf(superdoc) ?? null,
   });
   documentResetHooks.push(watermark.close);
   documentModeChangeHooks.push(watermark.close);
 
-  // -- scopes ---------------------------------------------------------------
   const createScope = (): SuperDocUIScope => {
     const scopeUnsubs: Array<() => void> = [];
     return {
@@ -11542,19 +10381,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (detachDocumentSelection) detachDocumentSelection();
     detachDocumentSelection = null;
     currentDocumentSelectionSource = null;
-    // Geometry was never released here. `observe()` hands back a disposer, but a
-    // consumer that simply drops the controller left its subscription live on
-    // the host: measured, destroy() with an active host detached nothing.
     for (const entry of geometryObservers) detachGeometryObserver(entry);
     geometryObservers.clear();
     listeners.clear();
     clearSearchListeners();
-    // A format-painter capture that is mid-await outlives this call. Its
-    // continuation re-checks the epoch before publishing, so bumping the epoch
-    // is what actually stops it; guarding the handle's entry points only blocks
-    // captures that have not started. Without this, a capture begun a moment
-    // before teardown still reaches its listeners and calls back into UI that
-    // has already unmounted.
     painterCaptureEpoch += 1;
     painterSingleApplication = null;
     painterCommandDoc = null;
@@ -11589,11 +10419,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     contextMenu,
     watermark,
     styles,
-    // Every entry point is disposal-guarded. This handle is the one place a
-    // destroyed controller could still call back into application code:
-    // `onModeChange` retains a listener and `cancel()` invokes it, so an
-    // unguarded pair means a torn-down controller firing into a component that
-    // has already unmounted.
     formatPainter: {
       setPointerSelecting(flag: boolean) {
         if (disposed) return;
@@ -11619,7 +10444,6 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         exitFormatPainter();
       },
       onModeChange(cb: (mode: FormatPainterMode) => void) {
-        // Still returns an unsubscribe so callers need no disposal branch.
         if (disposed) return () => {};
         painterModeListeners.add(cb);
         return () => painterModeListeners.delete(cb);

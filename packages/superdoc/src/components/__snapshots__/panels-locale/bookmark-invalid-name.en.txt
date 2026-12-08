@@ -1,0 +1,8 @@
+h2.sd-dialog-title "Create bookmark"
+p.sd-dialog-subtitle "Name a place in this document to link to later."
+button.sd-dialog-close aria-label="Close bookmark" "×"
+span "Bookmark name"
+p "Start with a letter. Use letters, combining marks, digits or underscores."
+p.sd-bookmark-dialog__error role="alert" "Start the name with a letter or underscore, use only letters, combining marks, digits or underscores, and keep it to 40 characters. Some letters count as two."
+button.sd-form-button "Cancel"
+button.sd-form-button "Create"

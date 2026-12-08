@@ -13,17 +13,6 @@ import type {
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
-/**
- * Application-owned formatting controls running against a real Editor.
- *
- * The Commands and state page carries a simulated model for comparing command
- * states. This embed proves the integration against a real document and stays
- * deliberately small: formatting commands, one result, no panels.
- */
-
-// Purpose-built for this page: three short paragraphs, no tracked changes or
-// comments. The shared NDA fixtures are full contracts, so the sentence the
-// page asks the reader to select would be several screens down.
 const DEMO_DOCUMENT = '/fixtures/formatting-sample.docx';
 const HANDOFF_DOCUMENT = '/fixtures/getting-started.docx';
 const DISABLED_BEFORE_SELECTION = 'Select text in the document to enable Bold.';
@@ -56,11 +45,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
   const mountRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<SuperDocInstance | null>(null);
   const uiRef = useRef<BorrowedSuperDocUI | null>(null);
-  // Every startup is stamped with an id, and the component tracks whether it is
-  // still mounted. Both guards exist because the async work below outlives the
-  // attempt that began it: a retry, or an unmount, must not have its state
-  // clobbered by a callback from a superseded load. `EditorDemo` uses the same
-  // pair for the same reason.
   const loadIdRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -78,29 +62,13 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
   const fitCleanupRef = useRef<(() => void) | null>(null);
   const observerCleanupRef = useRef<(() => void) | null>(null);
 
-  /**
-   * Fit the page to the mount's own width.
-   *
-   * The runtime's `fit-width` policy measures the whole editor container, which
-   * includes chrome the document does not get. Measuring the mount here keeps
-   * the page filling the frame instead of collapsing into it.
-   */
   const connectFitToWidth = useCallback((instance: SuperDocInstance) => {
     const mount = mountRef.current;
-    const editor = instance.activeEditor as { pageMetrics?: unknown } | null;
-    const metrics = editor?.pageMetrics as
-      | {
-          getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> };
-          subscribe(fn: () => void): () => void;
-        }
-      | undefined;
-    if (!mount || typeof metrics?.getSnapshot !== 'function' || fitCleanupRef.current) return;
+    const metrics = instance.activeEditor?.pageMetrics;
+    if (!mount || !metrics || fitCleanupRef.current) return;
 
     const applyFit = () => {
       const widest = metrics.getSnapshot().pages.reduce((w, page) => Math.max(w, page.base.widthPx), 0);
-      // `clientWidth` already excludes the mount's own padding, so the page gets
-      // the full measured width. Subtracting a guessed margin here is what left
-      // the page narrower than its frame, with the leftover showing as a gutter.
       const available = mount.clientWidth;
       if (!(widest > 0) || !(available > 0)) return;
       instance.setZoom(Math.max(ZOOM.min, Math.min(ZOOM.max, Math.round((available / widest) * 100))));
@@ -127,7 +95,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
   }, []);
 
   const start = useCallback(async () => {
-    // Supersede any in-flight attempt before starting this one.
     const loadId = (loadIdRef.current += 1);
     const isCurrent = () => mountedRef.current && loadId === loadIdRef.current;
 
@@ -135,9 +102,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
     setState('loading');
     setError('');
     setResult(null);
-    // A command superseded by this reset will not clear its own pending flag,
-    // because its load id no longer matches. Clearing here is what keeps the
-    // fresh document from starting out with the old one's button disabled.
     setPending(null);
     setBold(INITIAL_COMMAND_STATE);
     setFontFamily(INITIAL_COMMAND_STATE);
@@ -147,18 +111,9 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
 
     try {
       const SuperDocCtor = await loadRuntime();
-      // Re-check after the await. Without this, a component unmounted during
-      // the load would construct an instance nothing ever destroys — the
-      // effect cleanup already ran, against still-null refs.
       if (!isCurrent() || !mountRef.current) return;
 
-      // The fixture request, DOCX parsing, and engine startup all fail
-      // asynchronously, after the constructor has returned. Those never reach
-      // the try/catch below, so without these the demo would sit in `loading`
-      // forever and the retry affordance would be unreachable.
       const markError = (payload?: { error?: unknown }) => {
-        // A late failure from a superseded attempt must not tear down the
-        // instance a retry has since put in these refs.
         if (!isCurrent()) return;
         teardown();
         setState('error');
@@ -187,9 +142,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
         document: isHandoffVariant ? HANDOFF_DOCUMENT : DEMO_DOCUMENT,
         documentMode: 'editing',
         ui: editorUi,
-        // Manual, measured against the mount rather than the runtime's own
-        // fit policy, for the same reason: the measurement has to be of the
-        // space the document actually gets.
         zoom: { mode: 'manual', fitWidth: { min: ZOOM.min, max: ZOOM.max } },
         onReady: () => {
           if (!isCurrent()) return;
@@ -201,7 +153,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
       });
       instanceRef.current = instance;
 
-      // The Editor owns this controller and tears it down with the instance.
       const ui = instance.ui;
       uiRef.current = ui;
       const stopObservers: Array<() => void> = [];
@@ -209,8 +160,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
         for (const stop of stopObservers) stop();
       };
 
-      // `commands.get(id)` returns a handle that observes just this command,
-      // which is all a single control needs.
       const boldCommand = ui.commands.get('bold');
       setBold(boldCommand.getState());
       stopObservers.push(
@@ -244,8 +193,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
         );
       }
 
-      // The component can unmount while the constructor is still wiring up.
-      // Tear down here rather than leaking the instance the cleanup missed.
       if (!isCurrent()) teardown();
     } catch (cause) {
       if (!isCurrent()) return;
@@ -255,9 +202,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
     }
   }, [connectFitToWidth, isHandoffVariant, isToolbarVariant, teardown]);
 
-  // Load when the demo scrolls into view rather than asking the reader to press
-  // a button first. The runtime is a CDN fetch, so deferring it until the embed
-  // is near the viewport keeps the page cheap without adding a decision.
   useEffect(() => {
     const node = rootRef.current;
     if (!node || state !== 'idle') return;
@@ -279,8 +223,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
     return () => observer.disconnect();
   }, [start, state]);
 
-  // Track the browser's own fullscreen state rather than assuming the button is
-  // the only way out: Esc and the system control both exit without telling us.
   useEffect(() => {
     const sync = () => setIsFullscreen(document.fullscreenElement === rootRef.current);
     document.addEventListener('fullscreenchange', sync);
@@ -293,18 +235,12 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // Fullscreen can be refused by policy or an unsupported browser. The
-      // embed is fully usable inline, so a refusal is not worth an error state.
-    }
+    } catch {}
   }, []);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
-      // Bumping the id invalidates any in-flight attempt, so a continuation
-      // that resolves after unmount sees `isCurrent()` false and tears itself
-      // down instead of assigning into refs nothing will clean up.
       mountedRef.current = false;
       loadIdRef.current += 1;
       teardown();
@@ -315,27 +251,15 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
     const ui = uiRef.current;
     if (!ui) return;
 
-    // The command outlives the click, so it carries the load id it started
-    // under. Reset destroys this controller and loads a fresh document; without
-    // this, the old command's completion would clear `pending` and report an
-    // edit belonging to the document that was just thrown away.
     const loadId = loadIdRef.current;
     const isCurrent = () => mountedRef.current && loadId === loadIdRef.current;
 
     const handle = ui.commands.get('bold');
-    // Bold is a toggle, so the direction has to be read before executing.
-    // Reporting "Applied bold." unconditionally would contradict the
-    // `active: false` the state readout shows right beside it.
     const wasActive = handle.getState().active;
     const applied = wasActive ? 'Removed bold.' : 'Applied bold.';
 
     setPending('bold');
     try {
-      // Await the result rather than assuming the absence of a throw means the
-      // document changed. This is the habit the page is teaching.
-      //
-      // `CommandExecutionResult` is `boolean | receipt`: a plain `true` means
-      // the command ran without a receipt, so both shapes have to be read.
       const outcome = await handle.executeAsync();
       if (!isCurrent()) return;
       if (typeof outcome === 'boolean') {
@@ -344,13 +268,8 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
       }
       setResult(outcome.success ? applied : outcome.failure.message);
     } catch (cause) {
-      // `executeAsync` resolves refusals rather than throwing, so reaching here
-      // means the runtime itself failed. Say so instead of leaving the status
-      // line on a stale hint.
       if (isCurrent()) setResult(cause instanceof Error ? cause.message : 'The command could not run.');
     } finally {
-      // Unconditionally, or a rejection strands the button in its pending state
-      // and the anatomy strip on step 3 until the page is reloaded.
       if (isCurrent()) setPending(null);
     }
   }, []);
@@ -378,16 +297,11 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
     }
   }, []);
 
-  // Which habit the reader is currently exercising, so the anatomy strip below
-  // can highlight it. Derived from the same state the button reads rather than
-  // tracked separately, so it cannot disagree with what the control is doing.
   const step: 1 | 2 | 3 | 4 = result !== null ? 4 : pending !== null ? 3 : bold.enabled ? 2 : 1;
 
   const fontFamilyValue = getPickerValue(fontFamily.value);
   const fontSizeValue = getPickerValue(fontSize.value);
 
-  // One status line for the whole embed: the last command outcome when there is
-  // one, otherwise a hint derived from the same command state the button reads.
   const readyHint = isToolbarVariant
     ? 'The toolbar follows the current selection.'
     : 'Press Bold to format the selection.';
@@ -414,11 +328,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
         <button
           aria-pressed={bold.active}
           data-testid='custom-bold'
-          // `pending` as well as `enabled`: Bold is a toggle whose direction is
-          // read before executing, so a second click landing mid-flight would
-          // compute its direction from state the first has not finished
-          // changing, and the earlier completion would publish a result for
-          // the later one.
           disabled={!bold.enabled || pending !== null}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => void runBold()}
@@ -483,8 +392,6 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
           </>
         ) : null}
 
-        {/* One quiet line. The raw controller values belong in the prose and
-          the simulated model below, not competing with the document. */}
         <output className='sd-custom-bold-demo-state' data-testid='custom-bold-state'>
           {plainState}
         </output>
@@ -521,6 +428,7 @@ export function CustomBoldDemo({ variant = 'standalone' }: CustomBoldDemoProps) 
 
   return (
     <figure
+      data-docs-demo='CustomBoldDemo'
       className='sd-custom-bold-demo'
       ref={rootRef}
       data-custom-bold-demo

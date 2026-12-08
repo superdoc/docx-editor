@@ -1,0 +1,108 @@
+.scroll {
+  margin-block: 1.5rem;
+  overflow-x: auto;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-lg);
+  background: var(--site-surface);
+}
+
+.scroll:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  color: var(--site-text-primary);
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--site-border-soft);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table :is(th, td):nth-child(2),
+.table :is(th, td):nth-child(3) {
+  width: 5.5rem;
+  text-align: center;
+}
+
+.table td:last-child {
+  white-space: nowrap;
+}
+
+.table thead th {
+  color: var(--site-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid transparent;
+  border-radius: var(--site-radius-xs);
+  color: var(--site-text-primary);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.key code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.key svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--site-text-tertiary);
+}
+
+.key:hover {
+  border-color: var(--site-border);
+}
+
+.key:focus-visible {
+  outline: 2px solid var(--site-blue);
+  outline-offset: 2px;
+}
+
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.glyph {
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  color: var(--site-text-primary);
+}
+
+.toolbarGlyph svg {
+  fill: currentColor;
+}
+
+.toolbarGlyph svg path {
+  stroke: currentColor;
+}

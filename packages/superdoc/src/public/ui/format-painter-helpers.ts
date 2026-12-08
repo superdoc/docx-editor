@@ -1,10 +1,5 @@
 import { isPlainObject } from '../../helpers/object-guards.js';
 
-/**
- * Maps SDRunProps field names to InlineRunPatch field names.
- * SDRunProps (read-side) and InlineRunPatch (write-side) use different keys
- * for the same properties; direct assignment between them is forbidden.
- */
 export function sdRunPropsToInlineRunPatch(props: Record<string, unknown>): Record<string, unknown> {
   if (!props || typeof props !== 'object') return {};
   const patch: Record<string, unknown> = {};
@@ -121,13 +116,9 @@ function projectBorderToInlinePatch(border: unknown): Record<string, unknown> | 
   return Object.keys(patch).length > 0 ? patch : undefined;
 }
 
-/**
- * Serializes a selection to a stable string key used to detect whether
- * the target selection is the same as the source (skip apply in that case).
- *
- * Falls back to the plain text target when the host has not populated an
- * explicit `selectionTarget` yet.
- */
+// SD-9449: v2 getNode runs carry no run properties, so the painter reads these keys with format.readSelection.
+export const FORMAT_PAINTER_SELECTION_READ_KEYS = ['vertAlign'] as const;
+
 export function selectionKey(selection: { selectionTarget?: unknown; target?: unknown } | null | undefined): string {
   const target = selection?.selectionTarget ?? selection?.target;
   if (!selection || !target) return '';

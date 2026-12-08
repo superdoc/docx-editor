@@ -3,6 +3,8 @@ import { computed, defineComponent, h, inject, nextTick, onBeforeUnmount, onMoun
 import type { CSSProperties, PropType } from 'vue';
 import { v4 as uuidv4 } from 'uuid';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { usePortalTarget } from '../../../core/theme/theme-scope.js';
 
 interface DropdownMenuProps {
   class?: unknown;
@@ -13,6 +15,8 @@ interface DropdownMenuProps {
 type MaybeOption = DropdownOption | null | undefined;
 type MenuPropsFactory = () => DropdownMenuProps | null | undefined;
 type NodePropsFactory = (option: DropdownOption) => Record<string, unknown> | null | undefined;
+
+const uiLang = useUiLang();
 
 const props = defineProps({
   options: {
@@ -69,7 +73,12 @@ const keyboardIndex = ref(-1);
 
 const isOpen = computed(() => Boolean(props.show));
 const fullscreenRoot = ref(document.fullscreenElement);
-const teleportTarget = computed(() => (isOpen.value && fullscreenRoot.value ? fullscreenRoot.value : document.body));
+const portalTarget = usePortalTarget();
+const teleportTarget = computed(() => {
+  const fullscreen = isOpen.value ? fullscreenRoot.value : null;
+  const portal = portalTarget.value;
+  return fullscreen && !(portal instanceof HTMLElement && fullscreen.contains(portal)) ? fullscreen : portal;
+});
 const hasRenderOptions = computed(() => props.options.some((option) => option?.type === 'render'));
 const hasCustomMenu = computed(() => Boolean(slots.menu));
 
@@ -149,7 +158,6 @@ const updateMenuPosition = () => {
     left = rect.right - menuWidth;
   }
 
-  // Prevent horizontal overflow outside viewport.
   const maxLeft = Math.max(gutter, viewportWidth - menuWidth - gutter);
   left = Math.min(Math.max(gutter, left), maxLeft);
 
@@ -310,9 +318,6 @@ const handlePointerDown = (event: PointerEvent) => {
   const insideMenu = menuRef.value?.contains(target);
   if (insideTrigger || insideMenu) return;
 
-  // A nested dropdown is teleported beside its parent menu rather than inside
-  // it. While a child is open, treat toolbar dropdown menus as one overlay tree
-  // so selecting a nested option does not close its parent first.
   if (props.hasOpenChild && target.closest('[data-sd-part="dropdown-menu"]')) return;
 
   close();
@@ -325,8 +330,6 @@ const rememberTriggerFocusTarget = () => {
   const trigger = triggerRef.value;
   const active = document.activeElement;
 
-  // Dropdown options are teleported to <body> and receive focus while open.
-  // Remember the opener before focus moves so Escape can restore it later.
   if (trigger && active instanceof HTMLElement && trigger.contains(active)) {
     triggerFocusTargetRef.value = active;
     return;
@@ -372,7 +375,6 @@ const handleKeyDown = (event: KeyboardEvent) => {
     event.preventDefault();
     close();
     nextTick(() => {
-      // Wait one frame so the focused teleported option is gone before restoring focus.
       requestAnimationFrame(focusTrigger);
     });
     return;
@@ -463,6 +465,7 @@ onBeforeUnmount(() => {
         <div
           v-if="isOpen"
           ref="menuRef"
+          :lang="uiLang.surface"
           data-sd-part="dropdown-menu"
           :class="mergedMenuClass"
           :style="menuStyle"
@@ -603,13 +606,13 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render):hover {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render).sd-selected {
-  background: #000;
-  color: #fff;
+  background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
 
 .toolbar-dropdown-option.sd-disabled {

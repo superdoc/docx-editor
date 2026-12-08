@@ -4,21 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { archiveOrigin } from '@/lib/site-url';
 
-/**
- * The version this documentation covers, and a way to reach the older one.
- *
- * A reader who arrives from a search result has no way to tell which major
- * version they are reading, and the two versions have different APIs. The pill
- * answers that on every page.
- *
- * The panel holds only the action. Naming the current version under a wordmark
- * that already reads SuperDoc, beside a pill that already reads v2, would
- * repeat what is on screen; and with one archived version, a list of versions
- * is a list of one.
- *
- * This is a disclosure, not a menu. `role="menu"` would promise arrow-key
- * navigation between items, which a single link does not need.
- */
 export function VersionMenu() {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -28,13 +13,11 @@ export function VersionMenu() {
     if (!open) return;
 
     const onPointerDown = (event: MouseEvent) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
+      if (!(event.target instanceof Node) || !container.current?.contains(event.target)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setOpen(false);
-      // Without this, dismissing the panel drops focus wherever it was and a
-      // keyboard reader has to tab back from the top of the page.
       trigger.current?.focus();
     };
 

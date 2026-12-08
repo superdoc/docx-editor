@@ -29,7 +29,7 @@ function checkProbeTest(source: string) {
   }
 }
 
-const EXCLUDED_TEST_CEILING = 51;
+const EXCLUDED_TEST_CEILING = 50;
 
 interface TestTypeCheckConfig {
   extends: string;
@@ -43,12 +43,16 @@ function readTestTypeCheckConfig(): TestTypeCheckConfig {
   return JSON.parse(readFileSync(path.join(packageRoot, 'tsconfig.test.json'), 'utf8'));
 }
 
-function testTypeCheckProgramFiles(): string[] {
-  const configPath = path.join(packageRoot, 'tsconfig.test.json');
+function parseConfig(name: string) {
+  const configPath = path.join(packageRoot, name);
   const { config } = ts.readConfigFile(configPath, ts.sys.readFile);
-  return ts
-    .parseJsonConfigFileContent(config, ts.sys, packageRoot, undefined, configPath)
-    .fileNames.map((file) => path.relative(packageRoot, file).split(path.sep).join('/'));
+  return ts.parseJsonConfigFileContent(config, ts.sys, packageRoot, undefined, configPath);
+}
+
+function testTypeCheckProgramFiles(): string[] {
+  return parseConfig('tsconfig.test.json').fileNames.map((file) =>
+    path.relative(packageRoot, file).split(path.sep).join('/'),
+  );
 }
 
 describe('tsconfig.test.json', () => {
@@ -63,9 +67,11 @@ describe('tsconfig.test.json', () => {
     expect(config.extends).toBe('./tsconfig.vue.json');
   });
 
-  it('uses the Vue config lib plus DOM.Iterable, so the test lib cannot drift from the package lib', () => {
-    const vueConfig = JSON.parse(readFileSync(path.join(packageRoot, 'tsconfig.vue.json'), 'utf8'));
-    expect(config.compilerOptions.lib).toEqual([...vueConfig.compilerOptions.lib, 'DOM.Iterable']);
+  it('includes WeakRef in Vue and adds only DOM.Iterable for tests', () => {
+    const vueLibraries = parseConfig('tsconfig.vue.json').options.lib ?? [];
+    const testLibraries = parseConfig('tsconfig.test.json').options.lib ?? [];
+    expect(vueLibraries).toContain('lib.es2021.weakref.d.ts');
+    expect([...testLibraries].sort()).toEqual([...vueLibraries, 'lib.dom.iterable.d.ts'].sort());
   });
 
   it('includes every test by glob, so a new test is checked unless it is excluded by name', () => {

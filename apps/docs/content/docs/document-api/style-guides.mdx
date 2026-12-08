@@ -10,9 +10,15 @@ Every step uses the Document API. Nothing in it unzips the DOCX or parses XML.
 
 ## Run the complete workflow
 
-The example runs server-side with the Node SDK. Put the firm's document next to it as `firm-document.docx` and a draft as `draft.docx`:
+The example runs server-side with the Node SDK. Save it as `style-guide.mts`, and put the firm's document next to it as `firm-document.docx` and a draft as `draft.docx`:
 
-<include>../../../snippets/headless/style-guide.mjs</include>
+<include>../../../snippets/headless/style-guide.mts</include>
+
+Run it with Node.js 22.18 or later in the 22 line, or 23.6 or later. Those versions run TypeScript files directly:
+
+```bash
+node style-guide.mts
+```
 
 It writes three files:
 
@@ -23,6 +29,15 @@ It writes three files:
 | `draft.styled.docx`         | The draft with the template adopted. Its text is unchanged. |
 
 The guide format is the example's own. Keep the fields your application needs.
+
+The example works in four steps:
+
+1. `extractGuide()` reads the theme, the document defaults, every paragraph and character style, and the effective formatting of one sample run from the firm's document.
+2. `editGuide()` stands in for a person editing the guide in your UI. It sets body text to 12 pt, gives clause references the primary accent color, and adds a paragraph style for quoted language.
+3. `writeGuide()` writes the changed entries back to the open document, which is then saved as a template package.
+4. The template is previewed on the draft with a dry run, then applied.
+
+Most operations throw when they fail. `templates.apply()` fails in one of two ways: it throws for errors such as an unreadable package, and it returns a receipt with `success: false` and a `failure` code and message when it cannot adopt the template, such as `UNSUPPORTED_TEMPLATE_CONTENT`. The example checks the receipt from the dry run and from the apply, and stops with the SDK's failure code and message, so a failed template never reaches `save()`. The client allows 30 seconds for the document host to start, which covers a slow first start on a cold server.
 
 ## Raw, resolved, and provenance values
 
@@ -73,6 +88,8 @@ run.styles.effective; // { bold: false, fontFamily: 'Georgia', color: '#0b6e4f',
 run.styles.direct; // what the run sets itself: { bold: 'clear', italic: 'clear', ... }
 ```
 
+The example samples a heading whose run has no direct formatting, so everything `query.match()` reports for it comes from styles.
+
 `match.meta.effectiveResolved` is `true` when the effective values went through the style cascade. Top-level values such as `run.styles.fontFamily` stay direct-only.
 
 ## Write the edits back
@@ -92,7 +109,7 @@ Reads report points and `SDColorRef` values. Writes take the units Word stores:
 | Theme color         | `{ model: 'theme', theme: 'accent2', shade: 191 }` | `{ themeColor: 'accent2', themeShade: 'BF' }` |
 | Theme font          | `fonts: { asciiTheme: 'majorHAnsi' }`              | `fontFamily: { asciiTheme: 'majorHAnsi' }`    |
 
-The example converts the properties it uses and throws on any other, so a property it does not know is never dropped without notice.
+The example converts the properties it uses and throws on any other, so a property it does not know is never dropped without notice. `doc.get()` types style properties loosely, and the guide may have been edited by hand, so the example also checks each value's type before converting it.
 
 ## Apply the template
 

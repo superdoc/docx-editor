@@ -1,20 +1,5 @@
-/**
- * Ruler Styles - CSS injection for ruler elements
- *
- * This module provides CSS styles for ruler elements that are injected once
- * into the document head, similar to other painter styles.
- *
- * @module ruler-styles
- */
-
 import { RULER_CLASS_NAMES } from './ruler-renderer.js';
 
-/**
- * CSS styles for ruler elements.
- *
- * These styles complement the inline styles applied during element creation,
- * providing hover effects, transitions, and print-mode handling.
- */
 const RULER_STYLES = `
 /* Ruler container */
 .${RULER_CLASS_NAMES.ruler} {
@@ -83,26 +68,8 @@ const RULER_STYLES = `
 }
 `;
 
-/** Track whether styles have been injected */
 let rulerStylesInjected = false;
 
-/**
- * Inject ruler styles into the document head.
- *
- * Styles are only injected once per document lifecycle.
- * Call this when initializing the painter or rendering the first ruler.
- *
- * @param doc - The document to inject styles into
- *
- * @example
- * ```typescript
- * // In DomPainter initialization
- * ensureRulerStyles(document);
- *
- * // Styles are now available for all ruler elements
- * const ruler = createRulerElement({ definition, doc: document });
- * ```
- */
 export function ensureRulerStyles(doc: Document | null | undefined): void {
   if (rulerStylesInjected || !doc) return;
 

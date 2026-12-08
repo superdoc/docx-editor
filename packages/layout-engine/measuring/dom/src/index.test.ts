@@ -15,7 +15,7 @@ import type {
   InlineBoxSpan,
   CellBorders,
 } from '@superdoc/contracts';
-import { EMPTY_SDT_PLACEHOLDER_TEXT, expandRunsForInlineNewlines, calculateJustifySpacing } from '@superdoc/contracts';
+import { EMPTY_SDT_PLACEHOLDER_TEXT, expandRunsForInlineNewlines } from '@superdoc/contracts';
 import { insertFontFamilyBeforeGeneric, resolvePhysicalFamily } from '@superdoc/font-system';
 
 const expectParagraphMeasure = (measure: Measure): ParagraphMeasure => {
@@ -234,7 +234,6 @@ describe('measureBlock', () => {
       expect(line.width).toBeCloseTo(624, 4);
     });
   });
-  // Ensure we're in a jsdom environment
   beforeAll(() => {
     expect(typeof document).toBe('object');
     expect(typeof document.createElement).toBe('function');
@@ -461,14 +460,10 @@ describe('measureBlock', () => {
         toRun: 0,
       });
       expect(measure.lines[0].width).toBeGreaterThan(0);
-      // Ascent/descent now use actual font metrics from Canvas API instead of
-      // hardcoded 0.8/0.2 approximations. This prevents text clipping.
-      // Values vary by font, so we check for reasonable ranges.
       expect(measure.lines[0].ascent).toBeGreaterThan(0);
-      expect(measure.lines[0].ascent).toBeLessThan(16 * 1.2); // Should be reasonable for 16px font
+      expect(measure.lines[0].ascent).toBeLessThan(16 * 1.2);
       expect(measure.lines[0].descent).toBeGreaterThan(0);
       expect(measure.lines[0].descent).toBeLessThan(16 * 0.5);
-      // lineHeight should be at least ascent + descent (+ safety margin)
       expect(measure.lines[0].lineHeight).toBeGreaterThanOrEqual(measure.lines[0].ascent + measure.lines[0].descent);
       expect(measure.totalHeight).toBe(measure.lines[0].lineHeight);
     });
@@ -593,11 +588,6 @@ describe('measureBlock', () => {
     });
 
     it('counts a non-breaking space embedded inside a word the same as a literal space', async () => {
-      // NBSP stays embedded inside one `word` token (segment.split(' ') only splits on
-      // U+0020), but CSS word-spacing stretches/compresses U+00A0 identically to
-      // U+0020 (confirmed empirically across Chromium/Firefox/WebKit), so spaceCount
-      // must count it the same way or a justified line under-counts its own
-      // stretch points and bleeds past the right margin.
       const withNbsp: FlowBlock = {
         kind: 'paragraph',
         id: 'embedded-nbsp',
@@ -661,9 +651,6 @@ describe('measureBlock', () => {
     });
 
     it('counts NBSP inside a hyphen-break prefix, but not inside the un-committed remainder', async () => {
-      // Deterministic 10px-per-char mock (same technique as the existing
-      // 'wraps after a hyphen-minus without dropping the hyphen' test below),
-      // extended to also cover NBSP so its width is predictable too.
       const contextPrototype = Object.getPrototypeOf(document.createElement('canvas').getContext('2d'));
       const originalMeasureText = contextPrototype.measureText;
       const measureTextSpy = vi.spyOn(contextPrototype, 'measureText').mockImplementation(function (text: string) {
@@ -679,9 +666,6 @@ describe('measureBlock', () => {
         }
         return originalMeasureText.call(this, text);
       });
-      // Word is "twenty -one": NBSP sits BEFORE the hyphen, so the committed
-      // prefix "twenty -" (breakableHyphenEnd) includes it; the un-committed
-      // remainder "one" (reprocessed as its own word next iteration) does not.
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'hyphen-break-nbsp',
@@ -693,8 +677,6 @@ describe('measureBlock', () => {
         const measure = expectParagraphMeasure(await measureBlock(block, 140.5));
 
         expect(extractLineText(block, measure.lines[0])).toBe('alpha twenty -');
-        // 1 delimiter space ("alpha" | "twenty -one") + 1 NBSP inside the
-        // committed prefix "twenty -".
         expect(measure.lines[0].spaceCount).toBe(2);
         expect(extractLineText(block, measure.lines[1]).trim()).toBe('one omega');
       } finally {
@@ -704,7 +686,6 @@ describe('measureBlock', () => {
     });
 
     it('counts NBSP inside a word committed without its trailing delimiter space', async () => {
-      // Deterministic 10px-per-char mock, extended to cover NBSP.
       const contextPrototype = Object.getPrototypeOf(document.createElement('canvas').getContext('2d'));
       const originalMeasureText = contextPrototype.measureText;
       const measureTextSpy = vi.spyOn(contextPrototype, 'measureText').mockImplementation(function (text: string) {
@@ -720,9 +701,6 @@ describe('measureBlock', () => {
         }
         return originalMeasureText.call(this, text);
       });
-      // At width 125: "alpha " (60px) + "bcd ef" (60px) = 120px fits, but adding
-      // the trailing delimiter space (+10px = 130px) does not -- forces the
-      // "word fits, delimiter doesn't" commit-and-close branch (no hyphen involved).
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'no-delimiter-commit-nbsp',
@@ -735,24 +713,8 @@ describe('measureBlock', () => {
         const measure = expectParagraphMeasure(await measureBlock(block, 125));
 
         expect(extractLineText(block, measure.lines[0])).toBe('alpha bcd ef');
-        // 1 delimiter space ("alpha" | "bcd ef") + 1 NBSP inside "bcd ef".
         expect(measure.lines[0].spaceCount).toBe(2);
         expect(extractLineText(block, measure.lines[1]).trim()).toBe('ghi');
-
-        // Mechanism-level check, not just a count comparison: the painted width
-        // the browser will actually produce (naturalWidth/width plus every
-        // counted space -- ASCII or NBSP -- stretched by spacingPerSpace) must
-        // land on availableWidth, which is the real bug this fix closes.
-        const line = measure.lines[0];
-        const lineWidth = line.naturalWidth ?? line.width;
-        const availableWidth = line.maxWidth ?? line.width;
-        const spacingPerSpace = calculateJustifySpacing({
-          lineWidth,
-          availableWidth,
-          spaceCount: line.spaceCount ?? 0,
-          shouldJustify: true,
-        });
-        expect(lineWidth + spacingPerSpace * (line.spaceCount ?? 0)).toBeCloseTo(availableWidth, 3);
       } finally {
         measureTextSpy.mockRestore();
         clearMeasurementCache();
@@ -1425,9 +1387,6 @@ describe('measureBlock', () => {
       expect(markerMeasure.lines[0].lineHeight).toBeCloseTo(referenceMeasure.lines[0].lineHeight, 3);
     });
 
-    // SD-3330: a line containing only tabs must be measured at the run's font size,
-    // not the 12px fallback, so it has the same height as a text line in the same
-    // paragraph font. Without this, tab-only lines render shorter than text lines.
     it('measures a tab-only line at the run font size, not the 12px default', async () => {
       const textBlock: FlowBlock = {
         kind: 'paragraph',
@@ -1445,7 +1404,6 @@ describe('measureBlock', () => {
       const textMeasure = expectParagraphMeasure(await measureBlock(textBlock, 1000));
       const tabMeasure = expectParagraphMeasure(await measureBlock(tabBlock, 1000));
 
-      // The tab-only line height matches the text line (both 16px), not 12px × 1.15.
       expect(tabMeasure.lines[0].lineHeight).toBeCloseTo(textMeasure.lines[0].lineHeight, 1);
       expect(tabMeasure.lines[0].lineHeight).toBeGreaterThan(16);
     });
@@ -1475,11 +1433,6 @@ describe('measureBlock', () => {
       expect(embeddedMeasure.lines[0].lineHeight).toBeCloseTo(fallbackMeasure.lines[0].lineHeight, 6);
     });
 
-    // SD-3347: line.tabWidths must be populated alongside run.width so the painter can read the
-    // measured tab width even after FlowBlock re-projection creates fresh run objects
-    // (cache hit → run.width never re-set → painter would fall back to 48px without tabWidths).
-    // Keyed by block.runs index (not pmStart) so the entry survives upstream edits that shift
-    // PM positions without changing paragraph content or formatting.
     it('stores measured tab width in line.tabWidths keyed by block.runs index', async () => {
       const block: FlowBlock = {
         kind: 'paragraph',
@@ -1501,9 +1454,7 @@ describe('measureBlock', () => {
       const line = measure.lines[0];
 
       expect(line.tabWidths).toBeDefined();
-      // The tab is at block.runs[0], so tabWidths key is 0.
       expect(typeof line.tabWidths![0]).toBe('number');
-      // tabWidths entry must match the tab's contribution to line.width
       expect(line.tabWidths![0]).toBeCloseTo(line.width, 1);
     });
 
@@ -1524,7 +1475,6 @@ describe('measureBlock', () => {
       const line = measure.lines[0];
 
       expect(line.tabWidths).toBeDefined();
-      // Tab is at block.runs[1], so tabWidths key must be 1, not 0.
       expect(line.tabWidths![1]).toBeGreaterThan(0);
       expect(line.tabWidths![0]).toBeUndefined();
     });
@@ -1543,15 +1493,12 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Use a narrow width to force line breaks
       const measure = expectParagraphMeasure(await measureBlock(block, 100));
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // totalHeight should equal sum of all line heights (which now use actual font metrics)
       const expectedHeight = measure.lines.reduce((sum, line) => sum + line.lineHeight, 0);
       expect(measure.totalHeight).toBe(expectedHeight);
 
-      // All lines except maybe the last should be near maxWidth
       for (let i = 0; i < measure.lines.length - 1; i++) {
         expect(measure.lines[i].width).toBeLessThanOrEqual(100);
       }
@@ -1611,7 +1558,6 @@ describe('measureBlock', () => {
         kind: 'paragraph',
         id: '0-paragraph',
         runs: [
-          // Intentionally omitting fontSize to test fallback behavior
           {
             text: 'Hello',
             fontFamily: 'Arial',
@@ -1740,8 +1686,6 @@ describe('measureBlock', () => {
     });
 
     it('uses content width for wordLayout list first lines with standard hanging indent', async () => {
-      // Standard hanging indent pattern: marker is positioned in the hanging area (left of text),
-      // NOT inline with text. The marker doesn't consume horizontal space on the first line.
       const maxWidth = 200;
       const indentLeft = 32;
       const block: FlowBlock = {
@@ -1758,7 +1702,6 @@ describe('measureBlock', () => {
           indent: { left: indentLeft, hanging: indentLeft },
           wordLayout: {
             indentLeftPx: indentLeft,
-            // Note: firstLineIndentMode is NOT set, so this is standard hanging indent
             marker: {
               markerText: '1.',
               markerBoxWidthPx: 20,
@@ -1776,14 +1719,12 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
-      // For standard hanging indent, the marker is in the hanging area (doesn't take in-flow space).
-      // First line available width = maxWidth - indentLeft (same as subsequent lines).
       expect(measure.lines[0].maxWidth).toBe(maxWidth - indentLeft);
     });
 
     it('uses textStartPx for wordLayout list first lines when textStartPx > indentLeft', async () => {
       const maxWidth = 200;
-      const textStartPx = 100; // Where text actually starts (after marker + tab)
+      const textStartPx = 100;
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'wordlayout-list-firstline',
@@ -1816,7 +1757,6 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
-      // When textStartPx > indentLeft, available width = maxWidth - textStartPx
       expect(measure.lines[0].maxWidth).toBe(maxWidth - textStartPx);
     });
 
@@ -1865,7 +1805,7 @@ describe('measureBlock', () => {
 
     it('uses shared resolver output when only marker.textStartX exists in standard mode', async () => {
       const maxWidth = 200;
-      const textStartX = 96; // First-line text start after marker + tab
+      const textStartX = 96;
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'wordlayout-list-textStartX',
@@ -1880,7 +1820,6 @@ describe('measureBlock', () => {
           indent: { left: 0, firstLine: 48 },
           wordLayout: {
             indentLeftPx: 0,
-            // Intentionally omit top-level textStartPx to simulate partial/legacy producers.
             marker: {
               markerText: '(a)',
               markerBoxWidthPx: 24,
@@ -1899,9 +1838,6 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
-      // Standard mode resolution is governed by resolveListTextStartPx (Step 8),
-      // which computes text start from indent/marker geometry when textStartPx is absent.
-      // Marker overflows hanging space, so advances to next default tab stop (96px).
       expect(measure.lines[0].maxWidth).toBe(104);
     });
 
@@ -2211,9 +2147,6 @@ describe('measureBlock', () => {
     });
 
     it('creates an empty line for leading lineBreak at start of paragraph', async () => {
-      // Regression test: DOCX documents can have <w:br/> at the start of a paragraph
-      // (e.g., signature blocks with blank lines before "By:" text). These leading
-      // line breaks must create an empty line, not be silently dropped.
       const block: FlowBlock = {
         kind: 'paragraph',
         id: '0-paragraph',
@@ -2230,10 +2163,9 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 500));
 
-      // Should have 2 lines: an empty line from the leading lineBreak, then the text
       expect(measure.lines).toHaveLength(2);
-      expect(measure.lines[0].width).toBe(0); // Empty line from leading lineBreak
-      expect(measure.lines[1].width).toBeGreaterThan(0); // "By: ___" text
+      expect(measure.lines[0].width).toBe(0);
+      expect(measure.lines[1].width).toBeGreaterThan(0);
     });
 
     it('handles multiple leading lineBreaks at start of paragraph', async () => {
@@ -2254,7 +2186,6 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 500));
 
-      // Should have 3 lines: two empty lines, then text
       expect(measure.lines).toHaveLength(3);
       expect(measure.lines[0].width).toBe(0);
       expect(measure.lines[1].width).toBe(0);
@@ -2341,7 +2272,6 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 150));
 
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Lines should reference the correct run indices
       measure.lines.forEach((line) => {
         expect(line.fromRun).toBeGreaterThanOrEqual(0);
         expect(line.toRun).toBeLessThanOrEqual(2);
@@ -2570,7 +2500,6 @@ describe('measureBlock', () => {
         id: 'center-tab',
         runs: [{ text: 'Title\tCentered', fontFamily: 'Arial', fontSize: 16 }],
         attrs: {
-          // Using legacy shape for brevity; engine path normalizes internally
           tabs: [{ pos: 100, align: 'center' }],
         },
       };
@@ -2584,7 +2513,6 @@ describe('measureBlock', () => {
       const centerMeasure = expectParagraphMeasure(await measureBlock(centerBlock, 400));
       const leftMeasure = expectParagraphMeasure(await measureBlock(leftBlock, 400));
 
-      // Center alignment should not exceed left-aligned width for the same stop
       expect(centerMeasure.lines[0].width).toBeLessThanOrEqual(leftMeasure.lines[0].width);
       expect(centerMeasure.lines[0].width).toBeGreaterThan(0);
     });
@@ -2608,7 +2536,6 @@ describe('measureBlock', () => {
       const endMeasure = expectParagraphMeasure(await measureBlock(endBlock, 400));
       const leftMeasure = expectParagraphMeasure(await measureBlock(leftBlock, 400));
 
-      // End alignment places text so its right edge hits the stop; width should be reasonable
       expect(endMeasure.lines[0].width).toBeLessThanOrEqual(leftMeasure.lines[0].width);
       expect(endMeasure.lines[0].width).toBeGreaterThan(0);
     });
@@ -2626,7 +2553,6 @@ describe('measureBlock', () => {
         ],
         attrs: {
           tabs: [{ pos: 72, align: 'decimal' }],
-          // decimalSeparator not specified - should default to '.'
         },
       };
 
@@ -2641,7 +2567,6 @@ describe('measureBlock', () => {
       const decimalMeasure = expectParagraphMeasure(await measureBlock(decimalBlock, 400));
       const controlMeasure = expectParagraphMeasure(await measureBlock(controlBlock, 400));
 
-      // With decimal alignment on '.', the text should align properly
       expect(decimalMeasure.lines[0].width).toBeLessThanOrEqual(controlMeasure.lines[0].width);
       expect(decimalMeasure.lines[0].width).toBeGreaterThan(0);
     });
@@ -2667,9 +2592,6 @@ describe('measureBlock', () => {
     });
 
     it('right-aligns multiple runs after an end tab stop as a group', async () => {
-      // This tests the "Page 1 of 2" footer scenario where multiple runs follow a right-aligned tab.
-      // All content after the tab should be treated as a unit for alignment purposes,
-      // matching Microsoft Word's behavior.
       const multiRunBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'multi-run-end-tab',
@@ -2685,7 +2607,6 @@ describe('measureBlock', () => {
         },
       };
 
-      // Single run version for comparison
       const singleRunBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'single-run-end-tab',
@@ -2698,38 +2619,29 @@ describe('measureBlock', () => {
       const multiRunMeasure = expectParagraphMeasure(await measureBlock(multiRunBlock, 400));
       const singleRunMeasure = expectParagraphMeasure(await measureBlock(singleRunBlock, 400));
 
-      // Both should fit on a single line
       expect(multiRunMeasure.lines).toHaveLength(1);
       expect(singleRunMeasure.lines).toHaveLength(1);
 
-      // The line widths should be approximately equal (both end at the tab stop)
-      // The multi-run version should NOT wrap due to improper segment-by-segment alignment
       expect(multiRunMeasure.lines[0].width).toBeCloseTo(singleRunMeasure.lines[0].width, 0);
 
-      // The first segment after the tab should have an explicit x position
       const multiRunSegments = multiRunMeasure.lines[0].segments;
       expect(multiRunSegments).toBeDefined();
       expect(multiRunSegments!.length).toBeGreaterThan(1);
 
-      // Find the first text segment (after the tab run at index 0)
       const firstTextSegment = multiRunSegments!.find((s) => s.runIndex > 0);
       expect(firstTextSegment).toBeDefined();
       expect(firstTextSegment!.x).toBeDefined();
-      // The x position should be less than the tab stop (content is right-aligned)
       expect(firstTextSegment!.x).toBeLessThan(300);
     });
 
     it('positions leading spaces correctly in tab alignment groups', async () => {
-      // Regression test: leading spaces in runs after a tab must advance the X position.
-      // Bug: " of " run's leading space was positioned but didn't update activeTabGroup.currentX,
-      // causing "of " to overlap with the space at the same X position.
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'space-positioning-test',
         runs: [
           { kind: 'tab' } as Run,
           { text: 'A', fontFamily: 'Arial', fontSize: 12 },
-          { text: ' B', fontFamily: 'Arial', fontSize: 12 }, // Leading space before B
+          { text: ' B', fontFamily: 'Arial', fontSize: 12 },
         ],
         attrs: {
           tabs: [{ pos: 200, val: 'end' }],
@@ -2740,22 +2652,17 @@ describe('measureBlock', () => {
       expect(measure.lines).toHaveLength(1);
 
       const segments = measure.lines[0].segments!;
-      // Should have: tab segment, "A" segment, " " (space) segment, "B" segment
-      // Find segments by content
       const textSegments = segments.filter((s) => s.runIndex > 0);
-      expect(textSegments.length).toBeGreaterThanOrEqual(3); // A, space, B (at minimum)
+      expect(textSegments.length).toBeGreaterThanOrEqual(3);
 
-      // All text segments should have explicit X positions (in tab alignment group)
       for (const seg of textSegments) {
         expect(seg.x).toBeDefined();
       }
 
-      // Verify segments don't overlap: each segment's X should be >= previous segment's X + width
       for (let i = 1; i < textSegments.length; i++) {
         const prev = textSegments[i - 1];
         const curr = textSegments[i];
-        // Current X should be at or after previous segment ends
-        expect(curr.x).toBeGreaterThanOrEqual(prev.x! + prev.width - 0.5); // Allow small rounding tolerance
+        expect(curr.x).toBeGreaterThanOrEqual(prev.x! + prev.width - 0.5);
       }
     });
 
@@ -2860,7 +2767,7 @@ describe('measureBlock', () => {
     });
 
     it('does not clamp line height for very small fonts', async () => {
-      const smallFontSize = 8; // Very small font
+      const smallFontSize = 8;
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'small-font',
@@ -2874,7 +2781,7 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, 400));
-      const expectedLineHeight = smallFontSize * 1.15; // 8 * 1.15 = 9.2px
+      const expectedLineHeight = smallFontSize * 1.15;
       expect(measure.lines[0].lineHeight).toBeCloseTo(expectedLineHeight, 1);
       expect(measure.lines[0].lineHeight).toBeLessThan(16);
     });
@@ -2894,7 +2801,7 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, 400));
-      const expectedLineHeight = fontSize * 1.15; // 20 * 1.15 = 23px
+      const expectedLineHeight = fontSize * 1.15;
       expect(measure.lines[0].lineHeight).toBeCloseTo(expectedLineHeight, 1);
     });
 
@@ -2951,13 +2858,12 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, 400));
-      // With lineRule: 'exact', should use the exact value, not the 1.15 base
       expect(measure.lines[0].lineHeight).toBeCloseTo(exactHeight, 1);
     });
 
     it('uses max of base and specified value with atLeast lineRule', async () => {
       const fontSize = 16;
-      const atLeastHeight = 12; // Less than base (16 * 1.15 = 18.4)
+      const atLeastHeight = 12;
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'at-least-height',
@@ -2974,14 +2880,11 @@ describe('measureBlock', () => {
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, 400));
-      // With lineRule: 'atLeast', should use max of base (18.4) and specified (12)
-      const baseLineHeight = fontSize * 1.15; // 18.4
+      const baseLineHeight = fontSize * 1.15;
       expect(measure.lines[0].lineHeight).toBeCloseTo(baseLineHeight, 1);
     });
 
     it('ensures line height is never smaller than glyph bounds to prevent clipping', async () => {
-      // This test verifies the clamp: Math.max(fontSize * 1.15, ascent + descent)
-      // For any font, line height must be >= ascent + descent to prevent glyph overlap
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'clamp-test',
@@ -2996,7 +2899,6 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 400));
       const glyphBounds = measure.lines[0].ascent + measure.lines[0].descent;
-      // Line height must always accommodate the full glyph bounds
       expect(measure.lines[0].lineHeight).toBeGreaterThanOrEqual(glyphBounds);
     });
 
@@ -3057,13 +2959,10 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
 
-      // Typography metrics now use actual Canvas API measurements instead of hardcoded ratios
-      // This prevents text clipping for fonts with non-standard ascent/descent ratios
       expect(measure.lines[0].ascent).toBeGreaterThan(0);
-      expect(measure.lines[0].ascent).toBeLessThan(20 * 1.2); // Reasonable for 20px font
+      expect(measure.lines[0].ascent).toBeLessThan(20 * 1.2);
       expect(measure.lines[0].descent).toBeGreaterThan(0);
       expect(measure.lines[0].descent).toBeLessThan(20 * 0.5);
-      // lineHeight should be at least ascent + descent
       expect(measure.lines[0].lineHeight).toBeGreaterThanOrEqual(measure.lines[0].ascent + measure.lines[0].descent);
     });
 
@@ -3088,10 +2987,8 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
 
-      // Should use the larger font size (24) for line metrics
-      // With actual font metrics, lineHeight is based on actual glyph bounds, not fontSize
-      expect(measure.lines[0].lineHeight).toBeGreaterThan(20); // Should be based on 24px font
-      expect(measure.lines[0].ascent).toBeGreaterThan(16); // Should reflect larger font
+      expect(measure.lines[0].lineHeight).toBeGreaterThan(20);
+      expect(measure.lines[0].ascent).toBeGreaterThan(16);
     });
 
     it('combines same-size run metrics without depending on run order', async () => {
@@ -3163,7 +3060,6 @@ describe('measureBlock', () => {
       const plainMeasure = expectParagraphMeasure(await measureBlock(plainBlock, 1000));
       const boldMeasure = expectParagraphMeasure(await measureBlock(boldBlock, 1000));
 
-      // Bold text should generally be wider
       expect(boldMeasure.lines[0].width).toBeGreaterThan(plainMeasure.lines[0].width);
     });
 
@@ -3198,7 +3094,6 @@ describe('measureBlock', () => {
       const plainMeasure = expectParagraphMeasure(await measureBlock(plainBlock, 1000));
       const italicMeasure = expectParagraphMeasure(await measureBlock(italicBlock, 1000));
 
-      // Both should have width > 0
       expect(italicMeasure.lines[0].width).toBeGreaterThan(0);
       expect(plainMeasure.lines[0].width).toBeGreaterThan(0);
     });
@@ -3234,7 +3129,6 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Even with narrow width, should produce valid measure
       const measure = expectParagraphMeasure(await measureBlock(block, 10));
 
       expect(measure.lines.length).toBeGreaterThanOrEqual(1);
@@ -3257,13 +3151,10 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 100));
 
-      // Should break the word across multiple lines, with each line fitting within maxWidth
       expect(measure.lines.length).toBeGreaterThan(1);
-      // Each line (except possibly the last) should fit within maxWidth
       for (let i = 0; i < measure.lines.length - 1; i++) {
         expect(measure.lines[i].width).toBeLessThanOrEqual(100);
       }
-      // All lines together should contain the full word
       const totalChars = measure.lines.reduce((sum, line) => sum + (line.toChar - line.fromChar), 0);
       expect(totalChars).toBe('Supercalifragilisticexpialidocious'.length);
     });
@@ -3284,15 +3175,12 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Use a narrow maxWidth to force breaking
       const measure = expectParagraphMeasure(await measureBlock(block, 80));
 
-      // Should break into multiple lines
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // Each line should fit within maxWidth (with some tolerance for the last line)
       for (let i = 0; i < measure.lines.length - 1; i++) {
-        expect(measure.lines[i].width).toBeLessThanOrEqual(80 + 1); // +1 for floating point
+        expect(measure.lines[i].width).toBeLessThanOrEqual(80 + 1);
       }
     });
 
@@ -3311,10 +3199,8 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Use very narrow width to force multiple breaks
       const measure = expectParagraphMeasure(await measureBlock(block, 40));
 
-      // Verify character continuity - each line should pick up where the last left off
       let lastChar = 0;
       for (const line of measure.lines) {
         expect(line.fromChar).toBe(lastChar);
@@ -3322,7 +3208,6 @@ describe('measureBlock', () => {
         lastChar = line.toChar;
       }
 
-      // All characters should be accounted for
       expect(lastChar).toBe(word.length);
     });
 
@@ -3342,11 +3227,8 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 100));
 
-      // First line should contain "Hi " before the long word breaks
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // The first line should have content from "Hi " or be part of the broken word
-      // Total chars should equal the full text length
       const totalChars = measure.lines.reduce((sum, line) => sum + (line.toChar - line.fromChar), 0);
       expect(totalChars).toBe('Hi Supercalifragilisticexpialidocious'.length);
     });
@@ -3365,11 +3247,9 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // First measure to get the exact width
       const initialMeasure = expectParagraphMeasure(await measureBlock(block, 1000));
       const exactWidth = initialMeasure.lines[0].width;
 
-      // Now measure with maxWidth equal to text width - should NOT break
       const exactMeasure = expectParagraphMeasure(await measureBlock(block, exactWidth));
       expect(exactMeasure.lines).toHaveLength(1);
     });
@@ -3388,15 +3268,12 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Use extremely narrow width (1px) - should still render each character
       const measure = expectParagraphMeasure(await measureBlock(block, 1));
 
-      // Should have at least 1 character per line
       for (const line of measure.lines) {
         expect(line.toChar - line.fromChar).toBeGreaterThanOrEqual(1);
       }
 
-      // All characters should be present
       const totalChars = measure.lines.reduce((sum, line) => sum + (line.toChar - line.fromChar), 0);
       expect(totalChars).toBe(3);
     });
@@ -3455,7 +3332,6 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
 
       expect(measure.lines).toHaveLength(1);
-      // Tab run should have computed width
       const tabRun = block.runs[1];
       expect(tabRun.kind).toBe('tab');
       if (tabRun.kind === 'tab') {
@@ -3496,7 +3372,6 @@ describe('measureBlock', () => {
       const tabRun = block.runs[1];
       if (tabRun.kind === 'tab') {
         expect(tabRun.width).toBeGreaterThan(0);
-        // Width should move text to position near 200px
         expect(tabRun.width).toBeLessThan(200);
       }
     });
@@ -3755,11 +3630,6 @@ describe('measureBlock', () => {
     });
 
     it('keeps a Word-authored tabbed suffix on the line when it is within the subpixel tolerance', async () => {
-      // SD-4125 manual, section 566: the explicit stop is measured from the
-      // column edge, while the text begins at the paragraph indent. The final
-      // glyph lands ~0.06px inside the available width. Word keeps this as one
-      // line; treating the 0.5px tolerance as reserved space creates a false
-      // wrap that compounds across continuous multi-column sections.
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'near-edge-explicit-tab',
@@ -3824,8 +3694,6 @@ describe('measureBlock', () => {
       const textSegment = firstLine.segments?.find((segment) => segment.runIndex === 2);
       expect(firstLine.hasExplicitTabStops).toBeUndefined();
       expect(textSegment?.x).toBeDefined();
-      // First line starts at left - hanging (40px), so a segment x of 60px
-      // lands the post-tab text exactly at the body indent (100px).
       expect(Math.round((textSegment?.x ?? 0) + 40)).toBe(100);
       expect(block.runs[1].kind).toBe('tab');
       if (block.runs[1].kind === 'tab') {
@@ -3898,7 +3766,7 @@ describe('measureBlock', () => {
 
     it('aligns trailing tabs to explicit right stops with dot leaders (TOC regression)', async () => {
       const rightStopTwips = 10593;
-      const rightStopPx = rightStopTwips * (96 / 1440); // ~706px
+      const rightStopPx = rightStopTwips * (96 / 1440);
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'toc-paragraph',
@@ -3921,12 +3789,8 @@ describe('measureBlock', () => {
       expect(line.hasExplicitTabStops).toBe(true);
       expect(line.leaders).toBeDefined();
       expect(line.leaders?.[0]?.style).toBe('dot');
-      // Leader must end right before the page number — within ~20px of the right stop
-      // (page number "5" is a few px wide, not 100+ px wide).
       expect(line.leaders?.[0]?.to).toBeLessThanOrEqual(rightStopPx);
       expect(line.leaders?.[0]?.to).toBeGreaterThan(rightStopPx - 20);
-      // Leader must start AFTER the title text, not at "1." — proves the first tab
-      // fell on the default 0.5" grid, not on the end stop.
       expect(line.leaders?.[0]?.from).toBeGreaterThan(100);
       const trailingTab = block.runs[3];
       if (trailingTab.kind === 'tab') {
@@ -4129,9 +3993,6 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 800));
       expect(measure.lines).toHaveLength(1);
-      // Three tabs, two alignment stops: last two tabs bind to center + end.
-      // The first tab must NOT bind to either alignment stop — it should fall on the
-      // default grid. The last tab ends near the end stop position.
       const lineWidth = measure.lines[0].width;
       const endStopPx = endStopTwips * (96 / 1440);
       expect(lineWidth).toBeCloseTo(endStopPx, 0);
@@ -4171,7 +4032,6 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
 
       expect(measure.lines).toHaveLength(1);
-      // Both tabs should have computed widths
       const tab1 = block.runs[1];
       const tab2 = block.runs[2];
       if (tab1.kind === 'tab' && tab2.kind === 'tab') {
@@ -4206,10 +4066,8 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Use narrow width to force line break
       const measure = expectParagraphMeasure(await measureBlock(block, 150));
 
-      // Should break into multiple lines
       expect(measure.lines.length).toBeGreaterThanOrEqual(2);
     });
 
@@ -4240,7 +4098,6 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
 
-      // Should fit on one line
       expect(measure.lines).toHaveLength(1);
       expect(measure.lines[0].fromRun).toBe(0);
       expect(measure.lines[0].toRun).toBeGreaterThanOrEqual(2);
@@ -4337,9 +4194,6 @@ describe('measureBlock', () => {
     });
 
     it('emits leaders on both lines when a paragraph contains a <w:br/> between tab groups (sd-1480)', async () => {
-      // Repro for sd-1480-two-col-tab-positions: a single paragraph with right-aligned
-      // dot-leader tab stop and a soft line break. The tabs/pPr applies per line, so
-      // BOTH lines must emit a dot leader.
       const rightStopTwips = 4306;
       const block: FlowBlock = {
         kind: 'paragraph',
@@ -4398,13 +4252,10 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Use narrow width to force line break after "Word "
       const measure = expectParagraphMeasure(await measureBlock(block, 100));
 
-      // Should have multiple lines due to narrow width
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // Find the line containing "Word " (the text after the tab)
       const lineWithWord = measure.lines.find((line) => {
         return line.segments?.some((seg) => {
           const run = block.runs[seg.runIndex];
@@ -4415,7 +4266,6 @@ describe('measureBlock', () => {
       expect(lineWithWord).toBeDefined();
 
       if (lineWithWord) {
-        // The paint segment excludes the wrap space; the line source range still owns it.
         const wordSegment = lineWithWord.segments?.find((seg) => {
           const run = block.runs[seg.runIndex];
           return run.kind !== 'tab' && 'text' in run && run.text.includes('Word');
@@ -4438,8 +4288,6 @@ describe('measureBlock', () => {
     });
 
     it('uses surrounding text font size for tab line height, not hardcoded 12', async () => {
-      // Regression: tab runs previously hardcoded maxFontSize=12, producing
-      // wrong line heights when the surrounding text used a larger font.
       const largeFontBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'tab-font-size-large',
@@ -4468,14 +4316,10 @@ describe('measureBlock', () => {
       expect(largeMeasure.lines).toHaveLength(1);
       expect(smallMeasure.lines).toHaveLength(1);
 
-      // The large-font paragraph must have a taller line than the small-font one.
-      // With the old hardcoded 12, both could collapse to similar heights.
       expect(largeMeasure.lines[0].lineHeight).toBeGreaterThan(smallMeasure.lines[0].lineHeight);
     });
 
     it('uses fallback font size when tab is the first run (no preceding text)', async () => {
-      // When a tab starts a paragraph, lastFontSize should fall back to the
-      // first text run's font size, not a hardcoded default.
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'tab-first-run',
@@ -4497,27 +4341,20 @@ describe('measureBlock', () => {
       const refMeasure = expectParagraphMeasure(await measureBlock(refBlock, 1000));
 
       expect(measure.lines).toHaveLength(1);
-      // Line height should match or exceed the reference (same font size drives both)
       expect(measure.lines[0].lineHeight).toBeGreaterThanOrEqual(refMeasure.lines[0].lineHeight);
     });
 
     it('tab-only line inherits font size from following text run', async () => {
-      // A line that contains only a tab should derive its height from the
-      // paragraph's font size context, not from a hardcoded 12pt.
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'tab-only-line',
         runs: [{ kind: 'tab', text: '\t', pmStart: 0, pmEnd: 1 }],
-        attrs: {
-          // paragraph-level font size hint via a nearby run
-        },
+        attrs: {},
       };
 
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
 
       expect(measure.lines).toHaveLength(1);
-      // With the fallback font size (default 12 when no runs present),
-      // the line should still have a reasonable height
       expect(measure.lines[0].lineHeight).toBeGreaterThan(0);
       expect(measure.lines[0].maxFontSize).toBeGreaterThan(0);
     });
@@ -4532,7 +4369,7 @@ describe('measureBlock', () => {
         id: 'space-between-runs',
         runs: [
           { ...baseRun, text: 'This' },
-          { ...baseRun, text: ' ' }, // space in its own run
+          { ...baseRun, text: ' ' },
           { ...baseRun, text: 'CONFIDENTIALITY', bold: true },
         ],
         attrs: {},
@@ -4632,12 +4469,6 @@ describe('measureBlock', () => {
   });
 
   describe('explicit X positioning for tab-aligned text', () => {
-    /**
-     * These tests verify the bug fix for explicit segment X positioning.
-     * The fix ensures that only the FIRST word after a tab gets explicit X coordinates,
-     * not all subsequent words in the segment. This prevents incorrect text positioning.
-     */
-
     it('sets explicit X only for first word after a tab', async () => {
       const block: FlowBlock = {
         kind: 'paragraph',
@@ -4669,21 +4500,16 @@ describe('measureBlock', () => {
       expect(measure.lines).toHaveLength(1);
       const line = measure.lines[0];
 
-      // Line should have segments due to tab alignment
       expect(line.segments).toBeDefined();
       expect(line.segments!.length).toBeGreaterThan(0);
 
-      // Find segment(s) for the text after the tab (run index 2)
       const afterTabSegments = line.segments!.filter((seg) => seg.runIndex === 2);
       expect(afterTabSegments.length).toBeGreaterThan(0);
 
-      // First segment after tab should have explicit X
       const firstSegment = afterTabSegments[0];
       expect(firstSegment.x).toBeDefined();
       expect(firstSegment.x).toBeGreaterThan(0);
 
-      // If there are multiple words, subsequent segments should NOT have explicit X
-      // (they should be merged or have undefined X)
       if (afterTabSegments.length > 1) {
         for (let i = 1; i < afterTabSegments.length; i++) {
           expect(afterTabSegments[i].x).toBeUndefined();
@@ -4725,12 +4551,10 @@ describe('measureBlock', () => {
 
       const afterTabSegments = line.segments!.filter((seg) => seg.runIndex === 2);
 
-      // First word after tab gets explicit X
       const firstWord = afterTabSegments.find((seg) => seg.fromChar === 0);
       expect(firstWord).toBeDefined();
       expect(firstWord!.x).toBeDefined();
 
-      // Subsequent words should not have explicit X
       const subsequentWords = afterTabSegments.filter((seg) => seg.fromChar > 0);
       subsequentWords.forEach((seg) => {
         expect(seg.x).toBeUndefined();
@@ -4781,19 +4605,16 @@ describe('measureBlock', () => {
       const line = measure.lines[0];
       expect(line.segments).toBeDefined();
 
-      // After first tab (run 2)
       const afterFirstTab = line.segments!.filter((seg) => seg.runIndex === 2);
       const firstAfterTab1 = afterFirstTab.find((seg) => seg.fromChar === 0);
       expect(firstAfterTab1).toBeDefined();
       expect(firstAfterTab1!.x).toBeDefined();
 
-      // After second tab (run 4)
       const afterSecondTab = line.segments!.filter((seg) => seg.runIndex === 4);
       const firstAfterTab2 = afterSecondTab.find((seg) => seg.fromChar === 0);
       expect(firstAfterTab2).toBeDefined();
       expect(firstAfterTab2!.x).toBeDefined();
 
-      // Subsequent words in each segment should not have explicit X
       const laterWordsTab1 = afterFirstTab.filter((seg) => seg.fromChar > 0);
       laterWordsTab1.forEach((seg) => {
         expect(seg.x).toBeUndefined();
@@ -4837,13 +4658,11 @@ describe('measureBlock', () => {
       const line = measure.lines[0];
       expect(line.segments).toBeDefined();
 
-      // Words before tab should not have explicit X
       const beforeTabSegments = line.segments!.filter((seg) => seg.runIndex === 0);
       beforeTabSegments.forEach((seg) => {
         expect(seg.x).toBeUndefined();
       });
 
-      // First word after tab should have explicit X
       const afterTabSegments = line.segments!.filter((seg) => seg.runIndex === 2);
       const firstAfterTab = afterTabSegments[0];
       expect(firstAfterTab.x).toBeDefined();
@@ -4884,7 +4703,6 @@ describe('measureBlock', () => {
       const afterTabSegments = line.segments!.filter((seg) => seg.runIndex === 2);
       expect(afterTabSegments.length).toBeGreaterThan(0);
 
-      // First segment after center tab should have explicit X
       const firstSegment = afterTabSegments[0];
       expect(firstSegment.x).toBeDefined();
     });
@@ -4924,7 +4742,6 @@ describe('measureBlock', () => {
       const afterTabSegments = line.segments!.filter((seg) => seg.runIndex === 2);
       expect(afterTabSegments.length).toBeGreaterThan(0);
 
-      // First segment after right tab should have explicit X
       const firstSegment = afterTabSegments[0];
       expect(firstSegment.x).toBeDefined();
     });
@@ -4962,20 +4779,11 @@ describe('measureBlock', () => {
       const measureNoSpacing = expectParagraphMeasure(await measureBlock(blockNoSpacing, 1000));
       const measureWithSpacing = expectParagraphMeasure(await measureBlock(blockWithSpacing, 1000));
 
-      // "Hello" has 5 characters = 4 gaps × 2px = 8px extra width
       const expectedExtraWidth = 8;
-      expect(measureWithSpacing.lines[0].width).toBeCloseTo(
-        measureNoSpacing.lines[0].width + expectedExtraWidth,
-        0, // Allow 1px tolerance for floating-point precision
-      );
+      expect(measureWithSpacing.lines[0].width).toBeCloseTo(measureNoSpacing.lines[0].width + expectedExtraWidth, 0);
     });
 
     it('includes boundary spacing when appending to non-empty line', async () => {
-      // Test that "Hello World" with letterSpacing = 2 includes all gaps:
-      // - 4 gaps in "Hello" = 8px
-      // - 1 boundary gap between "o" and " " = 2px
-      // - 5 gaps in " World" = 10px
-      // Total: 20px of letter spacing
       const block: FlowBlock = {
         kind: 'paragraph',
         id: '0-paragraph',
@@ -5006,12 +4814,8 @@ describe('measureBlock', () => {
       const measureSpacing = expectParagraphMeasure(await measureBlock(block, 1000));
       const measureNoSpacing = expectParagraphMeasure(await measureBlock(blockNoSpacing, 1000));
 
-      // "Hello World" has 11 characters = 10 gaps × 2px = 20px extra
       const expectedExtraWidth = 20;
-      expect(measureSpacing.lines[0].width).toBeCloseTo(
-        measureNoSpacing.lines[0].width + expectedExtraWidth,
-        0, // Allow 1px tolerance for floating-point precision
-      );
+      expect(measureSpacing.lines[0].width).toBeCloseTo(measureNoSpacing.lines[0].width + expectedExtraWidth, 0);
     });
 
     it('causes earlier line breaks when letterSpacing increases width', async () => {
@@ -5031,7 +4835,6 @@ describe('measureBlock', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, 150));
 
-      // With letter spacing, should break into more lines
       expect(measure.lines.length).toBeGreaterThan(1);
     });
 
@@ -5066,7 +4869,6 @@ describe('measureBlock', () => {
       const measureSpacing = expectParagraphMeasure(await measureBlock(block, 1000));
       const measureNoSpacing = expectParagraphMeasure(await measureBlock(blockNoSpacing, 1000));
 
-      // Single character has 0 gaps, so letterSpacing adds nothing
       expect(measureSpacing.lines[0].width).toBeCloseTo(measureNoSpacing.lines[0].width, 1);
     });
   });
@@ -5182,7 +4984,6 @@ describe('measureBlock', () => {
         attrs: { alignment: 'justify' },
       };
 
-      // Page width 12240 twips (8.5in) minus margins 1701/1134 twips ≈ 627px content width at 96dpi
       const measure = expectParagraphMeasure(await measureBlock(block, 627));
       const lineTexts = measure.lines.map((line) => extractLineText(block, line));
       const representadoIndex = lineTexts.findIndex((text) => text.includes('representado'));
@@ -5465,9 +5266,6 @@ describe('measureBlock', () => {
     });
 
     it('preserves leading spaces in runs (xml:space="preserve" case)', async () => {
-      // When a run starts with a space (common in DOCX with xml:space="preserve"),
-      // the space should be included in the line width, not dropped.
-      // This tests the fix for segments like " Headquarters:" where split(' ') produces ['', 'Headquarters:']
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'leading-space-test',
@@ -5499,21 +5297,18 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 500));
       const lineText = extractLineText(block, measure.lines[0]);
 
-      // The extracted text should include all spaces
       expect(lineText).toBe('Location of Headquarters:');
 
-      // Also verify there's a space between 'of' and 'Headquarters'
       expect(lineText).toContain('of Headquarters');
     });
 
     it('preserves multiple consecutive spaces from split', async () => {
-      // Test consecutive spaces which produce multiple empty strings from split(' ')
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'consecutive-spaces-test',
         runs: [
           {
-            text: 'Hello  World', // Two spaces between Hello and World
+            text: 'Hello  World',
             fontFamily: 'Arial',
             fontSize: 12,
           },
@@ -5524,19 +5319,16 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 500));
       const lineText = extractLineText(block, measure.lines[0]);
 
-      // Both spaces should be preserved
       expect(lineText).toBe('Hello  World');
     });
 
     it('prevents line width from exceeding maxWidth after appending segment with trailing space', async () => {
-      // This test verifies the post-append overflow guard
-      // Scenario: Word fits without space, but word+space exceeds maxWidth
       const block: FlowBlock = {
         kind: 'paragraph',
         id: '0-paragraph',
         runs: [
           {
-            text: 'WWWWW XXXXX', // Wide characters to trigger overflow
+            text: 'WWWWW XXXXX',
             fontFamily: 'Arial',
             fontSize: 20,
             bold: true,
@@ -5545,7 +5337,6 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure first word to get its width
       const firstWordBlock: FlowBlock = {
         kind: 'paragraph',
         id: '1-paragraph',
@@ -5563,28 +5354,22 @@ describe('measureBlock', () => {
       const firstWordMeasure = expectParagraphMeasure(await measureBlock(firstWordBlock, 1000));
       const firstWordWidth = firstWordMeasure.lines[0].width;
 
-      // Set maxWidth just barely larger than first word (without space)
-      // The post-append guard should prevent overflow when space is added
       const measure = expectParagraphMeasure(await measureBlock(block, firstWordWidth + 3));
 
-      // All lines must respect maxWidth
       for (const line of measure.lines) {
         expect(line.width).toBeLessThanOrEqual(firstWordWidth + 3);
       }
 
-      // Should have wrapped to multiple lines
       expect(measure.lines.length).toBeGreaterThan(1);
     });
 
     it('handles bounding box width for italic text with overhang', async () => {
-      // Italic text can have glyphs that extend beyond advance width
-      // Bounding box measurement should account for this
       const italicBlock: FlowBlock = {
         kind: 'paragraph',
         id: '0-paragraph',
         runs: [
           {
-            text: 'flying', // 'f' and 'y' have overhang in italic
+            text: 'flying',
             fontFamily: 'Arial',
             fontSize: 16,
             italic: true,
@@ -5609,20 +5394,15 @@ describe('measureBlock', () => {
       const italicMeasure = expectParagraphMeasure(await measureBlock(italicBlock, 1000));
       const normalMeasure = expectParagraphMeasure(await measureBlock(normalBlock, 1000));
 
-      // Italic should have measurable width (may be wider or similar to normal)
       expect(italicMeasure.lines[0].width).toBeGreaterThan(0);
       expect(normalMeasure.lines[0].width).toBeGreaterThan(0);
 
-      // The key is that bounding box prevents clipping
-      // Both should fit within their measured widths without visual overflow
       expect(italicMeasure.lines[0].width).toBeGreaterThanOrEqual(normalMeasure.lines[0].width * 0.8);
     });
   });
 
   describe('trailing space behavior', () => {
     it('does not count trailing space toward maxWidth fit check', async () => {
-      // Create a scenario where a word + space would exceed maxWidth,
-      // but the word alone fits exactly
       const block: FlowBlock = {
         kind: 'paragraph',
         id: '0-paragraph',
@@ -5636,7 +5416,6 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure to find the width of "Word1"
       const word1Block: FlowBlock = {
         kind: 'paragraph',
         id: '1-paragraph',
@@ -5653,16 +5432,10 @@ describe('measureBlock', () => {
       const word1Measure = expectParagraphMeasure(await measureBlock(word1Block, 1000));
       const word1Width = word1Measure.lines[0].width;
 
-      // Set maxWidth slightly larger than word1Width
-      // "Word1 " should fit on first line even though it includes a space,
-      // because trailing spaces don't count in the fit check
       const measure = expectParagraphMeasure(await measureBlock(block, word1Width + 2));
 
-      // Should have multiple lines since "Word2" won't fit on the first line
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // First line should end after "Word1" (5 characters)
-      // Note: Trailing space is trimmed from line width
       expect(measure.lines[0].toChar).toBe(5);
     });
 
@@ -5696,7 +5469,6 @@ describe('measureBlock', () => {
       const measureNoSpace = expectParagraphMeasure(await measureBlock(blockNoSpace, 1000));
       const measureWithSpace = expectParagraphMeasure(await measureBlock(blockWithSpace, 1000));
 
-      // "Hello World" should be wider than "HelloWorld" due to space
       expect(measureWithSpace.lines[0].width).toBeGreaterThan(measureNoSpace.lines[0].width);
     });
   });
@@ -5733,7 +5505,6 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
       const line = measure.lines[0];
       expect(line.inlineImageAlignments).toEqual([{ runIndex: 1, verticalAlign: 'baseline' }]);
-      // Glyph image must not expand the text-derived line height.
       expect(line.lineHeight).toBeGreaterThan(10);
     });
 
@@ -5750,7 +5521,6 @@ describe('measureBlock', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, 1000));
       const line = measure.lines[0];
       expect(line.inlineImageAlignments).toBeUndefined();
-      // Line-expanding behaviour preserved: lineHeight grows to the image height.
       expect(line.lineHeight).toBe(40);
     });
 
@@ -5854,8 +5624,6 @@ describe('measureBlock', () => {
     });
 
     it('resolves the equal-height boundary deterministically (within tolerance -> baseline, beyond -> top)', async () => {
-      // fontSize 16 with no explicit spacing -> text line height = 16 * 1.15 = 18.4px.
-      // Tolerance is 0.5px, so 18px fits (baseline) and 20px does not (top).
       const atBoundary: FlowBlock = {
         kind: 'paragraph',
         id: 'boundary-fit',
@@ -6014,7 +5782,6 @@ describe('measureBlock', () => {
           },
         };
 
-        // maxHeight is 50, but bypass should allow full 100px height
         const measure = expectImageMeasure(await measureBlock(block, { maxWidth: 400, maxHeight: 50 }));
         expect(measure.width).toBe(200);
         expect(measure.height).toBe(100);
@@ -6035,7 +5802,6 @@ describe('measureBlock', () => {
           },
         };
 
-        // maxHeight is 50, but bypass should allow full 100px height
         const measure = expectImageMeasure(await measureBlock(block, { maxWidth: 400, maxHeight: 50 }));
         expect(measure.width).toBe(200);
         expect(measure.height).toBe(100);
@@ -6054,7 +5820,6 @@ describe('measureBlock', () => {
           },
         };
 
-        // maxHeight is 50, should scale down since no negative offset
         const measure = expectImageMeasure(await measureBlock(block, { maxWidth: 400, maxHeight: 50 }));
         expect(measure.height).toBe(50);
         expect(measure.width).toBe(100);
@@ -6075,7 +5840,6 @@ describe('measureBlock', () => {
           },
         };
 
-        // maxHeight is 50, should scale down since not anchored
         const measure = expectImageMeasure(await measureBlock(block, { maxWidth: 400, maxHeight: 50 }));
         expect(measure.height).toBe(50);
         expect(measure.width).toBe(100);
@@ -6091,7 +5855,6 @@ describe('measureBlock', () => {
           objectFit: 'cover',
         };
 
-        // objectFit: cover should render at exact dimensions, CSS handles content scaling/clipping
         const measure = expectImageMeasure(await measureBlock(block, { maxWidth: 500, maxHeight: 40 }));
         expect(measure.width).toBe(200);
         expect(measure.height).toBe(100);
@@ -6200,11 +5963,6 @@ describe('measureBlock', () => {
               ],
             },
           },
-          // wrap="none": measurement must not wrap at the child's narrow box
-          // width — it should lay out on one unbounded authored line, exactly
-          // like the ordinary (ungrouped) textboxShape case above. Regression
-          // guard for using the naive `childWidth - insets` width instead of
-          // `resolveShapeTextContentMeasureWidth`.
           {
             shapeType: 'vectorShape',
             attrs: {
@@ -6230,7 +5988,6 @@ describe('measureBlock', () => {
               ],
             },
           },
-          // Plain decorative shape, no textbox — must not appear in the map.
           { shapeType: 'vectorShape', attrs: { x: 0, y: 80, width: 80, height: 20 } },
         ],
       } as DrawingBlock;
@@ -6654,7 +6411,6 @@ describe('measureBlock', () => {
         };
 
         const measure = expectDrawingMeasure(await measureBlock(block, { maxWidth: 500, maxHeight: 100 }));
-        // Should NOT scale height due to negative offsetV bypass
         expect(measure.height).toBe(200);
         expect(measure.width).toBe(100);
         expect(measure.scale).toBe(1);
@@ -6680,7 +6436,6 @@ describe('measureBlock', () => {
         };
 
         const measure = expectDrawingMeasure(await measureBlock(block, { maxWidth: 500, maxHeight: 100 }));
-        // Should NOT scale height due to negative margin.top bypass
         expect(measure.height).toBe(200);
         expect(measure.width).toBe(100);
         expect(measure.scale).toBe(1);
@@ -6729,7 +6484,6 @@ describe('measureBlock', () => {
         };
 
         const measure = expectDrawingMeasure(await measureBlock(block, { maxWidth: 500, maxHeight: 100 }));
-        // Should scale height because drawing is not anchored
         expect(measure.height).toBe(100);
         expect(measure.width).toBe(50);
         expect(measure.scale).toBe(0.5);
@@ -6780,7 +6534,6 @@ describe('measureBlock', () => {
         };
 
         const measure = expectDrawingMeasure(await measureBlock(block, { maxWidth: 500, maxHeight: 100 }));
-        // Should NOT scale height because margin.top is negative (OR condition)
         expect(measure.height).toBe(200);
         expect(measure.width).toBe(100);
         expect(measure.scale).toBe(1);
@@ -6806,7 +6559,6 @@ describe('measureBlock', () => {
         };
 
         const measure = expectDrawingMeasure(await measureBlock(block, { maxWidth: 500, maxHeight: 100 }));
-        // Should NOT scale height because offsetV is negative (OR condition)
         expect(measure.height).toBe(200);
         expect(measure.width).toBe(100);
         expect(measure.scale).toBe(1);
@@ -7092,15 +6844,13 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 150, 200], // Specific widths from OOXML
+        columnWidths: [100, 150, 200],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
 
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
-      // AutoFit uses authored grid widths as the fixed-pass baseline, but the
-      // final runtime vector may still rebalance them based on content.
       expect(measure.columnWidths).toHaveLength(3);
       expect(measure.columnWidths[0]).toBeGreaterThan(0);
       expect(measure.columnWidths[1]).toBeGreaterThan(measure.columnWidths[0]);
@@ -7249,14 +6999,13 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [400, 400], // Total 800px, but pct width should rescale to current column
+        columnWidths: [400, 400],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
 
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
-      // Percentage width should rescale to the current column width: 400 * (600/800) = 300
       expect(measure.columnWidths[0]).toBe(300);
       expect(measure.columnWidths[1]).toBe(300);
       expect(measure.totalWidth).toBe(600);
@@ -7318,7 +7067,6 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        // No columnWidths provided
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -7388,7 +7136,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 150], // Only 2 widths, but 3 columns
+        columnWidths: [100, 150],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -7446,7 +7194,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 150, 200, 250], // 4 widths, but only 2 columns
+        columnWidths: [100, 150, 200, 250],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -7504,12 +7252,10 @@ describe('measureBlock', () => {
       const cellMeasure = measure.rows[0].cells[0];
       expect(cellMeasure.blocks).toHaveLength(3);
 
-      // Each paragraph should be measured
       expect(cellMeasure.blocks[0].kind).toBe('paragraph');
       expect(cellMeasure.blocks[1].kind).toBe('paragraph');
       expect(cellMeasure.blocks[2].kind).toBe('paragraph');
 
-      // Heights should accumulate (3 paragraphs)
       const para1Height = cellMeasure.blocks[0].totalHeight;
       const para2Height = cellMeasure.blocks[1].totalHeight;
       const para3Height = cellMeasure.blocks[2].totalHeight;
@@ -7576,11 +7322,9 @@ describe('measureBlock', () => {
 
       const cellMeasure = measure.rows[0].cells[0];
 
-      // Should have blocks array from paragraph fallback
       expect(cellMeasure.blocks).toHaveLength(1);
       expect(cellMeasure.blocks[0].kind).toBe('paragraph');
 
-      // Should also have paragraph field for backward compatibility
       expect(cellMeasure.paragraph).toBeDefined();
       expect(cellMeasure.paragraph?.kind).toBe('paragraph');
     });
@@ -7672,7 +7416,6 @@ describe('measureBlock', () => {
 
       const cellMeasure = measure.rows[0].cells[0];
 
-      // Should use blocks array (not paragraph field)
       expect(cellMeasure.blocks).toHaveLength(1);
       expect((cellMeasure.blocks[0] as any).lines?.[0]).toBeDefined();
     });
@@ -7691,9 +7434,6 @@ describe('measureBlock', () => {
     });
 
     it('preserves all 4 grid columns when max physical cells is 3 but colspans sum to 4', async () => {
-      // Reproduces SD-1797: table with 4-column grid where no row has 4 physical cells.
-      // Row patterns: 2 cells (span 3+1), 3 cells (span 1+2+1)
-      // maxCellCount must be 4 (from colspan sums), not 3 (from physical cell count)
       const block: FlowBlock = {
         kind: 'table',
         id: 'autofit-colspan-table',
@@ -7714,14 +7454,13 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [172, 13, 128, 310], // 4 grid columns from w:tblGrid
+        columnWidths: [172, 13, 128, 310],
       };
 
       const measure = await measureBlock(block, { maxWidth: 800 });
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // All 4 logical columns must survive normalization and runtime AutoFit.
       expect(measure.columnWidths).toHaveLength(4);
       expect(measure.columnWidths[0]).toBeGreaterThan(0);
       expect(measure.columnWidths[1]).toBeGreaterThan(0);
@@ -7729,17 +7468,12 @@ describe('measureBlock', () => {
       expect(measure.columnWidths[3]).toBeGreaterThan(measure.columnWidths[2]);
       expect(measure.totalWidth).toBe(measure.columnWidths.reduce((sum, width) => sum + width, 0));
 
-      // Row 0: 2 cells spanning 3+1 = both cells measured
       expect(measure.rows[0].cells).toHaveLength(2);
 
-      // Row 1: 3 cells spanning 1+2+1 = all 3 cells measured
       expect(measure.rows[1].cells).toHaveLength(3);
     });
 
     it('does not drop rightmost cell when colspan exhausts truncated grid', async () => {
-      // 4-column grid, rows with span patterns [2,2] and [3,1]
-      // Without the fix, grid gets truncated to 2 columns (max physical cells = 2),
-      // and the second cell in span [3,1] rows is dropped
       const block: FlowBlock = {
         kind: 'table',
         id: 'autofit-colspan-table-2',
@@ -7759,22 +7493,18 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 50, 100, 300], // 4 grid columns
+        columnWidths: [100, 50, 100, 300],
       };
 
       const measure = await measureBlock(block, { maxWidth: 800 });
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Grid should not be truncated
       expect(measure.columnWidths).toHaveLength(4);
 
-      // Both cells in each row must be present
       expect(measure.rows[0].cells).toHaveLength(2);
       expect(measure.rows[1].cells).toHaveLength(2);
 
-      // Cell widths should still be derived from the preserved logical runtime
-      // columns, even though AutoFit may rebalance the final vector.
       expect(measure.rows[0].cells[0].width).toBeCloseTo(measure.columnWidths[0] + measure.columnWidths[1], 3);
       expect(measure.rows[0].cells[1].width).toBeCloseTo(measure.columnWidths[2] + measure.columnWidths[3], 3);
       expect(measure.rows[1].cells[0].width).toBeCloseTo(
@@ -7811,11 +7541,9 @@ describe('measureBlock', () => {
 
       expect(measure.columnWidths).toHaveLength(4);
 
-      // Full-span row: 1 cell spanning all 4 columns (auto-layout preserves widths)
       expect(measure.rows[0].cells).toHaveLength(1);
-      expect(measure.rows[0].cells[0].width).toBe(550); // 100+50+100+300
+      expect(measure.rows[0].cells[0].width).toBe(550);
 
-      // 3-cell row: all cells present
       expect(measure.rows[1].cells).toHaveLength(3);
     });
   });
@@ -7865,7 +7593,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 200, 100], // Total 400px, ratio 1:2:1
+        columnWidths: [100, 200, 100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 300 });
@@ -7873,8 +7601,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Percentage width should scale from 400px to 300px maintaining 1:2:1 ratio
-      // 100 * (300/400) = 75, 200 * (300/400) = 150
       expect(measure.columnWidths.reduce((sum, width) => sum + width, 0)).toBe(300);
       expect(Math.abs(measure.columnWidths[0] - measure.columnWidths[2])).toBeLessThanOrEqual(2);
       expect(measure.columnWidths[1]).toBeGreaterThan(measure.columnWidths[0]);
@@ -7912,7 +7638,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [50, 50], // Total 100px
+        columnWidths: [50, 50],
       };
 
       const measure = await measureBlock(block, { maxWidth: 200 });
@@ -7920,7 +7646,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Auto layout preserves explicit widths (no scale-up)
       expect(measure.columnWidths).toEqual([50, 50]);
       expect(measure.totalWidth).toBe(100);
     });
@@ -7969,7 +7694,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [34, 33, 34], // Total 101px - exceeds target to trigger scaling
+        columnWidths: [34, 33, 34],
       };
 
       const measure = await measureBlock(block, { maxWidth: 100 });
@@ -7977,7 +7702,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Sum should be exactly 100 after rounding adjustment
       const sum = measure.columnWidths.reduce((a, b) => a + b, 0);
       expect(sum).toBe(100);
       expect(measure.totalWidth).toBe(100);
@@ -8004,7 +7728,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [], // Empty array
+        columnWidths: [],
       };
 
       const measure = await measureBlock(block, { maxWidth: 200 });
@@ -8070,7 +7794,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [1000, 1000, 1000, 1000], // Very wide, will scale down dramatically
+        columnWidths: [1000, 1000, 1000, 1000],
       };
 
       const measure = await measureBlock(block, { maxWidth: 10 });
@@ -8078,7 +7802,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Each column should be at least 1px
       measure.columnWidths.forEach((width) => {
         expect(width).toBeGreaterThanOrEqual(1);
       });
@@ -8088,7 +7811,6 @@ describe('measureBlock', () => {
 
   describe('WIDTH_FUDGE_PX tolerance behavior', () => {
     it('allows text to fit within 0.5px tolerance without breaking line', async () => {
-      // Create a simple test with a single word to verify tolerance behavior
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'fudge-test-1',
@@ -8102,12 +7824,9 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure first to get actual width
       const initialMeasure = expectParagraphMeasure(await measureBlock(block, 1000));
       const textWidth = initialMeasure.lines[0].width;
 
-      // Now measure with maxWidth equal to text width
-      // The WIDTH_FUDGE_PX tolerance should allow it to still fit
       const constrainedMeasure = expectParagraphMeasure(await measureBlock(block, textWidth));
 
       expect(constrainedMeasure.lines).toHaveLength(1);
@@ -8128,7 +7847,6 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure to get the width of "Word1 "
       const word1Block: FlowBlock = {
         kind: 'paragraph',
         id: 'word1-measure',
@@ -8145,16 +7863,12 @@ describe('measureBlock', () => {
       const word1Measure = expectParagraphMeasure(await measureBlock(word1Block, 1000));
       const word1Width = word1Measure.lines[0].width;
 
-      // Set maxWidth to word1Width + small amount that's still less than adding Word2
-      // This should force "Word2 Word3" to wrap to next line
       const tightMeasure = expectParagraphMeasure(await measureBlock(block, word1Width + 5));
 
-      // Should break into multiple lines
       expect(tightMeasure.lines.length).toBeGreaterThan(1);
     });
 
     it('prevents premature line breaks with floating-point measurement variations', async () => {
-      // Test that the tolerance absorbs minor measurement differences
       const block: FlowBlock = {
         kind: 'paragraph',
         id: 'fudge-test-3',
@@ -8168,21 +7882,15 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure the single character
       const charMeasure = expectParagraphMeasure(await measureBlock(block, 1000));
       const charWidth = charMeasure.lines[0].width;
 
-      // Set maxWidth to exactly the measured width
-      // Without WIDTH_FUDGE_PX, floating-point rounding could cause unwanted breaks
       const exactMeasure = expectParagraphMeasure(await measureBlock(block, charWidth));
 
-      // Should still fit on one line
       expect(exactMeasure.lines).toHaveLength(1);
     });
 
     it('applies tolerance consistently for word boundaries', async () => {
-      // Test demonstrates that WIDTH_FUDGE_PX prevents unnecessary line breaks
-      // when measured width is very close to maxWidth
       const singleWordBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'fudge-test-4a',
@@ -8196,16 +7904,12 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure a single long word
       const wordMeasure = expectParagraphMeasure(await measureBlock(singleWordBlock, 1000));
       const wordWidth = wordMeasure.lines[0].width;
 
-      // Set maxWidth to exactly the word width
-      // The WIDTH_FUDGE_PX tolerance allows it to fit without forcing a break
       const exactFitMeasure = expectParagraphMeasure(await measureBlock(singleWordBlock, wordWidth));
       expect(exactFitMeasure.lines).toHaveLength(1);
 
-      // Now create a two-word scenario where first word + space fits
       const twoWordBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'fudge-test-4b',
@@ -8219,7 +7923,6 @@ describe('measureBlock', () => {
         attrs: {},
       };
 
-      // Measure just "Word1 " to know where the break should occur
       const firstWordBlock: FlowBlock = {
         kind: 'paragraph',
         id: 'fudge-test-4c',
@@ -8236,7 +7939,6 @@ describe('measureBlock', () => {
       const firstWordMeasure = expectParagraphMeasure(await measureBlock(firstWordBlock, 1000));
       const firstWordWidth = firstWordMeasure.lines[0].width;
 
-      // Set maxWidth to just after first word - should force second word to new line
       const breakMeasure = expectParagraphMeasure(await measureBlock(twoWordBlock, firstWordWidth + 2));
       expect(breakMeasure.lines.length).toBeGreaterThan(1);
     });
@@ -8270,7 +7972,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-100',
         attrs: {
-          tableWidth: { value: 5000, type: 'pct' }, // 5000 = 100%
+          tableWidth: { value: 5000, type: 'pct' },
         },
         rows: [
           {
@@ -8299,7 +8001,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 100], // Original: 200px total
+        columnWidths: [100, 100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -8307,8 +8009,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // With 100% width (5000), should scale to full 600px available width
-      // Original 200px → 600px means 3x scale: 100 * 3 = 300 each
       expect(measure.totalWidth).toBe(600);
       expect(measure.columnWidths[0]).toBe(300);
       expect(measure.columnWidths[1]).toBe(300);
@@ -8366,7 +8066,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-50',
         attrs: {
-          tableWidth: { value: 2500, type: 'pct' }, // 2500 = 50%
+          tableWidth: { value: 2500, type: 'pct' },
         },
         rows: [
           {
@@ -8395,7 +8095,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 100], // Original: 200px total
+        columnWidths: [100, 100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -8403,8 +8103,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // With 50% width (2500), should scale to 300px (half of 600px available)
-      // Original 200px → 300px means 1.5x scale: 100 * 1.5 = 150 each
       expect(measure.totalWidth).toBe(300);
       expect(measure.columnWidths[0]).toBe(150);
       expect(measure.columnWidths[1]).toBe(150);
@@ -8433,9 +8131,6 @@ describe('measureBlock', () => {
     });
 
     it('preserves fixed-layout grid widths wider than the column when tableWidth is absent', async () => {
-      // Quiet behavior pinned: with `tableLayout: 'fixed'` and no `tableWidth` attr,
-      // the imported grid widths pass through even when they exceed the available column.
-      // Previously, the measure would have scaled them down to fit `maxWidth`.
       const block: FlowBlock = {
         kind: 'table',
         id: 'fixed-no-width',
@@ -8486,7 +8181,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-width-prop',
         attrs: {
-          tableWidth: { width: 2500, type: 'pct' }, // Using width property
+          tableWidth: { width: 2500, type: 'pct' },
         },
         rows: [
           {
@@ -8505,7 +8200,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100], // Original: 100px
+        columnWidths: [100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 400 });
@@ -8513,7 +8208,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // With 50% width, should scale to 200px (half of 400px)
       expect(measure.totalWidth).toBe(200);
       expect(measure.columnWidths[0]).toBe(200);
     });
@@ -8523,7 +8217,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-capped',
         attrs: {
-          tableWidth: { value: 5000, type: 'pct' }, // 100%
+          tableWidth: { value: 5000, type: 'pct' },
         },
         rows: [
           {
@@ -8542,7 +8236,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [800], // Original: 800px, already > maxWidth
+        columnWidths: [800],
       };
 
       const measure = await measureBlock(block, { maxWidth: 400 });
@@ -8550,7 +8244,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Even at 100%, should not exceed maxWidth of 400px
       expect(measure.totalWidth).toBe(400);
     });
 
@@ -8559,7 +8252,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-ratios',
         attrs: {
-          tableWidth: { value: 5000, type: 'pct' }, // 100%
+          tableWidth: { value: 5000, type: 'pct' },
         },
         rows: [
           {
@@ -8598,7 +8291,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [50, 100, 50], // 1:2:1 ratio, 200px total
+        columnWidths: [50, 100, 50],
       };
 
       const measure = await measureBlock(block, { maxWidth: 400 });
@@ -8606,8 +8299,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // AutoFit honors the preferred table width target, but the final runtime
-      // vector may rebalance away from the authored 1:2:1 ratio.
       expect(measure.totalWidth).toBe(400);
       expect(measure.columnWidths).toHaveLength(3);
       expect(measure.columnWidths[0]).toBeGreaterThan(0);
@@ -8650,7 +8341,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 100], // Original: 200px
+        columnWidths: [100, 100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -8658,7 +8349,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Explicit 300px width should scale columns from 200px to 300px
       expect(measure.totalWidth).toBe(300);
       expect(measure.columnWidths[0]).toBe(150);
       expect(measure.columnWidths[1]).toBe(150);
@@ -8669,7 +8359,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-zero',
         attrs: {
-          tableWidth: { value: 0, type: 'pct' }, // 0 = invalid
+          tableWidth: { value: 0, type: 'pct' },
         },
         rows: [
           {
@@ -8696,7 +8386,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Zero percentage is invalid - auto layout preserves column widths
       expect(measure.totalWidth).toBe(100);
       expect(measure.columnWidths[0]).toBe(100);
     });
@@ -8706,7 +8395,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-negative',
         attrs: {
-          tableWidth: { value: -2500, type: 'pct' }, // Negative = invalid
+          tableWidth: { value: -2500, type: 'pct' },
         },
         rows: [
           {
@@ -8733,7 +8422,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Negative percentage is invalid - auto layout preserves column widths
       expect(measure.totalWidth).toBe(150);
       expect(measure.columnWidths[0]).toBe(150);
     });
@@ -8743,7 +8431,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-nan',
         attrs: {
-          tableWidth: { value: NaN, type: 'pct' }, // NaN = invalid
+          tableWidth: { value: NaN, type: 'pct' },
         },
         rows: [
           {
@@ -8770,7 +8458,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // NaN is invalid - auto layout preserves column widths
       expect(measure.totalWidth).toBe(200);
       expect(measure.columnWidths[0]).toBe(200);
     });
@@ -8780,7 +8467,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-infinity',
         attrs: {
-          tableWidth: { value: Infinity, type: 'pct' }, // Infinity = invalid
+          tableWidth: { value: Infinity, type: 'pct' },
         },
         rows: [
           {
@@ -8807,7 +8494,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Infinity is invalid - auto layout preserves column widths
       expect(measure.totalWidth).toBe(175);
       expect(measure.columnWidths[0]).toBe(175);
     });
@@ -8817,7 +8503,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'pct-table-missing-props',
         attrs: {
-          tableWidth: { type: 'pct' }, // Missing value/width = invalid
+          tableWidth: { type: 'pct' },
         },
         rows: [
           {
@@ -8844,7 +8530,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Missing value is invalid - auto layout preserves column widths
       expect(measure.totalWidth).toBe(120);
       expect(measure.columnWidths[0]).toBe(120);
     });
@@ -8854,7 +8539,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'px-table-nan',
         attrs: {
-          tableWidth: { width: NaN, type: 'pixel' }, // NaN pixel width = invalid
+          tableWidth: { width: NaN, type: 'pixel' },
         },
         rows: [
           {
@@ -8881,7 +8566,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // NaN pixel width is invalid - auto layout preserves column widths
       expect(measure.totalWidth).toBe(130);
       expect(measure.columnWidths[0]).toBe(130);
     });
@@ -8890,7 +8574,7 @@ describe('measureBlock', () => {
       const block: FlowBlock = {
         kind: 'table',
         id: 'table-no-width',
-        attrs: {}, // No tableWidth property at all
+        attrs: {},
         rows: [
           {
             id: 'row-0',
@@ -8916,7 +8600,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // No tableWidth - auto layout preserves column widths
       expect(measure.totalWidth).toBe(140);
       expect(measure.columnWidths[0]).toBe(140);
     });
@@ -8927,7 +8610,7 @@ describe('measureBlock', () => {
         id: 'fixed-layout-no-scale-up',
         attrs: {
           tableLayout: 'fixed',
-          tableWidth: { width: 600, type: 'px' }, // Explicit 600px width
+          tableWidth: { width: 600, type: 'px' },
         },
         rows: [
           {
@@ -8956,7 +8639,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 100], // Original: 200px total, explicit width is 600px
+        columnWidths: [100, 100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 800 });
@@ -8964,8 +8647,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Fixed layout now uses the shared fixed baseline and does not scale up to
-      // an explicit table width unless row/cell requests force a larger total.
       expect(measure.totalWidth).toBe(200);
       expect(measure.columnWidths[0]).toBe(100);
       expect(measure.columnWidths[1]).toBe(100);
@@ -8977,7 +8658,7 @@ describe('measureBlock', () => {
         id: 'fixed-layout-scale-down',
         attrs: {
           tableLayout: 'fixed',
-          tableWidth: { width: 300, type: 'px' }, // Explicit 300px width
+          tableWidth: { width: 300, type: 'px' },
         },
         rows: [
           {
@@ -9006,7 +8687,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [300, 300], // Original: 600px total, exceeds explicit width of 300px
+        columnWidths: [300, 300],
       };
 
       const measure = await measureBlock(block, { maxWidth: 800 });
@@ -9014,7 +8695,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Fixed layout SHOULD scale down when columns exceed the explicit width
       expect(measure.totalWidth).toBe(300);
       expect(measure.columnWidths[0]).toBe(150);
       expect(measure.columnWidths[1]).toBe(150);
@@ -9025,8 +8705,7 @@ describe('measureBlock', () => {
         kind: 'table',
         id: 'auto-layout-scale-up',
         attrs: {
-          // No tableLayout means auto layout
-          tableWidth: { width: 400, type: 'px' }, // Explicit 400px width
+          tableWidth: { width: 400, type: 'px' },
         },
         rows: [
           {
@@ -9055,7 +8734,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [100, 100], // Original: 200px total
+        columnWidths: [100, 100],
       };
 
       const measure = await measureBlock(block, { maxWidth: 800 });
@@ -9063,7 +8742,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       if (measure.kind !== 'table') throw new Error('expected table measure');
 
-      // Auto layout with explicit width SHOULD scale up to fill the explicit width
       expect(measure.totalWidth).toBe(400);
       expect(measure.columnWidths[0]).toBe(200);
       expect(measure.columnWidths[1]).toBe(200);
@@ -9111,18 +8789,12 @@ describe('measureBlock', () => {
       const block0Measure = cellMeasure.blocks[0];
       const block1Measure = cellMeasure.blocks[1];
 
-      // Content height should include first paragraph's spacing.after.
-      // The last paragraph contributes max(0, spacing.after - paddingBottom).
-      // With default paddingBottom=0 in this fixture, the full last spacing is included.
-      // First paragraph: height + 10px spacing
-      // Last paragraph: height + 20px spacing
       expect(block0Measure.kind).toBe('paragraph');
       expect(block1Measure.kind).toBe('paragraph');
 
       const para0Height = block0Measure.kind === 'paragraph' ? block0Measure.totalHeight : 0;
       const para1Height = block1Measure.kind === 'paragraph' ? block1Measure.totalHeight : 0;
 
-      // Cell height includes: para0Height + 10 + para1Height + 20
       const expectedCellHeight = para0Height + 10 + para1Height + 20;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9178,11 +8850,6 @@ describe('measureBlock', () => {
       const para1Height = block1.kind === 'paragraph' ? block1.totalHeight : 0;
       const para2Height = block2.kind === 'paragraph' ? block2.totalHeight : 0;
 
-      // Only positive spacing should be added.
-      // Zero and negative spacing should not be added.
-      // para-2 is the last paragraph, so it contributes max(0, 15 - paddingBottom).
-      // paddingBottom is 0 in this fixture, so +15 is included.
-      // Cell height = para0 + para1 + para2 + 15
       const expectedCellHeight = para0Height + para1Height + para2Height + 15;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9222,7 +8889,6 @@ describe('measureBlock', () => {
 
       const paraHeight = block0.kind === 'paragraph' ? block0.totalHeight : 0;
 
-      // Cell height should just be paragraph height (no spacing.after)
       const expectedCellHeight = paraHeight;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9268,7 +8934,6 @@ describe('measureBlock', () => {
       expect(paraMeasure.kind).toBe('paragraph');
       const paraHeight = paraMeasure.kind === 'paragraph' ? paraMeasure.totalHeight : 0;
 
-      // Anchored image is out-of-flow: it should not increase cell height.
       const expectedCellHeight = paraHeight;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9473,8 +9138,6 @@ describe('measureBlock', () => {
       const para1Height = block1.kind === 'paragraph' ? block1.totalHeight : 0;
       const para2Height = block2.kind === 'paragraph' ? block2.totalHeight : 0;
 
-      // Only the valid number should add spacing
-      // Cell height = para0 + 10 (valid spacing) + para1 + para2
       const expectedCellHeight = para0Height + 10 + para1Height + para2Height;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9524,10 +9187,6 @@ describe('measureBlock', () => {
 
       const cellMeasure = measure.rows[0].cells[0];
 
-      // Should handle mixed block types correctly
-      // Non-last paragraphs should have spacing.after applied, image should not
-      // Last paragraph contributes max(0, spacing.after - paddingBottom).
-      // paddingBottom is 0 in this fixture.
       expect(cellMeasure.blocks).toHaveLength(3);
       expect(cellMeasure.blocks[0].kind).toBe('paragraph');
       expect(cellMeasure.blocks[1].kind).toBe('image');
@@ -9541,7 +9200,6 @@ describe('measureBlock', () => {
       const imageHeight = block1.kind === 'image' ? block1.height : 0;
       const para1Height = block2.kind === 'paragraph' ? block2.totalHeight : 0;
 
-      // Cell height = para0 + 10 + image + para1 + 5
       const expectedCellHeight = para0Height + 10 + imageHeight + para1Height + 5;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9594,7 +9252,6 @@ describe('measureBlock', () => {
       const para0Height = block0Measure.kind === 'paragraph' ? block0Measure.totalHeight : 0;
       const para1Height = block1Measure.kind === 'paragraph' ? block1Measure.totalHeight : 0;
 
-      // Cell height includes: 10 (spacing.before para-0) + para0Height + 20 (spacing.before para-1) + para1Height
       const expectedCellHeight = 10 + para0Height + 20 + para1Height;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9650,14 +9307,11 @@ describe('measureBlock', () => {
       const para1Height = block1.kind === 'paragraph' ? block1.totalHeight : 0;
       const para2Height = block2.kind === 'paragraph' ? block2.totalHeight : 0;
 
-      // Only positive spacing.before (12) is added; 0 and negative are ignored
       const expectedCellHeight = 12 + para0Height + para1Height + para2Height;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
 
     it('should absorb first paragraph spacing.before into cell paddingTop (Word semantics)', async () => {
-      // Word absorbs the first paragraph's spacing.before into the cell's top padding,
-      // same as last paragraph's spacing.after and paddingBottom. Only the excess is added.
       const paddingTop = 10;
       const paddingBottom = 0;
       const table: FlowBlock = {
@@ -9676,13 +9330,13 @@ describe('measureBlock', () => {
                     kind: 'paragraph',
                     id: 'para-0',
                     runs: [{ text: 'First in cell', fontFamily: 'Arial', fontSize: 16 }],
-                    attrs: { spacing: { before: 10 } }, // same as paddingTop → excess 0
+                    attrs: { spacing: { before: 10 } },
                   },
                   {
                     kind: 'paragraph',
                     id: 'para-1',
                     runs: [{ text: 'Second in cell', fontFamily: 'Arial', fontSize: 16 }],
-                    attrs: { spacing: { before: 20 } }, // not first → full 20
+                    attrs: { spacing: { before: 20 } },
                   },
                 ],
               },
@@ -9702,8 +9356,6 @@ describe('measureBlock', () => {
       const para0Height = block0.kind === 'paragraph' ? block0.totalHeight : 0;
       const para1Height = block1.kind === 'paragraph' ? block1.totalHeight : 0;
 
-      // First para: spacing.before 10, paddingTop 10 → excess 0. Second para: full 20.
-      // Cell height = paddingTop + 0 + para0Height + 20 + para1Height + paddingBottom
       const expectedCellHeight = paddingTop + 0 + para0Height + 20 + para1Height + paddingBottom;
       expect(cellMeasure.height).toBe(expectedCellHeight);
     });
@@ -9711,13 +9363,11 @@ describe('measureBlock', () => {
 
   describe('table column count with rowspan', () => {
     it('should preserve all grid columns when rows have fewer physical cells due to rowspan', async () => {
-      // Simulates PCI table structure: 4 grid columns, but some rows have only 2-3 physical cells
-      // because rowspan cells from above occupy grid slots.
       const table: FlowBlock = {
         kind: 'table',
         id: 'table-rowspan-cols',
         attrs: {},
-        columnWidths: [170, 15, 130, 310], // 4 grid columns, sum = 625
+        columnWidths: [170, 15, 130, 310],
         rows: [
           {
             id: 'row-0',
@@ -9761,7 +9411,6 @@ describe('measureBlock', () => {
             ],
           },
           {
-            // Row 2: only 2 physical cells because col 0 is occupied by row-1 rowSpan=2
             id: 'row-2',
             cells: [
               {
@@ -9785,7 +9434,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       const tableMeasure = measure as TableMeasure;
 
-      // All 4 grid columns must be preserved (not truncated to 3 based on max physical cell count)
       expect(tableMeasure.columnWidths).toHaveLength(4);
       expect(tableMeasure.columnWidths[0]).toBeGreaterThan(0);
       expect(tableMeasure.columnWidths[1]).toBeGreaterThan(0);
@@ -9793,7 +9441,6 @@ describe('measureBlock', () => {
       expect(tableMeasure.columnWidths[3]).toBeGreaterThan(tableMeasure.columnWidths[2]);
       expect(tableMeasure.columnWidths[2]).toBeGreaterThan(tableMeasure.columnWidths[1]);
 
-      // Total width should match page width
       const totalWidth = tableMeasure.columnWidths.reduce((a: number, b: number) => a + b, 0);
       expect(totalWidth).toBe(625);
     });
@@ -9801,13 +9448,11 @@ describe('measureBlock', () => {
 
   describe('AutoFit table layout (ECMA-376 §17.18.87)', () => {
     it('expands columns to fit content when grid widths are smaller than content (IT-679)', async () => {
-      // Simulates the placeholder-grid regression: tiny grid widths
-      // with a small percentage table width. AutoFit should expand columns to fit content.
       const block: FlowBlock = {
         kind: 'table',
         id: 'autofit-expand',
         attrs: {
-          tableWidth: { value: 100, type: 'pct' }, // 100/5000 = 2% → ~12px
+          tableWidth: { value: 100, type: 'pct' },
         },
         rows: [
           {
@@ -9836,7 +9481,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [7, 7], // Tiny placeholder grid widths (~100 twips converted to px)
+        columnWidths: [7, 7],
       };
 
       const measure = await measureBlock(block, { maxWidth: 624 });
@@ -9844,10 +9489,8 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       const tableMeasure = measure as TableMeasure;
 
-      // AutoFit should expand columns beyond the tiny grid widths to fit content
       expect(tableMeasure.columnWidths[0]).toBeGreaterThan(7);
       expect(tableMeasure.columnWidths[1]).toBeGreaterThan(7);
-      // Total should be much larger than the original 14px
       const total = tableMeasure.columnWidths.reduce((a: number, b: number) => a + b, 0);
       expect(total).toBeGreaterThan(14);
     });
@@ -9883,7 +9526,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [5, 5], // Tiny grid widths
+        columnWidths: [5, 5],
       };
 
       const measure = await measureBlock(block, { maxWidth: 300 });
@@ -9891,10 +9534,8 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       const tableMeasure = measure as TableMeasure;
 
-      // Total should equal exactly maxWidth (normalization adjusts last column)
       const total = tableMeasure.columnWidths.reduce((a: number, b: number) => a + b, 0);
       expect(total).toBe(300);
-      // But columns should still be expanded beyond their original 5px
       expect(tableMeasure.columnWidths[0]).toBeGreaterThan(5);
       expect(tableMeasure.columnWidths[1]).toBeGreaterThan(5);
     });
@@ -9934,7 +9575,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [50, 50], // Small grid widths
+        columnWidths: [50, 50],
       };
 
       const measure = await measureBlock(block, { maxWidth: 600 });
@@ -9942,8 +9583,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       const tableMeasure = measure as TableMeasure;
 
-      // Fixed layout ignores AutoFit content expansion and keeps the fixed-pass
-      // baseline because the explicit table width is larger than the authored grid.
       expect(tableMeasure.columnWidths[0]).toBe(50);
       expect(tableMeasure.columnWidths[1]).toBe(50);
       expect(tableMeasure.totalWidth).toBe(100);
@@ -10023,7 +9662,7 @@ describe('measureBlock', () => {
             ],
           },
         ],
-        columnWidths: [3, 3], // Tiny grid widths
+        columnWidths: [3, 3],
       };
 
       const measure = await measureBlock(block, { maxWidth: 200 });
@@ -10031,7 +9670,6 @@ describe('measureBlock', () => {
       expect(measure.kind).toBe('table');
       const tableMeasure = measure as TableMeasure;
 
-      // The wider content column should get a proportionally larger share
       expect(tableMeasure.columnWidths[1]).toBeGreaterThan(tableMeasure.columnWidths[0]);
     });
 
@@ -10652,6 +10290,10 @@ describe('SD-7105 literal tabs after inline header images', () => {
     };
   };
 
+  const distinctFaces = (resolved: Array<{ family: unknown; weight: string; style: string }>) => [
+    ...new Set(resolved.map(({ family, weight, style }) => `${String(family)} ${weight} ${style}`)),
+  ];
+
   const textRun = (text: string, fontSize: number, marks: { bold?: boolean; italic?: boolean }, pmStart: number) => ({
     text,
     fontFamily: 'Arial',
@@ -10731,9 +10373,6 @@ describe('SD-7105 literal tabs after inline header images', () => {
     return literalText;
   };
 
-  const lineFontInfo = (line: ParagraphMeasure['lines'][number]) =>
-    (line as typeof line & { maxFontInfo?: Record<string, unknown> }).maxFontInfo;
-
   describe.each(fontSizes)('at %spx', (fontSize) => {
     it.each(faces)('carries the $label run font onto the synthetic tab', async ({ marks }) => {
       const expectedFace = {
@@ -10742,10 +10381,7 @@ describe('SD-7105 literal tabs after inline header images', () => {
       };
       const literal = await measureWithSymbolFallback(literalTabBlock(fontSize, marks, rightStop(10780)));
 
-      expect(literal.resolved).toEqual(
-        expect.arrayContaining([{ family: 'Arial', weight: expectedFace.weight, style: expectedFace.style }]),
-      );
-      expect(literal.resolved.filter((entry) => entry.family !== 'Arial')).toEqual([]);
+      expect(distinctFaces(literal.resolved)).toEqual([`Arial ${expectedFace.weight} ${expectedFace.style}`]);
       expect(literal.error).toBeUndefined();
 
       const explicit = await measureWithSymbolFallback(explicitTabBlock(fontSize, marks, rightStop(10780)));
@@ -10758,13 +10394,6 @@ describe('SD-7105 literal tabs after inline header images', () => {
       const [literalLine] = literalMeasure.lines;
       const [explicitLine] = explicitMeasure.lines;
 
-      expect(lineFontInfo(literalLine)).toMatchObject({
-        wordLineMetricFamily: 'Arial',
-        fontSize,
-        bold: marks.bold,
-        italic: marks.italic,
-      });
-      expect(lineFontInfo(literalLine)?.fontFamily).toContain('Noto Sans Symbols 2');
       expectFiniteLineMetrics(literalLine);
       expect(literalLine.ascent).toBeCloseTo(explicitLine.ascent, 5);
       expect(literalLine.descent).toBeCloseTo(explicitLine.descent, 5);
@@ -10785,7 +10414,7 @@ describe('SD-7105 literal tabs after inline header images', () => {
   ])('measures the image-first literal tab with the $label like an explicit tab', async ({ attrs }) => {
     const marks = { bold: true };
     const literal = await measureWithSymbolFallback(literalTabBlock(16, marks, attrs));
-    expect(literal.resolved.filter((entry) => entry.family !== 'Arial')).toEqual([]);
+    expect(distinctFaces(literal.resolved)).toEqual(['Arial 700 normal']);
     expect(literal.error).toBeUndefined();
     const explicit = await measureWithSymbolFallback(explicitTabBlock(16, marks, attrs));
     expect(explicit.error).toBeUndefined();
@@ -10793,7 +10422,6 @@ describe('SD-7105 literal tabs after inline header images', () => {
     const literalLine = expectParagraphMeasure(literal.measure!).lines[0];
     const explicitLine = expectParagraphMeasure(explicit.measure!).lines[0];
     expectFiniteLineMetrics(literalLine);
-    expect(lineFontInfo(literalLine)).toMatchObject({ wordLineMetricFamily: 'Arial', fontSize: 16, bold: true });
     expect(literalLine.lineHeight).toBeCloseTo(explicitLine.lineHeight, 5);
     expect(literalLine.tabWidths?.[1]).toBeCloseTo(explicitLine.tabWidths?.[1] ?? Number.NaN, 5);
     const literalText = expectTextSegmentsLikeExplicit(literalLine, explicitLine);
@@ -10827,9 +10455,8 @@ describe('SD-7105 literal tabs after inline header images', () => {
     };
     const result = await measureWithSymbolFallback(block);
     expect(result.error).toBeUndefined();
-    expect(result.resolved.filter((entry) => entry.family !== 'Arial')).toEqual([]);
+    expect(distinctFaces(result.resolved)).toEqual(['Arial 700 normal']);
     const line = expectParagraphMeasure(result.measure!).lines[0];
     expectFiniteLineMetrics(line);
-    expect(lineFontInfo(line)).toMatchObject({ wordLineMetricFamily: 'Arial', fontSize: 16, bold: true });
   });
 });

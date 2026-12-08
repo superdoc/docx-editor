@@ -146,7 +146,6 @@ describe('normalizeTrackChangesConfig', () => {
       };
       const result = normalizeTrackChangesConfig(config);
 
-      // Same reference, not a clone, so the composed resolver keeps the callback.
       expect(result.semanticColors).toBe(semanticColors);
       expect(config.modules!.trackChanges!.semanticColors).toBe(semanticColors);
       expect(result.semanticColors!.resolve).toBe(semanticColors.resolve);
@@ -294,7 +293,7 @@ describe('normalizeTrackChangesConfig', () => {
 
     it('falls through to the legacy value when the new path omits the field', () => {
       const config: TrackChangesConfigSource = {
-        modules: { trackChanges: { visible: true } }, // no mode/enabled
+        modules: { trackChanges: { visible: true } },
         layoutEngineOptions: { trackedChanges: { mode: 'original', enabled: false } },
       };
       const result = normalizeTrackChangesConfig(config);
@@ -484,8 +483,6 @@ describe('normalizeTrackChangesConfig', () => {
       normalizeTrackChangesConfig(config);
       expect(warnSpy).toHaveBeenCalledTimes(1);
 
-      // Second pass on the SAME object — the write-through populated the legacy
-      // paths on the first call, but that shouldn't look like new legacy usage.
       normalizeTrackChangesConfig(config);
       expect(warnSpy).toHaveBeenCalledTimes(1);
     });

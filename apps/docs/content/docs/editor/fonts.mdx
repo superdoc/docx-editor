@@ -218,6 +218,11 @@ Use these fields to decide whether the document needs another font provider:
 | `exportFamily`       | Font family that export preserves in the DOCX.                                    |
 | `missing`            | Whether SuperDoc has confirmed that the requested face lacks a faithful provider. |
 | `face`               | Weight and style on face-level rows; absent on family-level rows.                 |
+| `evidence`           | For a substitute, whether it keeps the document's line breaks (`lineBreakSafe`).  |
+
+A family appears once per face, so read `face` with each row: without it, a failed bold face looks the same as the
+regular face that loaded beside it. A substitute can load cleanly and still reflow the document; `evidence.lineBreakSafe`
+is the field that separates a metric-safe substitute from a visual-only one.
 
 Act on `missing: true`, not on a transient `loadStatus`. A system face with `systemAvailability: 'unknown'` is unresolved,
 but SuperDoc does not call it missing without evidence.
@@ -249,6 +254,16 @@ fidelity checklist below reads the report that wiring produces. The snippets sho
 SuperDoc registers Inter, follows each `map` entry, and loads the required faces before initial measurement. The mapping
 changes measurement and paint for this document. It does not rename the fonts in the DOCX; export still preserves Aptos
 and Aptos Display.
+
+A mapping can also change line spacing. When the mapped font is registered with `families` or `superdoc.fonts.add()` as
+a TTF, OTF, WOFF, or WOFF2 file, SuperDoc uses that font's own line height, the way PDF renderers such as LibreOffice do.
+In the Inter example above, Aptos text takes Inter's line height. Variable fonts and fonts you load outside SuperDoc keep
+the DOCX font's Word metrics.
+
+SuperDoc reads WOFF2 files in a worker. A Vite 7 dev server pre-bundles dependencies by default and can't serve that
+worker, so during development mapped WOFF2 fonts keep the DOCX font's Word metrics. To match production, exclude the
+engine from pre-bundling in `vite.config.ts`: `optimizeDeps: { exclude: ['@superdoc/docx-engine'] }`. Production
+builds aren't affected.
 
 Use `superdoc.fonts.add()`, `superdoc.fonts.map()`, and `superdoc.fonts.preload()` instead when a user chooses a provider
 after the document opens. `preload()` accepts logical DOCX family names and follows the active mapping.

@@ -6,12 +6,7 @@ export const permissionOptions = {
     trackedChanges: { allowDecisions: true },
   },
   permissionResolver: ({ permission }) => {
-    switch (permission) {
-      case 'COMMENTS_DELETE_OTHER':
-      case 'REJECT_OTHER':
-        return false;
-      default:
-        return undefined;
-    }
+    if (permission === 'COMMENTS_DELETE_OTHER' || permission === 'REJECT_OTHER') return false;
+    return undefined;
   },
 } satisfies Pick<Config, 'interaction' | 'permissionResolver'>;

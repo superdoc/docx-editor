@@ -69,7 +69,7 @@ const hasColorBar = computed(() => {
 }
 
 .color-bar {
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-color-bar-radius, 4px);
   position: absolute;
   z-index: 5;
   height: 4px;

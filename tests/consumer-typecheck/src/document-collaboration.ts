@@ -33,15 +33,24 @@ const config = {
     if ('collaborationReason' in payload) {
       const failure: SuperDocExceptionCollaborationPayload = payload;
       const reason: 'access-denied' | 'connection-failed' | 'sync-timeout' = failure.collaborationReason;
+      const code: 'collaboration-access-denied' | 'collaboration-connection-failed' | 'collaboration-sync-timeout' =
+        failure.code;
+      const compatibility = failure.writerCompatibility;
+      if (compatibility?.reason === 'writer-update-required') {
+        const updateTo: string = compatibility.requiredVersion;
+        void updateTo;
+      } else if (compatibility) {
+        const wait: 'writer-upgrade-pending' = compatibility.reason;
+        void wait;
+      }
       const error: Error = failure.error;
       // @ts-expect-error A failed connection does not imply a worker startup failure.
       const workerCode: 'worker-init-failed' = failure.code;
-      void [reason, error, workerCode];
+      void [code, reason, error, workerCode];
     }
   },
 } satisfies Config;
 
-// Hocuspocus accepts a static token or a resolver called for every connection.
 const staticToken = { ...collaboration, token: 'jwt' } satisfies DocumentCollaborationConfig;
 const asyncTokenResolver = {
   ...collaboration,

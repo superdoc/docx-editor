@@ -1,8 +1,3 @@
-/**
- * Tests for image clip-path helpers: resolveClipPath and applyImageClipPath.
- * These are used when rendering cropped images (a:srcRect / inset clip-path).
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { resolveClipPath, applyImageClipPath } from './image-clip-path.js';
 
@@ -73,7 +68,6 @@ describe('applyImageClipPath', () => {
 
   it('does not set overflow when clipContainer is not provided', () => {
     applyImageClipPath(el, 'inset(10% 20% 30% 40%)');
-    // No error thrown, only el is affected
     expect(el.style.clipPath).toBe('inset(10% 20% 30% 40%)');
   });
 });

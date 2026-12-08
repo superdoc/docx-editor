@@ -9,10 +9,6 @@
  * See plans/master-api-unification-plan.md for design rationale.
  */
 
-// ---------------------------------------------------------------------------
-// Target kinds
-// ---------------------------------------------------------------------------
-
 export type KnownTargetKind =
   | 'text'
   | 'node'
@@ -30,10 +26,6 @@ export type ExtensionTargetKind = `ext:${string}`;
 
 export type TargetKind = KnownTargetKind | ExtensionTargetKind;
 
-// ---------------------------------------------------------------------------
-// Resolved handle: mutation-ready reference
-// ---------------------------------------------------------------------------
-
 export type RefStability = 'stable' | 'ephemeral';
 
 export interface ResolvedHandle {
@@ -45,10 +37,6 @@ export interface ResolvedHandle {
   targetKind: TargetKind;
 }
 
-// ---------------------------------------------------------------------------
-// Pagination
-// ---------------------------------------------------------------------------
-
 export interface PageInfo {
   /** Maximum items requested per page. */
   limit: number;
@@ -57,10 +45,6 @@ export interface PageInfo {
   /** Actual number of items returned in this page. Invariant: `returned === items.length`. */
   returned: number;
 }
-
-// ---------------------------------------------------------------------------
-// Discovery item + result
-// ---------------------------------------------------------------------------
 
 /**
  * A single discoverable entity with a mutation-ready handle and domain payload.
@@ -102,10 +86,6 @@ export interface DiscoveryResult<TItem, TMeta = undefined> {
  * This is the return type of every standardized discovery operation.
  */
 export type DiscoveryOutput<TDomain, TMeta = undefined> = DiscoveryResult<DiscoveryItem<TDomain>, TMeta>;
-
-// ---------------------------------------------------------------------------
-// Builder helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Constructs a {@link ResolvedHandle}.

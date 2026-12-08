@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
     url: https://github.com/superdoc/docx-editor/security/advisories/new
-    about: Report suspected vulnerabilities privately. Do not include vulnerability details in public issues.
+    about: Report privately here or email security@superdoc.dev. Do not include vulnerability details in public issues.
   - name: Questions & Discussion
     url: https://discord.com/invite/b9UuaZRyaB
     about: Ask questions or chat with the community on Discord

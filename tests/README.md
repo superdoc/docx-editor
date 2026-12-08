@@ -33,27 +33,8 @@ obvious from the path. `tests/fixtures/<area>/` is where a fixture genuinely
 shared across areas goes, and a shared fixture needs a documented owner and a
 public test explaining why it exists.
 
-That directory does not exist today. Whether anything belongs in it is an open
-question rather than a settled no: there are duplicate fixtures in the tree whose
-ownership has not been classified, and a policy-level audit is what decides
-which of them are legitimate local copies and which are drift. Do not create the
-directory to hold something merely because two places use it; the owner and the
-reason come first.
-
 Fixtures are synthetic by default. A `.docx` is a zip archive, so a text-based
 secret scanner reads its compressed bytes and finds nothing: `pnpm
 check:docx-privacy` opens every tracked `.docx` and reads the identity-bearing
 parts instead. It fails closed, so a fixture it cannot read is a failure rather
-than a pass. `node scripts/sanitize-docx.mjs <file>` strips the metadata.
-
-## Running things
-
-Run these from the public root, the directory holding `pnpm-workspace.yaml`. In
-an Orbit checkout that is `superdoc/public`, not the Orbit root, which does not
-define these scripts.
-
-| What to verify | Command | Speed |
-|---|---|---|
-| Logic across the repository | `pnpm test` | seconds |
-| The published surfaces | `pnpm check:public` | ~5 min |
-| DOCX fixture privacy | `pnpm check:docx-privacy` | seconds |
+than a pass. `node scripts/sanitize-docx.mts <file>` strips the metadata.

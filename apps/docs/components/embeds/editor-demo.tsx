@@ -91,15 +91,13 @@ type CommentsUiConfig = Exclude<NonNullable<UiConfig['comments']>, boolean>;
 type ToolbarUiConfig = Exclude<NonNullable<UiConfig['toolbar']>, boolean>;
 
 function documentReplacementSucceeded(result: unknown) {
-  const state = result && typeof result === 'object' ? (result as { state?: unknown }).state : undefined;
+  const state = typeof result === 'object' && result !== null && 'state' in result ? result.state : undefined;
   return state === undefined || state === null || state === 'review-ready' || state === 'editing-ready';
 }
 
 const pinnedToolbarItems = {
   left: [...toolbarDemoItems.left],
   center: [...toolbarDemoItems.center],
-  // Translate the public item id and include the overflow trigger required by
-  // the stable release pinned in config/editor-demo-runtime.json.
   right: ['documentMode', 'zoom', 'overflow'],
 };
 
@@ -110,8 +108,6 @@ const addNoteIcon = [
 ].join('');
 
 function getPinnedToolbarBaseOptions(container: HTMLDivElement): ToolbarUiConfig {
-  // The docs app runs the exact stable release pinned in editor-demo-runtime.json.
-  // Keep the layout adapter separate from the public customItems configuration.
   return { container, responsiveToContainer: true };
 }
 
@@ -120,6 +116,25 @@ function getPinnedFocusedToolbarOptions(
   items: Readonly<Record<string, readonly string[]>>,
 ): ToolbarUiConfig {
   return { ...getPinnedToolbarBaseOptions(container), groups: items };
+}
+
+const focusedToolbarItems = {
+  search: { left: ['search'] },
+  hyperlinks: { center: ['link'] },
+  'tracked-review': { left: ['acceptTrackedChangeBySelection', 'rejectTrackedChangeOnSelection'] },
+} satisfies Partial<Record<EditorDemoPreset, Readonly<Record<string, readonly string[]>>>>;
+
+function getPresetToolbarOptions(
+  preset: EditorDemoPreset,
+  container: HTMLDivElement | null,
+  strategy: ToolbarDemoStrategy,
+): ToolbarUiConfig | undefined {
+  if (preset !== 'hyperlinks' && preset !== 'search' && preset !== 'toolbar' && preset !== 'tracked-review') {
+    return undefined;
+  }
+  if (!container) throw new Error('The built-in toolbar mount is unavailable.');
+  if (preset === 'toolbar') return getPinnedToolbarOptions(strategy, container);
+  return getPinnedFocusedToolbarOptions(container, focusedToolbarItems[preset]);
 }
 
 function getPinnedToolbarOptions(strategy: ToolbarDemoStrategy, container: HTMLDivElement): ToolbarUiConfig {
@@ -150,8 +165,6 @@ function getPinnedToolbarOptions(strategy: ToolbarDemoStrategy, container: HTMLD
 }
 
 function getPinnedCommentsOptions(layout: CommentsDemoLayout): CommentsUiConfig {
-  // The exact stable release in editor-demo-runtime.json predates `layout`.
-  // Published examples and agent Markdown use the canonical field.
   return { displayMode: layout };
 }
 
@@ -201,17 +214,6 @@ const searchDocumentModes = [
   { id: 'viewing', label: 'Viewing' },
 ] as const satisfies readonly BuiltInDemoChoice<'editing' | 'viewing'>[];
 
-type PageMetricsSnapshot = {
-  pages: ReadonlyArray<{
-    base: { widthPx: number };
-  }>;
-};
-
-type PageMetricsHandle = {
-  getSnapshot(): PageMetricsSnapshot;
-  subscribe(listener: (snapshot: PageMetricsSnapshot) => void): () => void;
-};
-
 const proofingReplacements = new Map([
   ['mispelled', 'misspelled'],
   ['teh', 'the'],
@@ -241,16 +243,6 @@ const proofingProvider: ProofingProvider = {
     }),
   }),
 };
-
-function getPageMetrics(instance: SuperDocInstance): PageMetricsHandle | null {
-  const editor = instance.activeEditor as { pageMetrics?: unknown } | null;
-  const candidate = editor?.pageMetrics;
-  if (!candidate || typeof candidate !== 'object') return null;
-
-  const pageMetrics = candidate as Partial<PageMetricsHandle>;
-  if (typeof pageMetrics.getSnapshot !== 'function' || typeof pageMetrics.subscribe !== 'function') return null;
-  return pageMetrics as PageMetricsHandle;
-}
 
 function initialCommandStates() {
   return {
@@ -328,7 +320,8 @@ export function EditorDemo({
       (surface): surface is HTMLDivElement => surface !== null,
     );
     if (blocked && surfaces.some((surface) => surface.contains(document.activeElement))) {
-      (document.activeElement as HTMLElement | null)?.blur();
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement || focused instanceof SVGElement) focused.blur();
     }
     surfaces.forEach((surface) => {
       surface.inert = blocked;
@@ -338,7 +331,7 @@ export function EditorDemo({
   function connectFitToWidth(instance: SuperDocInstance) {
     if (fitCleanupRef.current) return;
     const mount = mountRef.current;
-    const pageMetrics = getPageMetrics(instance);
+    const pageMetrics = instance.activeEditor?.pageMetrics;
     if (!mount || !pageMetrics) return;
 
     const applyFit = () => {
@@ -483,8 +476,6 @@ export function EditorDemo({
     const initialIncludeTrackedDeletions = options.includeTrackedDeletions ?? false;
     const initialReplaceControls = options.replaceControls ?? true;
     const initialToolbarStrategy = options.toolbarStrategy ?? 'items';
-    // The loading preset exists to expose the real status/progress surface.
-    // `inert` would remove that status from the accessibility tree.
     if (preset !== 'loading') setDemoInteractionBlocked(true);
     setConfigurationError(null);
     setState('loading');
@@ -502,13 +493,7 @@ export function EditorDemo({
     try {
       const [file, SuperDoc, uiModule] = await Promise.all([getFile?.(), loadRuntime(), loadUIModule()]);
       if (!mountedRef.current || !mountRef.current || loadId !== loadIdRef.current) return false;
-      const builtInToolbar = toolbarRef.current;
-      if (
-        (preset === 'hyperlinks' || preset === 'search' || preset === 'toolbar' || preset === 'tracked-review') &&
-        !builtInToolbar
-      ) {
-        throw new Error('The built-in toolbar mount is unavailable.');
-      }
+      const toolbar = getPresetToolbarOptions(preset, toolbarRef.current, initialToolbarStrategy);
 
       destroyEditor();
       replacedEditor = true;
@@ -546,15 +531,11 @@ export function EditorDemo({
           loading: preset === 'loading',
           ...(preset === 'search'
             ? {
-                // AIDEV-NOTE: The embed runs the exact stable release in
-                // config/editor-demo-runtime.json. Keep these older fields
-                // inside this adapter until that pin includes the canonical
-                // SearchConfig names used by the published examples.
                 search: {
                   replaceEnabled: initialReplaceControls,
                   includeDeletedText: initialIncludeTrackedDeletions,
                 },
-                toolbar: getPinnedFocusedToolbarOptions(builtInToolbar!, { left: ['search'] }),
+                toolbar,
               }
             : {}),
           ...(preset === 'context-menu'
@@ -572,24 +553,12 @@ export function EditorDemo({
           ...(preset === 'hyperlinks'
             ? {
                 comments: false,
-                // AIDEV-NOTE: This embed executes the exact stable release in
-                // config/editor-demo-runtime.json. Keep this adapter until that
-                // pin supports the canonical Config.hyperlinks API used below.
                 linkPopover: getPinnedRuntimeLinkPopover(initialHyperlinkBehavior),
-                toolbar: getPinnedFocusedToolbarOptions(builtInToolbar!, { center: ['link'] }),
+                toolbar,
               }
             : {}),
           ...(preset === 'ruler' ? { comments: false, ruler: true } : {}),
-          ...(preset === 'toolbar'
-            ? { toolbar: getPinnedToolbarOptions(initialToolbarStrategy, builtInToolbar!) }
-            : {}),
-          ...(preset === 'tracked-review'
-            ? {
-                toolbar: getPinnedFocusedToolbarOptions(builtInToolbar!, {
-                  left: ['acceptTrackedChangeBySelection', 'rejectTrackedChangeOnSelection'],
-                }),
-              }
-            : {}),
+          ...(preset === 'toolbar' || preset === 'tracked-review' ? { toolbar } : {}),
         },
         interaction: preset === 'comments' ? { comments: { level: initialCommentsLevel } } : undefined,
         measurementUnit: preset === 'ruler' ? 'in' : undefined,
@@ -900,6 +869,7 @@ export function EditorDemo({
 
   return (
     <section
+      data-docs-demo='EditorDemo'
       ref={demoRef}
       className='sd-editor-demo'
       aria-label={title}

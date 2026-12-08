@@ -28,8 +28,6 @@ const answer = document.querySelector<HTMLParagraphElement>('#prompt-answer');
 const showSelectionButton = document.querySelector<HTMLButtonElement>('#show-selection');
 const status = document.querySelector<HTMLOutputElement>('#selection-status');
 
-// Set only when the card is hidden while it owns focus, so unhiding restores focus to the
-// reader who had it and never steals it from the Editor on the card's first appearance.
 let restorePromptFocus: HTMLElement | null = null;
 
 if (
@@ -106,9 +104,6 @@ const editorUi = {
   toolbar: { container: '#toolbar' },
 } satisfies UIConfig;
 
-// Restoration must not outrank a deliberate focus move. Hiding the card unmounts the focused
-// control, so the browser parks focus on <body>; anything else holding it means the reader
-// moved on, and keeping their place matters more than returning to the prompt.
 function focusIsUnclaimed() {
   const active = document.activeElement;
   return active === null || active === document.body;
@@ -129,8 +124,6 @@ const superdoc = new SuperDoc({
     const positionPrompt = () => {
       const target = capture?.selectionTarget ?? capture?.target;
       if (!target) {
-        // Capture only on the visible -> hidden transition. A second invalidation while the
-        // card is already hidden would otherwise see focus on the body and clear ownership.
         if (!promptCard.hidden) restorePromptFocus = focusedPromptControl(promptCard);
         promptCard.hidden = true;
         return;
@@ -138,8 +131,6 @@ const superdoc = new SuperDoc({
 
       const geometry = ui.viewport.getRect({ target, relativeTo: editorShell });
       if (!geometry.found || !geometry.rect) {
-        // Capture only on the visible -> hidden transition. A second invalidation while the
-        // card is already hidden would otherwise see focus on the body and clear ownership.
         if (!promptCard.hidden) restorePromptFocus = focusedPromptControl(promptCard);
         promptCard.hidden = true;
         status.textContent = geometry.reason ?? 'The selection is not currently painted.';
@@ -160,21 +151,14 @@ const superdoc = new SuperDoc({
           rect.left <= visibleRight,
       );
       if (!anchorRect) {
-        // Capture only on the visible -> hidden transition. A second invalidation while the
-        // card is already hidden would otherwise see focus on the body and clear ownership.
         if (!promptCard.hidden) restorePromptFocus = focusedPromptControl(promptCard);
         promptCard.hidden = true;
         status.textContent = 'Scroll back to the selection to show its prompt.';
         return;
       }
 
-      // Hiding the card removes the focused control from the rendered tree, so focus falls to
-      // the document body. Restore it when the range scrolls back into view, or a keyboard
-      // user has to rediscover the prompt.
       promptCard.hidden = false;
       if (restorePromptFocus) {
-        // The card is only hidden, never removed, so the exact control the reader was on is
-        // still focusable; returning them to the textarea would undo the navigation they did.
         const control = restorePromptFocus;
         restorePromptFocus = null;
         if (focusIsUnclaimed()) {

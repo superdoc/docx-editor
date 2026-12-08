@@ -1,0 +1,261 @@
+{
+  "definition": {
+    "description": "Refresh mapped plain-text content controls from their custom XML scalar values on explicit request.",
+    "expectedResult": "Returns refresh counts, affected stories and any failure without clearing unresolved fields.",
+    "memberPath": "contentControls.refreshBindings",
+    "metadata": {
+      "deterministicTargetResolution": true,
+      "idempotency": "conditional",
+      "mutates": true,
+      "possibleFailureCodes": [
+        "CAPABILITY_UNAVAILABLE",
+        "TARGET_NOT_FOUND",
+        "INVALID_INPUT",
+        "LOCK_VIOLATION",
+        "REVISION_MISMATCH"
+      ],
+      "supportsConditionalTrackedMode": true,
+      "supportsDryRun": true,
+      "supportsTrackedMode": false,
+      "throws": {
+        "postApplyForbidden": true,
+        "preApply": [
+          "TARGET_NOT_FOUND",
+          "INVALID_TARGET",
+          "AMBIGUOUS_TARGET",
+          "INVALID_INPUT",
+          "LOCK_VIOLATION",
+          "REVISION_MISMATCH",
+          "CAPABILITY_UNAVAILABLE"
+        ]
+      },
+      "trackedSupport": "conditional"
+    },
+    "referenceDocPath": "content-controls/refresh-bindings.mdx",
+    "referenceGroup": "contentControls",
+    "requiresDocumentContext": true
+  },
+  "schemas": {
+    "failure": {
+      "additionalProperties": false,
+      "properties": {
+        "affectedStories": {
+          "items": {
+            "$ref": "#/$defs/StoryLocator"
+          },
+          "type": "array"
+        },
+        "failedTarget": {
+          "additionalProperties": false,
+          "properties": {
+            "ambiguous": {
+              "const": true
+            },
+            "kind": {
+              "enum": [
+                "block",
+                "inline"
+              ]
+            },
+            "nodeId": {
+              "type": "string"
+            },
+            "nodeType": {
+              "const": "sdt"
+            },
+            "story": {
+              "$ref": "#/$defs/StoryLocator"
+            }
+          },
+          "required": [
+            "kind",
+            "nodeType",
+            "nodeId"
+          ],
+          "type": "object"
+        },
+        "failure": {
+          "$ref": "#/$defs/ReceiptFailure"
+        },
+        "matchedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "success": {
+          "const": false
+        },
+        "unchangedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "updatedCount": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "success",
+        "failure"
+      ],
+      "type": "object"
+    },
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "storeItemId": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "affectedStories": {
+              "items": {
+                "$ref": "#/$defs/StoryLocator"
+              },
+              "type": "array"
+            },
+            "appliedChangeMode": {
+              "enum": [
+                "direct",
+                "tracked"
+              ]
+            },
+            "matchedCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "success": {
+              "const": true
+            },
+            "unchangedCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "updatedCount": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "success",
+            "matchedCount",
+            "updatedCount",
+            "unchangedCount",
+            "affectedStories",
+            "appliedChangeMode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "affectedStories": {
+              "items": {
+                "$ref": "#/$defs/StoryLocator"
+              },
+              "type": "array"
+            },
+            "failedTarget": {
+              "additionalProperties": false,
+              "properties": {
+                "ambiguous": {
+                  "const": true
+                },
+                "kind": {
+                  "enum": [
+                    "block",
+                    "inline"
+                  ]
+                },
+                "nodeId": {
+                  "type": "string"
+                },
+                "nodeType": {
+                  "const": "sdt"
+                },
+                "story": {
+                  "$ref": "#/$defs/StoryLocator"
+                }
+              },
+              "required": [
+                "kind",
+                "nodeType",
+                "nodeId"
+              ],
+              "type": "object"
+            },
+            "failure": {
+              "$ref": "#/$defs/ReceiptFailure"
+            },
+            "matchedCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "success": {
+              "const": false
+            },
+            "unchangedCount": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "updatedCount": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "success",
+            "failure"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "success": {
+      "additionalProperties": false,
+      "properties": {
+        "affectedStories": {
+          "items": {
+            "$ref": "#/$defs/StoryLocator"
+          },
+          "type": "array"
+        },
+        "appliedChangeMode": {
+          "enum": [
+            "direct",
+            "tracked"
+          ]
+        },
+        "matchedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "success": {
+          "const": true
+        },
+        "unchangedCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "updatedCount": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "success",
+        "matchedCount",
+        "updatedCount",
+        "unchangedCount",
+        "affectedStories",
+        "appliedChangeMode"
+      ],
+      "type": "object"
+    }
+  }
+}

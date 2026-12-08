@@ -1,0 +1,7 @@
+div.avatar-stub "Alice"
+div.user-name lang="" "Alice"
+div.user-timestamp "15:05 5 ene"
+button.sd-icon-button aria-label="Resolver el comentario"
+button "Editar"
+button "Eliminar"
+button.sd-icon-button aria-label="Más acciones del hilo" title="Más acciones del hilo"

@@ -12,11 +12,6 @@ export type DecorationPageGeometry = Pick<
   'height' | 'margins' | 'baseMargins' | 'footnoteReserved' | 'index'
 >;
 
-/**
- * Check if a fragment is vertically anchored to the page.
- * Used to determine special Y positioning for page-relative anchored content
- * in header/footer decoration sections.
- */
 function isPageRelativeAnchoredFragment(
   fragment: Fragment,
   resolvedItem: ResolvedPaintItem | undefined,
@@ -73,16 +68,6 @@ function isPageRelativeHorizontalAnchoredFragment(
   return block.anchor?.hRelativeFrom === 'page';
 }
 
-/**
- * Header/footer layout emits normalized anchor Y coordinates:
- * - headers: local to the header container origin
- * - footers: local to the top of the footer band (pageHeight - bottomMargin)
- *
- * Footer containers can grow upward when content overflows the reserved footer
- * band, so their top edge is not always the same as the footer band origin.
- * This helper returns the page-space origin that normalized anchor Y values
- * are measured from.
- */
 function getDecorationAnchorPageOriginY(
   page: DecorationPageGeometry,
   kind: 'header' | 'footer',
@@ -162,7 +147,6 @@ export function resolveDecorationBandGeometry(data: PageDecorationPayload, kind:
   return { effectiveHeight, effectiveOffset, footerYOffset };
 }
 
-/** Page-local coordinates shared by canonical painting and neutral edit geometry. */
 export function resolveDecorationFragmentPosition(
   page: DecorationPageGeometry,
   kind: 'header' | 'footer',

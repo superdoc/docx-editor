@@ -1,5 +1,5 @@
-import type { MutationOptions } from '../write/write.js';
-import { normalizeMutationOptions } from '../write/write.js';
+import type { FieldRebuildOptions, MutationOptions } from '../write/write.js';
+import { normalizeMutationOptions, validateContentWriteHistoryOptions } from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertTargetPresent } from '../validation-primitives.js';
 import type {
@@ -14,23 +14,15 @@ import type {
   FieldsListResult,
 } from './fields.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface FieldsApi {
   list(query?: FieldListInput): FieldsListResult;
   get(input: FieldGetInput): FieldInfo;
   insert(input: FieldInsertInput, options?: MutationOptions): FieldMutationResult;
-  rebuild(input: FieldRebuildInput, options?: MutationOptions): FieldMutationResult;
+  rebuild(input: FieldRebuildInput, options?: FieldRebuildOptions): FieldMutationResult;
   remove(input: FieldRemoveInput, options?: MutationOptions): FieldMutationResult;
 }
 
 export type FieldsAdapter = FieldsApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateFieldTarget(target: unknown, operationName: string): asserts target is FieldAddress {
   assertTargetPresent(target, operationName);
@@ -44,10 +36,6 @@ function validateFieldTarget(target: unknown, operationName: string): asserts ta
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeFieldsList(adapter: FieldsAdapter, query?: FieldListInput): FieldsListResult {
   return adapter.list(query);
@@ -90,9 +78,10 @@ export function executeFieldsInsert(
 export function executeFieldsRebuild(
   adapter: FieldsAdapter,
   input: FieldRebuildInput,
-  options?: MutationOptions,
+  options?: FieldRebuildOptions,
 ): FieldMutationResult {
   validateFieldTarget(input.target, 'fields.rebuild');
+  validateContentWriteHistoryOptions('fields.rebuild', input, options);
   return adapter.rebuild(input, normalizeMutationOptions(options));
 }
 

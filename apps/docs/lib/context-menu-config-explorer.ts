@@ -1,5 +1,6 @@
 import generatedContextMenuConfig from '@/generated/context-menu-config-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample } from './config-explorer';
+import { requirePresentation } from './config-presentation';
 import type { ContextMenuConfig } from 'superdoc';
 
 type CanonicalContextMenuField = Exclude<keyof ContextMenuConfig, 'customItems' | 'includeDefaultItems'>;
@@ -40,8 +41,6 @@ const presentation = {
   ),
 } satisfies Record<CanonicalContextMenuField, ContextMenuPresentation>;
 
-const generated = generatedContextMenuConfig as ConfigExplorerData;
-
 export const contextMenuConfigExplorer: ConfigExplorerData = {
   id: 'context-menu-config',
   name: 'ContextMenuConfig',
@@ -54,7 +53,7 @@ export const contextMenuConfigExplorer: ConfigExplorerData = {
     { id: 'items', label: 'Items' },
     { id: 'advanced', label: 'Advanced' },
   ],
-  fields: generated.fields.map(presentField),
+  fields: generatedContextMenuConfig.fields.map(presentField),
 };
 
 function option(
@@ -73,8 +72,7 @@ function option(
 }
 
 function presentField(field: ConfigField): ConfigField {
-  const fieldPresentation = presentation[field.name as CanonicalContextMenuField];
-  if (!fieldPresentation) throw new Error(`${field.name} is missing its Context menu reference presentation.`);
+  const fieldPresentation = requirePresentation(presentation, field, 'Context menu');
   return {
     ...field,
     ...fieldPresentation,

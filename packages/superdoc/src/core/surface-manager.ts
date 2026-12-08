@@ -7,6 +7,7 @@ import type {
   SurfaceRequest,
   SurfacesModuleConfig,
 } from './types/index.js';
+import { createWarnOnce, type WarnOnce } from '../helpers/deprecation.js';
 
 type SurfaceRender = NonNullable<DirectSurfaceRequest['render']>;
 
@@ -83,8 +84,17 @@ export class SurfaceManager {
 
   #getModuleConfig: () => SurfacesModuleConfig | undefined;
 
-  constructor({ getModuleConfig }: { getModuleConfig: () => SurfacesModuleConfig | undefined }) {
+  #warnOnce: WarnOnce;
+
+  constructor({
+    getModuleConfig,
+    warnOnce = createWarnOnce(),
+  }: {
+    getModuleConfig: () => SurfacesModuleConfig | undefined;
+    warnOnce?: WarnOnce;
+  }) {
     this.#getModuleConfig = getModuleConfig;
+    this.#warnOnce = warnOnce;
   }
 
   open(rawRequest: SurfaceRequest): SurfaceHandle {
@@ -251,6 +261,11 @@ export class SurfaceManager {
           throw new Error(`SurfaceManager: resolver explicitly suppressed surface for kind "${requestKind(request)}".`);
         }
         if (resolution.type === 'custom') {
+          this.#warnOnce(
+            'surfaces.resolver.custom',
+            "[SuperDoc] A surface resolver result of `{ type: 'custom', component }` is deprecated and will be " +
+              "removed in v3. Return `{ type: 'external', render }` instead.",
+          );
           return { component: resolution.component, props: resolution.props };
         }
         if (resolution.type === 'external') {

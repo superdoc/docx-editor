@@ -1,7 +1,6 @@
 import { getColumnGeometry, getColumnX } from './column-layout.js';
 import type { BaseDirection } from './direction-context.js';
 
-/** ECMA-376 Part 1 §20.4.3.4 (`ST_RelFromH`). */
 export const ANCHOR_H_RELATIVE_VALUES = [
   'margin',
   'page',
@@ -13,7 +12,6 @@ export const ANCHOR_H_RELATIVE_VALUES = [
   'outsideMargin',
 ] as const;
 
-/** ECMA-376 Part 1 §20.4.3.5 (`ST_RelFromV`). */
 export const ANCHOR_V_RELATIVE_VALUES = [
   'margin',
   'page',
@@ -25,10 +23,8 @@ export const ANCHOR_V_RELATIVE_VALUES = [
   'outsideMargin',
 ] as const;
 
-/** ECMA-376 Part 1 §20.4.3.1 (`ST_AlignH`). */
 export const ANCHOR_H_ALIGN_VALUES = ['left', 'right', 'center', 'inside', 'outside'] as const;
 
-/** ECMA-376 Part 1 §20.4.3.2 (`ST_AlignV`). */
 export const ANCHOR_V_ALIGN_VALUES = ['top', 'bottom', 'center', 'inside', 'outside'] as const;
 
 export type AnchorHRelative = (typeof ANCHOR_H_RELATIVE_VALUES)[number];
@@ -87,10 +83,6 @@ export function isPagePositionedFloatingTable<
   return block?.kind === 'table' && block.anchor?.isAnchored === true && block.anchor.vRelativeFrom === 'page';
 }
 
-/**
- * Resolve the page-space origin used for page-anchored paragraph frames in a footer.
- * Invalid or negative bottom margins behave like a zero margin.
- */
 export function resolveFooterPageFrameOriginY(pageHeight: number, bottomMargin?: number): number {
   const resolvedBottomMargin =
     typeof bottomMargin === 'number' && Number.isFinite(bottomMargin) ? Math.max(0, bottomMargin) : 0;
@@ -101,24 +93,12 @@ export type ColumnLayoutForAnchor = {
   width: number;
   gap: number;
   count: number;
-  // Per-column widths/gaps from the resolved (normalized) columns. When present, column-relative
-  // anchor x honors them via getColumnGeometry instead of a uniform columnIndex * (width + gap)
-  // stride; equal columns reduce to the old stride. (SD-2629)
   widths?: number[];
   gaps?: number[];
-  // Section page direction and the content width it was normalized against, both read by
-  // getColumnGeometry. Declared rather than left to structural pass-through: a column-relative
-  // anchor in an RTL section must resolve against the mirrored geometry, and silently dropping
-  // these would place it against the wrong margin with no type error to catch it.
   direction?: BaseDirection;
   contentWidth?: number;
 };
 
-/**
- * Inputs for resolving the paint Y of an anchored image, drawing, or floating table.
- * `offsetV` is applied inside this function; callers must pass the resolved value to
- * text-wrap registration without adding `offsetV` again.
- */
 export type ResolveAnchoredGraphicYInput = {
   anchor?: {
     simplePos?: { x: number; y: number };
@@ -129,30 +109,14 @@ export type ResolveAnchoredGraphicYInput = {
   objectHeight: number;
   contentTop: number;
   contentBottom: number;
-  /** Bottom page margin in px (used when vRelativeFrom is `page`). */
   pageBottomMargin?: number;
-  /**
-   * Anchor paragraph top Y (body cursor when laying out the anchor paragraph).
-   * Used for `paragraph` and legacy (undefined vRelativeFrom) positioning.
-   */
   anchorParagraphY?: number;
-  /** Anchor line top Y. Falls back to the paragraph top when unavailable. */
   anchorLineY?: number;
-  /** First line height of the anchor paragraph (paragraph-relative alignV). */
   firstLineHeight?: number;
-  /** One-based physical page number, used by inside/outside placement. */
   pageNumber?: number;
-  /**
-   * When true, anchor has no host paragraph (pre-registered / paragraphless layout).
-   * For `vRelativeFrom: 'paragraph'`, use `contentTop + offsetV` instead of alignV on a
-   * synthetic paragraph (defaults would wrongly center/bottom against contentTop).
-   */
   preRegisteredFallbackToContentTop?: boolean;
 };
 
-/**
- * Resolve the vertical paint position for an anchored graphic (image, drawing, or table).
- */
 export function resolveAnchoredGraphicY(input: ResolveAnchoredGraphicYInput): number {
   const {
     anchor,
@@ -232,15 +196,10 @@ export function resolveAnchoredGraphicY(input: ResolveAnchoredGraphicYInput): nu
 }
 
 export type ResolveAnchoredGraphicXContext = {
-  /** One-based physical page number, used by inside/outside placement. */
   pageNumber?: number;
-  /** Page-space X of the anchor character. Falls back to the column origin. */
   anchorCharacterX?: number;
 };
 
-/**
- * Resolve horizontal paint position for an anchored graphic.
- */
 export function resolveAnchoredGraphicX(
   anchor: {
     simplePos?: { x: number; y: number };
@@ -265,9 +224,6 @@ export function resolveAnchoredGraphicX(
   const contentWidth = pageWidth != null ? Math.max(1, pageWidth - (marginLeft + marginRight)) : columns.width;
 
   const contentLeft = marginLeft;
-  // Column ORIGIN from the resolved geometry so column-relative anchors honor per-column widths and
-  // gaps (SD-2629) rather than a uniform columnIndex * (width + gap) stride. Equal columns reduce to
-  // the old stride. Page/margin semantics are unchanged. (Available width stays scalar; see below.)
   const geometry = getColumnGeometry({ ...columns, contentWidth: columns.contentWidth ?? contentWidth });
   const columnX = getColumnX(geometry, columnIndex, contentLeft);
   const resolvedPageWidth = pageWidth != null ? pageWidth : contentWidth + marginLeft + marginRight;
@@ -288,9 +244,6 @@ export function resolveAnchoredGraphicX(
       break;
     case 'column':
       baseX = columnX;
-      // Available width is the scalar (max) column width, matching anchored-object MEASUREMENT,
-      // which clamps width to columns.width (layout-image / layout-drawing), not the per-column
-      // width. The column origin itself still honors authored unequal columns. (SD-2629)
       availableWidth = columns.width;
       break;
     case 'character':

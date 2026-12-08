@@ -98,7 +98,6 @@ export const deriveParagraphBlockVersion = (
 
   const runsVersion = block.runs
     .map((run) => {
-      // Paragraph-level cache keys intentionally exclude run pmStart/pmEnd; position-only edits update datasets in place.
       if (run.kind === 'image') {
         const imgRun = run as ImageRun;
         return [
@@ -114,8 +113,6 @@ export const deriveParagraphBlockVersion = (
           imgRun.distBottom ?? '',
           imgRun.distLeft ?? '',
           imgRun.distRight ?? '',
-          // Vertical alignment changes paint output (glyph baseline vs top/bottom),
-          // so it must bust the paragraph paint-reuse cache.
           imgRun.verticalAlign ?? '',
           readClipPathValue((imgRun as { clipPath?: unknown }).clipPath),
         ].join(',');
@@ -162,8 +159,6 @@ export const deriveParagraphBlockVersion = (
       return [
         textRun.text ?? '',
         textRun.fontFamily,
-        // Font epoch: busts block paint reuse when a font loads/changes (logical family
-        // alone cannot see a substitute becoming available after first paint).
         getFontConfigVersion(),
         textRun.fontSize,
         textRun.bold ? 1 : 0,

@@ -1,17 +1,3 @@
-/**
- * Instrumentation Module
- *
- * Provides debug logging and performance metrics collection for the headers/footers
- * page-number parity feature. All instrumentation is guarded by feature flags to
- * ensure zero overhead in production when debugging is disabled.
- *
- * Key principles:
- * 1. No-op when debug flags are disabled (zero runtime cost)
- * 2. Structured logging for easy parsing and analysis
- * 3. Performance metrics for monitoring rollout health
- * 4. Cache statistics for optimization tuning
- */
-
 import { FeatureFlags } from './featureFlags';
 import type { MeasureCacheStats } from './cache';
 
@@ -242,7 +228,6 @@ export class MetricsCollector {
   recordPageTokenMetrics(metrics: PageTokenMetrics): void {
     this.pageTokenMetrics = { ...metrics };
 
-    // Check for rollback triggers
     this.checkPageTokenRollbackTriggers(metrics);
   }
 
@@ -263,7 +248,6 @@ export class MetricsCollector {
       evictions: stats.evictions,
     };
 
-    // Check for rollback triggers
     this.checkCacheRollbackTriggers(this.headerFooterCacheMetrics);
   }
 
@@ -312,7 +296,6 @@ export class MetricsCollector {
    * @param metrics - Page token metrics
    */
   private checkPageTokenRollbackTriggers(metrics: PageTokenMetrics): void {
-    // Trigger 1: Too many iterations
     if (metrics.iterations > 2 && !metrics.converged) {
       console.warn(
         `[Rollback Trigger] Page token resolution did not converge after ${metrics.iterations} iterations. ` +
@@ -320,7 +303,6 @@ export class MetricsCollector {
       );
     }
 
-    // Trigger 2: Slow token resolution
     if (metrics.totalTimeMs > 100 && metrics.iterations > 0) {
       console.warn(
         `[Rollback Trigger] Page token resolution took ${metrics.totalTimeMs.toFixed(2)}ms (>100ms threshold). ` +
@@ -339,10 +321,9 @@ export class MetricsCollector {
    * @param metrics - Header/footer cache metrics
    */
   private checkCacheRollbackTriggers(metrics: HeaderFooterCacheMetrics): void {
-    const MIN_HIT_RATE = 30; // 30% minimum hit rate
-    const MAX_MEMORY_PER_100_PAGES = 1_000_000; // 1MB per 100 pages
+    const MIN_HIT_RATE = 30;
+    const MAX_MEMORY_PER_100_PAGES = 1_000_000;
 
-    // Trigger 1: Low hit rate (cache thrash)
     if (metrics.hits + metrics.misses > 10 && metrics.hitRate < MIN_HIT_RATE) {
       console.warn(
         `[Rollback Trigger] Header/footer cache hit rate is low (${metrics.hitRate.toFixed(1)}% < ${MIN_HIT_RATE}%). ` +
@@ -350,8 +331,6 @@ export class MetricsCollector {
       );
     }
 
-    // Trigger 2: Excessive memory usage (approximate check)
-    // Note: This is a rough heuristic - actual page count would need to be passed in
     if (metrics.memoryEstimate > MAX_MEMORY_PER_100_PAGES) {
       console.warn(
         `[Rollback Trigger] Header/footer cache memory usage is high (${(metrics.memoryEstimate / 1_000_000).toFixed(2)}MB). ` +

@@ -37,10 +37,6 @@ describe('footnote measurement retention', () => {
       position += text.length + 1;
     }
 
-    // One rendered note block forces reserve convergence. The empty measured
-    // blocks model a large note story without making the synthetic layout
-    // itself thousands of pages long. Exceeding the shared LRU capacity is
-    // essential: repeated same-order scans otherwise look like cache hits.
     const noteBlocks: FlowBlock[] = [makeParagraph('footnote-rendered', 'Big footnote.', 0)];
     for (let index = 0; index < measureCache.getMaxSize(); index += 1) {
       noteBlocks.push(makeParagraph(`footnote-empty-${index}`, '', 0));

@@ -83,7 +83,6 @@ describe('isV2AuthorRequiredRejection', () => {
   it('exposes a content-safe actionable message and stable code', () => {
     expect(V2_AUTHOR_REQUIRED_CODE).toBe('author-required');
     expect(V2_AUTHOR_REQUIRED_MESSAGE).toContain('user.name');
-    // No document text / imported author / email / path / raw kernel reason.
     expect(V2_AUTHOR_REQUIRED_MESSAGE).not.toMatch(/@|\/word\/|no-author-configured/);
   });
 });

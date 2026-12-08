@@ -5,7 +5,6 @@ export type CreateRenderPlaceholderOptions = {
   placeholder: RenderPlaceholder;
 };
 
-/** Stamp the shared diagnostic and accessibility contract on a placeholder. */
 export const applyRenderPlaceholderSemantics = (element: HTMLElement, placeholder: RenderPlaceholder): void => {
   const diagnosticIds = Array.from(new Set(placeholder.diagnosticIds.filter(Boolean)));
   element.classList.add('superdoc-placeholder-block');
@@ -15,10 +14,6 @@ export const applyRenderPlaceholderSemantics = (element: HTMLElement, placeholde
   element.title = placeholder.accessibleName;
 };
 
-/**
- * Paint an observable, print-visible replacement for content that the
- * projection layer deliberately kept fail-closed.
- */
 export const createRenderPlaceholder = ({ doc, placeholder }: CreateRenderPlaceholderOptions): HTMLSpanElement => {
   const element = doc.createElement('span');
   applyRenderPlaceholderSemantics(element, placeholder);

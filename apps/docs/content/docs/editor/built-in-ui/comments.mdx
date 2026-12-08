@@ -4,7 +4,8 @@ navTitle: Comments
 description: Let people create, reply to, and resolve comments that stay in the DOCX.
 ---
 
-Comments are enabled by default. Provide the current user so new comments keep the correct author, then choose how the
+Comments are enabled by default. Provide the current user so new comments keep the correct author; without one, they
+are credited to `Default SuperDoc user` (see [Set the user](/editor/configuration#set-the-user)). Then choose how the
 comments UI adapts to the Editor width. For the thread lifecycle and what gets saved, start with
 [Comments](/editor/comments).
 
@@ -62,6 +63,110 @@ permissions in a trusted backend.
 
 For the decision path across comment levels, `permissionResolver`, and backend checks, see
 [Interaction and permissions](/editor/interaction-permissions).
+
+## Route built-in comment actions through your application
+
+Set `ui.comments.onAction` to receive create, reply, edit and delete proposals before the Editor changes the document.
+Each proposal includes an action ID, document ID and author context. Create proposals include the captured selection and
+quoted text. Replies include the parent comment ID. Edits and deletes include the comment ID.
+
+```ts
+import type { CommentsConfig } from 'superdoc';
+
+const comments: CommentsConfig = {
+  async onAction(action) {
+    const response = await fetch('/api/comment-actions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(action),
+    });
+    if (response.status === 403) return { status: 'cancel' };
+    if (!response.ok) throw new Error('Comment request failed.');
+    const { commentId } = await response.json();
+    return { status: 'handled', commentId };
+  },
+};
+```
+
+Pass this as the Editor's `ui.comments` configuration. Return `{ status: 'allow' }` for the usual local write,
+`{ status: 'cancel' }` to decline, or `{ status: 'handled', commentId }` after your server has committed the action
+to the collaboration room. For edits and deletes, the result can omit the comment ID. The Editor confirms the
+change from the collaboration room before it reports success.
+
+For server-handled actions, keep reviewer connections read-only at the collaboration server and set the Editor's
+comment level to `write` where the built-in submission controls should be offered. Authenticate the application
+request and authorize it using trusted server-side identity. Use the action ID as an idempotency key. An unchanged
+draft keeps its ID when retried after an uncertain response, so the server can return the prior result. Dismissing the
+draft and opening a new one starts a new action.
+
+For creation, forward `action.selection.target` unchanged to the SDK's `comments.create`, along with `action.text`
+and `action.selection.expectedText` when supplied. Text targets carry the original capture proof. Selecting a
+tracked deletion instead supplies its tracked-change ID and deleted side. If the SDK rejects
+a stale selection, ask the reviewer to select the passage again. Use `action.parentCommentId` for a reply and
+`action.commentId` as the SDK's `id` for an edit or delete. A reply on a tracked-change card may include
+`trackedChangeTarget` for creating the first comment on that change if no parent comment exists yet.
+
+The hook follows the configured comment level and ownership controls. Direct Document API calls and the controls for
+resolving, reopening and deciding changes keep their existing permissions.
+
+## Open the composer from your toolbar
+
+An **Add comment** button in your own toolbar can open the same composer as SuperDoc's floating comment tool. Call
+`superdoc.ui.comments.openComposer()` with text selected. The comment is created only when the person submits it.
+
+```ts
+const button = document.querySelector<HTMLButtonElement>('#add-comment')!;
+// Keep the document selection when the button is pressed.
+button.addEventListener('mousedown', (event) => event.preventDefault());
+button.addEventListener('click', async () => {
+  const result = await superdoc.ui.comments.openComposer();
+  if (!result.ok) console.warn('Could not open the comment composer:', result.reason);
+});
+```
+
+`openComposer()` resolves `{ ok: false, reason }` without opening anything when nothing is selected
+(`range-selection-required`), comments are read-only (`document-readonly`), the built-in comments UI is off
+(`operation-unavailable`), or the Editor is not ready (`not-ready`). Call `superdoc.ui.comments.closeComposer()` to
+discard an unsaved draft; it is safe when no composer is open. Calling it while `openComposer()` is still pending
+cancels the open, which then resolves `{ ok: false, reason: 'operation-unavailable' }`.
+
+To create the comment from your own text field instead, use `ui.comments.createFromSelection()` or
+`createFromCapture()` from the [custom comments guide](/editor/custom-ui/comments).
+
+## Show every comment and change in your panel
+
+`superdoc.addCommentsList(element)` renders a list of every comment and tracked change in an element you provide. It
+returns `true` when it mounts the list, and `false`, mounting nothing, for a viewer or when comments are turned off.
+`superdoc.removeCommentsList()` removes the list.
+
+`comments-list-change`, or `onCommentsListChange` when creating the Editor, reports `{ isRendered: true }` when the
+list is mounted and `{ isRendered: false }` when it is removed:
+
+```ts
+const panel = document.getElementById('review-panel')!;
+superdoc.on('comments-list-change', ({ isRendered }) => {
+  panel.hidden = !isRendered;
+});
+panel.hidden = !superdoc.addCommentsList(panel);
+```
+
+The list appears before it has loaded the document's comments and changes. To know when they have loaded, observe
+`superdoc.ui.comments` and `superdoc.ui.trackChanges` and wait until both snapshots report `listStatus: 'ready'`. The
+list is still loading while either is `'pending'` or `'stale'`. [Build a custom comments panel](/editor/custom-ui/comments)
+and [Build a custom review panel](/editor/custom-ui/tracked-changes) cover `observe()`:
+
+```ts
+const ready = { comments: false, trackChanges: false };
+const showLoading = () => panel.toggleAttribute('data-loading', !ready.comments || !ready.trackChanges);
+superdoc.ui.comments.observe(({ listStatus }) => {
+  ready.comments = listStatus === 'ready';
+  showLoading();
+});
+superdoc.ui.trackChanges.observe(({ listStatus }) => {
+  ready.trackChanges = listStatus === 'ready';
+  showLoading();
+});
+```
 
 ## Verify the round trip
 

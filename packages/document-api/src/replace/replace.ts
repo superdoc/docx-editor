@@ -1,16 +1,3 @@
-/**
- * Replace operation: replaces content at a contiguous document selection.
- *
- * Mutually exclusive input shapes:
- * - Text replacement (`text` field): routes through SelectionMutationAdapter.
- * - Rich HTML/Markdown replacement (`value` field): routes through WriteAdapter.replaceStructured.
- * - Structural replacement (`content` field): routes through WriteAdapter.replaceStructured.
- * - Native OOXML (`value`/`capture`) and retained restoration (`snapshotId`): share the structured writer.
- *
- * Text replacement accepts `SelectionTarget` or `ref`. Rich and structural
- * replacements also accept `BlockNodeAddress`.
- */
-
 import { isOoxmlContentSource, validateOoxmlContentSource } from '../selection/selection.js';
 import type { OoxmlContentSource } from '../selection/selection.types.js';
 import type {
@@ -40,8 +27,6 @@ import { isSelectionTarget } from '../validation/selection-target-validator.js';
 import { validateDocumentFragment } from '../validation/fragment-validator.js';
 import { validateStoryLocator } from '../validation/story-validator.js';
 import { textReceiptToSDReceipt } from '../receipt-bridge.js';
-
-// Text replacement input (new shape)
 
 export const TEXT_REPLACEMENT_GRANULARITIES = ['word', 'phrase', 'range'] as const;
 
@@ -109,10 +94,6 @@ export type RichContentReplaceInput =
       nestingPolicy?: never;
     };
 
-// ---------------------------------------------------------------------------
-// Discriminated union: text, rich string, or structural SDFragment shape
-// ---------------------------------------------------------------------------
-
 /**
  * Input payload for the `doc.replace` operation.
  *
@@ -148,18 +129,10 @@ export type ReplaceInput =
   | SnapshotReplaceInput
   | ParagraphTextReplaceInput;
 
-// ---------------------------------------------------------------------------
-// Allowlists
-// ---------------------------------------------------------------------------
-
 const TEXT_REPLACE_ALLOWED_KEYS = new Set(['text', 'target', 'ref', 'in', 'expectedText', 'replacementGranularity']);
 const STRUCTURAL_REPLACE_ALLOWED_KEYS = new Set(['content', 'target', 'ref', 'nestingPolicy', 'in']);
 const RICH_REPLACE_ALLOWED_KEYS = new Set(['value', 'type', 'target', 'ref', 'nestingPolicy', 'in']);
 const RICH_REPLACE_TYPES = new Set(['html', 'markdown']);
-
-// ---------------------------------------------------------------------------
-// Shape discrimination
-// ---------------------------------------------------------------------------
 
 /** Returns true when the input uses the structural SDFragment shape. */
 export function isStructuralReplaceInput(input: ReplaceInput): input is SDReplaceInput {
@@ -169,10 +142,6 @@ export function isStructuralReplaceInput(input: ReplaceInput): input is SDReplac
 export function isRichContentReplaceInput(input: ReplaceInput): input is RichContentReplaceInput {
   return 'value' in input && input.value !== undefined;
 }
-
-// ---------------------------------------------------------------------------
-// Shared target validation for text path
-// ---------------------------------------------------------------------------
 
 function validateTargetLocator(input: Record<string, unknown>, operation: string, contents = false): void {
   const hasTarget = input.target !== undefined;
@@ -211,10 +180,6 @@ function validateTargetLocator(input: Record<string, unknown>, operation: string
     });
   }
 }
-
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
 
 export function validateReplaceInput(input: unknown, options?: ReplaceExecutionOptions): asserts input is ReplaceInput {
   if (!isRecord(input)) {
@@ -265,6 +230,7 @@ export function validateReplaceInput(input: unknown, options?: ReplaceExecutionO
         'target',
         'in',
         'nestingPolicy',
+        'preserveRevisionIds',
         ...('capture' in input ? ['capture'] : ['value', 'type', 'namespaces', 'dependencies', 'sourcePartUri']),
       ]),
       'replace',
@@ -357,7 +323,6 @@ function validateRichContentReplaceInput(input: Record<string, unknown>): void {
   validateBodyReplaceShape(input);
 }
 
-/** Validates the text replacement path (SelectionTarget / ref + text). */
 function validateTextReplaceInput(input: Record<string, unknown>, contents = false): void {
   if ('nestingPolicy' in input && input.nestingPolicy !== undefined) {
     throw new DocumentApiValidationError(
@@ -409,7 +374,6 @@ function validateTextReplaceInput(input: Record<string, unknown>, contents = fal
   }
 }
 
-/** Validates structural SDFragment replace input. */
 function validateStructuralReplaceInput(input: Record<string, unknown>): void {
   assertNoUnknownFields(input, STRUCTURAL_REPLACE_ALLOWED_KEYS, 'replace', 'doc.replace');
 
@@ -475,10 +439,6 @@ function validateBodyReplaceShape(input: Record<string, unknown>): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------
-
 export function executeReplace(
   selectionAdapter: SelectionMutationAdapter,
   writeAdapter: WriteAdapter,
@@ -503,7 +463,6 @@ export function executeReplace(
     });
   }
 
-  // Structural content path: returns SDMutationReceipt directly
   if (isStructuralReplaceInput(input)) {
     return writeAdapter.replaceStructured(input, normalizeRichMutationOptions(options));
   }
@@ -511,7 +470,6 @@ export function executeReplace(
     return writeAdapter.replaceStructured(input, normalizeRichMutationOptions(options, 'replace'));
   }
 
-  // Text replacement path: route through SelectionMutationAdapter
   const textInput = input as TextReplaceInput;
   if (isBodyReplaceTarget(textInput.target)) {
     return writeAdapter.replaceStructured(textInput, normalizeMutationOptions(options));

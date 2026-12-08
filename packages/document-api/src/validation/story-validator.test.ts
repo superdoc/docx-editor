@@ -3,10 +3,6 @@ import { validateStoryLocator, validateStoryConsistency } from './story-validato
 import { DocumentApiValidationError } from '../errors.js';
 import type { StoryLocator } from '../types/story.types.js';
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
 const bodyLocator: StoryLocator = { kind: 'story', storyType: 'body' };
 
 const footnoteLocator: StoryLocator = {
@@ -28,10 +24,6 @@ const hfSlotLocator: StoryLocator = {
   headerFooterKind: 'header',
   variant: 'default',
 };
-
-// ---------------------------------------------------------------------------
-// validateStoryLocator
-// ---------------------------------------------------------------------------
 
 describe('validateStoryLocator', () => {
   it('passes for undefined', () => {
@@ -115,10 +107,6 @@ describe('validateStoryLocator', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// validateStoryConsistency
-// ---------------------------------------------------------------------------
 
 describe('validateStoryConsistency', () => {
   it('passes when both inputIn and targetStory are undefined', () => {

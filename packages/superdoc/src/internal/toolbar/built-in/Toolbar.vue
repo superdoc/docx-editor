@@ -6,7 +6,6 @@ import {
   onActivated,
   onDeactivated,
   onBeforeUnmount,
-  computed,
   nextTick,
   provide,
 } from 'vue';
@@ -19,6 +18,9 @@ import { getSuperDocUiOwnerId } from '../../../core/superdoc-ui-owner.js';
 import { resolveToolbarCommandId } from '../compatibility-catalog.js';
 import type { BuiltInToolbar, ToolbarCommandItem } from '../built-in-toolbar.js';
 import type { SelectionCapture } from '../../../public/ui/types.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
+import { THEMED_UI_FONT_FAMILY, configuredUiFontFamily } from '../../../core/theme/default-ui-font-family.js';
 
 type ToolbarHost = Pick<
   BuiltInToolbar,
@@ -42,13 +44,6 @@ type ToolbarProxy = ComponentPublicInstance & { $toolbar?: ToolbarHost };
 
 type ToolbarCommand = { item: ToolbarCommandItem; argument?: unknown; option?: unknown };
 
-/**
- * The default font-family to use for toolbar UI surfaces when no custom font is configured.
- * This constant ensures consistency across the toolbar application.
- * @constant {string}
- */
-const DEFAULT_UI_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
-
 const proxy: ToolbarProxy | null | undefined = getCurrentInstance()?.proxy;
 
 function resolveToolbar(): ToolbarHost {
@@ -57,6 +52,8 @@ function resolveToolbar(): ToolbarHost {
   return host;
 }
 const toolbar = resolveToolbar();
+const i18n = useSuperDocI18n();
+const uiLang = useUiLang();
 provide('sdToolbarOwnerId', getSuperDocUiOwnerId(toolbar.superdoc));
 const emit = defineEmits(['command', 'toggle', 'select']);
 
@@ -68,22 +65,7 @@ let containerResizeObserver: ResizeObserver | null = null;
 let pendingSelectionCapture: SelectionCapture | null = null;
 let renderedWidth = toolbar.getAvailableWidth();
 
-/**
- * Computed property that determines the font-family to use for toolbar UI surfaces.
- * Retrieves the configured font from the toolbar instance's config and validates it.
- * Falls back to the default if no valid font is configured.
- */
-const uiFontFamily = computed(() => {
-  const configured = toolbar.config?.uiDisplayFallbackFont;
-
-  // Validate that the configured value is a non-empty string
-  if (typeof configured === 'string' && configured.trim()) {
-    return configured.trim();
-  }
-
-  // Fall back to the default font family
-  return DEFAULT_UI_FONT_FAMILY;
-});
+const uiFontFamily = configuredUiFontFamily(toolbar.config?.uiDisplayFallbackFont) ?? THEMED_UI_FONT_FAMILY;
 
 const showLeftSide = toolbar.config?.toolbarGroups?.includes('left');
 const showRightSide = toolbar.config?.toolbarGroups?.includes('right');
@@ -95,9 +77,6 @@ const getFilteredItems = (position: string) => {
 const updateCompactSideGroups = () => {
   compactSideGroups.value = toolbar.getAvailableWidth() <= RESPONSIVE_BREAKPOINTS.lg;
 };
-// Cmd/Ctrl+F is owned by the shared find/replace surface (SuperDoc.vue
-// `handleFindShortcut`), so the toolbar no longer opens its legacy search
-// dropdown on that shortcut. The dropdown remains available via its button.
 
 const captureFocusedControl = () => {
   const root = toolbarRoot.value;
@@ -134,7 +113,6 @@ const renderToolbar = async (restoreFocus?: (() => void) | null) => {
 
 const onWindowResized = async () => {
   const width = toolbar.getAvailableWidth();
-  // Window and container notifications can describe the same layout. Remounting twice detaches dialog openers.
   if (width === renderedWidth) return;
   renderedWidth = width;
   const restoreFocus = captureFocusedControl();
@@ -144,12 +122,6 @@ const onWindowResized = async () => {
 };
 const onResizeThrottled = throttle(onWindowResized, 300);
 
-/**
- * Force a re-render when the toolbar's item arrays are rebuilt. `toolbarItems` / `overflowItems` are plain
- * fields on the SuperToolbar instance, not a reactive source this component tracks, so a rebuild (a new
- * active editor, or document fonts resolving via `fonts-changed`) is invisible until the render key changes.
- * SuperToolbar emits `toolbar-items-changed` on rebuild; bumping the key re-reads the new items into the DOM.
- */
 const onToolbarItemsChanged = () => {
   const restoreFocus = captureFocusedControl();
   renderedWidth = toolbar.getAvailableWidth();
@@ -197,7 +169,6 @@ const captureSelection = () => {
     toolbar.pendingSelectionCapture = null;
     return;
   }
-  // Capture regardless of isHeaderOrFooter — format painter must work in H/F stories.
   pendingSelectionCapture = toolbar.ui?.selection?.capture?.() ?? null;
   toolbar.pendingSelectionCapture = pendingSelectionCapture;
 };
@@ -217,7 +188,6 @@ const handleCommand = ({ item, argument, option }: ToolbarCommand) => {
 const restoreSelection = () => {
   const editor = toolbar.activeEditor;
   if (!editor) return;
-  // isHeaderOrFooter guard removed — ui.selection.restore() is story-aware on the controller side.
   const capture = toolbar.pendingSelectionCapture ?? pendingSelectionCapture;
   const ui = toolbar.ui;
   if (capture && typeof ui?.selection?.restore === 'function') {
@@ -237,7 +207,8 @@ const handleToolbarMousedown = (e: MouseEvent) => {
     ref="toolbarRoot"
     :key="toolbarKey"
     role="toolbar"
-    aria-label="Toolbar"
+    :aria-label="i18n.t('toolbar.toolbarAriaLabel')"
+    :lang="uiLang.surface"
     data-sd-part="toolbar"
     data-editor-ui-surface
     :data-superdoc-ui-owner="getSuperDocUiOwnerId(toolbar.superdoc)"
@@ -283,6 +254,7 @@ const handleToolbarMousedown = (e: MouseEvent) => {
   width: 100%;
   justify-content: space-between;
   background: var(--sd-ui-toolbar-bg, var(--sd-ui-bg, #ffffff));
+  box-shadow: var(--sd-ui-toolbar-shadow, none);
   padding: var(--sd-ui-toolbar-padding-y, 4px) var(--sd-ui-toolbar-padding-x, 16px);
   box-sizing: border-box;
   font-family: var(--sd-ui-font-family, Arial, Helvetica, sans-serif);

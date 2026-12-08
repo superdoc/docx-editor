@@ -1,0 +1,8 @@
+cellBackground.label
+  en:    Cell background colour
+  pt-BR: Cor de fundo da célula
+  es:    Color de fondo de la celda
+cellBackground.none
+  en:    None
+  pt-BR: Nenhuma
+  es:    Ninguno

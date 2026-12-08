@@ -46,20 +46,10 @@ const normalizeResponsiveTarget = (value: unknown): string | HTMLElement | undef
 const canSearchAncestors = (target: EventTarget | null): target is EventTarget & Pick<Element, 'closest'> =>
   typeof target === 'object' && target !== null && 'closest' in target && typeof target.closest === 'function';
 
-/**
- * Whether a context-menu event landed inside the tracked-change carrier that
- * is already visually active. The review visual owner maintains this marker,
- * so the right-click path can stay synchronous and avoid a catalog lookup or
- * document-wide DOM query.
- */
 export function isActiveTrackedChangeContextMenuTarget(target: EventTarget | null): boolean {
   return canSearchAncestors(target) && target.closest('.track-change-focused') != null;
 }
 
-/**
- * Resolve canonical comments UI fields while preserving valid deprecated
- * fields for consumers that still read the normalized configuration.
- */
 export function normalizeCommentsUiConfig(
   commentsConfig: false | Record<string, unknown> | undefined,
 ): false | Record<string, unknown> | undefined {

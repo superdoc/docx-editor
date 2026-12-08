@@ -51,14 +51,28 @@
     },
     {
       "name": "documentMode",
-      "type": "\"editing\" | \"viewing\" | \"suggesting\"",
+      "type": "\"editing\" | \"suggesting\" | \"viewing\"",
       "required": false,
       "description": "The mode of the document (default: 'editing').",
       "group": "other"
     },
     {
+      "name": "locale",
+      "type": "string | readonly string[]",
+      "required": false,
+      "description": "Language of the built-in interface for this viewer: a BCP 47 tag, or tags in order of preference, as accepted by `Intl` (so `navigator.languages` works). Each tag is matched to a bundled language or a `translations` language by exact tag, then without its region, then by language and script; invalid or unmatched tags are skipped. Bundled languages: `en`, `pt-BR` and `es`. Defaults to `'en'`. The locale belongs to this viewer only. It is not shared with collaborators and never changes the document.",
+      "group": "other"
+    },
+    {
+      "name": "translations",
+      "type": "{ [language in 'en' | 'pt-BR' | 'es']?: { [key in SuperDocStringKey]?: string } } & { [languageTag: string]: { [key in SuperDocStringKey]?: string } | undefined }",
+      "required": false,
+      "description": "Built-in interface strings per language, keyed like `'toolbar.bold'`: `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`. A language SuperDoc does not bundle, such as `fr`, becomes one `locale` can choose; its missing strings show the language SuperDoc would otherwise choose for that tag (English for `fr`) and log a warning. For a bundled language, only the entry for the language `locale` resolves to is used; with no `locale`, or when that language cannot load, the `en` entry is used. A string here wins over the bundled language and English; surface options such as `ui.toolbar.strings` still win over it. `{name}` placeholders are filled as in the built-in string, and an `undefined` value keeps the built-in string.",
+      "group": "other"
+    },
+    {
       "name": "viewing",
-      "type": "{\n  comments?: boolean;\n  trackedChanges?: \"original\" | \"markup\" | \"final\";\n}",
+      "type": "{\n  comments?: boolean;\n  trackedChanges?: \"final\" | \"markup\" | \"original\";\n}",
       "typeName": "ViewingOptions",
       "required": false,
       "description": "What review information is shown when `documentMode` is `viewing`.",
@@ -73,7 +87,7 @@
     },
     {
       "name": "role",
-      "type": "\"editor\" | \"viewer\" | \"suggester\"",
+      "type": "\"editor\" | \"suggester\" | \"viewer\"",
       "required": false,
       "description": "The role of the user in this SuperDoc.",
       "group": "other"
@@ -101,10 +115,10 @@
     },
     {
       "name": "user",
-      "type": "{\n  color?: string;\n  commentIdentity?: null | { providerId: string; userId: string; };\n  id?: null | string;\n  name?: null | string;\n  email?: null | string;\n  image?: null | string;\n  claim?: string | (ctx: UserClaimContext) => string | Promise<string>;\n}",
+      "type": "{\n  color?: string;\n  commentIdentity?: null | { providerId: string; userId: string; };\n  id?: null | string;\n  name?: null | string;\n  email?: null | string;\n  image?: null | string;\n  initials?: null | string;\n  claim?: string | (ctx: UserClaimContext) => string | Promise<string>;\n}",
       "typeName": "AwarenessUser",
       "required": false,
-      "description": "The current user of this SuperDoc. Typed as `AwarenessUser` (an extension of `User` with the optional `color` field) so consumers can pass an explicit awareness color and have the runtime honor it as an override - `SuperDoc#assignUserColor()` skips its hash-based assignment when `user.color` is already set.",
+      "description": "The current user of this SuperDoc. An explicit `color` overrides the collaboration color SuperDoc would assign. Set `user` to the signed-in person, with a non-empty `name`. SuperDoc trims the name. If you omit `user`, SuperDoc uses `{ id: null, name: 'Default SuperDoc user', email: null }`. If you give it no `name` (left out, `null`, `undefined`, or blank), SuperDoc uses the name `Default SuperDoc user`, keeps any other fields you passed, and logs one console warning. `setUser` follows the same rule. New comments, replies, resolved comments and tracked changes are then credited to `Default SuperDoc user`, collaborators see that name on those comments and changes, and exported DOCX files store it as the comment and tracked-change author. Give each person their own email, or their own name if you don't set emails. People who share an email, or who share a name and have no email, count as one author of tracked changes.",
       "group": "other"
     },
     {
@@ -123,7 +137,7 @@
     },
     {
       "name": "ui",
-      "type": "false | {\n  toolbar?: false | true | ToolbarConfig;\n  comments?: false | true | CommentsConfig;\n  contextMenu?: false | true | ContextMenuConfig;\n  loading?: boolean;\n  search?: false | true | SearchConfig;\n  linkPopover?: false | true | LinkPopoverConfig;\n  ruler?: false | true | RulerConfig;\n  contentControls?: false | true | ContentControlsConfig;\n}",
+      "type": "false | {\n  toolbar?: false | true | ToolbarConfig;\n  comments?: false | true | CommentsConfig;\n  contextMenu?: false | true | ContextMenuConfig;\n  loading?: boolean;\n  search?: false | true | SearchConfig;\n  linkPopover?: false | true | LinkPopoverConfig;\n  ruler?: false | true | RulerConfig;\n  contentControls?: false | true | ContentControlsConfig;\n  icons?: Readonly<Partial<Record<IconId, string>>>;\n}",
       "typeName": "false | UIConfig",
       "required": false,
       "description": "Which built-in interface SuperDoc renders. Omit it to keep SuperDoc's historical rendering: comments, the context menu, content-control chrome, and mode-aware hyperlink activation are on; search and the ruler are opt-in; and the toolbar renders once it has somewhere to mount. That profile is not symmetrical, and omitting this field reproduces it exactly. Pass `false` when the application owns the interface. SuperDoc then renders no controls, chrome, dialogs, or popovers, while the document, the Document API, and `superdoc.ui` keep working — so a custom UI drives the same commands the built-in one would have. Pass an object to choose per surface. An omitted key keeps that surface's default rather than following its siblings, so `{ comments: false }` disables comments and changes nothing else.",
@@ -139,7 +153,7 @@
     },
     {
       "name": "interaction",
-      "type": "{\n  comments?: CommentInteractionConfig;\n  trackedChanges?: TrackChangesInteractionConfig;\n  touch?: TouchInteractionConfig;\n  writingAssistance?: WritingAssistanceConfig;\n}",
+      "type": "{\n  contentControls?: ContentControlsInteractionConfig;\n  comments?: CommentInteractionConfig;\n  trackedChanges?: TrackChangesInteractionConfig;\n  touch?: TouchInteractionConfig;\n  writingAssistance?: WritingAssistanceConfig;\n}",
       "typeName": "InteractionConfig",
       "required": false,
       "description": "Client-side interaction policy. Independent of `ui`, so it still applies when the application renders its own UI. This is not an authorization boundary.",
@@ -192,17 +206,25 @@
       "group": "other"
     },
     {
+      "name": "theme",
+      "type": "string | {\n  className: string;\n  portalTarget?: string | HTMLElement;\n}",
+      "typeName": "string | ThemeScopeConfig",
+      "required": false,
+      "description": "Theme owned by this instance. Pass a theme class, such as the value returned by `createTheme()` or `sd-theme-word`, or `{ className, portalTarget }`. SuperDoc applies it to the Editor, the external toolbar, the comments list, and the root that receives this instance's dialogs, menus, and tooltips, so two instances on one page can use different themes without a class on `<html>`. Omit it to keep page-wide theming.",
+      "group": "other"
+    },
+    {
+      "name": "appearance",
+      "type": "\"dark\" | \"light\" | \"system\"",
+      "required": false,
+      "description": "Light or dark interface for this instance. `dark` applies the `sd-theme-dark` preset, `light` keeps the default colors, and `system` follows the operating system's `prefers-color-scheme` and switches live. Each value also sets CSS `color-scheme` on the Editor, its toolbar, comments list, and floating surfaces, so native controls and scrollbars match. Document pages, text, and DOCX content keep their own colors. Omit it to keep the default look with no `color-scheme` change. Change it later with `setAppearance()`.",
+      "group": "other"
+    },
+    {
       "name": "isDev",
       "type": "boolean",
       "required": false,
       "description": "Whether the SuperDoc is in development mode.",
-      "group": "other"
-    },
-    {
-      "name": "disablePiniaDevtools",
-      "type": "boolean",
-      "required": false,
-      "description": "Disable Pinia/Vue devtools plugin setup for this SuperDoc instance (useful in non-Vue hosts).",
       "group": "other"
     },
     {
@@ -237,7 +259,7 @@
     },
     {
       "name": "onContentError",
-      "type": "(params: {\n  error: unknown;\n  editor: Editor;\n  documentId: string;\n  file: null | File | Blob;\n}) => void",
+      "type": "(params: {\n  error: unknown;\n  editor: Editor;\n  documentId: string;\n  file: null | Blob | File;\n}) => void",
       "typeName": "(params: SuperDocContentErrorPayload) => void",
       "required": false,
       "description": "Called when the editor cannot read or update document content.",
@@ -314,8 +336,23 @@
       "group": "other"
     },
     {
+      "name": "onCollaborationSessionChange",
+      "type": "(params: {\n  session: null | SuperDocCollaborationSessionState;\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocCollaborationSessionChangePayload) => void",
+      "required": false,
+      "description": "",
+      "group": "other"
+    },
+    {
+      "name": "collaborationRecoveryKey",
+      "type": "string",
+      "required": false,
+      "description": "Opt in to browser DOCX recovery after the collaboration server rejects an oversized change. Supply an opaque key specific to the current account and room. Use a different key when either changes.",
+      "group": "other"
+    },
+    {
       "name": "onCollaborationConnectionChange",
-      "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"synced\" | \"degraded\" | \"failed\";\n  previousState: null | \"connecting\" | \"synced\" | \"degraded\" | \"failed\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
+      "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  previousState: null | \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
       "typeName": "(params: SuperDocCollaborationConnectionChangePayload) => void",
       "required": false,
       "description": "Callback when the v2 collaboration connection is lost, retries, recovers, or fails.",
@@ -323,7 +360,7 @@
     },
     {
       "name": "onEditorUpdate",
-      "type": "(params: {\n  editor?: Editor;\n  sourceEditor?: Editor;\n  surface: \"body\" | \"header\" | \"footer\";\n  headerId: null | string;\n  sectionType: null | string;\n  isRemote: boolean;\n}) => void",
+      "type": "(params: {\n  editor?: Editor;\n  sourceEditor?: Editor;\n  surface: \"body\" | \"footer\" | \"header\";\n  headerId: null | string;\n  sectionType: null | string;\n  isRemote: boolean;\n}) => void",
       "typeName": "(params: EditorUpdateEvent) => void",
       "required": false,
       "description": "Callback when document is updated.",
@@ -430,10 +467,17 @@
     },
     {
       "name": "lockedBy",
-      "type": "{\n  commentIdentity?: null | { providerId: string; userId: string; };\n  id?: null | string;\n  name?: null | string;\n  email?: null | string;\n  image?: null | string;\n  claim?: string | (ctx: UserClaimContext) => string | Promise<string>;\n}",
+      "type": "{\n  commentIdentity?: null | { providerId: string; userId: string; };\n  id?: null | string;\n  name?: null | string;\n  email?: null | string;\n  image?: null | string;\n  initials?: null | string;\n  color?: string;\n  claim?: string | (ctx: UserClaimContext) => string | Promise<string>;\n}",
       "typeName": "User",
       "required": false,
       "description": "User associated with the initial shared lock metadata.",
+      "group": "other"
+    },
+    {
+      "name": "keyboardShortcuts",
+      "type": "KeyboardShortcutsConfig",
+      "required": false,
+      "description": "Disable or rebind built-in keyboard shortcuts for this instance at startup.",
       "group": "other"
     },
     {
@@ -489,7 +533,7 @@
     },
     {
       "name": "fonts",
-      "type": "{\n  bundled?: false | true | string[] | Record<string, unknown> | \"baseline\" | \"full\";\n  families?: FontFamilyConfig[];\n  map?: Record<string, string>;\n  assetBaseUrl?: string;\n  resolveAssetUrl?: (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n  assetUrl?: string | (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n}",
+      "type": "{\n  bundled?: \"baseline\" | \"full\" | false | true | string[] | Record<string, unknown>;\n  families?: FontFamilyConfig[];\n  map?: Record<string, string>;\n  assetBaseUrl?: string;\n  resolveAssetUrl?: (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n  assetUrl?: string | (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n}",
       "typeName": "FontsConfig",
       "required": false,
       "description": "Font system configuration. The reviewed fallback pack ships in the optional `@superdoc/fonts` package: pass `superdocFonts` (bundler) or the `SuperDocFonts` global from its `superdoc-fonts.min.js` browser build (CDN). To self-host, set `fonts.assetBaseUrl` (e.g. `/fonts/` or a CDN URL) or `fonts.resolveAssetUrl` for signed/versioned hosting. Core ships no document families, so with none configured the toolbar shows the baseline and documents render with system fonts. It does ship one built-in face: a core-symbol provider requested whenever the document contains symbol or dingbat glyphs it covers, such as the • bullet, even with no `fonts` configuration.",
@@ -527,7 +571,7 @@
     },
     {
       "name": "zoom",
-      "type": "{\n  initial?: number;\n  mode?: \"manual\" | \"fit-width\";\n  fitWidth?: SuperDocFitWidthOptions;\n}",
+      "type": "{\n  initial?: number;\n  mode?: \"fit-width\" | \"manual\";\n  fitWidth?: SuperDocFitWidthOptions;\n}",
       "typeName": "SuperDocZoomConfig",
       "required": false,
       "description": "Zoom behavior: the initial zoom level and optional fit-width policy. See `SuperDocZoomConfig`.",
@@ -535,7 +579,7 @@
     },
     {
       "name": "measurementUnit",
-      "type": "\"in\" | \"cm\"",
+      "type": "\"cm\" | \"in\"",
       "required": false,
       "description": "Starting measurement unit for rulers and measurement fields (Word's \"measurement units\" preference). Defaults to `'in'` (Word's en-US default). Change it at runtime with `setMeasurementUnit()`. See `SuperDocMeasurementUnit`.",
       "group": "other"
@@ -550,7 +594,7 @@
     },
     {
       "name": "onFontsChanged",
-      "type": "(payload: {\n  source?: \"initial\" | \"diagnostic-settle\" | \"config-change\" | \"late-load\" | \"render-change\";\n  loadSummary?: null | FontLoadSummary;\n  report?: FontResolutionRecord[];\n  missingFonts?: string[];\n  documentFonts?: string[];\n  documentFontOptions?: DocumentFontOption[];\n}) => void",
+      "type": "(payload: {\n  source?: \"config-change\" | \"diagnostic-settle\" | \"initial\" | \"late-load\" | \"render-change\";\n  loadSummary?: null | FontLoadSummary;\n  report?: FontResolutionRecord[];\n  missingFonts?: string[];\n  documentFonts?: string[];\n  documentFontOptions?: DocumentFontOption[];\n}) => void",
       "typeName": "(payload: FontsChangedPayload) => void",
       "required": false,
       "description": "Called after initial font resolution and whenever substitution or font availability changes. The payload includes the current report, missing fonts, load summary, and the reason for the update. Use `superdoc.fonts.onReport()` for the same subscription at runtime.",

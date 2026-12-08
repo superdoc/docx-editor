@@ -2,19 +2,6 @@ import { describe, it, expect, beforeAll } from 'vite-plus/test';
 import { measureBlock } from './index.js';
 import type { FlowBlock, ParagraphMeasure, Measure } from '@superdoc/contracts';
 
-/**
- * Integration tests for negative indent functionality.
- *
- * Negative indents allow text to extend into the page margin area per OOXML specification.
- * This is commonly used in documents to create special formatting effects like:
- * - Text that extends beyond the normal content area
- * - Hanging indents for lists or citations
- * - Special paragraph styles that need to extend into margins
- *
- * These tests verify that negative left and right indents correctly expand the
- * available content width for text measurement.
- */
-
 const expectParagraphMeasure = (measure: Measure): ParagraphMeasure => {
   expect(measure.kind).toBe('paragraph');
   return measure as ParagraphMeasure;
@@ -62,15 +49,14 @@ describe('negative indent measurement', () => {
       const measureWithNegative = expectParagraphMeasure(await measureBlock(blockWithNegativeIndent, maxWidth));
       const measureWithoutIndent = expectParagraphMeasure(await measureBlock(blockWithoutIndent, maxWidth));
 
-      // Negative left indent should increase available width
       const expectedWidth = maxWidth + Math.abs(negativeIndent);
       expect(measureWithNegative.lines[0].maxWidth).toBe(expectedWidth);
       expect(measureWithNegative.lines[0].maxWidth).toBeGreaterThan(measureWithoutIndent.lines[0].maxWidth);
     });
 
     it('correctly calculates content width with large negative left indent', async () => {
-      const maxWidth = 468; // Typical content width (8.5" - 1" margins)
-      const largeNegativeIndent = -144; // 2 inches into margin
+      const maxWidth = 468;
+      const largeNegativeIndent = -144;
 
       const block: FlowBlock = {
         kind: 'paragraph',
@@ -89,15 +75,14 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Content width should be expanded by the negative indent amount
       const expectedWidth = maxWidth + Math.abs(largeNegativeIndent);
       expect(measure.lines[0].maxWidth).toBe(expectedWidth);
-      expect(measure.lines[0].maxWidth).toBe(612); // Should allow full page width
+      expect(measure.lines[0].maxWidth).toBe(612);
     });
 
     it('handles small negative left indent values', async () => {
       const maxWidth = 400;
-      const smallNegativeIndent = -6; // Quarter of an em
+      const smallNegativeIndent = -6;
 
       const block: FlowBlock = {
         kind: 'paragraph',
@@ -157,7 +142,6 @@ describe('negative indent measurement', () => {
       const measureWithNegative = expectParagraphMeasure(await measureBlock(blockWithNegativeIndent, maxWidth));
       const measureWithoutIndent = expectParagraphMeasure(await measureBlock(blockWithoutIndent, maxWidth));
 
-      // Negative right indent should increase available width
       const expectedWidth = maxWidth + Math.abs(negativeIndent);
       expect(measureWithNegative.lines[0].maxWidth).toBe(expectedWidth);
       expect(measureWithNegative.lines[0].maxWidth).toBeGreaterThan(measureWithoutIndent.lines[0].maxWidth);
@@ -213,7 +197,6 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Both negative indents should be added to expand width
       const expectedWidth = maxWidth + Math.abs(negativeLeft) + Math.abs(negativeRight);
       expect(measure.lines[0].maxWidth).toBe(expectedWidth);
       expect(measure.lines[0].maxWidth).toBe(484);
@@ -269,7 +252,6 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Positive left reduces width, negative right increases it
       const expectedWidth = maxWidth - positiveLeft + Math.abs(negativeRight);
       expect(measure.lines[0].maxWidth).toBe(expectedWidth);
       expect(measure.lines[0].maxWidth).toBe(388);
@@ -297,7 +279,6 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Negative left increases width, positive right reduces it
       const expectedWidth = maxWidth + Math.abs(negativeLeft) - positiveRight;
       expect(measure.lines[0].maxWidth).toBe(expectedWidth);
       expect(measure.lines[0].maxWidth).toBe(412);
@@ -324,7 +305,6 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Should result in original maxWidth
       expect(measure.lines[0].maxWidth).toBe(maxWidth);
     });
   });
@@ -352,13 +332,9 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // First line: expanded by negative left, not affected by hanging
       const expectedFirstLineWidth = maxWidth + Math.abs(negativeLeft);
       expect(measure.lines[0].maxWidth).toBe(expectedFirstLineWidth);
 
-      // Body lines use the same contentWidth as first line.
-      // The hanging indent affects WHERE body lines start (position), not their available width.
-      // Since indentLeft already accounts for body line position, body lines get full contentWidth.
       if (measure.lines.length > 1) {
         const expectedBodyLineWidth = maxWidth + Math.abs(negativeLeft);
         expect(measure.lines[1].maxWidth).toBe(expectedBodyLineWidth);
@@ -387,14 +363,11 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Should have multiple lines due to narrow maxWidth
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // First line width
       const expectedFirstLineWidth = maxWidth + Math.abs(negativeLeft);
       expect(measure.lines[0].maxWidth).toBe(expectedFirstLineWidth);
 
-      // Body lines use full contentWidth - hanging affects position, not available width
       const expectedBodyLineWidth = maxWidth + Math.abs(negativeLeft);
       expect(measure.lines[1].maxWidth).toBe(expectedBodyLineWidth);
       expect(measure.lines[1].maxWidth).toBe(336);
@@ -422,14 +395,10 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // First line: negative left expands, then firstLine reduces
-      // contentWidth = maxWidth - negativeLeft (which adds) - 0 (no right)
-      // firstLineWidth = contentWidth - firstLine
       const expectedFirstLineWidth = maxWidth + Math.abs(negativeLeft) - firstLine;
       expect(measure.lines[0].maxWidth).toBe(expectedFirstLineWidth);
 
       if (measure.lines.length > 1) {
-        // Body lines: just the expanded width from negative indent
         const expectedBodyLineWidth = maxWidth + Math.abs(negativeLeft);
         expect(measure.lines[1].maxWidth).toBe(expectedBodyLineWidth);
       }
@@ -460,14 +429,12 @@ describe('negative indent measurement', () => {
 
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // When hanging > firstLine, first line offset is clamped to 0.
-      // Body lines use full contentWidth - hanging affects position, not available width.
       const contentWidth = maxWidth + Math.abs(negativeLeft);
-      const rawFirstLineOffset = firstLine - hanging; // 10 - 30 = -20
-      const clampedFirstLineOffset = Math.max(0, rawFirstLineOffset); // 0
+      const rawFirstLineOffset = firstLine - hanging;
+      const clampedFirstLineOffset = Math.max(0, rawFirstLineOffset);
 
       const expectedFirstLineWidth = contentWidth - clampedFirstLineOffset;
-      const expectedBodyLineWidth = contentWidth; // Body lines use full contentWidth
+      const expectedBodyLineWidth = contentWidth;
 
       expect(measure.lines[0].maxWidth).toBe(expectedFirstLineWidth);
       expect(measure.lines[0].maxWidth).toBe(448);
@@ -498,7 +465,6 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Zero indent should not change width
       expect(measure.lines[0].maxWidth).toBe(maxWidth);
     });
 
@@ -523,7 +489,6 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Should enforce minimum width of 1
       expect(measure.lines[0].maxWidth).toBeGreaterThanOrEqual(1);
     });
 
@@ -548,10 +513,8 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
 
-      // Should have multiple lines
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // All lines should have the same expanded maxWidth
       const expectedWidth = maxWidth + Math.abs(negativeLeft);
       measure.lines.forEach((line) => {
         expect(line.maxWidth).toBe(expectedWidth);
@@ -588,8 +551,7 @@ describe('negative indent measurement', () => {
 
   describe('real-world scenarios', () => {
     it('handles typical DOCX negative indent for extending text into margin', async () => {
-      // Common scenario: 1" margins (72pt), negative indent of -0.5" (36pt)
-      const contentWidth = 468; // 8.5" page - 1" margins on each side
+      const contentWidth = 468;
       const halfInchNegative = -36;
 
       const block: FlowBlock = {
@@ -609,16 +571,14 @@ describe('negative indent measurement', () => {
 
       const measure = expectParagraphMeasure(await measureBlock(block, contentWidth));
 
-      // Should expand width by the negative indent amount
       expect(measure.lines[0].maxWidth).toBe(contentWidth + Math.abs(halfInchNegative));
       expect(measure.lines[0].maxWidth).toBe(504);
     });
 
     it('handles negative indent with list-style hanging indent', async () => {
-      // Common list pattern: negative left margin with hanging indent
       const maxWidth = 468;
-      const negativeLeft = -36; // Extend into margin
-      const hanging = 24; // Indent for list text
+      const negativeLeft = -36;
+      const hanging = 24;
 
       const block: FlowBlock = {
         kind: 'paragraph',
@@ -639,10 +599,8 @@ describe('negative indent measurement', () => {
 
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // First line (with bullet) gets full expanded width
       expect(measure.lines[0].maxWidth).toBe(maxWidth + Math.abs(negativeLeft));
 
-      // Body lines also use full contentWidth - hanging affects position, not available width
       expect(measure.lines[1].maxWidth).toBe(maxWidth + Math.abs(negativeLeft));
     });
 
@@ -675,9 +633,6 @@ describe('negative indent measurement', () => {
       expect(measure.lines[1].maxWidth).toBe(contentWidth);
     });
 
-    // SD-2415: the guard was relaxed from `hasNegativeIndent` (left<0 || right<0)
-    // to `hasNegativeLeftIndent` (left<0). The cases below pin the changed
-    // behavior so a future revert is caught by the test suite.
     it('widens first line with hanging indent when only the RIGHT indent is negative', async () => {
       const maxWidth = 468;
       const negativeRight = -48;
@@ -698,17 +653,12 @@ describe('negative indent measurement', () => {
       const measure = expectParagraphMeasure(await measureBlock(block, maxWidth));
       expect(measure.lines.length).toBeGreaterThan(1);
 
-      // contentWidth = maxWidth - left(0) - right(-48) = maxWidth + 48.
-      // First-line offset from hanging = -24, so first-line maxWidth = contentWidth + 24.
       const contentWidth = maxWidth + Math.abs(negativeRight);
       expect(measure.lines[0].maxWidth).toBe(contentWidth + hanging);
-      // Body lines use the plain content width.
       expect(measure.lines[1].maxWidth).toBe(contentWidth);
     });
 
     it('does NOT widen first line when the LEFT indent is negative, even with hanging', async () => {
-      // Regression guard for SD-1401: a negative LEFT indent already widens
-      // contentWidth leftward, so adding hanging on top would double-count.
       const maxWidth = 468;
       const negativeLeft = -48;
       const hanging = 24;

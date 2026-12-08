@@ -8,10 +8,6 @@ import {
   resolveEditorPageWidth,
 } from './use-viewport-fit.js';
 
-// Full wiring (watchers, metric storage, emit dedup, mode-driven fit
-// application) is covered through a mounted component in
-// use-viewport-fit-wiring.test.ts; these tests lock the pure helpers.
-
 describe('resolveFitWidthOptions', () => {
   it('returns defaults when options are absent or not an object', () => {
     const defaults = {
@@ -92,8 +88,6 @@ describe('computeAppliedFitZoom', () => {
   });
 
   it('never rounds the applied fit to zero (engine rejects non-positive zoom)', () => {
-    // Fractional factor-style min plus a degenerate container: clamp lifts
-    // the raw fit to 0.4, which must floor to 1, not round to 0.
     expect(computeAppliedFitZoom(3, 816, { min: 0.4, max: 100, padding: 0 })).toBe(1);
   });
 });
@@ -102,12 +96,8 @@ describe('normalizePdfPageMeasurement', () => {
   const PT_TO_PX = 96 / 72;
 
   it('converts a rendered page back to CSS px at 100% zoom via the scale factor', () => {
-    // 612pt letter page at 100% zoom renders 816 CSS px (scale factor 4/3).
     expect(normalizePdfPageMeasurement(816, PT_TO_PX, 1)).toBeCloseTo(816, 6);
-    // Same page at 50% zoom renders 408 px with scale factor 2/3.
     expect(normalizePdfPageMeasurement(408, (2 / 3) * 1, 0.5)).toBeCloseTo(816, 6);
-    // Zoom-sync state is irrelevant when the scale factor is readable:
-    // a seeded zoom the viewer has not applied yet cannot corrupt the base.
     expect(normalizePdfPageMeasurement(816, PT_TO_PX, 0.5)).toBeCloseTo(816, 6);
   });
 
@@ -140,8 +130,6 @@ describe('resolveEditorPageWidth', () => {
   });
 
   it('reads the published widest width without materializing V2 pages', () => {
-    // The producer publishes `widestPageWidthPx` so the lazily materialized
-    // `pages` array is never walked on a pagination update.
     let reads = 0;
     const pages = new Proxy([{ base: { widthPx: 816 } }, { base: { widthPx: 1056 } }], {
       get(target, property, receiver) {

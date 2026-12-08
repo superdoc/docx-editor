@@ -32,18 +32,6 @@ export interface TrackChangesRangeInput {
   /** Coordinate space of the TextTarget offsets. Omitted preserves legacy tracked-space behavior. */
   coordinateSpace?: TextCoordinateSpace;
 }
-// ---------------------------------------------------------------------------
-// trackChanges.decide: consolidated accept/reject operation
-//
-// The semantic target shape is the canonical discriminated union
-// per `tracked-changes-spec.md` §20. Revision guards stay in
-// {@link RevisionGuardOptions} (the second mutation argument), not on the
-// input object. For backward compatibility, callers may pass
-// `input.expectedRevision` as an alias for `options.expectedRevision`.
-// Callers may still pass the legacy `{ id, story? }` /
-// `{ scope: 'all' }` shapes; the validator transparently promotes them to
-// `{ kind: 'id' }` / `{ kind: 'all' }`.
-// ---------------------------------------------------------------------------
 export type ReviewDecideTargetSide = 'insert' | 'inserted' | 'delete' | 'deleted' | 'source' | 'destination';
 export type ReviewDecideIdTargetSide = 'insert' | 'inserted' | 'delete' | 'deleted';
 /**
@@ -236,9 +224,6 @@ export function executeTrackChangesDecide(
     };
   }
   if (typeof adapter.decide === 'function') return adapter.decide(canonical, revisionOptions);
-  // Legacy adapter fallback: range and multi-id targets are not representable through
-  // accept/reject/acceptAll/rejectAll. Use the older decideRange hook for
-  // TextTarget ranges when available; logical ranges still require decide().
   if (canonical.target.kind === 'range') {
     if (isReviewDecideTextRangeTarget(canonical.target) && typeof adapter.decideRange === 'function') {
       const { range, story, coordinateSpace } = canonical.target;
@@ -350,7 +335,6 @@ export function validateReviewDecideInput(rawInput: ReviewDecideInput): ReviewDe
 }
 function normalizeReviewDecideTarget(target: Record<string, unknown>): ReviewDecideTarget {
   const kind = target.kind;
-  // Canonical discriminated shape.
   if (kind === 'id') {
     const id = target.id;
     if (typeof id !== 'string' || id.length === 0) {
@@ -431,7 +415,6 @@ function normalizeReviewDecideTarget(target: Record<string, unknown>): ReviewDec
     const story = readOptionalStory(target, 'target.story', true);
     return { kind: 'all', ...(story ? { story } : {}) };
   }
-  // Legacy compatibility shapes.
   if (kind === undefined) {
     if (target.scope === 'all') {
       if (typeof target.id === 'string' || 'range' in target || 'moveRole' in target) {
@@ -498,7 +481,6 @@ function normalizeReviewDecideTarget(target: Record<string, unknown>): ReviewDec
       };
     }
   }
-  // Reject raw OOXML / XPath / package-part / rsid-style targets explicitly.
   const REJECTED_KEYS = ['xml', 'xpath', 'rsid', 'wId', 'wordId', 'wordRevisionId', 'byteRange'];
   for (const key of REJECTED_KEYS) {
     if (key in target) {

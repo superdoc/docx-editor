@@ -3,12 +3,17 @@ let commentInputSequence = 0;
 </script>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import type { PropType, Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useCommentsStore } from '../../stores/comments-store';
 import type { User } from '../../core/types/index.js';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextarea from '@superdoc/common/components/ui/FormTextarea.vue';
 import CommentHeader from './CommentHeader.vue';
+import { useUiLang } from '../../composables/use-ui-lang.js';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
+import { commentTextToHtml } from './comment-text-html.js';
 import type { CommentModel } from './use-comment';
 
 type InputConfig = { readOnly?: boolean; allowResolve?: boolean };
@@ -26,6 +31,10 @@ const TEXTAREA_MIN_HEIGHT = 28;
 const TEXTAREA_MAX_HEIGHT = 132;
 
 const emit = defineEmits(['focus']);
+const uiLang = useUiLang();
+const { t } = useSuperDocI18n();
+const inputLabel = t('comments.inputPlaceholder');
+
 const props = defineProps({
   users: {
     type: Array as PropType<readonly MentionUser[]>,
@@ -51,7 +60,7 @@ const props = defineProps({
 });
 const commentsStore = useCommentsStore();
 const { currentCommentText, currentCommentMentions }: CommentInputStoreRefs = storeToRefs(commentsStore);
-const inputRef = ref<HTMLTextAreaElement | null>(null);
+const inputRef = ref<InstanceType<typeof FormTextarea> | null>(null);
 const mentionStart = ref<number | null>(null);
 const mentionQuery = ref('');
 const highlightedMentionIndex = ref(0);
@@ -59,34 +68,11 @@ const mentionListId = `sd-comment-mention-list-${++commentInputSequence}`;
 
 const handleFocusChange = (focused: boolean) => emit('focus', focused);
 
-const getInputElement = () => inputRef.value;
+const getInputElement = () => inputRef.value?.textarea ?? null;
 
 const focus = (options?: FocusOptions) => {
   getInputElement()?.focus?.(options);
 };
-
-const syncInputHeight = () => {
-  const input = getInputElement();
-  if (!input) return;
-
-  input.style.height = `${TEXTAREA_MIN_HEIGHT}px`;
-  const scrollHeight = input.scrollHeight || TEXTAREA_MIN_HEIGHT;
-  const nextHeight = Math.min(Math.max(scrollHeight, TEXTAREA_MIN_HEIGHT), TEXTAREA_MAX_HEIGHT);
-  input.style.height = `${nextHeight}px`;
-  input.style.overflowY = scrollHeight > TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden';
-};
-
-const scheduleInputHeightSync = () => {
-  nextTick(syncInputHeight);
-};
-
-const escapeHtml = (value: unknown) =>
-  String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 const htmlToText = (html: unknown) => {
   const value = String(html ?? '');
@@ -97,8 +83,9 @@ const htmlToText = (html: unknown) => {
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]+>/g, '');
   }
-  const element = document.createElement('div');
-  element.innerHTML = value;
+  const template = document.createElement('template');
+  template.innerHTML = value;
+  const element = template.content;
   element.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
   element.querySelectorAll('p').forEach((paragraph, index) => {
     if (index > 0) paragraph.before('\n');
@@ -106,16 +93,10 @@ const htmlToText = (html: unknown) => {
   return element.textContent || '';
 };
 
-const textToHtml = (value: unknown) => {
-  const normalized = String(value ?? '').replace(/\r\n/g, '\n');
-  if (!normalized) return '<p></p>';
-  return `<p>${escapeHtml(normalized).replace(/\n/g, '<br>')}</p>`;
-};
-
 const commentDraft = computed({
   get: () => htmlToText(currentCommentText.value),
   set: (value: string) => {
-    currentCommentText.value = textToHtml(value);
+    currentCommentText.value = commentTextToHtml(value);
   },
 });
 
@@ -163,13 +144,12 @@ const onInput = (event: Event) => {
   );
   const caret = event.target instanceof HTMLTextAreaElement ? event.target.selectionStart : null;
   updateMentionQuery(caret ?? commentDraft.value.length);
-  syncInputHeight();
 };
 
 const selectMention = (user: MentionUser) => {
   if (mentionStart.value == null) return;
   const start = mentionStart.value;
-  const caret = inputRef.value?.selectionStart ?? commentDraft.value.length;
+  const caret = getInputElement()?.selectionStart ?? commentDraft.value.length;
   const token = `@${displayName(user)}`;
   const identity = mentionIdentity(user);
   commentDraft.value = `${commentDraft.value.slice(0, start)}${token}${commentDraft.value.slice(caret)}`;
@@ -180,9 +160,8 @@ const selectMention = (user: MentionUser) => {
   mentionQuery.value = '';
   nextTick(() => {
     const nextCaret = start + token.length;
-    inputRef.value?.focus();
-    inputRef.value?.setSelectionRange(nextCaret, nextCaret);
-    syncInputHeight();
+    getInputElement()?.focus();
+    getInputElement()?.setSelectionRange(nextCaret, nextCaret);
   });
 };
 
@@ -210,9 +189,6 @@ const onKeydown = (event: KeyboardEvent) => {
   }
 };
 
-onMounted(scheduleInputHeightSync);
-watch(currentCommentText, scheduleInputHeightSync);
-
 defineExpose({ focus });
 </script>
 
@@ -222,10 +198,12 @@ defineExpose({ focus });
 
     <div class="comment-entry" :class="{ 'sd-input-active': isFocused }">
       <div class="comment-composer">
-        <textarea
+        <FormTextarea
           ref="inputRef"
           v-model="commentDraft"
           class="superdoc-field"
+          :min-height="TEXTAREA_MIN_HEIGHT"
+          :max-height="TEXTAREA_MAX_HEIGHT"
           role="combobox"
           aria-autocomplete="list"
           :aria-expanded="mentionListOpen"
@@ -233,7 +211,8 @@ defineExpose({ focus });
           :aria-activedescendant="activeMentionOptionId"
           data-sd-comment-mention-input
           data-sd-comment-text
-          placeholder="Add a comment"
+          :placeholder="inputLabel"
+          :aria-label="inputLabel"
           rows="1"
           @input="onInput"
           @keydown="onKeydown"
@@ -247,21 +226,22 @@ defineExpose({ focus });
           role="listbox"
           data-sd-comment-mention-list
         >
-          <button
+          <FormButton
             v-for="(user, index) in mentionSuggestions"
             :id="`${mentionListId}-${userKey(user)}`"
             :key="userKey(user)"
-            type="button"
+            variant="text"
             class="comment-mention-option"
             :class="{ 'comment-mention-option--active': index === highlightedMentionIndex }"
             role="option"
             :aria-selected="index === highlightedMentionIndex"
             :data-sd-comment-mention-option="userKey(user)"
+            :lang="uiLang.documentText"
             @mousedown.prevent="selectMention(user)"
           >
             <span class="comment-mention-option__name">{{ displayName(user) }}</span>
             <span v-if="user.email" class="comment-mention-option__email">{{ user.email }}</span>
-          </button>
+          </FormButton>
         </div>
       </div>
     </div>
@@ -271,7 +251,7 @@ defineExpose({ focus });
 <style scoped>
 .comment-entry {
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: var(--sd-ui-comments-field-radius, 8px);
   width: 100%;
   max-width: 100%;
   transition: all 250ms ease;
@@ -291,10 +271,10 @@ defineExpose({ focus });
   max-height: 132px;
   padding: 10px 12px;
   resize: none;
-  border: 1px solid #d7d7d7;
-  border-radius: 8px;
-  color: #1f1f1f;
-  background: #fff;
+  border: 1px solid var(--sd-ui-comments-field-border, #d7d7d7);
+  border-radius: var(--sd-ui-comments-field-radius, 8px);
+  color: var(--sd-ui-comments-field-text, #1f1f1f);
+  background: var(--sd-ui-comments-field-bg, #fff);
   font: inherit;
   line-height: 1.4;
   overflow-y: hidden;
@@ -302,8 +282,8 @@ defineExpose({ focus });
 
 .superdoc-field:focus {
   outline: none;
-  border-color: #4f7cff;
-  box-shadow: 0 0 0 2px rgba(79, 124, 255, 0.16);
+  border-color: var(--sd-ui-comments-field-focus-border, #4f7cff);
+  box-shadow: 0 0 0 2px var(--sd-ui-comments-field-focus-ring, rgba(79, 124, 255, 0.16));
 }
 
 .comment-mention-list {
@@ -315,10 +295,10 @@ defineExpose({ focus });
   overflow-y: auto;
   max-height: 192px;
   padding: 4px;
-  border: 1px solid #d7d7d7;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  border: 1px solid var(--sd-ui-comments-mention-border, #d7d7d7);
+  border-radius: var(--sd-ui-comments-mention-radius, 8px);
+  background: var(--sd-ui-comments-mention-bg, #fff);
+  box-shadow: var(--sd-ui-comments-mention-shadow, 0 8px 24px rgba(0, 0, 0, 0.14));
 }
 
 .comment-mention-option {
@@ -327,8 +307,8 @@ defineExpose({ focus });
   width: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 5px;
-  color: #1f1f1f;
+  border-radius: var(--sd-ui-comments-mention-option-radius, 5px);
+  color: var(--sd-ui-comments-mention-text, #1f1f1f);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -336,16 +316,16 @@ defineExpose({ focus });
 
 .comment-mention-option--active,
 .comment-mention-option:hover {
-  background: #eef3ff;
+  background: var(--sd-ui-comments-mention-hover-bg, #eef3ff);
 }
 
 .comment-mention-option__name {
-  font-size: 13px;
+  font-size: var(--sd-ui-comments-mention-name-size, 13px);
   font-weight: 600;
 }
 
 .comment-mention-option__email {
-  color: #666;
-  font-size: 11px;
+  color: var(--sd-ui-comments-mention-text-muted, #666);
+  font-size: var(--sd-ui-comments-mention-email-size, 11px);
 }
 </style>

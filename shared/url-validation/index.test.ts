@@ -87,7 +87,6 @@ describe('url-validation', () => {
     });
 
     it('SECURITY: rejects anchors with colons to prevent ambiguity', () => {
-      // Colons removed from ANCHOR_NAME_PATTERN to align with DOM painter
       expect(sanitizeHref('#section:1')).toBeNull();
       expect(sanitizeHref('#http:foo')).toBeNull();
     });
@@ -123,7 +122,6 @@ describe('url-validation', () => {
     });
 
     it('SECURITY: blocks dangerous protocols in optionalProtocols config', () => {
-      // Critical security test: Ensure dangerous schemes can't bypass via optionalProtocols
       expect(
         sanitizeHref('javascript:alert(1)', {
           optionalProtocols: ['javascript'],
@@ -144,7 +142,6 @@ describe('url-validation', () => {
     });
 
     it('SECURITY: only allows whitelisted optional protocols', () => {
-      // Should allow whitelisted optional protocols
       expect(
         sanitizeHref('ftp://example.com', {
           optionalProtocols: ['ftp'],
@@ -157,7 +154,6 @@ describe('url-validation', () => {
         }),
       ).not.toBeNull();
 
-      // Should silently ignore non-whitelisted protocols
       expect(
         sanitizeHref('custom://example.com', {
           optionalProtocols: ['custom'],
@@ -194,7 +190,6 @@ describe('url-validation', () => {
     it('resolves dot-relative paths against current page directory', () => {
       const result = sanitizeHref('./images/chart.jpg');
       expect(result).toBeTruthy();
-      // href is /docs/intro → directory is /docs/, so ./images/chart.jpg → /docs/images/chart.jpg
       expect(result?.href).toBe(`${origin}/docs/images/chart.jpg`);
     });
 
@@ -234,7 +229,6 @@ describe('url-validation', () => {
     it('resolves bare paths (no leading / or .)', () => {
       const result = sanitizeHref('images/photo.png');
       expect(result).toBeTruthy();
-      // href is /docs/intro → directory is /docs/, so images/photo.png → /docs/images/photo.png
       expect(result?.href).toBe(`${origin}/docs/images/photo.png`);
       expect(result?.protocol).toBeNull();
       expect(result?.isExternal).toBe(false);
@@ -243,7 +237,6 @@ describe('url-validation', () => {
     it('resolves bare nested paths against current page directory', () => {
       const result = sanitizeHref('assets/img/logo.svg');
       expect(result).toBeTruthy();
-      // href is /docs/intro → directory is /docs/, so assets/img/logo.svg → /docs/assets/img/logo.svg
       expect(result?.href).toBe(`${origin}/docs/assets/img/logo.svg`);
     });
   });
@@ -303,7 +296,6 @@ describe('url-validation', () => {
   describe('encodeTooltip', () => {
     it('trims whitespace and returns raw text (not HTML-encoded)', () => {
       const result = encodeTooltip('  "Test & <more>"  ');
-      // Browser will handle escaping when setting as attribute value
       expect(result?.text).toBe('"Test & <more>"');
       expect(result?.wasTruncated).toBe(false);
     });
@@ -338,7 +330,6 @@ describe('url-validation', () => {
   });
 
   describe('Homograph attack detection', () => {
-    // Mock console.warn to verify warnings are logged
     let warnSpy;
     let originalEnv;
 
@@ -354,10 +345,8 @@ describe('url-validation', () => {
     });
 
     it('should warn on Cyrillic homograph attack', () => {
-      // раypal.com - Cyrillic 'а' instead of Latin 'a'
       const result = sanitizeHref('https://раypal.com');
 
-      // Should still return the URL (we warn but don't block)
       expect(result).not.toBeNull();
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Potential homograph attack'));
     });
@@ -368,7 +357,6 @@ describe('url-validation', () => {
     });
 
     it('should detect mixed-script domains', () => {
-      // аpple.com - Cyrillic 'а' + Latin 'pple'
       sanitizeHref('https://аpple.com');
       expect(warnSpy).toHaveBeenCalled();
     });
@@ -420,9 +408,7 @@ describe('url-validation', () => {
       const allowed = buildAllowedProtocols({
         optionalProtocols: ['ftp', 'javascript', 'data', 'vbscript', 'custom'],
       });
-      // Should add whitelisted protocols
       expect(allowed.has('ftp')).toBe(true);
-      // Should NOT add dangerous protocols
       expect(allowed.has('javascript')).toBe(false);
       expect(allowed.has('data')).toBe(false);
       expect(allowed.has('vbscript')).toBe(false);
@@ -452,16 +438,13 @@ describe('url-validation', () => {
     });
 
     it('CRITICAL: allowedProtocols should REPLACE defaults, not extend them', () => {
-      // When allowedProtocols is provided, it completely overrides defaults
       const allowed = buildAllowedProtocols({
         allowedProtocols: ['https', 'mailto'],
       });
 
-      // Should have only the specified protocols
       expect(allowed.has('https')).toBe(true);
       expect(allowed.has('mailto')).toBe(true);
 
-      // Should NOT have default protocols that weren't specified
       expect(allowed.has('http')).toBe(false);
       expect(allowed.has('tel')).toBe(false);
       expect(allowed.has('sms')).toBe(false);
@@ -481,13 +464,10 @@ describe('url-validation', () => {
     it('should only allow protocols in custom allowedProtocols list', () => {
       const config = { allowedProtocols: ['https'] };
 
-      // HTTPS should be allowed
       expect(sanitizeHref('https://example.com', config)).not.toBeNull();
 
-      // HTTP should be blocked (not in custom list)
       expect(sanitizeHref('http://example.com', config)).toBeNull();
 
-      // mailto should be blocked (not in custom list)
       expect(sanitizeHref('mailto:test@example.com', config)).toBeNull();
     });
 
@@ -497,13 +477,10 @@ describe('url-validation', () => {
         optionalProtocols: ['ftp'],
       };
 
-      // HTTPS should be allowed (in allowedProtocols)
       expect(sanitizeHref('https://example.com', config)).not.toBeNull();
 
-      // FTP should be allowed (in optionalProtocols)
       expect(sanitizeHref('ftp://example.com', config)).not.toBeNull();
 
-      // HTTP should be blocked (not in custom allowedProtocols)
       expect(sanitizeHref('http://example.com', config)).toBeNull();
     });
   });
@@ -564,7 +541,6 @@ describe('url-validation', () => {
     it('should block hostnames regardless of case in URL', () => {
       const config = { redirectBlocklist: ['evil.com'] };
 
-      // Different case variations of the hostname
       expect(sanitizeHref('https://evil.com', config)).toBeNull();
       expect(sanitizeHref('https://Evil.com', config)).toBeNull();
       expect(sanitizeHref('https://EVIL.COM', config)).toBeNull();
@@ -640,7 +616,6 @@ describe('url-validation', () => {
     it('should NOT encode complex HTML-like content', () => {
       const result = encodeTooltip('<div class="test">Content & "more"</div>');
       expect(result?.text).toBe('<div class="test">Content & "more"</div>');
-      // Verify no HTML entities are present
       expect(result?.text).not.toContain('&lt;');
       expect(result?.text).not.toContain('&gt;');
       expect(result?.text).not.toContain('&amp;');

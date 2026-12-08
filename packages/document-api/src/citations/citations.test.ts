@@ -48,7 +48,6 @@ const validSourceTarget = { kind: 'entity', entityType: 'citationSource', source
 const validBibTarget = { kind: 'block', nodeType: 'bibliography', nodeId: 'bib-1' };
 
 describe('citations validation', () => {
-  // ── Citation target validation ──────────────────────────────────────
   describe('validateCitationTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -89,7 +88,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Citation source target validation ───────────────────────────────
   describe('validateCitationSourceTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -133,7 +131,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Bibliography target validation ──────────────────────────────────
   describe('validateBibliographyTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -168,7 +165,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Citation input validation ───────────────────────────────────────
   describe('executeCitationsInsert', () => {
     it('throws INVALID_INPUT when sourceIds is missing', () => {
       const adapter = makeAdapter();
@@ -198,7 +194,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Citation source input validation ────────────────────────────────
   describe('executeCitationSourcesInsert', () => {
     it('throws INVALID_INPUT when type is missing', () => {
       const adapter = makeAdapter();
@@ -223,7 +218,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Bibliography input validation ───────────────────────────────────
   describe('executeBibliographyConfigure', () => {
     it('throws INVALID_TARGET when target is missing', () => {
       const adapter = makeAdapter();
@@ -257,7 +251,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Delegation tests — Citations ────────────────────────────────────
   describe('executeCitationsList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();
@@ -325,7 +318,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Delegation tests — Citation Sources ─────────────────────────────
   describe('executeCitationSourcesList', () => {
     it('delegates to adapter.sources.list', () => {
       const adapter = makeAdapter();
@@ -371,7 +363,6 @@ describe('citations validation', () => {
     });
   });
 
-  // ── Delegation tests — Bibliography ─────────────────────────────────
   describe('executeBibliographyGet', () => {
     it('delegates to adapter.bibliography.get for valid target', () => {
       const adapter = makeAdapter();

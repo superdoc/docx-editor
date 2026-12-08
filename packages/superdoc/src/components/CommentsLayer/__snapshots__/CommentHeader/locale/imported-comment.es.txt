@@ -1,0 +1,5 @@
+div.avatar-stub "Alice"
+div.user-name lang="" "Alice"
+  span.imported-tag lang="es" "IMPORTADO"
+div.user-timestamp "15:05 5 ene"
+button.sd-icon-button aria-label="Resolver el comentario"

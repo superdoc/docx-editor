@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { formatDate } from './helpers';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../composables/use-ui-lang.js';
 import { superdocIcons } from '../../icons.js';
 import { computed } from 'vue';
 import type { PropType } from 'vue';
 import { actorIdentitiesMatch, getActorIdentity, normalizeActorName } from '@superdoc/common';
 import { isAllowed, PERMISSIONS } from '../../core/collaboration/permissions.js';
 import { useCommentsStore } from '../../stores/comments-store';
-import Avatar from '../general/Avatar.vue';
+import Avatar from './Avatar.vue';
 import { useUiFontFamily } from '../../composables/useUiFontFamily.js';
 import { useSuperDocInstance } from '../../composables/use-superdoc-instance';
+import { useCommentAuthorColor } from './use-comment-author-color';
 import CommentsDropdown from './CommentsDropdown.vue';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { trackedChangeThreadParentIdForComment } from './tracked-change-threading.js';
 import type { CommentModel } from './use-comment';
+import { isCommentResolved } from './comment-params';
 
 type HeaderConfig = { readOnly?: boolean; allowResolve?: boolean };
 
@@ -19,11 +23,10 @@ type HeaderCommentsStore = { pendingComment: object | null };
 
 const emit = defineEmits(['resolve', 'reject', 'reopen', 'overflow-select']);
 const commentsStore: HeaderCommentsStore = useCommentsStore();
+const { formatCommentDate, t } = useSuperDocI18n();
+const uiLang = useUiLang();
+
 const props = defineProps({
-  timestamp: {
-    type: Number,
-    required: false,
-  },
   config: {
     type: Object as PropType<HeaderConfig>,
     required: true,
@@ -41,10 +44,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // ui-phase3-002: stable reason for disabling resolve / reject. When set,
-  // the buttons render in a disabled state and emit nothing. Used by v2 mode
-  // to keep tracked-change accept/reject controls visible-but-disabled until
-  // Phase 3 / 003 wires the tracked-change adapter.
   resolveDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
@@ -53,24 +52,14 @@ const props = defineProps({
     type: String as PropType<string | null>,
     default: null,
   },
-  // Row 864 reopen: when set, the reopen affordance renders disabled (e.g.
-  // read-only document or the v2 host reports writes are unavailable) and
-  // emits nothing on click. When null, the affordance is interactive.
   reopenDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
   },
-  // Row 864 reopen: gate the reopen affordance so it only renders where a
-  // working reopen path exists. The v2 sidebar sets this true; v1 leaves it
-  // false so its resolved-comment behavior is unchanged.
   reopenSupported: {
     type: Boolean,
     default: false,
   },
-  // TCS Phase 0 / 004 §5: stable reason for disabling overflow Edit / Delete
-  // when the v2 host reports `canWrite === false` (e.g. author-required,
-  // host not ready). Both options are filtered out of the overflow menu so
-  // the user cannot trigger a mutation that the host will reject.
   writeDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
@@ -127,13 +116,14 @@ const isOwnComment = computed(() => {
 const trackedChangeThreadParentId = computed(() => trackedChangeThreadParentIdForComment(props.comment));
 
 const { uiFontFamily } = useUiFontFamily();
+const authorColor = useCommentAuthorColor();
 
-const OVERFLOW_OPTIONS = Object.freeze({
-  edit: { label: 'Edit', key: 'edit' },
-  delete: { label: 'Delete', key: 'delete' },
-});
-
-type OverflowOption = (typeof OVERFLOW_OPTIONS)[keyof typeof OVERFLOW_OPTIONS];
+type OverflowOption = {
+  key: 'edit' | 'delete' | 'resolve';
+  label: string;
+  disabled?: boolean;
+  attrs?: Record<string, string | undefined>;
+};
 
 const commentMutationsVisible = computed(() => props.config.readOnly !== true);
 const trackedChangeDecisionsVisible = computed(() => {
@@ -144,7 +134,7 @@ const trackedChangeDecisionsVisible = computed(() => {
 
 const generallyAllowed = computed(() => {
   if (!props.comment) return false;
-  if (props.comment.resolvedTime) return false;
+  if (isCommentResolved(props.comment)) return false;
   if (commentsStore.pendingComment) return false;
   if (props.isPendingInput) return false;
   return true;
@@ -160,9 +150,6 @@ const allowResolve = computed(() => {
     return false;
   }
 
-  // Do not allow child comments to resolve. An explicit tracked-change
-  // conversation member has no native Word parentCommentId, but remains a
-  // child of the review row through its persisted thread provenance.
   if (props.comment.parentCommentId) return false;
   if (trackedChangeThreadParentId.value) return false;
 
@@ -195,17 +182,12 @@ const allowReject = computed(() => {
   return isAllowed(PERMISSIONS.REJECT_OTHER, role, isInternal, context);
 });
 
-// Row 864 reopen: a resolved root comment may be reopened (the inverse of
-// resolve). `generallyAllowed` is intentionally false for resolved comments,
-// so reopen has its own gate. Replies, tracked-change linkage, and pending
-// input never expose reopen. Reopen reuses the resolve permission because it
-// is the symmetric lifecycle inverse of resolve.
 const allowReopen = computed(() => {
   if (!commentMutationsVisible.value) return false;
   if (resolveIsDisabled()) return false;
   if (!props.reopenSupported) return false;
   if (!props.comment) return false;
-  if (!props.comment.resolvedTime) return false;
+  if (!isCommentResolved(props.comment)) return false;
   if (commentsStore.pendingComment) return false;
   if (props.isPendingInput) return false;
   if (props.comment.parentCommentId) return false;
@@ -224,48 +206,49 @@ const allowReopen = computed(() => {
   return isAllowed(PERMISSIONS.RESOLVE_OTHER, role, isInternal, context);
 });
 
+const isTrackedChange = computed(() => Boolean(props.comment?.trackedChange));
+const resolveInMenu = superdoc.uiConfig?.comments.resolvePlacement === 'menu';
+const allowAccept = computed(() => isTrackedChange.value && allowResolve.value);
+const allowHeaderResolve = computed(() => !isTrackedChange.value && !resolveInMenu && allowResolve.value);
+const allowResolveThread = computed(() => !isTrackedChange.value && resolveInMenu && allowResolve.value);
+
 const allowOverflow = computed(() => {
   if (!generallyAllowed.value) return false;
-  if (props.comment.trackedChange) return false;
-  if (props.isPendingInput) return false;
-  if (getOverflowOptions.value.length === 0) return false;
-
-  return true;
+  if (isTrackedChange.value) return false;
+  return getOverflowOptions.value.length > 0;
 });
 
 const getOverflowOptions = computed(() => {
   if (!commentMutationsVisible.value) return [];
   if (!generallyAllowed.value) return [];
 
-  // TCS Phase 0 / 004 §5: when the v2 host blocks write (e.g. author-required,
-  // host not ready), hide overflow Edit and Delete so the user cannot trigger
-  // a mutation the host would immediately reject.
-  if (props.writeDisabledReason) return [];
-
-  const allowedOptions: OverflowOption[] = [];
-  const options = new Set<keyof typeof OVERFLOW_OPTIONS>();
-
-  // Only the comment creator can edit.
-  if (isCommentOwnedByCurrentUser(props.comment)) {
-    options.add('edit');
+  const resolveThreadAllowed = allowResolveThread.value;
+  const options: OverflowOption[] = [];
+  if (!props.writeDisabledReason) {
+    const isOwnComment = isCommentOwnedByCurrentUser(props.comment);
+    const context = {
+      comment: props.comment,
+      currentUser: proxy.$superdoc.config.user,
+      superdoc: proxy.$superdoc,
+    };
+    if (isOwnComment) options.push({ key: 'edit', label: t('comments.edit') });
+    const deletePermission = isOwnComment ? PERMISSIONS.COMMENTS_DELETE_OWN : PERMISSIONS.COMMENTS_DELETE_OTHER;
+    if (isAllowed(deletePermission, role, isInternal, context)) {
+      options.push({ key: 'delete', label: t('comments.delete') });
+    }
   }
-
-  const isOwnComment = isCommentOwnedByCurrentUser(props.comment);
-
-  const context = {
-    comment: props.comment,
-    currentUser: proxy.$superdoc.config.user,
-    superdoc: proxy.$superdoc,
-  };
-
-  if (isOwnComment && isAllowed(PERMISSIONS.COMMENTS_DELETE_OWN, role, isInternal, context)) {
-    options.add('delete');
-  } else if (!isOwnComment && isAllowed(PERMISSIONS.COMMENTS_DELETE_OTHER, role, isInternal, context)) {
-    options.add('delete');
+  if (resolveThreadAllowed) {
+    options.push({
+      key: 'resolve',
+      label: t('comments.resolveThread'),
+      disabled: Boolean(props.resolveDisabledReason),
+      attrs: {
+        'data-comment-action': 'resolve',
+        'data-disabled-reason': props.resolveDisabledReason || undefined,
+      },
+    });
   }
-
-  options.forEach((option) => allowedOptions.push(OVERFLOW_OPTIONS[option]));
-  return allowedOptions;
+  return options;
 });
 
 const handleResolve = () => {
@@ -288,15 +271,11 @@ const handleReopen = () => {
   emit('reopen');
 };
 const handleSelect = (value: string) => {
+  if (value === 'resolve') return handleResolve();
   if (!commentMutationsVisible.value) return;
   emit('overflow-select', value);
 };
 
-// Imported comments have `origin` set (e.g. 'word'); imported tracked changes
-// don't carry `origin` but do carry `importedAuthor` from the mark attributes.
-// SD-2528: suppress the IMPORTED tag when the current user is the author —
-// re-opening your own exported file shouldn't relabel your own comments as
-// "imported"; that visual churn is what made round-tripping look broken.
 const isImported = computed(() => {
   const hasImportOrigin = props.comment.origin != null || !!props.comment.importedAuthor?.name;
   if (!hasImportOrigin) return false;
@@ -307,7 +286,6 @@ const isImported = computed(() => {
 const getCurrentUser = computed(() => {
   if (props.isPendingInput) return proxy.$superdoc.config.user;
   const user = props.comment.getCommentUser();
-  // Strip "(imported)" qualifier from display name — the imported tag handles origin indication
   if (user?.name) {
     const cleaned = user.name.replace(/\s*\(imported\)\s*/gi, '').trim();
     if (cleaned) return { ...user, name: cleaned };
@@ -319,50 +297,77 @@ const getCurrentUser = computed(() => {
 <template>
   <div class="card-section comment-header">
     <div class="comment-header-left">
-      <Avatar :user="getCurrentUser" class="avatar" />
+      <Avatar :user="getCurrentUser" :color="authorColor(getCurrentUser)" class="avatar" />
       <div class="user-info">
-        <div class="user-name">
-          {{ getCurrentUser.name }}<span v-if="isImported" class="imported-tag">IMPORTED</span>
+        <div class="user-name" :lang="uiLang.documentText">
+          {{ getCurrentUser.name
+          }}<span v-if="isImported" class="imported-tag" :lang="uiLang.surface">{{ t('comments.imported') }}</span>
         </div>
-        <div class="user-timestamp" v-if="props.comment.createdTime">{{ formatDate(props.comment.createdTime) }}</div>
+        <div class="user-timestamp" v-if="props.comment.createdTime">
+          {{ formatCommentDate(props.comment.createdTime) }}
+        </div>
       </div>
     </div>
 
-    <!-- Action buttons — visible on card hover and when active -->
-    <div class="overflow-menu" :class="{ 'is-visible': props.isActive }">
-      <div
-        v-if="allowResolve"
+    <div class="overflow-menu" :class="{ 'is-visible': props.isActive || allowReopen }">
+      <FormButton
+        v-if="allowAccept"
+        variant="icon"
+        class="overflow-menu__icon overflow-menu__icon--labeled"
+        data-comment-action="resolve"
+        :class="{ 'sd-is-disabled': Boolean(resolveDisabledReason) }"
+        :data-disabled-reason="resolveDisabledReason || null"
+        :aria-disabled="Boolean(resolveDisabledReason)"
+        :aria-label="t('comments.acceptChange')"
+        @click.stop.prevent="handleResolve"
+      >
+        <span class="overflow-menu__glyph" v-html="superdocIcons.markDone"></span>
+        <span class="overflow-menu__label">{{ t('comments.accept') }}</span>
+      </FormButton>
+
+      <FormButton
+        v-if="allowHeaderResolve"
+        variant="icon"
         class="overflow-menu__icon"
         data-comment-action="resolve"
         :class="{ 'sd-is-disabled': Boolean(resolveDisabledReason) }"
         :data-disabled-reason="resolveDisabledReason || null"
         :aria-disabled="Boolean(resolveDisabledReason)"
-        v-html="superdocIcons.markDone"
+        :aria-label="t('comments.resolve')"
         @click.stop.prevent="handleResolve"
-      ></div>
+      >
+        <span class="overflow-menu__svg" v-html="superdocIcons.markDone"></span>
+      </FormButton>
 
-      <div
+      <FormButton
         v-if="allowReject"
-        class="overflow-menu__icon"
+        variant="icon"
+        class="overflow-menu__icon overflow-menu__icon--labeled"
         data-comment-action="reject"
         :class="{ 'sd-is-disabled': Boolean(rejectDisabledReason) }"
         :data-disabled-reason="rejectDisabledReason || null"
         :aria-disabled="Boolean(rejectDisabledReason)"
-        v-html="superdocIcons.rejectChange"
+        :aria-label="t('comments.rejectChange')"
         @click.stop.prevent="handleReject"
-      ></div>
+      >
+        <span class="overflow-menu__glyph" v-html="superdocIcons.rejectChange"></span>
+        <span class="overflow-menu__label">{{ t('comments.reject') }}</span>
+      </FormButton>
 
-      <div
+      <FormButton
         v-if="allowReopen"
+        variant="icon"
         class="overflow-menu__icon overflow-menu__icon--reopen"
         :class="{ 'sd-is-disabled': Boolean(reopenDisabledReason) }"
         :data-disabled-reason="reopenDisabledReason || null"
         :data-comment-reopen="true"
         :aria-disabled="Boolean(reopenDisabledReason)"
-        title="Reopen comment"
-        v-html="superdocIcons.reopen"
+        :aria-label="t('comments.reopen')"
+        :title="t('comments.reopen')"
         @click.stop.prevent="handleReopen"
-      ></div>
+      >
+        <span class="overflow-menu__svg" v-html="superdocIcons.reopen"></span>
+      </FormButton>
 
       <CommentsDropdown
         v-if="allowOverflow"
@@ -371,9 +376,18 @@ const getCurrentUser = computed(() => {
         @select="handleSelect"
         :content-style="{ fontFamily: uiFontFamily }"
       >
-        <div class="overflow-menu__icon">
-          <div class="overflow-icon" v-html="superdocIcons.overflow"></div>
-        </div>
+        <template #default="{ open }">
+          <FormButton
+            variant="icon"
+            class="overflow-menu__icon"
+            aria-haspopup="menu"
+            :aria-expanded="open ? 'true' : 'false'"
+            :aria-label="t('comments.moreActions')"
+            :title="t('comments.moreActions')"
+          >
+            <span class="overflow-icon" v-html="superdocIcons.overflow"></span>
+          </FormButton>
+        </template>
       </CommentsDropdown>
     </div>
   </div>
@@ -403,13 +417,13 @@ const getCurrentUser = computed(() => {
 }
 .imported-tag {
   display: inline-block;
-  font-size: 9px;
+  font-size: var(--sd-ui-comments-tag-size, 9px);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--sd-ui-comments-tag-text, #888888);
   background: var(--sd-ui-comments-tag-bg, #f2f2f2);
-  border-radius: 3px;
+  border-radius: var(--sd-ui-comments-tag-radius, 3px);
   padding: 1px 4px;
   margin-left: 6px;
   vertical-align: middle;
@@ -428,7 +442,8 @@ const getCurrentUser = computed(() => {
   pointer-events: none;
   transition: opacity 150ms ease;
 }
-.overflow-menu.is-visible {
+.overflow-menu.is-visible,
+.overflow-menu:focus-within {
   opacity: 1;
   pointer-events: auto;
 }
@@ -442,6 +457,9 @@ const getCurrentUser = computed(() => {
   height: 14px;
   padding: 3px;
   border-radius: 50%;
+  border: 0;
+  background-color: transparent;
+  font: inherit;
   color: var(--sd-ui-text, #47484a);
   cursor: pointer;
   transition: all 250ms ease;
@@ -462,6 +480,23 @@ const getCurrentUser = computed(() => {
   height: 100%;
   display: block;
   fill: currentColor;
+}
+.overflow-menu__icon--labeled {
+  width: auto;
+  height: auto;
+  gap: 4px;
+  padding: 3px 8px 3px 6px;
+  border-radius: var(--sd-ui-comments-action-radius, 4px);
+  font-size: var(--sd-ui-comments-action-size, 12px);
+  line-height: 16px;
+}
+.overflow-menu__svg {
+  display: contents;
+}
+.overflow-menu__glyph {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
 }
 .overflow-icon {
   display: inline-flex;

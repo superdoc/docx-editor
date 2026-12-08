@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import FormTextInput from '@superdoc/common/components/ui/FormTextInput.vue';
 import ToolbarButtonIcon from './ToolbarButtonIcon.vue';
 import { ref, computed, nextTick, watch, getCurrentInstance } from 'vue';
 import type { ComponentPublicInstance, MaybeRef, PropType, Ref, StyleValue } from 'vue';
 import { toolbarIcons } from './toolbarIcons.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar } from '../built-in-toolbar.js';
 
 interface ToolbarButtonItem {
@@ -22,6 +24,7 @@ interface ToolbarButtonItem {
   style: Ref<StyleValue | undefined>;
   attributes: Ref<{ className?: unknown; ariaLabel?: string; ariaBusy?: boolean }>;
   nestedOptions?: Ref<{ label?: string }[]>;
+  pressable?: boolean;
 }
 
 type ToolbarHost = Pick<BuiltInToolbar, 'ui' | 'superdoc' | 'pendingSelectionCapture'>;
@@ -34,6 +37,7 @@ const emit = defineEmits<{
   mainClick: [];
 }>();
 const proxy: ToolbarButtonProxy | null | undefined = getCurrentInstance()?.proxy;
+const { t } = useSuperDocI18n();
 
 const props = defineProps({
   iconColor: {
@@ -64,14 +68,6 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // When true, Enter does not stopPropagation at this button - the event
-  // bubbles up to whatever parent listens for keyboard activation (e.g.
-  // ButtonGroup's roving-tabindex handler when this button is the visual
-  // trigger inside a ToolbarDropdown). Plain-button uses keep the default
-  // (false) so the parent does not double-fire the command emission.
-  // Note: split buttons stop propagation internally inside
-  // handleSplitMainClick, so this prop has no effect for them - Enter still
-  // runs the main command on a split button regardless.
   allowEnterPropagation: {
     type: Boolean,
     default: false,
@@ -93,19 +89,20 @@ const {
   hasInlineTextInput,
   style,
   attributes,
+  pressable,
 } = props.toolbarItem;
 
 const isSplit = computed(() => Boolean(splitButton?.value) && Boolean(hasCaret?.value));
 const itemName = computed(() => name?.value ?? '');
 
 const inlineTextInput = ref('');
-const inlineInput = ref<HTMLInputElement | null>(null);
+const inlineInput = ref<InstanceType<typeof FormTextInput> | null>(null);
 const { isHighContrastMode } = useHighContrastMode();
 
 watch(
   () => label?.value,
   (next) => {
-    if (document.activeElement === inlineInput.value) return;
+    if (document.activeElement === inlineInput.value?.input) return;
     inlineTextInput.value = next == null ? '' : String(next);
   },
   { immediate: true },
@@ -141,7 +138,6 @@ const handleOuterEnter = (event: KeyboardEvent) => {
 };
 
 const onEnterKeydown = (event: KeyboardEvent) => {
-  // Opening a dialog can focus a native button before Enter's default action runs.
   event.preventDefault();
   if (!props.allowEnterPropagation) event.stopPropagation();
   handleOuterEnter(event);
@@ -193,7 +189,7 @@ const focusInlineInput = (name: string) => {
 };
 
 const focusEditorElement = () => {
-  const editor = document.querySelector('[role="textbox"][aria-label*="SuperDoc body"], .ProseMirror');
+  const editor = document.querySelector('[data-editor-host="v2"][role="textbox"], .ProseMirror');
   if (!(editor instanceof HTMLElement)) return false;
   editor.focus({ preventScroll: true });
   return true;
@@ -226,8 +222,6 @@ const handleInlineInputTab = (event: KeyboardEvent) => {
   handleInputSubmit();
 
   if (event.shiftKey) {
-    // Word-style reverse chain: Shift+Tab from the font-size field returns to the
-    // font-family control. Other inline inputs keep the browser default.
     if (itemName.value === 'fontSize') {
       event.preventDefault();
       nextTick(() => focusInlineInput('fontFamily'));
@@ -256,8 +250,9 @@ const caretIcon = computed(() => {
   <div
     :class="['sd-toolbar-item', attributes.className]"
     :style="style"
-    :role="isOverflowItem ? 'menuitem' : 'button'"
+    :role="isOverflowItem && !pressable ? 'menuitem' : 'button'"
     :aria-label="attributes.ariaLabel"
+    :aria-pressed="pressable ? Boolean(active) : undefined"
     :aria-disabled="disabled ? 'true' : undefined"
     :aria-busy="attributes.ariaBusy || undefined"
     data-sd-part="toolbar-item"
@@ -284,7 +279,11 @@ const caretIcon = computed(() => {
         :data-item="`btn-${name || ''}-main`"
         @click="handleSplitMainClick($event)"
       >
-        <span v-if="attributes.ariaBusy && isSplit" role="status" aria-label="Applying list" style="font-weight: 700"
+        <span
+          v-if="attributes.ariaBusy && isSplit"
+          role="status"
+          :aria-label="t('toolbar.applyingListAriaLabel')"
+          style="font-weight: 700"
           >…</span
         >
         <ToolbarButtonIcon v-if="icon" :color="iconColor" class="sd-toolbar-icon" :icon="icon" :name="name">
@@ -297,14 +296,20 @@ const caretIcon = computed(() => {
         v-if="isSplit"
         class="sd-toolbar-button__caret"
         :data-item="`btn-${name || ''}-caret`"
-        :aria-label="`${attributes.ariaLabel} options`"
+        :aria-label="t('toolbar.optionsAriaLabel', { label: attributes.ariaLabel ?? '' })"
         role="button"
       >
         <div class="sd-dropdown-caret" v-html="caretIcon" :style="{ opacity: disabled ? 0.6 : 1 }"></div>
       </div>
 
       <template v-else>
-        <span v-if="attributes.ariaBusy" role="status" aria-label="Applying list" style="font-weight: 700">…</span>
+        <span
+          v-if="attributes.ariaBusy"
+          role="status"
+          :aria-label="t('toolbar.applyingListAriaLabel')"
+          style="font-weight: 700"
+          >…</span
+        >
         <ToolbarButtonIcon v-if="icon" :color="iconColor" class="sd-toolbar-icon" :icon="icon" :name="name">
         </ToolbarButtonIcon>
 
@@ -317,29 +322,30 @@ const caretIcon = computed(() => {
         </div>
 
         <span v-if="inlineTextInputVisible">
-          <input
+          <FormTextInput
             v-if="name === 'fontSize'"
             v-model="inlineTextInput"
+            variant="bare"
             @keydown.enter.stop.prevent="handleInlineInputEnter"
             @keydown.tab="handleInlineInputTab($event)"
             @click.stop="selectInlineInputContents($event)"
             @focus="selectInlineInputContents($event)"
-            type="text"
             class="button-text-input button-text-input--font-size"
             :class="{ 'high-contrast': isHighContrastMode }"
             :id="'inlineTextInput-' + name"
+            :aria-label="attributes.ariaLabel"
             autocomplete="off"
             ref="inlineInput"
           />
-          <input
+          <FormTextInput
             v-else
             v-model="inlineTextInput"
+            variant="bare"
             :placeholder="label"
             @keydown.enter.stop.prevent="handleInlineInputEnter"
             @keydown.tab="handleInlineInputTab($event)"
             @click.stop="selectInlineInputContents($event)"
             @focus="selectInlineInputContents($event)"
-            type="text"
             class="button-text-input"
             :class="{
               'button-text-input--font-family': itemName === 'fontFamily',
@@ -347,6 +353,7 @@ const caretIcon = computed(() => {
             }"
             :id="'inlineTextInput-' + name"
             :data-item="itemName === 'fontFamily' ? `btn-${name}-input` : undefined"
+            :aria-label="attributes.ariaLabel"
             autocomplete="off"
             ref="inlineInput"
           />
@@ -360,10 +367,6 @@ const caretIcon = computed(() => {
           :style="{ opacity: disabled ? 0.6 : 1 }"
         ></div>
       </template>
-
-      <div aria-live="polite" class="sd-visually-hidden">
-        {{ `${attributes.ariaLabel} ${active ? 'selected' : 'unset'}` }}
-      </div>
     </div>
   </div>
 </template>
@@ -406,13 +409,13 @@ const caretIcon = computed(() => {
 
   .sd-toolbar-icon {
     &.high-contrast {
-      color: #fff;
+      color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
     }
   }
 
   &.high-contrast {
-    background-color: #000;
-    color: #fff;
+    background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+    color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
   }
 }
 
@@ -512,14 +515,6 @@ const caretIcon = computed(() => {
   background-color: transparent;
 }
 
-.left,
-.right {
-  width: 50%;
-  height: 100%;
-  background-color: #dbdbdb;
-  border-radius: 60%;
-}
-
 .has-inline-text-input:hover {
   cursor: text;
 }
@@ -540,7 +535,7 @@ const caretIcon = computed(() => {
 
 .button-text-input {
   color: var(--sd-ui-toolbar-button-text, #47484a);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   text-align: center;
   width: 30px;
   font-size: var(--sd-ui-font-size-400, 14px);
@@ -553,7 +548,7 @@ const caretIcon = computed(() => {
   box-sizing: border-box;
 
   &.high-contrast {
-    background-color: #fff;
+    background-color: var(--sd-ui-toolbar-high-contrast-bg, #fff);
   }
 }
 
@@ -574,7 +569,6 @@ const caretIcon = computed(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: auto;
   width: 10px;
   height: 10px;
 }

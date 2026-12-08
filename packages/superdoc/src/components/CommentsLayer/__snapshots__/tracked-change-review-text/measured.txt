@@ -1,0 +1,24 @@
+space before 0.5 pt
+  en:    Space before: 0.5 pt
+  pt-BR: Espaço antes: 0,5 pt
+  es:    Espacio Antes: 0,5 pto
+left indent 0.5 in
+  en:    Indent: Left: 0.5"
+  pt-BR: Recuo: À esquerda: 0,5 pol
+  es:    Sangría: Izquierda: 0,5 pulg.
+line spacing exactly 10.5 pt
+  en:    Line spacing: Exactly 10.5 pt
+  pt-BR: Espaçamento entre linhas: Exatamente 10,5 pt
+  es:    Interlineado: Exacto 10,5 pto
+line spacing 1.15 lines
+  en:    Line spacing: 1.15 lines
+  pt-BR: Espaçamento entre linhas: 1,15 linha
+  es:    Interlineado: 1,15 líneas
+font size 10.5 pt
+  en:    Format: Font 10.5pt
+  pt-BR: Formatado: Fonte: 10,5 pt
+  es:    Con formato: Fuente: 10,5 pto
+space after 1440 pt
+  en:    Space after: 1440 pt
+  pt-BR: Espaço depois: 1440 pt
+  es:    Espacio Después: 1440 pto

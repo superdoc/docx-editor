@@ -5,10 +5,6 @@ import type { StylesGetCatalogInput, StylesGetCatalogResult } from './catalog.js
 import type { StyleRunPatch } from './create.js';
 import type { StylesGetThemeInput, StylesGetThemeResult } from './theme.js';
 
-// ---------------------------------------------------------------------------
-// State Types (before/after receipts)
-// ---------------------------------------------------------------------------
-
 /** Tri-state for OOXML boolean style properties. */
 export type StylesBooleanState = 'on' | 'off' | 'inherit';
 export type StylesNumberState = number | 'inherit';
@@ -16,14 +12,8 @@ export type StylesEnumState = string | 'inherit';
 export type StylesObjectState = Record<string, unknown> | 'inherit';
 export type StylesArrayState = unknown[] | 'inherit';
 
-// ---------------------------------------------------------------------------
-// Patch Types
-// ---------------------------------------------------------------------------
-
-// SYNC: StylesRunPatch must match PROPERTY_REGISTRY run keys in registry.ts
 /** Patch for run-channel properties (docDefaults/w:rPrDefault/w:rPr). */
 export interface StylesRunPatch {
-  // Booleans
   bold?: boolean;
   boldCs?: boolean;
   italic?: boolean;
@@ -40,20 +30,16 @@ export interface StylesRunPatch {
   specVanish?: boolean;
   snapToGrid?: boolean;
   noProof?: boolean;
-  // Integers
   fontSize?: number;
   fontSizeCs?: number;
   letterSpacing?: number;
   kern?: number;
   position?: number;
   w?: number;
-  // Enums
   textTransform?: string;
   vertAlign?: string;
   em?: string;
-  // Strings
   effect?: string;
-  // Objects
   fontFamily?: Record<string, unknown>;
   color?: Record<string, unknown>;
   underline?: Record<string, unknown>;
@@ -64,10 +50,8 @@ export interface StylesRunPatch {
   fitText?: Record<string, unknown>;
 }
 
-// SYNC: StylesParagraphPatch must match PROPERTY_REGISTRY paragraph keys in registry.ts
 /** Patch for paragraph-channel properties (docDefaults/w:pPrDefault/w:pPr). */
 export interface StylesParagraphPatch {
-  // Booleans
   keepLines?: boolean;
   keepNext?: boolean;
   widowControl?: boolean;
@@ -86,27 +70,19 @@ export interface StylesParagraphPatch {
   adjustRightInd?: boolean;
   rightToLeft?: boolean;
   snapToGrid?: boolean;
-  // Integers
   outlineLvl?: number;
-  // Enums
   justification?: string;
   textAlignment?: string;
   textDirection?: string;
   textboxTightWrap?: string;
-  // Objects
   spacing?: Record<string, unknown>;
   indent?: Record<string, unknown>;
   shading?: Record<string, unknown>;
   numberingProperties?: Record<string, unknown>;
   framePr?: Record<string, unknown>;
   borders?: Record<string, unknown>;
-  // Arrays
   tabStops?: unknown[];
 }
-
-// ---------------------------------------------------------------------------
-// Resolution Metadata
-// ---------------------------------------------------------------------------
 
 export interface StylesDocDefaultsResolution {
   scope: 'docDefaults';
@@ -127,10 +103,6 @@ export interface StylesStyleResolution {
 export type StylesTargetResolution = StylesDocDefaultsResolution | StylesStyleResolution;
 
 export const STYLE_RUN_XML_PATH = 'w:styles/w:style/w:rPr';
-
-// ---------------------------------------------------------------------------
-// Input / Output Types
-// ---------------------------------------------------------------------------
 
 export interface StylesApplyRunInput {
   target: { scope: 'docDefaults'; channel: 'run' };
@@ -178,10 +150,6 @@ export interface StylesApplyReceiptFailure {
 
 export type StylesApplyReceipt = StylesApplyReceiptSuccess | StylesApplyReceiptFailure;
 
-// ---------------------------------------------------------------------------
-// Adapter Interface
-// ---------------------------------------------------------------------------
-
 export interface StylesAdapter {
   apply(input: StylesApplyRunInput, options: NormalizedStylesApplyOptions): StylesApplyReceipt;
   apply(input: StylesApplyParagraphInput, options: NormalizedStylesApplyOptions): StylesApplyReceipt;
@@ -198,10 +166,6 @@ export interface NormalizedStylesApplyOptions {
   expectedRevision: string | undefined;
 }
 
-// ---------------------------------------------------------------------------
-// Public API surface
-// ---------------------------------------------------------------------------
-
 export interface StylesApi {
   apply(input: StylesApplyRunInput, options?: StylesApplyOptions): StylesApplyReceipt;
   apply(input: StylesApplyParagraphInput, options?: StylesApplyOptions): StylesApplyReceipt;
@@ -212,10 +176,6 @@ export interface StylesApi {
   /** Read the document theme: colors, fonts and color mapping. */
   getTheme(input?: StylesGetThemeInput): StylesGetThemeResult;
 }
-
-// ---------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------
 
 function normalizeOptions(options?: StylesApplyOptions): NormalizedStylesApplyOptions {
   return {

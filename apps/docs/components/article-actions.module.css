@@ -7,9 +7,9 @@
 .split {
   display: inline-flex;
   overflow: hidden;
-  border: 1px solid var(--sd-border);
+  border: 1px solid var(--site-border);
   border-radius: 0.5625rem;
-  background: var(--sd-surface);
+  background: var(--site-surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
 }
 
@@ -18,7 +18,7 @@
 .item {
   border: 0;
   background: transparent;
-  color: var(--sd-text-secondary);
+  color: var(--site-text-secondary);
   font: inherit;
 }
 
@@ -43,17 +43,17 @@
 .item > svg:first-child {
   width: 1rem;
   height: 1rem;
-  color: var(--sd-blue);
+  color: var(--site-blue);
   stroke-width: 1.8;
 }
 
 .item > svg.brandIcon {
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
 }
 
 .toggle {
   width: 2.25rem;
-  border-left: 1px solid var(--sd-border);
+  border-left: 1px solid var(--site-border);
 }
 
 .toggle svg {
@@ -69,8 +69,8 @@
 .primary:hover:not(:disabled),
 .toggle:hover,
 .item:hover {
-  background: var(--sd-canvas);
-  color: var(--sd-text-primary);
+  background: var(--site-canvas);
+  color: var(--site-text-primary);
 }
 
 .primary:focus-visible,
@@ -78,7 +78,7 @@
 .item:focus-visible {
   position: relative;
   z-index: 1;
-  outline: 2px solid var(--sd-blue);
+  outline: 2px solid var(--site-blue);
   outline-offset: -2px;
 }
 
@@ -89,11 +89,11 @@
 
 .split[data-status='copied'] .primary,
 .split[data-status='copied'] .primary svg {
-  color: var(--sd-success);
+  color: var(--site-success);
 }
 
 .split[data-status='error'] .primary {
-  color: var(--sd-error);
+  color: var(--site-error);
 }
 
 .menu {
@@ -102,9 +102,9 @@
   right: 0;
   width: 18rem;
   padding: 0.375rem;
-  border: 1px solid var(--sd-border);
+  border: 1px solid var(--site-border);
   border-radius: 0.875rem;
-  background: var(--sd-surface);
+  background: var(--site-surface);
   box-shadow:
     0 8px 24px rgb(0 0 0 / 10%),
     0 24px 60px rgb(0 0 0 / 14%);
@@ -112,7 +112,7 @@
 
 .groupLabel {
   padding: 0.5rem 0.625rem 0.25rem;
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
   font-family: var(--font-mono);
   font-size: 0.625rem;
   letter-spacing: 0.08em;
@@ -127,7 +127,7 @@
   gap: 0.6875rem;
   padding: 0.5rem 0.625rem;
   border-radius: 0.375rem;
-  color: var(--sd-text-primary);
+  color: var(--site-text-primary);
   font-size: 0.84375rem;
   line-height: 1.25;
   text-align: left;
@@ -143,7 +143,7 @@
 
 .itemCopy small {
   overflow: hidden;
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   text-overflow: ellipsis;
@@ -154,13 +154,13 @@
   width: 0.75rem;
   height: 0.75rem;
   margin-left: auto;
-  color: var(--sd-text-tertiary);
+  color: var(--site-text-tertiary);
 }
 
 .divider {
   height: 1px;
   margin: 0.375rem 0.5rem;
-  background: var(--sd-border-soft);
+  background: var(--site-border-soft);
 }
 
 @media (max-width: 42rem) {

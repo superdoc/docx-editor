@@ -1,9 +1,3 @@
-/**
- * Style policy types for mutation plan steps.
- *
- * Defines how inline and paragraph styles are handled during text rewrites.
- */
-
 import { CORE_PROPERTY_IDS, CORE_PROPERTY_ID_SET } from '../inline-semantics/property-ids.js';
 import type { CorePropertyId } from '../inline-semantics/property-ids.js';
 
@@ -20,10 +14,6 @@ export type MarkKey = CorePropertyId;
 
 /** Runtime set for O(1) mark key validation. Equivalent to {@link CORE_PROPERTY_ID_SET}. */
 export const MARK_KEY_SET: ReadonlySet<string> = CORE_PROPERTY_ID_SET;
-
-// ---------------------------------------------------------------------------
-// Inline toggle directive model: tri-state: on | off | clear
-// ---------------------------------------------------------------------------
 
 /** Canonical directive vocabulary for inline toggle properties. */
 export const INLINE_DIRECTIVES = ['on', 'off', 'clear'] as const;

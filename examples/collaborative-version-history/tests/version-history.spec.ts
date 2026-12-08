@@ -36,6 +36,8 @@ const versionText = async (versionId: string) => {
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+const markerCount = (text: string, marker: string) => text.split(marker).length - 1;
+
 async function openEditor(browser: Browser, user: string, errors: string[]) {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -304,10 +306,29 @@ test('five peers keep native history and reopen a nonauthor export in a fresh ro
       return Array.from(new Uint8Array(await blob.arrayBuffer()));
     });
     const bytes = new Uint8Array(exported);
-    const xml = (await (await JSZip.loadAsync(bytes)).file('word/document.xml')?.async('string')) ?? '';
-    for (const marker of markers) expect(xml).toContain(marker);
-    expect(xml).toContain('BEN-HISTORY-1');
-    expect(xml).toContain('ANN-AFTER-BEN-1');
+    const documentPart = (await JSZip.loadAsync(bytes)).file('word/document.xml');
+    if (!documentPart) throw new Error('The nonauthor export is missing word/document.xml.');
+    const paragraphs = await ellie.page.evaluate((xml) => {
+      const document = new DOMParser().parseFromString(xml, 'application/xml');
+      const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const textByParagraph = new Map<Element, string[]>();
+      for (const token of Array.from(document.getElementsByTagNameNS(word, '*'))) {
+        if (!['t', 'tab', 'br', 'cr'].includes(token.localName)) continue;
+        let owningParagraph = token.parentElement;
+        while (owningParagraph && (owningParagraph.namespaceURI !== word || owningParagraph.localName !== 'p')) {
+          owningParagraph = owningParagraph.parentElement;
+        }
+        if (!owningParagraph) continue;
+        const runs = textByParagraph.get(owningParagraph) ?? [];
+        runs.push(token.localName === 't' ? token.textContent ?? '' : '\n');
+        textByParagraph.set(owningParagraph, runs);
+      }
+      return Array.from(textByParagraph.values(), (runs) => runs.join(''));
+    }, await documentPart.async('string'));
+    const exportedMarkers = [...markers, 'BEN-HISTORY-1', 'ANN-AFTER-BEN-1'];
+    for (const marker of exportedMarkers) {
+      expect(paragraphs.reduce((total, paragraph) => total + markerCount(paragraph, marker), 0), marker).toBe(1);
+    }
     const file = path.join(dataDirectory, 'nonauthor-export.docx');
     await writeFile(file, bytes);
     const freshId = 'nonauthor-export-room';
@@ -320,8 +341,14 @@ test('five peers keep native history and reopen a nonauthor export in a fresh ro
     peers.push(late);
     await late.page.goto(`/?user=Late&doc=${freshId}`);
     await expect(late.page.locator('#connection')).toHaveText('Connected.', { timeout: 120_000 });
-    for (const marker of markers) await expect(late.page.locator('#editor')).toContainText(marker);
-    await expect(late.page.locator('#editor')).toContainText('BEN-HISTORY-1');
+    const reopenedEditor = late.page.locator('#editor');
+    await expect.poll(async () => {
+      const text = await late.page.evaluate(() => window.versionHistoryExample.superdoc.getDocumentApi()?.getText({}) ?? '');
+      return exportedMarkers.map((marker) => [marker, markerCount(text, marker)]);
+    }).toEqual(exportedMarkers.map((marker) => [marker, 1]));
+    for (const marker of exportedMarkers) {
+      await expect(reopenedEditor).toContainText(marker);
+    }
     await typeMarker(late.page, 'FRESH-ROOM-CONTINUES');
     await expect(ann.page.locator('#editor')).not.toContainText('FRESH-ROOM-CONTINUES');
     expect(errors).toEqual([]);

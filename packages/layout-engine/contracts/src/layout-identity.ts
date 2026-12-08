@@ -1,16 +1,3 @@
-/**
- * Editor-neutral layout identity primitives.
- *
- * These types describe rendered fragments and supported objects in terms that
- * do not require ProseMirror. Legacy PM-shaped fields on `Fragment`, `Run`, and
- * `Resolved*Item` (`pmStart`, `pmEnd`, `blockId`) remain available; this
- * module is strictly additive and exists so future editor surfaces can map
- * rendered output back to source state without re-deriving identity through
- * `pmStart`/`pmEnd`.
- *
- * Versioned via `LAYOUT_BOUNDARY_SCHEMA` so downstream consumers (DOM datasets,
- * adapters, paint snapshots) can negotiate a single shape over time.
- */
 import type { SourceAnchor } from './index.js';
 
 /**
@@ -187,8 +174,6 @@ const sameStoryLocator = (left: LayoutStoryLocator, right: LayoutStoryLocator): 
 const shouldKeepExistingIdentity = (existing: LayoutSourceIdentity, story: LayoutStoryLocator | undefined): boolean => {
   if (!story) return true;
   if (sameStoryLocator(existing.story, story)) return true;
-  // A body default is not authoritative enough to downgrade an identity that
-  // was already produced for a named non-body story.
   return story.kind === 'body' && existing.story.kind !== 'body';
 };
 

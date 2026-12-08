@@ -1,48 +1,17 @@
-/**
- * @superdoc/engines-lists contract
- *
- * Formats list labels and computes hanging indents for multi-level numbering.
- * Extracted from PM list helpers and DOCX numbering utilities to ensure consistent
- * marker generation across PM and layout.
- */
-
 export interface NumberingLevel {
   format: 'decimal' | 'lowerLetter' | 'upperLetter' | 'lowerRoman' | 'upperRoman' | 'bullet' | 'custom';
-  text: string; // lvlText template (e.g., "%1.", "(%2)", "•")
-  start: number; // Starting number for this level
+  text: string;
+  start: number;
   indent: {
-    left: number; // pt
-    hanging: number; // pt
+    left: number;
+    hanging: number;
   };
   alignment?: 'left' | 'center' | 'right';
 }
 
-/**
- * Format a list label from a numbering level definition.
- *
- * Handles template substitution (e.g., "%1." → "1."), numbering formats
- * (Arabic, Roman, alphabetic), and custom bullet characters.
- *
- * @param level - Numbering level definition
- * @param indices - Array of indices for each level (e.g., [1, 2] for "1.b")
- * @returns Formatted label text and estimated width in pt
- *
- * @example
- * formatListLabel(
- *   { format: 'decimal', text: '%1.', start: 1, ... },
- *   [3]
- * ) // → { text: '3.', width: 12 }
- *
- * @example
- * formatListLabel(
- *   { format: 'lowerLetter', text: '%1)', start: 1, ... },
- *   [2]
- * ) // → { text: 'b)', width: 10 }
- */
 export function formatListLabel(level: NumberingLevel, indices: number[]): { text: string; width: number } {
   const { format, text: template, start } = level;
 
-  // For bullet lists, return the template directly
   if (format === 'bullet' || format === 'custom') {
     return {
       text: template,
@@ -50,7 +19,6 @@ export function formatListLabel(level: NumberingLevel, indices: number[]): { tex
     };
   }
 
-  // Replace %N placeholders with formatted numbers
   let result = template;
   for (let i = 0; i < indices.length; i++) {
     const placeholder = `%${i + 1}`;
@@ -66,15 +34,6 @@ export function formatListLabel(level: NumberingLevel, indices: number[]): { tex
   };
 }
 
-/**
- * Compute hanging indent values for a list level.
- *
- * Returns the marker width, hanging indent (marker gutter), and first-line indent
- * based on the level's DOCX-derived indent metadata.
- *
- * @param level - Numbering level definition
- * @returns Indent values in pt
- */
 export function computeListIndent(level: NumberingLevel): {
   labelWidth: number;
   hangingIndent: number;
@@ -89,7 +48,6 @@ export function computeListIndent(level: NumberingLevel): {
   };
 }
 
-// Helper: Format a number according to the numbering format
 function formatNumber(num: number, format: NumberingLevel['format']): string {
   switch (format) {
     case 'decimal':
@@ -112,7 +70,6 @@ function formatNumber(num: number, format: NumberingLevel['format']): string {
   }
 }
 
-// Helper: Convert number to letter (1→a, 2→b, ..., 27→aa)
 function toLetter(num: number, uppercase: boolean): string {
   let result = '';
   let n = num;
@@ -127,7 +84,6 @@ function toLetter(num: number, uppercase: boolean): string {
   return result || (uppercase ? 'A' : 'a');
 }
 
-// Helper: Convert number to Roman numerals
 function toRoman(num: number): string {
   const lookup: [number, string][] = [
     [1000, 'M'],
@@ -158,9 +114,6 @@ function toRoman(num: number): string {
   return result;
 }
 
-// Helper: Estimate text width in pt (very rough approximation)
-// Real implementation should use font metrics
 function estimateTextWidth(text: string): number {
-  // Rough estimate: ~7pt per character for typical list markers
   return text.length * 7;
 }

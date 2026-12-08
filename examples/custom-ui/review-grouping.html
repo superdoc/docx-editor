@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Custom tracked-change grouping</title>
+    <style>
+      body { margin: 0; font: 16px/1.45 system-ui, sans-serif; color: #20253a; background: #f5f6fa; }
+      header, main { margin: auto; max-width: 1420px; padding: 20px 24px; }
+      header { border-bottom: 1px solid #dde0ea; background: #fff; }
+      h1 { margin: 8px 0 4px; font-size: 1.6rem; }
+      h2, p { margin: 0 0 10px; }
+      a { color: #3248a3; }
+      main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 345px); gap: 20px; }
+      #editor { height: min(75vh, 850px); overflow: auto; background: #fff; border: 1px solid #dde0ea; border-radius: 8px; }
+      aside { min-width: 0; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+      button, select { padding: 5px 9px; font: inherit; }
+      article { background: #fff; border: 1px solid #dce0ec; border-radius: 8px; margin-block: 8px; padding: 11px; }
+      article h3 { margin: 0 0 5px; font-size: 1rem; }
+      details summary { cursor: pointer; }
+      li + li { margin-top: 10px; }
+      ul { padding-inline-start: 20px; }
+      [role='status'] { min-height: 1.4em; color: #404b70; }
+      @media (max-width: 820px) { main { grid-template-columns: 1fr; } #editor { height: 55vh; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="/">Custom UI examples</a>
+      <h1>Custom tracked-change grouping</h1>
+      <p>Show related revisions together while keeping each decision available.</p>
+    </header>
+    <main>
+      <section aria-label="Document"><div id="editor"></div></section>
+      <aside aria-labelledby="review-heading">
+        <h2 id="review-heading" tabindex="-1">Review changes</h2>
+        <div class="controls">
+          <label for="view">View</label>
+          <select id="view" disabled>
+            <option value="grouped">Grouped cards</option>
+            <option value="individual">Individual changes</option>
+          </select>
+          <button id="export" type="button" disabled>Export DOCX</button>
+        </div>
+        <p id="count">Loading changes…</p>
+        <p id="status" role="status"></p>
+        <div id="cards"></div>
+      </aside>
+    </main>
+    <script type="module" src="/src/review-grouping.ts"></script>
+  </body>
+</html>

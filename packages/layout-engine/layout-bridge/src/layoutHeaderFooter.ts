@@ -44,13 +44,6 @@ export type HeaderFooterBatchResult = Partial<
   Record<'default' | 'first' | 'even' | 'odd', { blocks: FlowBlock[]; measures: Measure[]; layout: HeaderFooterLayout }>
 >;
 
-/**
- * Page resolver callback for header/footer token resolution.
- * Provides display page information for a specific physical page number.
- *
- * @param pageNumber - Physical page number (1-indexed)
- * @returns Display page information including formatted text and total pages
- */
 export type PageResolver = (pageNumber: number) => {
   displayText: string;
   displayNumber?: number;
@@ -61,11 +54,8 @@ export type PageResolver = (pageNumber: number) => {
   chapterSeparator?: PageNumberChapterSeparator;
 };
 
-/** Optional cooperative execution hooks for browser-owned furniture builds. */
 export interface HeaderFooterLayoutExecution extends LayoutExecutionControl {
-  /** Time-aware mounted probe. Null is the allocation-free under-budget path. */
   checkpointIfDue?: (checkpoint?: LayoutExecutionCheckpoint) => Promise<void> | null;
-  /** Exact physical pages whose PAGE contexts are missing from a retained layout entry. */
   pageNumbers?: readonly number[];
 }
 
@@ -86,41 +76,10 @@ async function checkpointHeaderFooterExecution(
   }
 }
 
-/**
- * Digit bucket for page number caching strategy.
- * Different digit lengths require different measurements due to width changes.
- */
 export type DigitBucket = 'd1' | 'd2' | 'd3' | 'd4';
 
-/**
- * Minimum document size to enable digit bucketing optimization.
- * Below this threshold, we create per-page layouts for simplicity.
- */
 const MIN_PAGES_FOR_BUCKETING = 100;
 
-/**
- * Determines the digit bucket for a given page number.
- *
- * Bucket strategy:
- * - d1: 1-9 (single digit)
- * - d2: 10-99 (two digits)
- * - d3: 100-999 (three digits)
- * - d4: 1000+ (four or more digits)
- *
- * This bucketing allows us to cache header/footer layouts by digit width,
- * reducing the number of unique layouts we need to measure and store.
- *
- * @param pageNumber - Page number to bucket (1-indexed)
- * @returns Digit bucket identifier
- *
- * @example
- * ```typescript
- * getBucketForPageNumber(5);    // 'd1'
- * getBucketForPageNumber(42);   // 'd2'
- * getBucketForPageNumber(123);  // 'd3'
- * getBucketForPageNumber(1000); // 'd4'
- * ```
- */
 export function getBucketForPageNumber(pageNumber: number): DigitBucket {
   if (pageNumber < 10) return 'd1';
   if (pageNumber < 100) return 'd2';
@@ -128,26 +87,6 @@ export function getBucketForPageNumber(pageNumber: number): DigitBucket {
   return 'd4';
 }
 
-/**
- * Gets a representative page number for a digit bucket.
- *
- * The representative page is used for measurement and layout.
- * We choose mid-range values to get realistic measurements:
- * - d1: 5 (middle of 1-9)
- * - d2: 50 (middle of 10-99)
- * - d3: 500 (middle of 100-999)
- * - d4: 5000 (representative of 1000+)
- *
- * @param bucket - Digit bucket identifier
- * @returns Representative page number for the bucket
- *
- * @example
- * ```typescript
- * getBucketRepresentative('d1'); // 5
- * getBucketRepresentative('d2'); // 50
- * getBucketRepresentative('d3'); // 500
- * ```
- */
 export function getBucketRepresentative(bucket: DigitBucket): number {
   switch (bucket) {
     case 'd1':
@@ -235,7 +174,6 @@ function hasOnlyLocalPageFields(blocks: FlowBlock[]): boolean {
   });
 }
 
-/** Reads only a measured bucket issued by this canonical layout operation. */
 export function createRetainedHeaderFooterPageReader(
   layout: HeaderFooterLayout,
   blocks: FlowBlock[],
@@ -393,15 +331,6 @@ function canUseDigitBucketingForVariant(
   return true;
 }
 
-/**
- * Checks if a variant has any page number tokens.
- *
- * This is an optimization to skip bucketing and token resolution
- * for header/footer variants that don't contain page tokens.
- *
- * @param blocks - FlowBlocks to check for tokens
- * @returns True if any block contains pageNumber, totalPageCount, or sectionPageCount tokens
- */
 function paragraphHasPageToken(para: ParagraphBlock): boolean {
   for (const run of para.runs) {
     if ('crossReferenceMetadata' in run && run.crossReferenceMetadata?.kind === 'styleRef') {
@@ -488,10 +417,7 @@ function hasPageTokens(blocks: FlowBlock[]): boolean {
         if (paragraphHasPageToken(item.paragraph)) return true;
       }
     } else if (block.kind === 'table') {
-      // SD-1332: PAGE fields can live inside table cells in headers/footers
-      // (Word's typical layout). Skipping tables here would take the
-      // "no tokens" fast path and reuse a single layout for every page,
-      // so the digit would never substitute per page.
+      // SD-1332: Word headers and footers often put PAGE fields inside table cells.
       const table = block as TableBlock;
       for (const row of table.rows ?? []) {
         for (const cell of row.cells ?? []) {
@@ -596,7 +522,6 @@ function hasPageNumberTokensRequiringPerPageLayout(blocks: FlowBlock[]): boolean
 export class HeaderFooterLayoutCache {
   private readonly cache = new MeasureCache<Measure>();
 
-  /** Drop every cached header/footer measure (equivalence-oracle cold start). */
   public clear(): void {
     this.cache.clear();
   }
@@ -605,9 +530,6 @@ export class HeaderFooterLayoutCache {
     blocks: FlowBlock[],
     constraints: { width: number; height: number },
     measureBlock: MeasureResolver,
-    // The document resolver's mapping signature. This cache is a cross-document singleton, so the
-    // signature must key it - otherwise two documents that map the same logical header font
-    // differently would share one measure. Defaults to '' (no overrides => all default docs share).
     fontSignature: string = '',
     execution?: LayoutExecutionControl,
   ): Promise<Measure[]> {
@@ -641,11 +563,6 @@ export class HeaderFooterLayoutCache {
     this.cache.invalidate(blockIds);
   }
 
-  /**
-   * Gets cache statistics for monitoring and debugging.
-   *
-   * @returns Cache statistics object
-   */
   public getStats(): ReturnType<MeasureCache<Measure>['getStats']> {
     return this.cache.getStats();
   }
@@ -653,35 +570,10 @@ export class HeaderFooterLayoutCache {
 
 const sharedHeaderFooterCache = new HeaderFooterLayoutCache();
 
-/** Invalidate header/footer measure cache entries for the given block IDs. */
 export function invalidateHeaderFooterMeasureCache(blockIds: string[]): void {
   sharedHeaderFooterCache.invalidate(blockIds);
 }
 
-/**
- * Layouts header/footer variants with intelligent caching and page number resolution.
- *
- * Features:
- * - Resolves page tokens using section-aware display page numbers
- * - Uses digit bucketing to optimize caching for large documents
- * - Clones blocks per page/bucket to avoid mutating shared source data
- * - Produces HeaderFooterLayout with per-page fragments
- *
- * Key behaviors:
- * 1. If no pageResolver provided: falls back to simple single-page layout (backward compatibility)
- * 2. If variant has no tokens: creates one layout reused across all pages (fast path)
- * 3. For small docs (<100 pages): creates per-page layouts
- * 4. For large docs (>=100 pages): uses digit bucketing (d1, d2, d3, d4)
- *    unless PAGE tokens use non-decimal field formatting
- *
- * @param sections - Header/footer variants (default, first, even, odd)
- * @param constraints - Layout constraints (width, height, margins)
- * @param measureBlock - Function to measure individual blocks
- * @param cache - Measurement cache instance (optional, uses shared cache by default)
- * @param totalPages - Total page count for backward compatibility (deprecated, use pageResolver)
- * @param pageResolver - Callback to resolve display page info for a physical page number
- * @returns Batch result with layouts, blocks, and measures for each variant
- */
 export async function layoutHeaderFooterWithCache(
   sections: HeaderFooterBatch,
   constraints: HeaderFooterConstraints,
@@ -690,8 +582,6 @@ export async function layoutHeaderFooterWithCache(
   totalPages?: number,
   pageResolver?: PageResolver,
   kind?: 'header' | 'footer',
-  // The calling document's font-mapping signature, forwarded to the (cross-document) measure cache
-  // so header/footer measures cannot leak between documents with different mappings. '' = default.
   fontSignature: string = '',
   remeasureParagraph?: (
     block: ParagraphBlock,
@@ -732,13 +622,8 @@ export async function layoutHeaderFooterWithCache(
       }
     : undefined;
   const pageCountFieldsExact = options?.pageCountFieldsExact !== false;
-  // Provisional (partial-pagination) layouts must never share measure-cache
-  // entries with exact layouts: the resolved field text can coincide today and
-  // diverge after the exact repaint. The mode rides the fontSignature slot so
-  // `invalidate(blockIds)` prefix matching is unaffected.
   const cacheSignature = pageCountFieldsExact ? fontSignature : `${fontSignature}|page-count-fields:provisional`;
 
-  // Backward compatibility: If no pageResolver, use simple single-page layout
   if (!pageResolver) {
     const numPages = totalPages ?? 1;
 
@@ -746,10 +631,8 @@ export async function layoutHeaderFooterWithCache(
       await checkpointHeaderFooterExecution(execution, { phase: 'header-footer:variant' });
       if (!blocks || blocks.length === 0) continue;
 
-      // Clone blocks to avoid mutating the original shared data structure
       const clonedBlocks = cloneHeaderFooterBlocks(blocks);
 
-      // Resolve page number tokens BEFORE measurement
       resolveHeaderFooterTokens(
         clonedBlocks,
         1,
@@ -786,7 +669,6 @@ export async function layoutHeaderFooterWithCache(
     return result;
   }
 
-  // Page resolver path with digit bucketing
   const { totalPages: docTotalPages } = pageResolver(1);
   if (!Number.isFinite(docTotalPages) || docTotalPages <= 0) {
     return result;
@@ -799,7 +681,6 @@ export async function layoutHeaderFooterWithCache(
       continue;
     }
 
-    // Fast path: if variant has no page tokens, create one layout for all pages
     const hasTokens = hasPageTokens(blocks);
     if (!hasTokens) {
       const layoutBlocks = blocks;
@@ -824,7 +705,6 @@ export async function layoutHeaderFooterWithCache(
       continue;
     }
 
-    // Determine which pages to create layouts for
     let pagesToLayout: number[];
     const hasPageNumberToken = hasPageNumberTokens(blocks);
 
@@ -852,24 +732,18 @@ export async function layoutHeaderFooterWithCache(
       }
       pagesToLayout = [...requestedPageNumbers];
     } else if (!useBucketingForVariant) {
-      // Per-page layout: small docs, disabled bucketing, SECTIONPAGES, or PAGE variants
-      // whose rendered digit buckets diverge within one physical-page bucket.
       pagesToLayout = Array.from({ length: docTotalPages }, (_, i) => i + 1);
       HeaderFooterCacheLogger.logBucketingDecision(docTotalPages, false);
     } else {
-      // Large doc: create layouts for bucket representatives
-      // Determine which buckets are needed
       const bucketsNeeded = new Set<DigitBucket>();
       for (let p = 1; p <= docTotalPages; p++) {
         bucketsNeeded.add(getBucketForPageNumber(p));
       }
 
-      // Map each bucket to its representative page
       pagesToLayout = Array.from(bucketsNeeded).map((bucket) => getBucketRepresentative(bucket));
       HeaderFooterCacheLogger.logBucketingDecision(docTotalPages, true, Array.from(bucketsNeeded));
     }
 
-    // Create layouts for each page (or bucket representative)
     const pages: Array<{
       number: number;
       displayNumber?: number;
@@ -893,10 +767,8 @@ export async function layoutHeaderFooterWithCache(
         index: pageNum - 1,
         total: docTotalPages,
       });
-      // Clone blocks for this page
       const clonedBlocks = cloneHeaderFooterBlocks(blocks);
 
-      // Resolve page number tokens for this specific page
       const {
         displayText,
         displayNumber,
@@ -920,7 +792,6 @@ export async function layoutHeaderFooterWithCache(
         options,
       );
 
-      // Measure and layout
       const measures = await cache.measureBlocks(
         clonedBlocks,
         constraints,
@@ -957,7 +828,6 @@ export async function layoutHeaderFooterWithCache(
           };
         }) ?? [];
 
-      // Store page-specific data
       pages.push({
         number: pageNum,
         displayNumber,
@@ -970,17 +840,12 @@ export async function layoutHeaderFooterWithCache(
         renderHeight: pageLayout.renderHeight,
         layout: pageLayout,
         numberText: displayText,
-        // Mirrored from body page metadata for layout contract parity. Paint
-        // reads chapter fields from the body page context; measurement above
-        // has already resolved these tokens into page-local HF blocks.
         pageNumberFormat: pageFormat,
         pageNumberChapterText: chapterNumberText,
         pageNumberChapterSeparator: chapterSeparator,
       });
     }
 
-    // Construct final HeaderFooterLayout with all pages
-    // Use the widest visual/measurement bounds from the page-specific layouts.
     const pageLayouts = pages.map((page) => page.layout);
     const minYValues = pageLayouts.map((layout) => layout.minY).filter((value): value is number => value !== undefined);
     const maxYValues = pageLayouts.map((layout) => layout.maxY).filter((value): value is number => value !== undefined);
@@ -1039,8 +904,6 @@ export async function layoutHeaderFooterWithCache(
       }
     }
 
-    // Return the first page's blocks and measures for backward compatibility
-    // Painters will use layout.pages to find the correct fragments per page
     result[type] = {
       blocks: pages[0]?.blocks ?? blocks,
       measures: pages[0]?.measures ?? [],

@@ -1,29 +1,17 @@
 <script setup lang="ts">
-/**
- * SurfaceHost — mounted once as the last child of .superdoc.
- *
- * Reads the SurfaceManager's reactive state (activeDialog / activeFloating)
- * and renders the appropriate surface shell for each slot.
- *
- * Floating surfaces are clipped to the visible document viewport. Modal
- * dialogs are siblings of that clipped host so their backdrop covers the
- * browser viewport, including toolbars and surrounding application content.
- *
- * Floating Escape and outside-pointer-down handling live here (document-level)
- * because floating surfaces are non-modal — focus can be anywhere in the
- * SuperDoc UI. Dialog Escape is handled within SurfaceDialog's focus trap.
- */
 import { inject, computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import SurfaceDialog from './SurfaceDialog.vue';
 import SurfaceFloating from './SurfaceFloating.vue';
 import type { PropType } from 'vue';
 import type { SurfaceManager } from '../../core/surface-manager.js';
+import { usePortalTarget } from '../../core/theme/theme-scope.js';
 
 const props = defineProps({
   geometryTarget: { type: Object as PropType<HTMLElement | null>, default: null },
 });
 
 const surfaceManager = inject<SurfaceManager | null>('surfaceManager', null);
+const portalTarget = usePortalTarget();
 
 const dialog = computed(() => surfaceManager?.activeDialog.value ?? null);
 const floating = computed(() => surfaceManager?.activeFloating.value ?? null);
@@ -33,18 +21,8 @@ const hostRef = ref<HTMLElement | null>(null);
 const floatingRef = ref<InstanceType<typeof SurfaceFloating> | null>(null);
 const hostStyle = ref<Record<string, string>>({});
 
-// ---------------------------------------------------------------------------
-// Viewport geometry — position:fixed host sized to the visible document area
-// ---------------------------------------------------------------------------
-
-/** CSS overflow values that create a clipping boundary. */
 const CLIPPING_OVERFLOW = new Set(['hidden', 'scroll', 'auto', 'clip']);
 
-/**
- * Collect ancestor elements that clip the target via overflow.
- * Used by both setupGeometry (to observe resizes) and computeVisibleRect
- * (to intersect bounding rects).
- */
 function collectClippingAncestors(el: HTMLElement) {
   const ancestors: HTMLElement[] = [];
   let ancestor = el.parentElement;
@@ -58,20 +36,12 @@ function collectClippingAncestors(el: HTMLElement) {
   return ancestors;
 }
 
-/**
- * Compute the visible rect of an element by intersecting its bounding rect
- * with every clipping ancestor and the browser viewport.
- *
- * Accepts pre-collected clipping ancestors to avoid re-walking the DOM on
- * every scroll/resize tick.
- */
 function computeVisibleRect(el: HTMLElement, clippingAncestors: HTMLElement[]) {
   let top = 0;
   let left = 0;
   let right = window.innerWidth;
   let bottom = window.innerHeight;
 
-  // Intersect with each clipping ancestor
   for (const ancestor of clippingAncestors) {
     const ar = ancestor.getBoundingClientRect();
     const style = getComputedStyle(ancestor);
@@ -85,7 +55,6 @@ function computeVisibleRect(el: HTMLElement, clippingAncestors: HTMLElement[]) {
     }
   }
 
-  // Intersect with the element itself
   const r = el.getBoundingClientRect();
   top = Math.max(top, r.top);
   left = Math.max(left, r.left);
@@ -135,9 +104,6 @@ function setupGeometry() {
   window.addEventListener('scroll', scheduleUpdate, true);
   window.addEventListener('resize', scheduleUpdate);
 
-  // Observe the target and every clipping ancestor for resize changes.
-  // A split-pane drag or layout shift on any clipping ancestor changes
-  // the visible rect without triggering scroll or window resize.
   resizeObserver = new ResizeObserver(scheduleUpdate);
   resizeObserver.observe(geometryTarget);
   for (const ancestor of clippingAncestors) {
@@ -160,10 +126,6 @@ function teardownGeometry() {
   clippingAncestors = [];
 }
 
-// Set up geometry when surfaces become active or the geometry target arrives.
-// The hasAnySurface watcher handles open/close transitions.
-// The geometryTarget watcher handles the case where openSurface() is called
-// before the Vue runtime mounts — layers ref starts null and populates later.
 watch(hasAnySurface, (active) => {
   if (active) {
     setupGeometry();
@@ -185,15 +147,10 @@ onMounted(() => {
   if (hasAnySurface.value) setupGeometry();
 });
 
-// ---------------------------------------------------------------------------
-// Floating Escape — document-level listener active while a floating is open
-// ---------------------------------------------------------------------------
-
 function handleFloatingEscape(event: KeyboardEvent) {
   const f = floating.value;
   if (!f || f.settled) return;
 
-  // If a dialog is also open, its own keydown handler owns Escape
   if (dialog.value) return;
 
   if (event.key === 'Escape' && f.request.closeOnEscape !== false) {
@@ -215,10 +172,6 @@ function detachEscapeListener() {
   document.removeEventListener('keydown', handleFloatingEscape, true);
   escapeListenerAttached = false;
 }
-
-// ---------------------------------------------------------------------------
-// Floating outside-pointer-down — closes floating on pointer outside shell
-// ---------------------------------------------------------------------------
 
 function handleOutsidePointerDown(event: PointerEvent) {
   const f = floating.value;
@@ -246,10 +199,6 @@ function detachPointerListener() {
   pointerListenerAttached = false;
 }
 
-// ---------------------------------------------------------------------------
-// Watchers — attach/detach listeners based on floating state
-// ---------------------------------------------------------------------------
-
 watch(
   floating,
   (f) => {
@@ -274,10 +223,6 @@ onBeforeUnmount(() => {
   detachPointerListener();
 });
 
-// ---------------------------------------------------------------------------
-// Close handler for dialog shell
-// ---------------------------------------------------------------------------
-
 function handleDialogClose() {
   const d = dialog.value;
   if (d && !d.settled) {
@@ -287,9 +232,8 @@ function handleDialogClose() {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="portalTarget">
     <div v-if="hasAnySurface" ref="hostRef" class="sd-surface-host" :style="hostStyle">
-      <!-- Floating renders below dialog in DOM order and z-index -->
       <SurfaceFloating v-if="floating" :key="floating.id" :surface="floating" ref="floatingRef" />
     </div>
 

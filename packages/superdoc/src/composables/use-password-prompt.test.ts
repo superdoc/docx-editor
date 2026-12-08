@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import { reactive, ref } from 'vue';
 import { usePasswordPrompt, type PasswordPromptDocument } from './use-password-prompt.js';
 import type {
@@ -12,19 +12,11 @@ import type {
 
 type SurfaceRenderContext = Omit<ExternalSurfaceRenderContext, 'request'>;
 
-type PasswordPromptSurfaceRequest = Omit<DirectSurfaceRequest, 'props' | 'render'> & {
+type PasswordPromptDialogRequest = Omit<DirectSurfaceRequest, 'props' | 'render'> & {
   props?: Record<string, unknown> & { passwordPrompt: PasswordPromptHandle };
   render?: (ctx: SurfaceRenderContext) => { destroy?: () => void } | void;
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Creates a doc object wrapped in reactive() to mimic the Pinia store behaviour.
- * Vue auto-unwraps the nested ref, so `doc.editorMountNonce` is a number on the proxy.
- */
 const makeDoc = (id = 'doc-1'): PasswordPromptDocument =>
   reactive({
     id,
@@ -32,9 +24,6 @@ const makeDoc = (id = 'doc-1'): PasswordPromptDocument =>
     editorMountNonce: ref(0),
   });
 
-/**
- * Minimal SurfaceManager stub whose `open()` returns a controllable handle.
- */
 function createManagerStub() {
   let settleHandle: ((outcome: SurfaceOutcome) => void) | undefined;
   const handle: SurfaceHandle = {
@@ -47,16 +36,11 @@ function createManagerStub() {
   };
 
   return {
-    open: vi.fn<(request: PasswordPromptSurfaceRequest) => SurfaceHandle>(() => handle),
+    open: vi.fn<(request: PasswordPromptDialogRequest) => SurfaceHandle>(() => handle),
     handle,
-    /** Settle the current handle manually */
     settle: (outcome: SurfaceOutcome) => settleHandle!(outcome),
   };
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('usePasswordPrompt', () => {
   let manager: ReturnType<typeof createManagerStub>;
@@ -72,16 +56,12 @@ describe('usePasswordPrompt', () => {
     });
   });
 
-  // ---- feature gate --------------------------------------------------------
-
   it('does nothing when passwordPrompt config is explicitly false', () => {
     passwordPromptConfig = false;
     const doc = makeDoc();
     expect(prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED')).toBe(false);
     expect(manager.open).not.toHaveBeenCalled();
   });
-
-  // ---- error code filtering ------------------------------------------------
 
   it('ignores DOCX_ENCRYPTION_UNSUPPORTED', () => {
     const doc = makeDoc();
@@ -95,13 +75,10 @@ describe('usePasswordPrompt', () => {
     expect(manager.open).not.toHaveBeenCalled();
   });
 
-  // ---- basic open ----------------------------------------------------------
-
   it('opens a surface dialog on DOCX_PASSWORD_REQUIRED', async () => {
     const doc = makeDoc();
     expect(prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED')).toBe(true);
 
-    // Dynamic import is async, so wait a tick
     await vi.dynamicImportSettled();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
@@ -120,40 +97,31 @@ describe('usePasswordPrompt', () => {
     expect(manager.open).toHaveBeenCalledTimes(1);
   });
 
-  // ---- queue deduplication -------------------------------------------------
-
   it('does not queue duplicate entries for the same doc', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
     await vi.dynamicImportSettled();
 
-    // Only one open call — the second was a no-op (doc already active)
     expect(manager.open).toHaveBeenCalledTimes(1);
   });
-
-  // ---- signal: success via handleEditorReady ------------------------------
 
   it('resolves pending signal on handleEditorReady', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
     await vi.dynamicImportSettled();
 
-    // Grab the attemptPassword function passed via passwordPrompt handle
     const attemptPassword = manager.open.mock.calls[0][0].props!.passwordPrompt.attemptPassword;
     const resultPromise = attemptPassword('secret');
 
     expect(doc.password).toBe('secret');
     expect(doc.editorMountNonce).toBe(1);
 
-    // Simulate editor ready
     prompt.handleEditorReady(doc);
 
     const result = await resultPromise;
     expect(result).toEqual({ success: true });
   });
-
-  // ---- signal: failure via handleEncryptionError --------------------------
 
   it('resolves pending signal with failure on re-entrant encryption error', async () => {
     const doc = makeDoc();
@@ -163,17 +131,13 @@ describe('usePasswordPrompt', () => {
     const attemptPassword = manager.open.mock.calls[0][0].props!.passwordPrompt.attemptPassword;
     const resultPromise = attemptPassword('wrong');
 
-    // Simulate editor re-throwing with INVALID
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_INVALID');
 
     const result = await resultPromise;
     expect(result).toEqual({ success: false, errorCode: 'DOCX_PASSWORD_INVALID' });
 
-    // Should NOT open a second dialog — the active prompt handles it in-place
     expect(manager.open).toHaveBeenCalledTimes(1);
   });
-
-  // ---- FIFO queue ----------------------------------------------------------
 
   it('processes queued docs in order after first dialog closes', async () => {
     const doc1 = makeDoc('doc-1');
@@ -183,10 +147,8 @@ describe('usePasswordPrompt', () => {
     prompt.handleEncryptionError(doc2, 'DOCX_PASSWORD_REQUIRED');
     await vi.dynamicImportSettled();
 
-    // Only the first dialog is open
     expect(manager.open).toHaveBeenCalledTimes(1);
 
-    // Create a new handle for the second dialog
     const secondHandle: SurfaceHandle = {
       id: 'surface-2',
       mode: 'dialog',
@@ -195,18 +157,13 @@ describe('usePasswordPrompt', () => {
     };
     manager.open.mockReturnValueOnce(secondHandle);
 
-    // Settle the first dialog (user cancelled)
     manager.settle({ status: 'closed', reason: 'user-cancelled' });
 
-    // Let the async showPrompt finish and drainQueue start
     await vi.dynamicImportSettled();
     await new Promise((r) => setTimeout(r, 0));
 
-    // Second dialog should now be open
     expect(manager.open).toHaveBeenCalledTimes(2);
   });
-
-  // ---- attemptPassword mutates doc ----------------------------------------
 
   it('attemptPassword sets doc.password and increments nonce', async () => {
     const doc = makeDoc();
@@ -219,12 +176,9 @@ describe('usePasswordPrompt', () => {
     expect(doc.password).toBe('my-pass');
     expect(doc.editorMountNonce).toBe(1);
 
-    // Resolve the signal so the promise completes
     prompt.handleEditorReady(doc);
     await promise;
   });
-
-  // ---- cancel flow ---------------------------------------------------------
 
   it('drains queue on cancel (closed outcome)', async () => {
     const doc = makeDoc();
@@ -233,14 +187,15 @@ describe('usePasswordPrompt', () => {
 
     expect(manager.open).toHaveBeenCalledTimes(1);
 
-    // Settle as closed
     manager.settle({ status: 'closed', reason: 'user-cancelled' });
-
-    // Should not throw, and activePrompt should clear
     await new Promise((r) => setTimeout(r, 0));
-  });
 
-  // ---- destroy cleanup -----------------------------------------------------
+    prompt.handleEncryptionError(makeDoc('doc-2'), 'DOCX_PASSWORD_REQUIRED');
+    await vi.dynamicImportSettled();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(manager.open).toHaveBeenCalledTimes(2);
+  });
 
   it('resolves all pending signals and clears queue on destroy', async () => {
     const doc = makeDoc();
@@ -256,13 +211,10 @@ describe('usePasswordPrompt', () => {
     expect(result).toEqual({ success: false, errorCode: 'destroyed' });
   });
 
-  // ---- continues draining after error -------------------------------------
-
   it('continues draining queue after an error in showPrompt', async () => {
     const doc1 = makeDoc('doc-1');
     const doc2 = makeDoc('doc-2');
 
-    // First call throws (consumer resolver bug), second call succeeds
     const resolverError = new TypeError('boom');
     let callCount = 0;
     manager.open.mockImplementation(() => {
@@ -278,13 +230,10 @@ describe('usePasswordPrompt', () => {
     await vi.dynamicImportSettled();
     await new Promise((r) => setTimeout(r, 0));
 
-    // First doc errored, second doc should still get its dialog
     expect(callCount).toBe(2);
 
     consoleSpy.mockRestore();
   });
-
-  // ---- config validation ---------------------------------------------------
 
   it('throws when both component and render are provided', async () => {
     passwordPromptConfig = {
@@ -308,8 +257,6 @@ describe('usePasswordPrompt', () => {
 
     consoleSpy.mockRestore();
   });
-
-  // ---- config resolution ---------------------------------------------------
 
   it('uses custom titles from config object', async () => {
     passwordPromptConfig = {
@@ -375,11 +322,8 @@ describe('usePasswordPrompt', () => {
     expect(texts.description).toBe('Custom desc');
     expect(texts.busyLabel).toBe('Working...');
     expect(texts.genericErrorMessage).toBe('Oops');
-    // Others still default
     expect(texts.title).toBe('Password Required');
   });
-
-  // ---- passwordPrompt handle shape ----------------------------------------
 
   it('passwordPrompt handle has correct shape', async () => {
     const doc = makeDoc();
@@ -394,18 +338,14 @@ describe('usePasswordPrompt', () => {
     expect(pwHandle.texts.title).toBe('Password Required');
   });
 
-  // ---- ariaLabel on dialog request ----------------------------------------
-
   it('built-in path uses ariaLabelledBy pointing to the component heading', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
     await vi.dynamicImportSettled();
 
     const request = manager.open.mock.calls[0][0];
-    // Built-in uses ariaLabelledBy so the accessible name updates reactively
     expect(request.ariaLabelledBy).toBe(`sd-password-prompt-heading-${request.id}`);
     expect(request.ariaLabel).toBeUndefined();
-    // No shell title — content owns its heading
     expect(request.title).toBeUndefined();
   });
 
@@ -428,8 +368,6 @@ describe('usePasswordPrompt', () => {
     expect(request.ariaLabelledBy).toBeUndefined();
   });
 
-  // ---- resolver: { type: 'none' } suppresses ------------------------------
-
   it('resolver returning { type: "none" } suppresses the dialog', async () => {
     passwordPromptConfig = {
       resolver: () => ({ type: 'none' }),
@@ -448,8 +386,6 @@ describe('usePasswordPrompt', () => {
     expect(manager.open).not.toHaveBeenCalled();
   });
 
-  // ---- resolver: null falls through to built-in ---------------------------
-
   it('resolver returning null falls through to built-in', async () => {
     passwordPromptConfig = {
       resolver: () => null,
@@ -465,11 +401,8 @@ describe('usePasswordPrompt', () => {
     await vi.dynamicImportSettled();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
-    // Built-in path uses a component (lazy-imported PasswordPromptSurface)
     expect(manager.open.mock.calls[0][0].component).toBeDefined();
   });
-
-  // ---- resolver: { type: 'default' } falls through -----------------------
 
   it('resolver returning { type: "default" } falls through to built-in', async () => {
     passwordPromptConfig = {
@@ -488,8 +421,6 @@ describe('usePasswordPrompt', () => {
     expect(manager.open).toHaveBeenCalledTimes(1);
     expect(manager.open.mock.calls[0][0].component).toBeDefined();
   });
-
-  // ---- resolver: { type: 'custom' } mounts component --------------------
 
   it('resolver returning { type: "custom" } mounts that component', async () => {
     const CustomComponent = { template: '<div>custom</div>' };
@@ -514,8 +445,6 @@ describe('usePasswordPrompt', () => {
     expect(request.props!.passwordPrompt.documentId).toBe('doc-1');
   });
 
-  // ---- resolver: { type: 'external' } uses render function ---------------
-
   it('resolver returning { type: "external" } uses that render function', async () => {
     const renderFn = vi.fn();
     passwordPromptConfig = {
@@ -537,7 +466,6 @@ describe('usePasswordPrompt', () => {
     expect(typeof request.render).toBe('function');
     expect(request.component).toBeUndefined();
 
-    // Call the wrapper render and verify it enriches context
     const mockCtx: SurfaceRenderContext = {
       container: document.createElement('div'),
       resolve: vi.fn(),
@@ -557,8 +485,6 @@ describe('usePasswordPrompt', () => {
       }),
     );
   });
-
-  // ---- resolver + component coexist: resolver null → falls through -------
 
   it('resolver null + config.component: falls through to config component', async () => {
     const ConfigComponent = { template: '<div>config</div>' };
@@ -584,8 +510,6 @@ describe('usePasswordPrompt', () => {
     expect(request.props!.passwordPrompt).toBeDefined();
   });
 
-  // ---- resolver + component coexist: resolver { type: 'none' } suppresses -
-
   it('resolver { type: "none" } suppresses even when config.component is set', async () => {
     passwordPromptConfig = {
       component: { template: '<div />' },
@@ -604,8 +528,6 @@ describe('usePasswordPrompt', () => {
 
     expect(manager.open).not.toHaveBeenCalled();
   });
-
-  // ---- resolver { type: 'custom' } does NOT merge with config.props ------
 
   it('resolver custom props do not merge with config props', async () => {
     const ResolverComponent = { template: '<div>resolver</div>' };
@@ -630,15 +552,11 @@ describe('usePasswordPrompt', () => {
     await new Promise((r) => setTimeout(r, 0));
 
     const request = manager.open.mock.calls[0][0];
-    // Resolver props are used, not config props
     expect(request.props!.fromResolver).toBe(true);
     expect(request.props!.shared).toBe('resolver');
     expect(request.props!.fromConfig).toBeUndefined();
-    // passwordPrompt is auto-injected and wins
     expect(request.props!.passwordPrompt).toBeDefined();
   });
-
-  // ---- config.component mounts directly -----------------------------------
 
   it('config.component mounts directly when no resolver', async () => {
     const DirectComponent = { template: '<div>direct</div>' };
@@ -664,8 +582,6 @@ describe('usePasswordPrompt', () => {
     expect(request.props!.passwordPrompt).toBeDefined();
   });
 
-  // ---- config.render uses render directly ---------------------------------
-
   it('config.render uses render directly when no resolver', async () => {
     const renderFn = vi.fn();
     passwordPromptConfig = {
@@ -686,11 +602,8 @@ describe('usePasswordPrompt', () => {
     const request = manager.open.mock.calls[0][0];
     expect(typeof request.render).toBe('function');
     expect(request.component).toBeUndefined();
-    // No props on render path
     expect(request.props).toBeUndefined();
   });
-
-  // ---- auto-injected props win over user props ----------------------------
 
   it('auto-injected passwordPrompt wins over user props', async () => {
     const CustomComponent = { template: '<div />' };
@@ -713,12 +626,9 @@ describe('usePasswordPrompt', () => {
     await new Promise((r) => setTimeout(r, 0));
 
     const request = manager.open.mock.calls[0][0];
-    // passwordPrompt should be the real handle, not the string
     expect(typeof request.props!.passwordPrompt).toBe('object');
     expect(request.props!.passwordPrompt.documentId).toBe('doc-1');
   });
-
-  // ---- onUnhandled: { type: 'none' } re-emits ----------------------------
 
   it('calls onUnhandled with original exception when resolver returns { type: "none" }', async () => {
     const onUnhandled = vi.fn();
@@ -746,8 +656,6 @@ describe('usePasswordPrompt', () => {
     });
   });
 
-  // ---- onUnhandled: config error re-emits ---------------------------------
-
   it('calls onUnhandled with original exception when config is invalid (component + render)', async () => {
     const onUnhandled = vi.fn();
     passwordPromptConfig = {
@@ -772,8 +680,6 @@ describe('usePasswordPrompt', () => {
     expect(onUnhandled).toHaveBeenCalledWith(doc, 'DOCX_PASSWORD_REQUIRED', { error: originalError, editor: null });
     consoleSpy.mockRestore();
   });
-
-  // ---- onUnhandled: resolver throw re-emits -------------------------------
 
   it('calls onUnhandled with original exception when resolver throws', async () => {
     const onUnhandled = vi.fn();
@@ -802,8 +708,6 @@ describe('usePasswordPrompt', () => {
     consoleSpy.mockRestore();
   });
 
-  // ---- empty strings are preserved ----------------------------------------
-
   it('preserves empty strings in text fields instead of falling back to defaults', async () => {
     passwordPromptConfig = {
       description: '',
@@ -824,7 +728,68 @@ describe('usePasswordPrompt', () => {
     expect(texts.description).toBe('');
     expect(texts.placeholder).toBe('');
     expect(texts.busyLabel).toBe('');
-    // Non-overridden fields still default
     expect(texts.title).toBe('Password Required');
+  });
+});
+
+describe('usePasswordPrompt Vue component deprecation', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warn.mockRestore();
+  });
+
+  async function promptForTwoDocuments(config: PasswordPromptConfig | undefined) {
+    const manager = createManagerStub();
+    const prompt = usePasswordPrompt({
+      getSurfaceManager: () => manager,
+      getPasswordPromptConfig: () => config,
+    });
+    for (const id of ['doc-1', 'doc-2']) {
+      prompt.handleEncryptionError(makeDoc(id), 'DOCX_PASSWORD_REQUIRED');
+      await vi.dynamicImportSettled();
+      await new Promise((r) => setTimeout(r, 0));
+      manager.settle({ status: 'closed' });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(manager.open).toHaveBeenCalledTimes(2);
+    return manager.open.mock.calls.map(([request]) => request);
+  }
+
+  const CustomComponent = { template: '<div />' };
+
+  it('warns once per prompt instance when config.component renders the prompt', async () => {
+    const config = { component: CustomComponent, props: { extra: true } };
+    const requests = await promptForTwoDocuments(config);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`modules.surfaces.passwordPrompt.render`'));
+    for (const request of requests) {
+      expect(request.component).toBeDefined();
+      expect(request.props!.extra).toBe(true);
+    }
+
+    await promptForTwoDocuments(config);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('warns once per prompt instance when the resolver returns a Vue component', async () => {
+    await promptForTwoDocuments({ resolver: () => ({ type: 'custom', component: CustomComponent }) });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("`{ type: 'external', render }`"));
+  });
+
+  it('does not warn for the built-in dialog or a render function', async () => {
+    const builtIn = await promptForTwoDocuments(undefined);
+    await promptForTwoDocuments({ render: vi.fn() });
+    await promptForTwoDocuments({ resolver: () => ({ type: 'external', render: vi.fn() }) });
+
+    expect(builtIn[0].component).toBeDefined();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

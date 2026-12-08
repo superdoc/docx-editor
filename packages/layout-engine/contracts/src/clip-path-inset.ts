@@ -1,10 +1,3 @@
-/**
- * Shared utilities for inset(top% right% bottom% left%) clip-path (e.g. from DOCX a:srcRect).
- * Used by both the layout-engine painters and document-runtime image handling so the same
- * scale/translate math is applied everywhere.
- */
-
-/** Result of parsing an inset() clip-path for scale/translate. */
 export type InsetClipPathScale = {
   scaleX: number;
   scaleY: number;
@@ -12,13 +5,6 @@ export type InsetClipPathScale = {
   translateY: number;
 };
 
-/**
- * Parses inset(top% right% bottom% left%) from a clipPath string and returns scale + translate
- * so the visible clipped portion fills the container and is aligned to top-left.
- *
- * @param clipPath - e.g. "inset(10% 20% 30% 40%)"
- * @returns Scale and translate values, or null if not a valid inset()
- */
 export function parseInsetClipPathForScale(clipPath: string): InsetClipPathScale | null {
   const m = clipPath
     .trim()
@@ -41,12 +27,6 @@ export function parseInsetClipPathForScale(clipPath: string): InsetClipPathScale
   return { scaleX, scaleY, translateX, translateY };
 }
 
-/**
- * Builds the CSS transform-origin and transform string from a parsed inset scale result.
- *
- * @param clipPath - e.g. "inset(10% 20% 30% 40%)"
- * @returns CSS fragment: "transform-origin: 0 0; transform: translate(...) scale(...);"
- */
 export function formatInsetClipPathTransform(clipPath: string): string | undefined {
   const scale = parseInsetClipPathForScale(clipPath);
   if (!scale) return undefined;

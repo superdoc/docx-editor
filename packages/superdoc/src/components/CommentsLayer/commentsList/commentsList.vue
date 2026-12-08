@@ -6,6 +6,8 @@ import { useCommentsStore } from '../../../stores/comments-store';
 import ReviewDirectoryListItem from './ReviewDirectoryListItem.vue';
 import type { PositionEntry, ReviewDirectoryItem } from './ReviewDirectoryListItem.vue';
 import type { CommentModel } from '../use-comment';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
+import { useUiLang } from '../../../composables/use-ui-lang.js';
 
 type FloatingInstance = {
   id: string;
@@ -53,6 +55,8 @@ const props = defineProps({
 const REPEATED_HEADER_FOOTER_STORY_TYPE = 'headerFooterPart';
 
 const piniaCommentsStore = useCommentsStore();
+const { t } = useSuperDocI18n();
+const uiLang = useUiLang();
 const commentsStore: CommentsListStore = piniaCommentsStore;
 const listRoot = ref<HTMLElement | null>(null);
 const rovingIndex = ref(0);
@@ -70,7 +74,7 @@ const {
 const reviewAnalysisLabel = computed(() => {
   const progress = reviewAnalysisProgress.value;
   if (!isReviewDirectoryActive.value || !isReviewDirectoryLoading.value || !progress) return null;
-  return `Analysing changes… ${Math.min(progress.done, progress.total)} of ${progress.total}`;
+  return t('comments.analysingChanges', { done: Math.min(progress.done, progress.total), total: progress.total });
 });
 const groupedComments = computed(() =>
   isReviewDirectoryActive.value ? commentsStore.getGroupedReviewDirectory : commentsStore.getGroupedComments,
@@ -239,6 +243,7 @@ onBeforeUnmount(() => {
   <div
     ref="listRoot"
     class="comments-list"
+    :lang="uiLang.surface"
     role="list"
     :aria-busy="isReviewDirectoryActive && isReviewDirectoryLoading ? 'true' : 'false'"
   >
@@ -259,7 +264,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="shouldShowResolvedComments">
-      <div class="comment-title">Resolved</div>
+      <div class="comment-title">{{ t('comments.resolvedSection') }}</div>
       <ReviewDirectoryListItem
         v-for="(item, index) in resolvedCommentDisplayItems"
         :key="item.id"
@@ -282,14 +287,14 @@ onBeforeUnmount(() => {
   max-width: 400px;
 }
 .comment-title {
-  font-size: 16px;
+  font-size: var(--sd-ui-comments-list-title-size, 16px);
   font-weight: 600;
   margin-bottom: 5px;
-  color: #333;
+  color: var(--sd-ui-comments-list-title-text, #333);
 }
 .review-analysis {
-  font-size: 13px;
-  color: #666;
+  font-size: var(--sd-ui-comments-list-status-size, 13px);
+  color: var(--sd-ui-comments-list-status-text, #666);
   padding: 8px 0;
 }
 </style>

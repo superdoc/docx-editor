@@ -12,7 +12,6 @@ export type CoupledFootnotePaginationOptions = Omit<
   'pageIndex' | 'columnCount' | 'availableHeight' | 'idsByColumn' | 'pendingByColumn'
 > & {
   pageSize: { w: number; h: number };
-  /** The bridge must validate exact boundary provenance before supplying a start, never a height-only seed. */
   start?: {
     pageIndex: number;
     pendingByColumn: FootnotePagePlanInput['pendingByColumn'];
@@ -72,7 +71,6 @@ export class CoupledFootnotePaginationError extends Error {
   }
 }
 
-/** Call only at real document EOF; expected IDs exclude references anchored before this pass. */
 export const validateCoupledFootnoteReferenceConservation = (
   plan: Pick<CoupledFootnotePagination['plan'], 'ledgersByPage'>,
   expectedAnchorIds: Iterable<string>,
@@ -180,10 +178,6 @@ const pendingDemand = (pending: FootnotePagePlanInput['pendingByColumn']): { hei
   return demand;
 };
 
-/**
- * Owns forward page admission from a fresh start or a bridge-validated boundary.
- * Prepared inventories and prior anchor ownership remain lookup-only.
- */
 export const createCoupledFootnotePagination = (
   options: CoupledFootnotePaginationOptions,
 ): CoupledFootnotePagination => {
@@ -324,8 +318,6 @@ export const createCoupledFootnotePagination = (
       pendingByColumn,
       requiredStartId: requiredStartRefId,
     });
-    // The diagnostic ledger is rounded and can sum multiple columns. Admission
-    // is tied to the actual placed band, with only floating-point tolerance.
     if (!Number.isFinite(pagePlan.actualReserve) || pagePlan.actualReserve > capacity + HEIGHT_EPSILON) {
       fail('physical-overflow', `Footnote band ${pagePlan.actualReserve} exceeds capacity ${capacity}`);
     }
@@ -367,7 +359,6 @@ export const createCoupledFootnotePagination = (
     const incomingCertificate = copyPending(pendingByColumn);
     const outgoingCertificate = copyPending(pagePlan.pendingByColumn);
 
-    // No page or sequence state is committed before all admission checks pass.
     (page as Page & { bodyMaxY: number }).bodyMaxY = bodyBottom;
     page.margins = { ...page.margins, bottom: pageHeight - physicalBottom + pagePlan.reserve };
     page.footnoteReserved = pagePlan.reserve;

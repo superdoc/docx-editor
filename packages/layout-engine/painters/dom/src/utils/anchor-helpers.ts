@@ -57,7 +57,6 @@ export const applySquareWrapExclusionsToLines = (
     excludedSegments.sort((a, b) => a.start - b.start);
     const merged = mergeSortedSegments(excludedSegments);
 
-    // Find the widest available interval after subtracting excluded segments.
     let bestStart = 0;
     let bestWidth = 0;
     let cursor = 0;

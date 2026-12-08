@@ -1,0 +1,27 @@
+import type { search as english } from '@superdoc/common/ui-strings/search';
+
+export const search = {
+  findPlaceholder: 'Buscar',
+  findAriaLabel: 'Buscar texto',
+  replacePlaceholder: 'Reemplazar',
+  replaceAriaLabel: 'Reemplazar texto',
+  noResultsLabel: 'No hay resultados',
+  matchCount: '{current} de {total}',
+  previousMatchLabel: 'Resultado anterior (Mayús+Entrar)',
+  previousMatchAriaLabel: 'Resultado anterior',
+  nextMatchLabel: 'Resultado siguiente (Entrar)',
+  nextMatchAriaLabel: 'Resultado siguiente',
+  closeLabel: 'Cerrar (Esc)',
+  closeAriaLabel: 'Cerrar buscar y reemplazar',
+  replaceLabel: 'Reemplazar',
+  replaceAllLabel: 'Todos',
+  toggleReplaceLabel: 'Mostrar u ocultar reemplazar',
+  toggleReplaceAriaLabel: 'Mostrar u ocultar reemplazar',
+  matchCaseLabel: 'Aa',
+  matchCaseAriaLabel: 'Coincidir mayúsculas y minúsculas',
+  regexLabel: '.*',
+  regexAriaLabel: 'Usar expresión regular',
+  invalidPatternLabel: 'Patrón no válido',
+  ignoreDiacriticsLabel: 'ä≡a',
+  ignoreDiacriticsAriaLabel: 'Omitir diacríticos',
+} satisfies Partial<Record<keyof typeof english, string>>;

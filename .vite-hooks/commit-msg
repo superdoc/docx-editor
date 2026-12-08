@@ -6,6 +6,9 @@
 msg="$1"
 case "$msg" in /*) ;; *) msg="$PWD/$msg" ;; esac
 . "$(dirname "$0")/guard.sh"
+if [ -f "$committing_root/scripts/guardrails/commit-subject.mjs" ]; then
+  node "$committing_root/scripts/guardrails/commit-subject.mjs" "$msg" || exit 1
+fi
 cd "$hooks_package"
 export PATH="$PWD/node_modules/.bin:$PATH"
 # Only commits touching this tree must follow its conventional-commit policy;

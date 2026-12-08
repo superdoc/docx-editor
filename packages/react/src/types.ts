@@ -1,5 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react';
-import type { SuperDoc } from 'superdoc';
+import type { ComponentType, CSSProperties, ReactNode, SVGProps } from 'react';
+import type { IconId, SuperDoc, ToolbarConfig, ToolbarIconId, UIConfig } from 'superdoc';
 
 /**
  * Types for @superdoc/react
@@ -35,6 +35,27 @@ export type SuperDocModules = NonNullable<SuperDocConstructorConfig['modules']>;
 
 /** Full SuperDoc config - extracted from constructor */
 export type SuperDocConfig = SuperDocConstructorConfig;
+
+/**
+ * An icon for `ui.icons` or `ui.toolbar.icons`: a trusted SVG string, or a
+ * component that renders one `<svg>`, such as an icon from `lucide-react` or
+ * `@heroicons/react`. The component renders once, without props, when the
+ * editor starts, and SuperDoc receives its markup.
+ */
+export type SuperDocIcon = string | ComponentType<Omit<SVGProps<SVGSVGElement>, 'ref'>>;
+
+interface SuperDocToolbarConfig extends Omit<ToolbarConfig, 'icons'> {
+  /** Icon overrides keyed by public icon id: SVG strings or icon components. */
+  icons?: Readonly<Partial<Record<ToolbarIconId, SuperDocIcon>> & Record<string, unknown>>;
+}
+
+/** The `ui` option of SuperDoc, with icon components accepted wherever an SVG string is. */
+interface SuperDocUIOptions extends Omit<UIConfig, 'toolbar' | 'icons'> {
+  /** Built-in toolbar. Same as the core option; `icons` also takes icon components. */
+  toolbar?: boolean | SuperDocToolbarConfig;
+  /** Icon overrides keyed by public icon id: SVG strings or icon components. */
+  icons?: Readonly<Partial<Record<IconId, SuperDocIcon>>>;
+}
 
 // =============================================================================
 // Callback Event Types
@@ -121,6 +142,8 @@ export type SuperDocPageMarginsChangeEvent = Parameters<NonNullable<SuperDocConf
  */
 type InternalProps = 'selector';
 
+type WidenedInReact = 'ui';
+
 /**
  * Props that are required in core but should be optional in React.
  * - documentMode: defaults to 'editing' if not provided
@@ -191,6 +214,12 @@ export interface CallbackProps {
  * React-specific props added on top of SuperDocConfig.
  */
 interface ReactProps {
+  /**
+   * Built-in UI configuration, as in the core `ui` option. `ui.icons` and
+   * `ui.toolbar.icons` also accept icon components.
+   */
+  ui?: false | SuperDocUIOptions;
+
   /** Optional ID for the editor container. Auto-generated if not provided. */
   id?: string;
 
@@ -233,7 +262,7 @@ interface ReactProps {
  */
 export interface SuperDocEditorProps
   extends
-    Omit<SuperDocConfig, InternalProps | OptionalInReact | ExplicitCallbackProps>,
+    Omit<SuperDocConfig, InternalProps | WidenedInReact | OptionalInReact | ExplicitCallbackProps>,
     Partial<Pick<SuperDocConfig, OptionalInReact>>,
     CallbackProps,
     ReactProps {}

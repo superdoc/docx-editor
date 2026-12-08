@@ -34,7 +34,7 @@ function seedDist(entry: string, files: Record<string, string> = {}) {
 }
 
 function run(distRoot: string) {
-  const result = spawnSync(process.execPath, [path.join(scriptsDir, 'report-declaration-reachability.cjs')], {
+  const result = spawnSync(process.execPath, [path.join(scriptsDir, 'report-declaration-reachability.mts')], {
     encoding: 'utf8',
     env: { ...process.env, SUPERDOC_PUBLIC_NPM_OUT_DIR: distRoot },
   });

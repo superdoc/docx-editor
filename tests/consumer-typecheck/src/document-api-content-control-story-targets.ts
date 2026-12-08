@@ -37,3 +37,17 @@ browserDoc.contentControls.get(getInput);
 
 void syncStory;
 void browserStory;
+
+const runInput = { ...getInput, includeRuns: true };
+const syncRuns = doc.contentControls.getContent(runInput).runs;
+const firstRun = syncRuns?.[0];
+const directBold: boolean | null | undefined = firstRun?.direct.bold;
+const sourceXml: string | undefined = firstRun?.source.xml;
+const nestedControlPath: Array<string | number> | undefined = firstRun?.nestedControlPath;
+async function readBrowserRuns(): Promise<ReturnType<DocumentApi['contentControls']['getContent']>> {
+  return browserDoc.contentControls.getContent(runInput);
+}
+void directBold;
+void sourceXml;
+void nestedControlPath;
+void readBrowserRuns;

@@ -106,8 +106,6 @@ describe('FontFamilyCombobox', () => {
     await input.trigger('mousedown');
     await nextTick();
 
-    // Clicking anywhere in the field opens the dropdown (parity with v1 SD-3453),
-    // not only the chevron, while still focusing the field for typeahead.
     expect(document.body.querySelector('[role="listbox"]')).not.toBeNull();
     expect(input.attributes('aria-expanded')).toBe('true');
     expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
@@ -285,6 +283,46 @@ describe('FontFamilyCombobox', () => {
 
     expect(input.element.value).toBe('Arial');
     expect(wrapper!.emitted('command')).toBeUndefined();
+  });
+
+  it('keeps the caret when editing inside the typed font name', async () => {
+    const { input } = mountCombobox();
+
+    input.element.focus();
+    await nextTick();
+    input.element.value = 'Arl';
+    input.element.setSelectionRange(2, 2);
+    input.element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+    await nextTick();
+
+    expect(input.element.value).toBe('Arl');
+    expect([input.element.selectionStart, input.element.selectionEnd]).toEqual([2, 2]);
+    expect(document.activeElement).toBe(input.element);
+  });
+
+  it('shows the applied font again when focus leaves during an unfinished composition', async () => {
+    const { input } = mountCombobox();
+
+    await input.trigger('focus');
+    await input.trigger('compositionstart');
+    input.element.value = 'Ar';
+    await input.trigger('input');
+    expect(input.element.value).toBe('Ar');
+
+    await input.trigger('blur');
+    await nextTick();
+
+    expect(input.element.value).toBe('Arial');
+    expect(wrapper!.emitted('command')).toBeUndefined();
+  });
+
+  it('keeps the field text in step with an applied font that changes while idle', async () => {
+    const { item, input } = mountCombobox();
+
+    item.label.value = 'Times New Roman';
+    await nextTick();
+
+    expect(input.element.value).toBe('Times New Roman');
   });
 
   it('closes the list and returns focus to the input on Escape from the list', async () => {

@@ -1,11 +1,3 @@
-/**
- * Footnote separator defaults: Word-compatible normal line and full-width continuation.
- *   - §17.11.23 w:separator — "a horizontal line which spans PART OF the width text extents"
- *   - §17.11.1  w:continuationSeparator — "a horizontal line which spans THE WIDTH of the main story's text extents"
- *
- * The normal separator uses Word's two-inch default, capped to the column width.
- * The continuation separator renders at full column.
- */
 import { describe, it, expect, vi } from 'vite-plus/test';
 import type { FlowBlock, Measure } from '@superdoc/contracts';
 import { incrementalLayout } from '../src/incrementalLayout';
@@ -74,11 +66,6 @@ describe('footnote separator widths', () => {
     const pageW = 612;
     const contentWidth = pageW - margins.left - margins.right;
     const blocks: FlowBlock[] = [];
-    // Body content must naturally span ≥2 pages in the bodyMaxY-anchored
-    // architecture (the planner does not synthesize standalone pages for
-    // footnote continuation). 40 body paragraphs × 20px = 800px > 600px
-    // region forces 2 body pages; the oversized footnote on page 1 then
-    // requires a continuation separator on page 2.
     for (let i = 0; i < 40; i += 1) {
       blocks.push(makeParagraph(`body-${i}`, `Body line ${i + 1}.`, i * 20));
     }

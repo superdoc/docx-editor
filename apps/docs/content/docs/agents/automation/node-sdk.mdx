@@ -33,14 +33,14 @@ Download the [tracked-changes fixture](/fixtures/tracked-changes.docx). Save it 
 
 ## 3. Query, mutate, and save
 
-Create `accept-changes.mjs`:
+Create `accept-changes.mts`:
 
-<include>../../../../snippets/headless/accept-changes.mjs</include>
+<include>../../../../snippets/headless/accept-changes.mts</include>
 
-Run it with Node.js:
+The script is TypeScript. Node.js 22.18 or later in the 22 line, or 23.6 or later, runs it directly, with no build step:
 
 ```bash
-node accept-changes.mjs
+node accept-changes.mts
 ```
 
 ## 4. Verify the output
@@ -96,6 +96,22 @@ Typical cost of each lifecycle for a 53-operation agent turn on a mid-sized docu
 | New client per operation                 | ~460 ms         | ~24 s      |
 | One client, open and close per operation | ~140 ms         | ~8 s       |
 | One client, one open document            | ~40 ms          | ~3 s       |
+
+### Recover from a timeout
+
+`requestTimeoutMs` sets the host's default request budget, and a per-call `{ timeoutMs }` overrides it. The SDK watchdog waits longer than that budget so the host can return a structured `TIMEOUT`. A timeout is a response deadline, not a rollback: a mutation can still commit after the error reaches you.
+
+`TIMEOUT` details say whether the request ran and whether retrying is safe:
+
+| `executionState` | `retrySafe` | Meaning                                                | What to do                                                                                                                                                                       |
+| ---------------- | ----------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'not-started'`  | `true`      | The request expired in the host queue and will not run | Retry. It cannot duplicate edits                                                                                                                                                 |
+| `'unknown'`      | `false`     | The invocation started and may still finish            | Do not replay it. Read the same document's text and tracked changes with a sufficient budget; those reads wait for the timed-out call to settle. Plan only the work that remains |
+| `'unknown'`      | `true`      | A read-only change-list long poll had started          | Retry. A read cannot duplicate edits                                                                                                                                             |
+
+Treat missing details as an unknown outcome, including errors from older hosts.
+
+`HOST_TIMEOUT` is different: the host never answered, and the SDK disconnects it. It does not prove that edits were rolled back. Keep the session state and inspect the recoverable working document before you open another session or retry edits. A stalled invocation can also block later reads, so another timeout is not evidence that nothing applied.
 
 ### Batch many operations into one request
 
@@ -153,6 +169,58 @@ created for this open request. Per-open token authentication is not supported fo
 
 To initialize a new room from a DOCX, set `roomMode: 'create'` for one worker. Later SDK sessions and editors use `roomMode: 'join'`. If multiple backend workers can start the same document, [coordinate room creation](/editor/collaboration/coordinate-room-creation) in your backend and collaboration server before calling `create`.
 
+### Plan memory for collaborative work
+
+Direct creation from a DOCX is the supported initialization path. Creating a blank room and calling `replaceFile()`
+is also a document replacement: it changes the room for every participant. It is not a recovery step for an
+unsuccessful join or an existing room with edits. The two paths share the document bootstrap; neither avoids loading
+the document engine, media, and collaboration state.
+
+One open handle retains a document session even while it is idle. A second SDK join opens another session; it does
+not borrow the first handle's engine. Reuse a handle throughout a batch, then close it when the workflow finishes.
+For infrequent backend work, join an existing room for the batch instead of keeping an SDK session open between
+batches. Save any required DOCX output and confirm the required server or storage boundary before closing. Use
+`close({ discard: true })` when the local source file should remain unchanged, and call `client.dispose()` when the
+worker no longer needs its host process. Browser viewers remain separate participants, and the server still needs
+[room storage](/editor/collaboration/save-and-restore-a-room) after everyone disconnects.
+
+There is no universal DOCX-size limit or fixed memory allowance per room. Compressed file size and encoded room
+size do not measure engine memory: uncompressed XML, media, document structure, and the number of open sessions all
+matter. Profile the SDK caller and its host descendants separately from the collaboration server and browsers.
+Measure seeding, an independent join, the intended edit batch, export, idle retention, and repeated close/reopen
+cycles. Closing a session releases its context; the host's allocator may retain memory for reuse, so RSS remaining
+above its starting value alone does not establish a leak.
+
+Limit concurrent seeding, editing, and exports using measured peaks with headroom for already open sessions and
+server storage. A larger timeout does not reduce memory or the WebSocket message size. Configure transport payload
+limits for the actual synchronized state, and isolate expensive backend jobs so one oversized document cannot
+exhaust the collaboration service. Retest the largest representative XML-heavy and media-heavy documents before
+choosing production limits.
+
+### Lower peak host memory
+
+The host sizes its heap from the machine or container memory. In a memory-limited container, a smaller heap size lowers the peak during large joins and saves, at some cost in time. 1,024 MB is a good starting point.
+
+```ts
+const client = createSuperDocClient({ hostHeapSizeMb: 1024 });
+```
+
+Measured on Linux with SDK 2.33.0, joining and saving a 15.7 MB test room that holds 9,000 content controls:
+
+| Heap size | Peak host memory | Join time        |
+| --------- | ---------------- | ---------------- |
+| Default   | about 1,700 MB   | baseline         |
+| 1,024 MB  | 20–22% lower     | 0 to 9% longer   |
+| 512 MB    | 29% lower        | about 30% longer |
+
+In a 31.5 MB room, 1,024 MB still lowered the peak by 25% but the join took up to 2.8 times as long, because the
+host collects garbage more often once the document's live data passes the size. The saved files were identical in
+every run.
+
+This is not a memory cap. A document that needs more memory still uses it, so keep headroom in the container. The
+option starts with each new host process and has no effect on a host that is already running. If the host's
+environment already sets `BUN_JSC_forceRAMSize`, that value is used instead.
+
 ### When an opened room is ready to read
 
 When `client.open()` resolves for a Hocuspocus or y-websocket room, the document already holds everything the collaboration
@@ -185,6 +253,27 @@ recovers, so you can call it again later. A document opened without a collaborat
 Received is not stored. Your server writes rooms to storage on its own schedule, so a receipt doesn't confirm that the
 edit survives a server crash. If you need that, have your storage flow confirm it. The connection states that
 SuperDoc reports, such as `synced`, describe the connection, not a single edit.
+
+If a Hocuspocus server rejects a message as too large, the SDK stops sending edits from that session.
+`waitForServerReceipt()` and `waitForStorageCommit()` throw `COLLABORATION_CONNECTION_FAILED`.
+The error's `details.recovery` gives the DOCX `path`, the SDK `stateDir`, and a `status` of `preparing`, `ready`, or `failed`.
+While the session is open, you can check the receipt again for the latest status or export to your own path
+with `document.save({ out: './recovery.docx' })`. The retained copy and its SDK state survive `client.dispose()`.
+
+To continue editing a ready copy after restarting the application, use the returned state directory.
+
+```ts
+const offline = createSuperDocClient({ stateDir: recovery.stateDir });
+const document = await offline.open({ doc: recovery.path });
+```
+
+This opens a separate local document. When an image exceeds the SDK's DOCX import limit, keep the returned
+state directory alongside your recovery workflow. It holds the local state for the original recovery DOCX,
+byte-identical copies, and review-preserving saves from the recovered document. The exported DOCX includes the image.
+Each distinct recovery DOCX or review-preserving save can use about one additional room's worth of disk in
+`stateDir/recovery/sdk`. Byte-identical files share one stored snapshot. Keep these snapshots for as long as
+you need to reopen those files in the SDK. Once you have finished recovering all files that use that directory,
+you can remove `stateDir/recovery/sdk`.
 
 ### Await committed storage and cross-instance initial state
 
@@ -263,22 +352,10 @@ In a Hocuspocus or Liveblocks room, `close()` waits until the server confirms it
 then leaves the room. You can close right after your last edit; you don't need a delay or a poll of the room first.
 
 The wait ends at the collaboration profile's `syncTimeoutMs` (30 seconds by default) or shortly before the close
-request's own timeout, whichever comes first. If the server has not confirmed by then, the session is still released
-and `close()` throws `COLLABORATION_SYNC_TIMEOUT`. Treat that as
-"the room may be missing edits from this session":
-
-```js
-import { SuperDocCliError } from '@superdoc/sdk';
-
-try {
-  await document.close({ discard: true });
-} catch (error) {
-  if (error instanceof SuperDocCliError && error.code === 'COLLABORATION_SYNC_TIMEOUT') {
-    // Reopen the room with roomMode: 'join' and check or reapply the session's edits.
-  }
-  throw error;
-}
-```
+request's own timeout, whichever comes first. If confirmation times out before teardown, `close()` throws
+`COLLABORATION_SYNC_TIMEOUT` and keeps the document open. You can read your edits through the same handle and
+retry `close()` after the connection recovers. If the error includes `details.sessionReleased: true`, teardown
+has already closed the handle. Check which edits reached the room before reapplying any of them.
 
 To run an agent next to people editing in the browser, follow [Add an agent](/editor/collaboration/deploy-a-server#add-an-agent)
 in the collaboration server guide.

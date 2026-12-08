@@ -26,7 +26,6 @@ export type LayoutExecutionCheckpoint = {
   total?: number;
 };
 
-/** Phase-agnostic progress emitted by resumable layout helpers. */
 export type LayoutWorkCheckpoint = {
   index: number;
   total?: number;
@@ -34,9 +33,7 @@ export type LayoutWorkCheckpoint = {
 
 export interface LayoutExecutionControl {
   signal?: AbortSignal;
-  /** Host-owned task boundary. It may resolve immediately while the current budget remains. */
   yieldToHost?: (checkpoint: LayoutExecutionCheckpoint) => Promise<void>;
-  /** Work cadence for document/block loops. Defaults to 16. */
   checkpointEveryBlocks?: number;
 }
 

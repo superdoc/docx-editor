@@ -28,6 +28,6 @@ export const refocusEditorSurface = (
     focusHandle.call(superToolbar?.superdoc ?? superToolbar?.activeEditor, focusOptions);
     return;
   }
-  const editor = document.querySelector('[role="textbox"][aria-label*="SuperDoc body"], .ProseMirror');
+  const editor = document.querySelector('[data-editor-host="v2"][role="textbox"], .ProseMirror');
   if (editor instanceof HTMLElement) editor.focus({ preventScroll: true });
 };

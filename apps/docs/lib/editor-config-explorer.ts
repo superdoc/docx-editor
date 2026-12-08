@@ -1,5 +1,6 @@
 import generatedEditorConfig from '@/generated/editor-config-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample, ConfigFieldGuide } from './config-explorer';
+import { findPresentation } from './config-presentation';
 import type { Config } from 'superdoc';
 
 type ConfigFieldName = Extract<keyof Config, string>;
@@ -8,6 +9,7 @@ type ConfigGroupId = 'essentials' | 'document' | 'interface' | 'behavior' | 'int
 type ConfigPresentation = {
   type?: ConfigField['type'];
   kind?: ConfigField['kind'];
+  description?: string;
   default?: string;
   example?: ConfigFieldExample;
   guide?: ConfigFieldGuide;
@@ -34,6 +36,8 @@ const fieldsByGroup = {
   ],
   interface: [
     'ui',
+    'locale',
+    'translations',
     'interaction',
     'surfaces',
     'toolbar',
@@ -41,11 +45,14 @@ const fieldsByGroup = {
     'toolbarIcons',
     'toolbarTexts',
     'uiDisplayFallbackFont',
+    'theme',
+    'appearance',
     'conversations',
     'comments',
     'rulers',
     'rulerContainer',
     'disableContextMenu',
+    'keyboardShortcuts',
   ],
   behavior: [
     'fieldUpdatePolicy',
@@ -64,6 +71,7 @@ const fieldsByGroup = {
   integrations: [
     'modules',
     'permissionResolver',
+    'collaborationRecoveryKey',
     'editorExtensions',
     'extensions',
     'handleImageUpload',
@@ -95,6 +103,7 @@ const fieldsByGroup = {
     'onSidebarToggle',
     'onCollaborationReady',
     'onCollaborationConnectionChange',
+    'onCollaborationSessionChange',
     'onEditorUpdate',
     'onTrackedChangesBulkDecision',
     'onCommentsListChange',
@@ -111,7 +120,6 @@ const fieldsByGroup = {
   advanced: [
     'diagnostics',
     'isDev',
-    'disablePiniaDevtools',
     'layoutEngineOptions',
     'experimental',
     'isInternal',
@@ -138,7 +146,10 @@ const summaries = {
   users: 'Provide the people available for mentions.',
   colors: 'Provide awareness colors for users.',
   ui: 'Choose which built-in interface parts SuperDoc renders.',
+  locale: 'Set the language of the built-in interface for this viewer.',
+  translations: 'Replace individual built-in interface strings for each language.',
   interaction: 'Set what people can do through Editor interactions.',
+  keyboardShortcuts: 'Disable or rebind built-in keyboard shortcuts.',
   surfaces: 'Configure dialogs and floating overlays.',
   modules: 'Configure document features that do not belong to the built-in interface.',
   permissionResolver: 'Customize client-side permission decisions.',
@@ -147,8 +158,10 @@ const summaries = {
   toolbarIcons: 'Replace icons in the built-in toolbar.',
   toolbarTexts: 'Replace text in the built-in toolbar.',
   uiDisplayFallbackFont: 'Set the font used by SuperDoc interface elements.',
+  theme: 'Give this Editor its own theme class.',
+  appearance: 'Use a light, dark, or system-matched interface.',
   isDev: 'Enable development behavior for this instance.',
-  disablePiniaDevtools: 'Disable Pinia and Vue devtools for this instance.',
+  disablePiniaDevtools: 'Deprecated and ignored. SuperDoc no longer ships Pinia or Vue devtools.',
   layoutEngineOptions: 'Override page layout and rendering behavior.',
   experimental: 'Configure experimental Editor features.',
   onEditorBeforeCreate: 'Run code before an editor is created.',
@@ -170,6 +183,7 @@ const summaries = {
   onSidebarToggle: 'React when the sidebar opens or closes.',
   onCollaborationReady: 'Enable shared-document actions when collaboration is ready.',
   onCollaborationConnectionChange: 'React when the collaboration connection is lost, retries, recovers, or fails.',
+  onCollaborationSessionChange: 'Observe current collaboration permission and synchronization before enabling editing.',
   onEditorUpdate: 'React after document content changes.',
   onTrackedChangesBulkDecision: 'React after Accept All or Reject All finishes, including permission-denied counts.',
   onException: 'Handle SuperDoc runtime exceptions.',
@@ -209,6 +223,7 @@ const summaries = {
   telemetry: 'Configure telemetry sent when a DOCX becomes ready.',
   proofing: 'Configure spelling and grammar checks.',
   fonts: 'Configure document fonts and font asset loading.',
+  collaborationRecoveryKey: 'Enable browser recovery copies with an opaque key scoped to the current account and room.',
   workerUrls: 'Set the provider-extension collaboration worker URL.',
   workerStartupTimeoutMs: 'Set how long the provider-extension collaboration worker may take to start.',
   useLayoutEngine: 'Pass or omit layout engine options when a DOCX editor opens.',
@@ -245,12 +260,16 @@ const presentation = {
     },
     guide: { label: 'Document modes', href: '/editor/document-modes' },
   },
+  keyboardShortcuts: {
+    guide: { label: 'Built-in keyboard shortcuts', href: '/editor/configuration#built-in-keyboard-shortcuts' },
+  },
   allowSelectionInViewMode: {
     default: 'false',
     guide: { label: 'Document modes', href: '/editor/document-modes' },
   },
   user: {
     kind: 'starter',
+    default: "{ id: null, name: 'Default SuperDoc user', email: null }",
     example: {
       value: "{ id: 'jordan', name: 'Jordan Lee', … }",
       code: "user: {\n  id: 'jordan',\n  name: 'Jordan Lee',\n  email: 'jordan@example.com',\n}",
@@ -263,8 +282,23 @@ const presentation = {
     },
     guide: { label: 'Choose your interface', href: '/editor/who-renders-the-ui' },
   },
+  locale: {
+    default: "'en'",
+    example: { value: "'pt-BR'", code: "locale: 'pt-BR'" },
+  },
+  translations: {
+    example: {
+      value: "{ 'pt-BR': … }",
+      code: "translations: {\n  'pt-BR': { 'toolbar.search': 'Buscar no contrato' },\n}",
+    },
+  },
   interaction: {
+    description:
+      'Client-side interaction policy, independent of ui and not an authorization boundary. ' +
+      'Set contentControls.atomicLockedBlocks to true to treat contentLocked and sdtContentLocked block controls ' +
+      'as units during caret navigation and selection. The default is false.',
     type: `{
+  contentControls?: { atomicLockedBlocks?: boolean; };
   comments?: { level?: CommentInteractionLevel; };
   trackedChanges?: { allowDecisions?: boolean; };
 }`,
@@ -273,6 +307,9 @@ const presentation = {
   },
   permissionResolver: {
     guide: { label: 'Interaction and permissions', href: '/editor/interaction-permissions' },
+  },
+  collaborationRecoveryKey: {
+    guide: { label: 'Run a collaboration server', href: '/editor/collaboration/run-a-server' },
   },
   surfaces: {
     example: { value: '{ dialog: … }', code: 'surfaces: { dialog: { closeOnEscape: true } }' },
@@ -297,6 +334,14 @@ const presentation = {
   },
   uiDisplayFallbackFont: {
     example: { value: "'Inter, sans-serif'", code: "uiDisplayFallbackFont: 'Inter, sans-serif'" },
+  },
+  theme: {
+    example: { value: 'createTheme(productTheme)', code: 'theme: createTheme(productTheme)' },
+    guide: { label: 'Theme one Editor', href: '/editor/theming#theme-one-editor' },
+  },
+  appearance: {
+    example: { value: "'system'", code: "appearance: 'system'" },
+    guide: { label: 'Switch to dark mode', href: '/editor/theming#switch-to-dark-mode' },
   },
   trackChanges: {
     default: "{ enabled: true, replacementMode: 'grouped' }",
@@ -411,13 +456,11 @@ const presentation = {
   },
 } satisfies Partial<Record<ConfigFieldName, ConfigPresentation>>;
 
-const configPresentation: Partial<Record<ConfigFieldName, ConfigPresentation>> = presentation;
-const generated = generatedEditorConfig as ConfigExplorerData;
-const generatedFieldNames = new Set(generated.fields.map((field) => field.name));
-const groupByField = new Map<ConfigFieldName, ConfigGroupId>();
-const orderByField = new Map<ConfigFieldName, number>();
+const generatedFieldNames = new Set(generatedEditorConfig.fields.map((field) => field.name));
+const groupByField = new Map<string, string>();
+const orderByField = new Map<string, number>();
 
-for (const [group, fields] of Object.entries(fieldsByGroup) as Array<[ConfigGroupId, readonly ConfigFieldName[]]>) {
+for (const [group, fields] of Object.entries(fieldsByGroup)) {
   for (const field of fields) {
     if (!generatedFieldNames.has(field)) continue;
     if (groupByField.has(field)) throw new Error(`Config field ${field} appears in more than one group.`);
@@ -427,19 +470,24 @@ for (const [group, fields] of Object.entries(fieldsByGroup) as Array<[ConfigGrou
 }
 
 export const editorConfigExplorer: ConfigExplorerData = {
-  ...generated,
-  fields: generated.fields
+  ...generatedEditorConfig,
+  syntax: parseSyntax(generatedEditorConfig.syntax),
+  fields: generatedEditorConfig.fields
     .map((field): ConfigField => {
-      const name = field.name as ConfigFieldName;
-      const group = groupByField.get(name);
-      if (!group) throw new Error(`Generated Config field ${name} needs a presentation group.`);
-      const details = configPresentation[name];
+      const group = groupByField.get(field.name);
+      if (!group) throw new Error(`Generated Config field ${field.name} needs a presentation group.`);
+      const details = findPresentation<ConfigPresentation>(presentation, field.name);
       const guide = details?.guide ?? (group === 'lifecycle' ? lifecycleGuide : undefined);
-      return { ...field, ...details, summary: summaries[name], group, guide };
+      return { ...field, ...details, summary: findPresentation(summaries, field.name), group, guide };
     })
     .sort(
       (left, right) =>
-        (orderByField.get(left.name as ConfigFieldName) ?? Number.MAX_SAFE_INTEGER) -
-        (orderByField.get(right.name as ConfigFieldName) ?? Number.MAX_SAFE_INTEGER),
+        (orderByField.get(left.name) ?? Number.MAX_SAFE_INTEGER) -
+        (orderByField.get(right.name) ?? Number.MAX_SAFE_INTEGER),
     ),
 };
+
+function parseSyntax(syntax: string): ConfigExplorerData['syntax'] {
+  if (syntax === 'nested-property' || syntax === 'typed-variable') return syntax;
+  throw new Error(`Generated Config reference has unknown syntax ${syntax}.`);
+}

@@ -15,8 +15,6 @@ const editorUi = { toolbar: false } satisfies UIConfig;
 
 type PickerOption = { value: string; label: string };
 
-// A uniform value outside the preset list is still one value. Keep it
-// selectable so the picker shows what the document has.
 function getPickerChoices(options: readonly PickerOption[], commandValue: unknown): PickerOption[] {
   const selected = typeof commandValue === 'string' || typeof commandValue === 'number' ? String(commandValue) : '';
   if (!selected || options.some(({ value }) => value === selected)) return [...options];
@@ -55,9 +53,6 @@ function FormattingToolbar() {
     }
   }
 
-  // One action at a time. A second click before the first settles would
-  // dispatch a second toggle, and overlapping picker changes could report
-  // their results out of order.
   async function run(action: () => Promise<CommandExecutionResult>, message: string) {
     if (pending) return;
     setPending(true);

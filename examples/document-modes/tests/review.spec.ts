@@ -5,8 +5,9 @@ import JSZip from 'jszip';
 test('accepts, rejects, and reopens an undecided proposal', async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto('/?workflow=review');
-  await expect(page.getByRole('button', { name: 'Accept change' })).toBeEnabled({ timeout: 120_000 });
-  await page.getByRole('button', { name: 'Accept change' }).click();
+  const acceptChange = page.locator('#accept-change');
+  await expect(acceptChange).toBeEnabled({ timeout: 120_000 });
+  await acceptChange.click();
   await expect(page.locator('#review-change option')).toHaveCount(0);
   await expect(page.locator('#editor')).toContainText('installation and');
 
@@ -15,7 +16,7 @@ test('accepts, rejects, and reopens an undecided proposal', async ({ page }) => 
   await page.keyboard.press('End');
   await page.keyboard.type(' REJECTTHIS');
   await expect(page.locator('#review-change option')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Reject change' }).click();
+  await page.locator('#reject-change').click();
   await expect(page.locator('#review-change option')).toHaveCount(0);
   await expect(page.locator('#editor')).not.toContainText('REJECTTHIS');
 

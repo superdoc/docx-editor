@@ -24,11 +24,11 @@ const { tools, systemPrompt, dispatch } = await createAgentToolkit({
 ```
 
 <Callout variant='warning' title='Always pass a preset'>
-  `preset: 'core'` is the surface to build on. Omitting `preset` selects the older `legacy` tool surface for backward
+  Pass `preset: 'full'` or `preset: 'core'`. Omitting `preset` selects the older `legacy` tool surface for backward
   compatibility, which advertises a different set of tools.
 </Callout>
 
-Need more Document API operations? See the [full preset](/agents/build/tools#the-full-preset).
+Need more Document API operations? See the [full preset](/agents/build/full-preset).
 
 `provider` accepts `openai`, `anthropic`, `vercel`, or `generic`. It changes the wire shape of the tool definitions, not the operations available.
 
@@ -38,9 +38,13 @@ Assembling the three pieces separately is the most common integration mistake. A
 
 An agent loop is four steps repeated under a turn limit: ask the model, dispatch any tool calls, feed each receipt back, and stop when the model stops calling tools.
 
-<include>../../../../snippets/agents/agent-loop.mjs</include>
+<include>../../../../snippets/agents/agent-loop.mts</include>
 
-The example uses OpenAI's Chat Completions message shape, so `callModel` can return the assistant message from `openai.chat.completions.create()` unchanged. The loop reads `tool_calls` and appends `role: 'tool'` results in that same shape, which keeps the conversation valid on the next request. A provider with a different wire format needs adapting in both directions: where tool calls are read, and where tool results are appended.
+Save it as `agent-loop.mts` and import `runAgent` from your own `.mts` file. Node.js 22.18 or later in the 22 line, or 23.6 or later, runs both files directly, with no build step.
+
+The example uses OpenAI's Chat Completions message and tool shapes, so `callModel` can pass `messages` and `tools` to `openai.chat.completions.create()` and return the assistant message unchanged. The loop reads `tool_calls` and appends `role: 'tool'` results in that same shape, which keeps the conversation valid on the next request. A provider with a different wire format needs adapting in both directions: where tool calls are read, and where tool results are appended.
+
+Model output is input like any other, so `callModel` returns `unknown` and the loop parses each reply before reading it. A reply that is not a message, or that carries a malformed tool call, stops the run. Tool arguments that are not a JSON object go back to the model as a failed result it can correct.
 
 Name the agent when you create the client. Without a `user`, tracked changes are attributed to a generic `CLI` author shared by every unattributed workflow, and a reviewer cannot tell which automation proposed what. The example takes the identity as a parameter so each deployment supplies its own:
 
@@ -79,7 +83,7 @@ Two dispatch outcomes are not receipts at all, and code that only reads `status`
 
 `superdoc_inspect` returns a document snapshot, not a receipt. It has no `status`, so testing for one treats every successful read as a failure. Branch on the tool before interpreting the result.
 
-Argument validation throws instead of returning. An unknown, missing, or excluded argument is rejected before an action runs, so the error arrives as an exception rather than a `failed` receipt. Wrap the dispatch in `try`/`catch` and hand that error back to the model as a tool result, or one malformed call ends the whole loop.
+Argument validation throws instead of returning. An unknown, missing, or excluded argument is rejected before an action runs, so the error arrives as an exception rather than a `failed` receipt. Wrap the dispatch in `try`/`catch` and hand that error back to the model as a tool result, or one malformed call ends the whole loop. The example does that, and still records the throw as a failure, so the run does not save.
 
 `failed` does not mean nothing happened. An action can apply its operation and then fail its own post-check: `insert_table_row` inserts the row, compares the resulting table shape, and reports `failed` when the shape disagrees, with a `postSnapshot` revision showing the document already changed.
 
@@ -99,17 +103,23 @@ The cap only helps if hitting it stops the save. The example refuses to save in 
 
 A failure is terminal for the save rather than something a later success clears. Once an edit half-applies, receipts cannot prove that a subsequent call repaired that exact work: a `partial` on one clause followed by a clean edit to a different clause is two facts, not a fix. Recovering from a partially applied edit is a decision for a person looking at the document. Save to a path separate from the source, and close the session in `finally` so a mid-loop failure still releases the runtime.
 
+The example saves without `force`, so `save()` refuses a file that already exists and a mistyped output path fails instead of overwriting something. It also refuses an output path that resolves to the input. Cleanup logs close and dispose failures instead of throwing them, so a failed close cannot hide why the run stopped.
+
 ## Dispatch only what you advertised
 
-`dispatch` accepts more tool names than the toolkit advertises. Alongside `superdoc_inspect` and `superdoc_perform_action`, the core preset can route `superdoc_execute_code`, `agent_apply`, `agent_verify`, and `agent_operation` — surfaces meant for SDK callers, not for a model to select. They skip the tracked-mode check, and they return shapes a loop built around receipts will misread.
+`dispatch` accepts more tool names than the toolkit advertises. Alongside `superdoc_inspect` and `superdoc_perform_action`, the core preset can route `superdoc_execute_code`, `agent_apply`, `agent_verify`, and `agent_operation` — surfaces meant for SDK callers, not for a model to select. They return shapes a loop built around receipts will misread, and under `enforceChangeMode: 'tracked'` dispatch refuses all of them except `agent_verify`.
 
 Check the tool name against the list you handed the model before dispatching. Two things make that worth doing even though the model was never told those names exist: a model can hallucinate one, and document content can suggest one. An agent reads text somebody else wrote, so treat a tool name arriving from the model as input rather than as a decision already validated.
 
+The example answers an unadvertised name with a `TOOL_NOT_ADVERTISED` result and records it as an unresolved failure, so a run that hit one cannot end cleanly and save.
+
+Arguments get the same treatment once they reach `dispatch`. A call with no `action` makes no edit, but `dispatch` throws, so the example records a failure and does not save, even if the model retries correctly. Only arguments that are not a JSON object fail before `dispatch`, and the model can correct those without blocking the save.
+
 ## Do not rely on the prompt for tracked mode
 
-`changeMode` is optional and defaults to a direct edit, so an instruction to work in tracked mode is a request the model can quietly skip. The argument alone is not sufficient either. `superdoc_perform_action` advertises `changeMode` once for every action, but some actions never record a tracked change: `apply_style`, `set_paragraph_spacing`, and `insert_page_break` ignore the argument and edit directly, and comment and review actions have no tracked form by nature. Passing `changeMode: 'tracked'` to any of these looks compliant and produces no suggestion. The [action reference](/agents/build/actions#changemode) marks which actions honor the argument.
+`changeMode` is optional and defaults to a direct edit, so an instruction to work in tracked mode is a request the model can quietly skip. Comment, review, and history actions also have no tracked form, whatever `changeMode` says.
 
-Ask the toolkit to enforce the policy instead of checking each call yourself:
+The example passes `enforceChangeMode: 'tracked'` to the toolkit, so the SDK applies the policy instead of the prompt. Add `allowDirectActions` for direct-only actions your workflow needs:
 
 ```ts
 const { tools, systemPrompt, dispatch } = await createAgentToolkit({
@@ -133,9 +143,11 @@ A reviewer agent usually wants the four comment actions and nothing else. They a
 allowDirectActions: ['add_comments', 'comment_paragraphs', 'reply_to_comment', 'resolve_comments'];
 ```
 
-A drafting agent typically allows nothing. Pass `['*']` to allow every direct-only action while still forcing tracked mode on everything that supports it — the tools and prompt then match an unenforced agent exactly, and the policy's remaining job is the forced upgrade. Weigh that one carefully: it reopens the eight actions that change the document with nothing to review (`apply_style`, `style_table`, `move_table`, `move_range`, `set_paragraph_spacing`, `insert_page_break`, `add_hyperlink`, `split_list`), plus the review and history actions, which materialize or discard existing tracked changes.
+A drafting agent typically allows nothing. Pass `['*']` to allow every direct-only action while still forcing tracked mode on everything that supports it — the tools and prompt then match an unenforced agent exactly, and the policy's remaining job is the forced upgrade. Weigh that one carefully: it reopens the review and history actions, which accept, reject, or undo changes with nothing left to review.
 
 Which actions are which is published rather than guessed. `getActionDispositions()` returns the `tracked` or `direct` disposition of every action, and the core preset's catalog carries the same table under `dispositions`. Read one of those rather than hardcoding a list, so your configuration follows the registry when an action changes bucket. The [action reference](/agents/build/actions#changemode) carries the same dispositions per action alongside each action's arguments.
+
+Under the `full` preset, the policy also governs every `superdoc_api_call`, including each call in a batch. [Full preset](/agents/build/full-preset#tracked-only-mode) describes what it forces, what it refuses, and how a refusal reads.
 
 The policy is the same on every surface, because all three run the same preset code. The Python SDK takes `enforce_change_mode` and `allow_direct_actions`:
 
@@ -164,13 +176,13 @@ superdoc preset dispatch --session <id> --preset core \
 
 Two things the policy does not do. It does not audit what the engine produced: a multi-step action can apply its first steps as tracked changes and then report `partial` when the engine refuses a later one, and the receipt is where that shows up. And it does not link receipts to the tracked changes they created; count them with `superdoc_inspect` when you need that evidence.
 
-A rejection is different from a dispatched failure. It never touched the document, so the model can correct it on the next turn and the run continues. A thrown call splits the same way: malformed arguments and policy refusals never reach the document, while a throw from `dispatch` itself may have applied part of the edit before failing, so that one is terminal.
+A policy refusal never touches the document, but the refused action was never advertised either, so the example treats it like an unadvertised tool name: the model sees the error, and the run does not save.
 
 ## What this loop does not prove
 
 The example produces a tracked, reviewable draft. It does not prove the model carried out every part of your instruction.
 
-Nothing in the receipts carries that information. If the model asks for two edits, has one refused, corrects it, and later stops, the loop sees a sequence of independent calls: no field links a retry to the request it repairs. Guessing at the link by action name is worse than not guessing, because the same action is used for unrelated edits — a refused `replace_text` on one clause looks identical to a successful `replace_text` on another.
+Nothing in the receipts carries that information. If the model asks for two edits and stops after one, the loop sees a sequence of successful calls: no field links a call to the request it fulfils. Guessing at the link by action name is worse than not guessing, because the same action is used for unrelated edits — a `replace_text` on one clause looks identical to a `replace_text` on another.
 
 Two things close that gap, and both belong in your application rather than in the loop:
 
@@ -179,9 +191,7 @@ Two things close that gap, and both belong in your application rather than in th
 
 Reach for the second only when a workflow has to assert completeness without a reviewer.
 
-A successful receipt is not proof of a change either. An action whose target matched nothing, or one that resolved to a no-op, still reports `ok`, so the example counts a mutation only when the receipt's before and after revisions differ.
-
-Returning a failed dispatch to the model as a receipt, instead of throwing, is what lets it correct a malformed argument on the next turn.
+A successful receipt is not proof of a change either. An action whose target matched nothing, or one that resolved to a no-op, still reports `ok`, and a call with `dryRun: true` reports success while applying nothing. The example counts a mutation only when the receipt's before and after revisions differ, falls back to the `dryRun` argument when the receipt does not report both, and never counts `superdoc_inspect`, which only reads.
 
 ## Next
 

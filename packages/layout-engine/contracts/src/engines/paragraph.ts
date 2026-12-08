@@ -1,29 +1,18 @@
-/**
- * @superdoc/engines-paragraph contract
- *
- * Resolves paragraph spacing and indentation from computed styles and numbering overrides.
- * Consumed by both PM adapter and layout measurer to ensure consistent geometry.
- */
-
 export interface ParagraphSpacing {
-  before: number; // pt
-  after: number; // pt
-  line: number; // pt or multiplier (depends on lineUnit)
-  lineUnit?: 'px' | 'multiplier'; // unit for line spacing value
+  before: number;
+  after: number;
+  line: number;
+  lineUnit?: 'px' | 'multiplier';
   lineRule: 'auto' | 'exact' | 'atLeast';
 }
 
 export interface ParagraphIndent {
-  left: number; // pt
-  right: number; // pt
-  firstLine: number; // pt
-  hanging: number; // pt
+  left: number;
+  right: number;
+  firstLine: number;
+  hanging: number;
 }
 
-/**
- * Minimal subset of ComputedStyle required for spacing/indent resolution.
- * The full ComputedStyle lives in @superdoc/style-engine.
- */
 export interface ParagraphStyleInput {
   spacing?: {
     before?: number;
@@ -46,27 +35,14 @@ export interface NumberingStyleInput {
   };
 }
 
-/**
- * Resolve final spacing and indentation values from styles + numbering overrides.
- *
- * Word resolution rules:
- * 1. Start with base paragraph style spacing/indent
- * 2. Apply numbering definition overrides (if list item)
- * 3. Apply direct formatting overrides
- *
- * @param style - Computed paragraph style slice
- * @param numbering - Optional numbering overrides (for list items)
- * @returns Resolved spacing and indent in pt
- */
 export function resolveSpacingIndent(
   style: ParagraphStyleInput,
   numbering?: NumberingStyleInput,
 ): { spacing: ParagraphSpacing; indent: ParagraphIndent } {
-  // Default values matching Word's defaults
   const spacing: ParagraphSpacing = {
     before: style.spacing?.before ?? 0,
     after: style.spacing?.after ?? 0,
-    line: style.spacing?.line ?? 12, // Default line spacing
+    line: style.spacing?.line ?? 12,
     lineRule: style.spacing?.lineRule ?? 'auto',
   };
 
@@ -77,7 +53,6 @@ export function resolveSpacingIndent(
     hanging: style.indent?.hanging ?? 0,
   };
 
-  // Apply numbering overrides if present
   if (numbering?.indent) {
     indent = {
       ...indent,

@@ -1,8 +1,9 @@
 import { markRawComponent } from '../helpers/mark-raw-component.js';
 import type { HyperlinkTarget, TextAddress } from '@superdoc/document-api';
-import LinkInput from '../internal/toolbar/built-in/LinkInput.vue';
+import ToolbarLinkPopover from '../internal/toolbar/built-in/ToolbarLinkPopover.vue';
 import { scrollToElement } from '../internal/toolbar/built-in/scroll-helpers.js';
 import { isPlainObject, isThenable } from '../helpers/object-guards.js';
+import { escapeCssAttributeValue } from '../helpers/css-escape.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
 import type {
   DirectSurfaceRequest,
@@ -41,26 +42,16 @@ interface TextSelectionPoint {
   offset: number;
 }
 
-/**
- * A single-block text-selection target in the Document API `query.match`
- * result shape.
- */
 interface TextSelectionTarget {
   kind: 'selection';
   start: TextSelectionPoint;
   end: TextSelectionPoint;
 }
 
-/** Block-anchored address carried by a hyperlink record. */
 interface HyperlinkAddressShape {
   anchor?: { start?: { blockId?: string; offset?: number }; end?: { blockId?: string; offset?: number } };
 }
 
-/**
- * The subset of a Document API hyperlink record this composable reads. The
- * records come from the async `doc.hyperlinks` facade, so every field is
- * optional here.
- */
 interface HyperlinkRecord {
   rId?: string;
   text?: string;
@@ -71,51 +62,38 @@ interface HyperlinkRecord {
   address?: HyperlinkTarget | HyperlinkAddressShape;
 }
 
-/** A block record as read from `doc.blocks.list()`. */
 interface BlockRecord {
   ordinal?: number;
   nodeId?: string;
 }
 
-/** Result of `doc.blocks.list()` as read here. */
 interface BlocksListResult {
   blocks?: BlockRecord[];
 }
 
-/** One item of a `doc.query.match` result as read here. */
 interface QueryMatchItem {
   target?: TextSelectionTarget;
 }
 
-/** Result of `doc.query.match` as read here. */
 interface QueryMatchResult {
   items?: QueryMatchItem[];
 }
 
-/** One story entry of a `doc.hyperlinks.list()` result. */
 interface HyperlinkStory {
   storyId?: string;
   partUri?: string;
   hyperlinks?: HyperlinkRecord[];
 }
 
-/** Result of `doc.hyperlinks.list()` as read here. */
 interface HyperlinksListResult {
   stories?: HyperlinkStory[];
 }
 
-/** Result of `doc.hyperlinks.get()` as read here. */
 interface HyperlinkGetResult {
   success?: boolean;
   hyperlink?: HyperlinkRecord;
 }
 
-/**
- * Result of `doc.bookmarks.get()` as read here (Document API `BookmarkInfo`).
- * `range.from.blockId` identifies the model paragraph sent to the viewport.
- * `address.story` is populated for non-body bookmarks (omitted for body),
- * which keeps anchor navigation scoped to body targets.
- */
 interface BookmarkGetResult {
   address?: { story?: { kind?: string; storyType?: string } };
   range?: { from?: { blockId?: string; offset?: number } };
@@ -124,13 +102,6 @@ interface BookmarkGetResult {
 
 type MaybePromise<T> = T | Promise<T>;
 
-/**
- * The narrow Document API subset this composable reads. The facades and their
- * results are declared structurally here with every field optional; the call
- * sites keep their runtime narrowing (`Array.isArray`, `typeof`, `?.`) before
- * use. The async-capable facades may return promises, so their results are
- * awaited through `Promise.resolve(...)`.
- */
 interface LinkPopoverDocumentApi {
   blocks?: { list?: () => BlocksListResult | null | undefined } | null;
   query?: {
@@ -151,10 +122,6 @@ interface LinkPopoverDocumentApi {
   } | null;
 }
 
-/**
- * The `v2-link-click` payload the shell relays from the v2 host's
- * `onLinkClick` callback.
- */
 interface LinkClickPayload {
   href: string;
   target: string | null;
@@ -167,7 +134,6 @@ interface LinkClickPayload {
   editableText?: boolean;
 }
 
-/** Hyperlink identity resolved from the Document API for a clicked anchor. */
 interface ResolvedHyperlinkTarget {
   storyId: string;
   hyperlinkNodeId: string | undefined;
@@ -267,11 +233,6 @@ function linkOpenFeaturesForTarget(rel: string | null | undefined, target: strin
   const tokens = features ? features.split(',') : [];
   if (!tokens.includes('noopener')) tokens.unshift('noopener');
   return tokens.join(',');
-}
-
-function cssEscape(value: string): string {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(value);
-  return String(value).replace(/['"\\]/g, '\\$&');
 }
 
 function decodeAnchorFragment(value: string): string {
@@ -422,8 +383,6 @@ function textTargetFromQueryMatch(
     select: { type: 'text', pattern: text, caseSensitive: true },
     require: 'any',
   });
-  // `QueryMatchItem` declares the target shape this function reads; the
-  // runtime still narrows each item before trusting it.
   const targets = (Array.isArray(result?.items) ? result.items : [])
     .map((item) => item?.target)
     .filter(
@@ -439,11 +398,6 @@ function textTargetFromQueryMatch(
   return targets.length === 1 ? targets[0] : null;
 }
 
-/**
- * True when a clicked link element is inside a painted TOC entry
- * (`.superdoc-toc-entry`). TOC entry links navigate to their heading instead of
- * opening the link editor.
- */
 function isTocEntryLinkElement(element: Element | null | undefined): boolean {
   return Boolean(element && typeof element.closest === 'function' && element.closest('.superdoc-toc-entry'));
 }
@@ -541,10 +495,6 @@ export function useLinkPopover({
     );
   }
 
-  /**
-   * Find a mounted named anchor for runtimes that do not expose the bookmark
-   * model. Model-backed runtimes never use DOM identity for navigation.
-   */
   function findMountedAnchor(container: HTMLElement | null, escapedAnchorName: string): HTMLElement | null {
     return (
       container?.querySelector?.<HTMLElement>(
@@ -553,17 +503,6 @@ export function useLinkPopover({
     );
   }
 
-  /**
-   * Move the editable caret to the start of a resolved target paragraph after
-   * navigating to it. Mirrors V1's `goToAnchor`, whose final step places the
-   * caret at the bookmark position: without it a V2 TOC click only scrolls, so
-   * the caret stays wherever it last was (typically inside the TOC field) and
-   * subsequent typing corrupts the TOC instead of editing the heading.
-   *
-   * Best-effort and body-story only. The authoring facade self-guards in
-   * viewing mode (no editable selection target), so callers gate this to
-   * editing/suggesting via `placeCaret`.
-   */
   async function placeCaretAtBookmark(blockId: string, offset: number) {
     const setSelectionTarget = getActiveEditor()?.authoring?.setSelectionTarget;
     if (typeof setSelectionTarget !== 'function') return;
@@ -573,15 +512,9 @@ export function useLinkPopover({
     const target = { kind: 'selection', start: anchor, end: anchor, story };
     try {
       await Promise.resolve(setSelectionTarget({ target, collapse: 'start', focus: true }));
-    } catch {
-      // Caret placement is best-effort; navigation may still continue.
-    }
+    } catch {}
   }
 
-  /**
-   * Navigate to a body bookmark through its model address. A mounted-anchor
-   * fallback is reserved for runtimes without a callable bookmark model.
-   */
   async function navigateToAnchor(
     anchorUrl: string | null | undefined,
     { placeCaret = false, revalidateCaretAfterReveal = false }: AnchorNavigationOptions = {},
@@ -616,7 +549,10 @@ export function useLinkPopover({
     const doc = linkPopoverDocumentApi(editor);
     const bookmarkGet = doc?.bookmarks?.get;
     if (typeof bookmarkGet !== 'function') {
-      const mountedAnchor = findMountedAnchor(getUi()?.viewport?.getHost?.() ?? null, cssEscape(anchorName));
+      const mountedAnchor = findMountedAnchor(
+        getUi()?.viewport?.getHost?.() ?? null,
+        escapeCssAttributeValue(anchorName),
+      );
       if (!mountedAnchor) return false;
       scrollToElement(mountedAnchor, { block: 'start', behavior: 'instant' });
       return true;
@@ -707,8 +643,6 @@ export function useLinkPopover({
         : stories;
 
     for (const story of candidateStories) {
-      // `HyperlinkStory` declares the record shape this loop reads; the
-      // runtime still narrows the array before trusting it.
       const hyperlinks = Array.isArray(story?.hyperlinks) ? story.hyperlinks : [];
       const hydrateHyperlink = async (hyperlink: HyperlinkRecord): Promise<HyperlinkRecord> => {
         if (!hyperlink?.hyperlinkNodeId || !story?.storyId || hyperlink.address) return hyperlink;
@@ -777,10 +711,6 @@ export function useLinkPopover({
     return null;
   }
 
-  /**
-   * Resolve a clicked hyperlink once per activation. The handler and built-in
-   * UI can both request the same Document API target.
-   */
   function resolveClickedHyperlinkOnce(ctx: HyperlinkActivationContext): Promise<ResolvedHyperlinkTarget | null> {
     const pending = resolvedHyperlinksByActivation.get(ctx);
     if (pending) return pending;
@@ -812,8 +742,6 @@ export function useLinkPopover({
   function openDefaultPopover(ctx: HyperlinkActivationContext) {
     closeCurrentPopover('replace');
 
-    // The V2 host arbitrates TOC editing gestures before link activation;
-    // deliberate activation navigates rather than opening the hyperlink editor.
     if (ctx.isAnchorLink && isTocEntryLinkElement(ctx.element)) {
       void navigateToAnchor(ctx.href, { placeCaret: ctx.documentMode !== 'viewing' });
       return;
@@ -851,12 +779,9 @@ export function useLinkPopover({
       if (generation !== openGeneration) return;
       openSurfaceDeferred(ctx, {
         ...sharedFloatingConfig(ctx),
-        component: markRawComponent(LinkInput),
+        component: markRawComponent(ToolbarLinkPopover),
         props: {
           href: hyperlinkTarget?.href || ctx.href,
-          target: ctx.target,
-          rel: ctx.rel,
-          tooltip: ctx.tooltip,
           clickedElement: ctx.element,
           hyperlinkTarget,
           hyperlinkText: hyperlinkTarget?.text,
@@ -925,12 +850,6 @@ export function useLinkPopover({
     const layerLeft = typeof layerRect?.left === 'number' ? layerRect.left : 0;
     const layerTop = typeof layerRect?.top === 'number' ? layerRect.top : 0;
     const context: LinkPopoverContext = {
-      // A link click always originates from a mounted editor surface, so the
-      // active editor is present here; the public context type declares it
-      // required.
-      // A link click always originates from a mounted editor surface, so the
-      // active editor is present here; the public context type declares it
-      // required.
       editor: getActiveEditor()!,
       href: payload.href,
       target: payload.target,

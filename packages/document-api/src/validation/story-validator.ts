@@ -34,7 +34,6 @@ export function validateStoryConsistency(
       { field: 'within.story' },
     );
   }
-  // If both input.in and target.story are present, they must match
   if (inputIn && targetStory) {
     const inKey = storyLocatorToKey(inputIn);
     const targetKey = storyLocatorToKey(targetStory);

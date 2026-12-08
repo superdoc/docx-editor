@@ -1,0 +1,428 @@
+watermark.dialogTitle
+  en:    Watermark
+  pt-BR: Marca d'água
+  es:    Marca de agua
+watermark.closeAriaLabel
+  en:    Close watermark dialog
+  pt-BR: Fechar a caixa de diálogo de marca d'água
+  es:    Cerrar el cuadro de diálogo de marca de agua
+watermark.scopeLegend
+  en:    Watermark scope
+  pt-BR: Escopo da marca d'água
+  es:    Ámbito de la marca de agua
+watermark.applyTo
+  en:    Apply to
+  pt-BR: Aplicar a
+  es:    Aplicar a
+watermark.entireDocument
+  en:    Entire document
+  pt-BR: Documento inteiro
+  es:    Todo el documento
+watermark.pageType
+  en:    Page type
+  pt-BR: Tipo de página
+  es:    Tipo de página
+watermark.pageTypeAll
+  en:    All applicable
+  pt-BR: Todas as aplicáveis
+  es:    Todas las aplicables
+watermark.pageTypeDefault
+  en:    Default
+  pt-BR: Padrão
+  es:    Predeterminada
+watermark.pageTypeFirst
+  en:    First
+  pt-BR: Primeira
+  es:    Primera
+watermark.pageTypeEven
+  en:    Even
+  pt-BR: Pares
+  es:    Pares
+watermark.selectionLegend
+  en:    Watermarks to edit
+  pt-BR: Marcas d'água a editar
+  es:    Marcas de agua que se van a editar
+watermark.addWatermark
+  en:    Add watermark
+  pt-BR: Adicionar marca d'água
+  es:    Agregar marca de agua
+watermark.multipleSelectedNotice
+  en:    {count, plural, one {Applying uses the settings below for the selected copy.} other {Applying uses the settings below for all # selected copies.}}
+  pt-BR: {count, plural, one {Ao aplicar, as configurações abaixo serão usadas na cópia selecionada.} other {Ao aplicar, as configurações abaixo serão usadas em todas as # cópias selecionadas.}}
+  es:    {count, plural, one {Al aplicar, se usará la configuración siguiente en la copia seleccionada.} other {Al aplicar, se usará la configuración siguiente en las # copias seleccionadas.}}
+watermark.settingsLegend
+  en:    Watermark settings
+  pt-BR: Configurações da marca d'água
+  es:    Configuración de la marca de agua
+watermark.typeLegend
+  en:    Watermark type
+  pt-BR: Tipo de marca d'água
+  es:    Tipo de marca de agua
+watermark.typeNone
+  en:    No watermark
+  pt-BR: Sem marca d'água
+  es:    Sin marca de agua
+watermark.typeText
+  en:    Text
+  pt-BR: Texto
+  es:    Texto
+watermark.typePicture
+  en:    Picture
+  pt-BR: Imagem
+  es:    Imagen
+watermark.removeSelected
+  en:    Remove selected
+  pt-BR: Remover selecionadas
+  es:    Quitar las seleccionadas
+watermark.textField
+  en:    Text
+  pt-BR: Texto
+  es:    Texto
+watermark.textAriaLabel
+  en:    Watermark text
+  pt-BR: Texto da marca d'água
+  es:    Texto de la marca de agua
+watermark.presetsAriaLabel
+  en:    Text presets
+  pt-BR: Textos predefinidos
+  es:    Textos predefinidos
+watermark.presetDraft
+  en:    DRAFT
+  pt-BR: RASCUNHO
+  es:    BORRADOR
+watermark.presetConfidential
+  en:    CONFIDENTIAL
+  pt-BR: CONFIDENCIAL
+  es:    CONFIDENCIAL
+watermark.presetDoNotCopy
+  en:    DO NOT COPY
+  pt-BR: NÃO COPIAR
+  es:    NO COPIAR
+watermark.font
+  en:    Font
+  pt-BR: Fonte
+  es:    Fuente
+watermark.size
+  en:    Size (pt)
+  pt-BR: Tamanho (pt)
+  es:    Tamaño (pto)
+watermark.fontSizeAriaLabel
+  en:    Font size
+  pt-BR: Tamanho da Fonte
+  es:    Tamaño de fuente
+watermark.sizeAuto
+  en:    Auto
+  pt-BR: Automático
+  es:    Automático
+watermark.bold
+  en:    Bold
+  pt-BR: Negrito
+  es:    Negrita
+watermark.italic
+  en:    Italic
+  pt-BR: Itálico
+  es:    Cursiva
+watermark.fontColor
+  en:    Font color
+  pt-BR: Cor da Fonte
+  es:    Color de fuente
+watermark.chooseFontColor
+  en:    Choose font color
+  pt-BR: Escolher a cor da fonte
+  es:    Elegir el color de fuente
+watermark.selectedPictureAlt
+  en:    Selected picture
+  pt-BR: Imagem selecionada
+  es:    Imagen seleccionada
+watermark.noPictureSelected
+  en:    No picture selected
+  pt-BR: Nenhuma imagem selecionada
+  es:    No hay ninguna imagen seleccionada
+watermark.pictureInDocument
+  en:    Image in this document
+  pt-BR: Imagem neste documento
+  es:    Imagen de este documento
+watermark.pictureFormats
+  en:    PNG or JPEG
+  pt-BR: PNG ou JPEG
+  es:    PNG o JPEG
+watermark.replacePicture
+  en:    Replace picture
+  pt-BR: Substituir imagem
+  es:    Reemplazar imagen
+watermark.choosePicture
+  en:    Choose picture
+  pt-BR: Escolher imagem
+  es:    Seleccionar imagen
+watermark.choosePictureAriaLabel
+  en:    Choose watermark picture
+  pt-BR: Escolher a imagem da marca d'água
+  es:    Seleccionar la imagen de la marca de agua
+watermark.scale
+  en:    Scale
+  pt-BR: Escala
+  es:    Escala
+watermark.scaleAriaLabel
+  en:    Picture scale
+  pt-BR: Escala da imagem
+  es:    Escala de la imagen
+watermark.customSizeRetained
+  en:    Custom size retained
+  pt-BR: Tamanho personalizado mantido
+  es:    Se conserva el tamaño personalizado
+watermark.scaleAuto
+  en:    Auto
+  pt-BR: Automática
+  es:    Automático
+watermark.preserveAspectRatio
+  en:    Preserve aspect ratio
+  pt-BR: Manter a proporção
+  es:    Mantener la relación de aspecto
+watermark.washout
+  en:    Washout
+  pt-BR: Desbotado
+  es:    Decolorar
+watermark.washoutHint
+  en:    Lighten the picture's colors.
+  pt-BR: Clareia as cores da imagem.
+  es:    Aclara los colores de la imagen.
+watermark.transparency
+  en:    Transparency
+  pt-BR: Transparência
+  es:    Transparencia
+watermark.transparencyPercentAriaLabel
+  en:    Transparency percentage
+  pt-BR: Porcentagem de transparência
+  es:    Porcentaje de transparencia
+watermark.transparencyHint
+  en:    0% opaque, 100% transparent
+  pt-BR: 0% opaca, 100% transparente
+  es:    0 % opaco, 100 % transparente
+watermark.orientation
+  en:    Orientation
+  pt-BR: Orientação
+  es:    Orientación
+watermark.horizontal
+  en:    Horizontal
+  pt-BR: Horizontal
+  es:    Horizontal
+watermark.diagonal
+  en:    Diagonal
+  pt-BR: Diagonal
+  es:    Diagonal
+watermark.customPlacementRetained
+  en:    Custom placement retained.
+  pt-BR: Posicionamento personalizado mantido.
+  es:    Se conserva la posición personalizada.
+watermark.removeOnApplyNotice
+  en:    The selected watermark will be removed when you apply.
+  pt-BR: A marca d'água selecionada será removida quando você aplicar.
+  es:    La marca de agua seleccionada se quitará al aplicar.
+watermark.chooseTypeNotice
+  en:    Choose Text or Picture to add a watermark.
+  pt-BR: Escolha Texto ou Imagem para adicionar uma marca d'água.
+  es:    Elija Texto o Imagen para agregar una marca de agua.
+watermark.previewAriaLabel
+  en:    Watermark preview
+  pt-BR: Visualização da marca d'água
+  es:    Vista previa de la marca de agua
+watermark.previewTitle
+  en:    Preview
+  pt-BR: Visualização
+  es:    Vista previa
+watermark.previewAlt
+  en:    Watermark on a sample page
+  pt-BR: Marca d'água em uma página de exemplo
+  es:    Marca de agua en una página de ejemplo
+watermark.previewPreparing
+  en:    Preparing preview…
+  pt-BR: Preparando a visualização…
+  es:    Preparando la vista previa…
+watermark.previewNone
+  en:    No watermark in this preview
+  pt-BR: Nenhuma marca d'água nesta visualização
+  es:    No hay marca de agua en esta vista previa
+watermark.previewUnavailable
+  en:    Preview unavailable
+  pt-BR: Visualização indisponível
+  es:    Vista previa no disponible
+watermark.previewCaption
+  en:    Preview at the selected page size
+  pt-BR: Visualização no tamanho de página selecionado
+  es:    Vista previa con el tamaño de página seleccionado
+watermark.viewAffectedLocations
+  en:    {count, plural, one {View # affected location} other {View # affected locations}}
+  pt-BR: {count, plural, one {Ver # local afetado} other {Ver # locais afetados}}
+  es:    {count, plural, one {Ver # ubicación afectada} other {Ver las # ubicaciones afectadas}}
+watermark.staleFallback
+  en:    The document changed. Review the latest state before applying.
+  pt-BR: O documento foi alterado. Revise o estado mais recente antes de aplicar.
+  es:    El documento ha cambiado. Revise el estado más reciente antes de aplicar.
+watermark.reviewLatest
+  en:    Review latest state
+  pt-BR: Revisar o estado mais recente
+  es:    Revisar el estado más reciente
+watermark.cancel
+  en:    Cancel
+  pt-BR: Cancelar
+  es:    Cancelar
+watermark.applying
+  en:    Applying…
+  pt-BR: Aplicando…
+  es:    Aplicando…
+watermark.removeSelectedWatermark
+  en:    Remove selected watermark
+  pt-BR: Remover a marca d'água selecionada
+  es:    Quitar la marca de agua seleccionada
+watermark.removeWatermark
+  en:    Remove watermark
+  pt-BR: Remover marca d'água
+  es:    Quitar marca de agua
+watermark.applyWatermark
+  en:    Apply watermark
+  pt-BR: Aplicar marca d'água
+  es:    Aplicar marca de agua
+watermark.statusPreparingPicture
+  en:    Preparing picture…
+  pt-BR: Preparando a imagem…
+  es:    Preparando la imagen…
+watermark.statusLoading
+  en:    Loading watermarks…
+  pt-BR: Carregando marcas d'água…
+  es:    Cargando marcas de agua…
+watermark.statusApplying
+  en:    Applying changes; closing will not cancel them.
+  pt-BR: Aplicando as alterações; fechar não as cancela.
+  es:    Aplicando cambios; si cierra, no se cancelarán.
+watermark.statusPreviewing
+  en:    Updating preview…
+  pt-BR: Atualizando a visualização…
+  es:    Actualizando la vista previa…
+watermark.statusDirty
+  en:    Changes apply when you choose Apply
+  pt-BR: As alterações são aplicadas quando você escolhe Aplicar
+  es:    Los cambios se aplican al elegir Aplicar
+watermark.statusClean
+  en:    No changes
+  pt-BR: Nenhuma alteração
+  es:    No hay cambios
+watermark.pictureUnsupported
+  en:    Choose a PNG or JPEG picture.
+  pt-BR: Escolha uma imagem PNG ou JPEG.
+  es:    Elija una imagen PNG o JPEG.
+watermark.pictureReadFailed
+  en:    The picture could not be read. Choose it again.
+  pt-BR: Não foi possível ler a imagem. Escolha-a novamente.
+  es:    No se pudo leer la imagen. Vuelva a elegirla.
+watermark.applyFailed
+  en:    The watermark could not be applied. Try again.
+  pt-BR: Não foi possível aplicar a marca d'água. Tente novamente.
+  es:    No se pudo aplicar la marca de agua. Inténtelo de nuevo.
+watermark.loadFailed
+  en:    Watermarks could not be loaded. Try again.
+  pt-BR: Não foi possível carregar as marcas d'água. Tente novamente.
+  es:    No se pudieron cargar las marcas de agua. Inténtelo de nuevo.
+watermark.sectionLabel
+  en:    Section {number}
+  pt-BR: Seção {number}
+  es:    Sección {number}
+watermark.locationDefaultPages
+  en:    Section {number}, default pages
+  pt-BR: Seção {number}, páginas padrão
+  es:    Sección {number}, páginas predeterminadas
+watermark.locationFirstPage
+  en:    Section {number}, first page
+  pt-BR: Seção {number}, primeira página
+  es:    Sección {number}, primera página
+watermark.locationEvenPages
+  en:    Section {number}, even pages
+  pt-BR: Seção {number}, páginas pares
+  es:    Sección {number}, páginas pares
+watermark.locationInactive
+  en:    {location} (inactive)
+  pt-BR: {location} (inativa)
+  es:    {location} (inactiva)
+watermark.stale
+  en:    The document changed while this dialog was open. Review the latest watermark before applying.
+  pt-BR: O documento foi alterado enquanto esta caixa de diálogo estava aberta. Revise a marca d'água mais recente antes de aplicar.
+  es:    El documento cambió mientras este cuadro de diálogo estaba abierto. Revise la marca de agua más reciente antes de aplicar.
+watermark.updateFailed
+  en:    The watermark could not be updated.
+  pt-BR: Não foi possível atualizar a marca d'água.
+  es:    No se pudo actualizar la marca de agua.
+watermark.updateFailedRetry
+  en:    The watermark could not be updated. Try again.
+  pt-BR: Não foi possível atualizar a marca d'água. Tente novamente.
+  es:    No se pudo actualizar la marca de agua. Inténtelo de nuevo.
+watermark.pictureWatermark
+  en:    Picture watermark
+  pt-BR: Marca d'água de imagem
+  es:    Marca de agua de imagen
+watermark.pictureReplaceRequired
+  en:    Select the existing picture watermark in this scope, or choose a new picture.
+  pt-BR: Selecione a marca d'água de imagem existente neste escopo ou escolha uma nova imagem.
+  es:    Seleccione la marca de agua de imagen existente en este ámbito o elija una imagen nueva.
+watermark.impactChanges
+  en:    Changes: {locations}. Other locations stay as they are.
+  pt-BR: Alterações: {locations}. Os demais locais continuam como estão.
+  es:    Cambios: {locations}. Las demás ubicaciones no cambian.
+watermark.impactLocationCount
+  en:    {count, plural, one {# page location} other {# page locations}}
+  pt-BR: {count, plural, one {# local de página} other {# locais de página}}
+  es:    {count, plural, one {# ubicación de página} other {# ubicaciones de página}}
+watermark.impactNone
+  en:    No matching watermark will change.
+  pt-BR: Nenhuma marca d'água correspondente será alterada.
+  es:    No cambiará ninguna marca de agua coincidente.
+watermark.scopeLoadFailed
+  en:    The complete watermark scope could not be loaded.
+  pt-BR: Não foi possível carregar o escopo completo da marca d'água.
+  es:    No se pudo cargar el ámbito completo de la marca de agua.
+watermark.readonlySuggesting
+  en:    Watermarks cannot be changed in Suggesting mode.
+  pt-BR: Não é possível alterar marcas d'água no modo Sugerindo.
+  es:    Las marcas de agua no se pueden cambiar en el modo Revisión.
+watermark.readonly
+  en:    This document is read-only.
+  pt-BR: Este documento é somente leitura.
+  es:    Este documento es de solo lectura.
+watermark.selectCopies
+  en:    Select the watermark copies you want to edit, or add a new watermark.
+  pt-BR: Selecione as cópias da marca d'água que deseja editar ou adicione uma nova marca d'água.
+  es:    Seleccione las copias de la marca de agua que desea editar o agregue una nueva marca de agua.
+watermark.announceApplying
+  en:    Applying watermark changes. Closing the dialog will not cancel them.
+  pt-BR: Aplicando as alterações da marca d'água. Fechar a caixa de diálogo não as cancela.
+  es:    Aplicando los cambios de la marca de agua. Cerrar el cuadro de diálogo no los cancelará.
+watermark.announceUpdated
+  en:    Watermark updated.
+  pt-BR: Marca d'água atualizada.
+  es:    Marca de agua actualizada.
+watermark.announceRemoved
+  en:    Watermark removed.
+  pt-BR: Marca d'água removida.
+  es:    Marca de agua quitada.
+watermark.errorTransparencyRange
+  en:    Transparency must be between 0 and 100%.
+  pt-BR: A transparência deve estar entre 0 e 100%.
+  es:    La transparencia debe estar entre 0 y 100 %.
+watermark.errorChoosePicture
+  en:    Choose a picture.
+  pt-BR: Escolha uma imagem.
+  es:    Elija una imagen.
+watermark.errorEnterText
+  en:    Enter watermark text.
+  pt-BR: Digite o texto da marca d'água.
+  es:    Escriba el texto de la marca de agua.
+watermark.errorFontSize
+  en:    Enter a positive font size or choose Auto.
+  pt-BR: Digite um tamanho de fonte positivo ou escolha Automático.
+  es:    Escriba un tamaño de fuente positivo o elija Automático.
+watermark.errorColor
+  en:    Enter a six-digit hex color.
+  pt-BR: Digite uma cor hexadecimal de seis dígitos.
+  es:    Escriba un color hexadecimal de seis dígitos.
+watermark.errorFont
+  en:    Choose a font.
+  pt-BR: Escolha uma fonte.
+  es:    Elija una fuente.

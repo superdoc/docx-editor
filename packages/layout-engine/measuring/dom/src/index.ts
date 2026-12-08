@@ -1,36 +1,3 @@
-/**
- * DOM-based text measurer for layout engine
- *
- * Uses HTML5 Canvas API to measure text runs and calculate line breaks.
- *
- * Responsibilities:
- * - Measure text width using actual font rendering
- * - Perform greedy line breaking based on maxWidth constraint
- * - Calculate typography metrics (ascent, descent, lineHeight)
- * - Return Measure with positioned line boundaries
- *
- * Typography Approximations (v0.1.0):
- * - ascent ≈ fontSize * 0.8 (baseline to top)
- * - descent ≈ fontSize * 0.2 (baseline to bottom)
- * - automatic line height uses the font's Word-compatible natural line metric
- * - explicit OOXML auto multipliers (for example 1.33) are honored as-projected
- * - empty paragraphs use fontSize as the base line height
- *
- * These are documented heuristics; we can swap in precise font metrics later
- * if needed via libraries like opentype.js.
- *
- * Line Breaking Strategy:
- * - Greedy algorithm: accumulate words until exceeding maxWidth
- * - Breaks on word boundaries (spaces)
- * - Single words wider than maxWidth are kept on their own line
- *
- * Future improvements:
- * - Hyphenation support
- * - Justification and word spacing
- * - Precise font metrics from font files
- * - Kerning and ligature support
- */
-
 import {
   isPageBreakDeletionAnchorRun,
   Engines,
@@ -189,11 +156,6 @@ import {
 export { clearFontMetricsCache };
 export { getCalibratedNaturalSingleLine } from './fontMetricsCache.js';
 export { clearTableAutoFitMeasurementCaches };
-/**
- * CJK line-breaking rules. Re-exported so every width-constrained wrapper —
- * including the layout-bridge remeasurement fallback — breaks CJK the same way
- * this measurer does.
- */
 export {
   alignToCodePointBoundary,
   codePointAt,
@@ -207,25 +169,12 @@ export {
 } from './cjk-line-break.js';
 export { collectCjkJustificationBoundaries } from './cjk-justification.js';
 
-/**
- * Clear every font-dependent text-measurement cache owned by `measuring/dom`:
- * text advance widths, font ascent/descent metrics, and AutoFit cell metrics.
- *
- * Call this when the set of available fonts changes (a face finishes loading,
- * or a substitution/mapping is added) so the next measurement pass re-measures
- * with the correct font instead of reusing results taken against a fallback.
- * The caller is also responsible for clearing the layout-bridge block-measure
- * cache (`measureCache.clear()`), which holds derived block measures.
- */
 export function clearTextMeasurementCaches(): void {
   clearMeasurementCache();
   clearFontMetricsCache();
   clearTableAutoFitMeasurementCaches();
   clearTableCellBlockMeasureCache();
   clearRetainedTableMeasurements();
-  // Drop the persistent measuring canvas. A 2D context caches its font resolution: once it
-  // measured a family while the font was absent (falling back), it keeps using the fallback
-  // even after the font loads. A fresh context re-resolves to the now-available font.
   canvasContext = null;
 }
 
@@ -269,12 +218,6 @@ export function configureMeasurement(options: Partial<MeasurementConfig>): void 
 
 export { clearMeasurementCache };
 
-/**
- * With Word's default no-kerning behavior applied, its Aptos glyph advances
- * remain 0.13–0.20% wider than the browser's installed face across the
- * reviewed oracle lines. Spaces are already within measurement tolerance, so
- * only non-whitespace glyph runs receive the residual calibration.
- */
 const WORD_GLYPH_ADVANCE_SCALE_BY_FAMILY = new Map<string, number>([
   ['aptos', 1.0016],
   ['aptos display', 1.0016],
@@ -307,18 +250,9 @@ export interface DomMeasurementRuntime {
 }
 
 export interface DomMeasurementRuntimeOptions {
-  /** Explicit Canvas2D allocation seam for a surface; defaults to DOM or worker OffscreenCanvas. */
   createCanvasContext?: () => CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-  /** Settle native font requests discovered during an uncommitted measurement attempt. */
   flushTextMetrics?: () => Promise<void> | null;
-  /** Opaque browser fonts cannot supply synchronous reuse proofs until their metrics settle. */
   canMeasureSynchronously?: (font: string) => boolean;
-  /**
-   * Monotonic count of canvas replies that were discovery placeholders rather
-   * than settled metrics. With it, a native metric retry drops only widths and
-   * derived table entries measured from placeholders; settled work survives
-   * under the pass font signature. Without it, derived table entries are not retained.
-   */
   provisionalTextMetrics?: () => number;
   maxTextEntries?: number;
   maxEstimatedTextBytes?: number;
@@ -342,9 +276,6 @@ function statsDelta(current: TextWidthCacheStats, baseline: TextWidthCacheStats)
 }
 
 const measurementCheckpointIfDue = surfaceMeasurementCheckpointIfDue;
-// Wrapped long words retain their per-code-point checks. Batching only the
-// word-boundary checks avoids repeated clock reads while ordinary prose remains
-// cancellable within 8 tokens.
 const WORD_BOUNDARIES_PER_MEASUREMENT_CHECKPOINT = 8;
 
 export function createDomMeasurementRuntime(options: DomMeasurementRuntimeOptions = {}): DomMeasurementRuntime {
@@ -416,13 +347,6 @@ export function createDomMeasurementRuntime(options: DomMeasurementRuntimeOption
           } finally {
             if (state.measurementAttempt === authority) state.measurementAttempt = null;
           }
-          // The attempt is discarded. Nothing measured from a placeholder may
-          // survive it: placeholder widths leave the text cache here, font
-          // metrics are re-read from the now-settled canvas, and the table caches
-          // skipped their own placeholder-derived entries (`beginProvisionalMetricWatch`).
-          // Settled widths and table entries stay resident under the pass font
-          // signature, so the retry re-measures the newly discovered strings only
-          // and the converged table remains reusable by the next pass.
           if (state.provisionalMetrics) state.textWidths.clearProvisional();
           else state.textWidths.clear(false);
           if (!options.provisionalTextMetrics) {
@@ -473,7 +397,6 @@ export function createDomMeasurementRuntime(options: DomMeasurementRuntimeOption
 let nativeMetricRuntime = 0;
 let nativeMetricAttempt = 0;
 
-/** Compatibility canvas for callers using the exported singleton measureBlock. */
 let canvasContext: CanvasRenderingContext2D | null = null;
 
 export const TABLE_MEASUREMENT_PHASES = [
@@ -516,32 +439,22 @@ export interface TableMeasurementTraceContext {
 export type MeasureConstraints = {
   maxWidth: number;
   maxHeight?: number;
-  /** Prior table geometry from this measurement runtime, paired with its immutable input. */
   retainedTable?: RetainedTableMeasurement;
   tableMeasurementTrace?: TableMeasurementTraceContext;
-  /** Word uses the legacy font-size floor for empty header/footer story lines. */
   emptyParagraphLineMetrics?: 'body' | 'headerFooter';
 };
 
-// List constants centralized in @superdoc/common/layout-constants
-
-// Tab constants (OOXML alignment: twips → pixels)
-const DEFAULT_TAB_INTERVAL_TWIPS = 720; // 0.5 inch in twips
+const DEFAULT_TAB_INTERVAL_TWIPS = 720;
 const TWIPS_PER_INCH = 1440;
-const PX_PER_INCH = 96; // Standard CSS/DOM DPI
-const TWIPS_PER_PX = TWIPS_PER_INCH / PX_PER_INCH; // 15 twips per pixel
-const _PX_PER_PT = 96 / 72; // Reserved for future pt↔px conversions
+const PX_PER_INCH = 96;
+const TWIPS_PER_PX = TWIPS_PER_INCH / PX_PER_INCH;
+const _PX_PER_PT = 96 / 72;
 const twipsToPx = (twips: number): number => twips / TWIPS_PER_PX;
 const pxToTwips = (px: number): number => Math.round(px * TWIPS_PER_PX);
 
-// Canonical implementation moved to @superdoc/contracts; re-imported for local use and re-exported.
 export { getCellSpacingPx } from '@superdoc/contracts';
 import { getCellSpacingPx, getRenderedTableBorderWidthPx } from '@superdoc/contracts';
 
-/**
- * Returns the border width in pixels for a table border value (matches painter border-utils logic).
- * Used so total table dimensions include outer border sizes and there is enough space for last row/column spacing.
- */
 function getTableBorderWidthPx(value: TableBorderValue | null | undefined): number {
   if (value == null) return 0;
   if (typeof value === 'object' && 'none' in value && value.none) return 0;
@@ -550,7 +463,6 @@ function getTableBorderWidthPx(value: TableBorderValue | null | undefined): numb
   return getRenderedTableBorderWidthPx({ style: raw.style, width: w }, 1);
 }
 
-/** Computes outer table border widths in px from table attrs (for total dimensions and content offset). */
 function getTableBorderWidths(borders: TableBorders | null | undefined): {
   top: number;
   right: number;
@@ -592,12 +504,6 @@ const hasExplicitCellBorders = (borders: CellBorders | undefined): borders is Ce
 const inheritedBorderWidthPx = (border: BorderSpec | undefined, fallback: TableBorderValue | undefined): number =>
   border !== undefined ? cellBorderWidthPx(border) : getTableBorderWidthPx(fallback);
 
-/**
- * Resolves the border-box chrome that table measurement must reserve for a
- * cell. The DOM painter uses a single-owner collapsed-border model: top/left
- * own shared edges, while a uniform double cell ring keeps all four sides on
- * the selected cell so its corners remain continuous.
- */
 export function getTableCellBorderInsets(params: {
   cellBorders?: CellBorders;
   aboveCellBorders?: CellBorders;
@@ -710,11 +616,10 @@ const DEFAULT_CELL_PADDING = { top: 0, left: 4, right: 4, bottom: 0 };
 const DEFAULT_DECIMAL_SEPARATOR = '.';
 const ALLOWED_TAB_VALS = new Set<TabStop['val']>(['start', 'center', 'end', 'decimal', 'bar', 'clear']);
 
-// Field annotation pill styling constants
-const FIELD_ANNOTATION_PILL_PADDING = 8; // Border (2px each side) + padding (2px each side)
-const FIELD_ANNOTATION_LINE_HEIGHT_MULTIPLIER = 1.2; // Line height multiplier for pill height
-const FIELD_ANNOTATION_VERTICAL_PADDING = 6; // Vertical padding/border for pill height
-const DEFAULT_FIELD_ANNOTATION_FONT_SIZE = 16; // Default font size for field annotations
+const FIELD_ANNOTATION_PILL_PADDING = 8;
+const FIELD_ANNOTATION_LINE_HEIGHT_MULTIPLIER = 1.2;
+const FIELD_ANNOTATION_VERTICAL_PADDING = 6;
+const DEFAULT_FIELD_ANNOTATION_FONT_SIZE = 16;
 const DEFAULT_PARAGRAPH_FONT_SIZE = 12;
 const DEFAULT_PARAGRAPH_FONT_FAMILY = 'Arial';
 const isValidFontSize = (value: unknown): value is number =>
@@ -735,46 +640,16 @@ const normalizeFontFamily = (value: unknown, fallback = DEFAULT_PARAGRAPH_FONT_F
 const resolveMarkerFontFamily = (markerFontFamily: string | null | undefined): string =>
   toCssFontFamily(markerFontFamily) ?? toCssFontFamily(DEFAULT_PARAGRAPH_FONT_FAMILY) ?? DEFAULT_PARAGRAPH_FONT_FAMILY;
 
-/**
- * Tab stop in pixel coordinates for measurement.
- * Converted from OOXML twips at measurement boundary.
- */
 type TabStopPx = {
-  pos: number; // px
+  pos: number;
   val: TabStop['val'];
   leader?: TabStop['leader'];
   source?: TabStop['source'];
 };
 
-// Unused type - may be needed for future decimal tab implementation
-// type _PendingDecimalStop = {
-//   target: number;
-//   consumed: number;
-// };
-
 const roundValue = (value: number): number =>
   measurementConfig.mode === 'deterministic' ? Math.round(value * 10) / 10 : value;
 
-// Utility functions for future unit conversion needs
-// function _ptToPx(pt: number): number {
-//   return pt * PX_PER_PT;
-// }
-
-// function _pxToPt(px: number): number {
-//   return px / PX_PER_PT;
-// }
-
-/**
- * Get or create a canvas 2D context for text measurement.
- *
- * Lazily creates and caches a canvas 2D context for efficient text measurement.
- * The context is reused across multiple measurements to avoid the overhead of
- * repeated canvas creation.
- *
- * @returns A cached CanvasRenderingContext2D instance
- * @throws {Error} If canvas is not available (non-DOM environment without polyfill)
- * @throws {Error} If 2D context creation fails
- */
 function getCanvasContext(fontContext?: FontMeasureContext): CanvasRenderingContext2D {
   const runtime = getSurfaceMeasurementRuntime(fontContext);
   if (runtime) {
@@ -785,9 +660,6 @@ function getCanvasContext(fontContext?: FontMeasureContext): CanvasRenderingCont
 }
 
 function measuredTextWidth(text: string, font: string, letterSpacing: number, ctx: CanvasRenderingContext2D): number {
-  // Word does not kern a run unless w:kern explicitly enables it. The current
-  // projection does not surface that opt-in yet, so the fail-closed default is
-  // the Word default rather than Canvas' `auto` kerning.
   ctx.fontKerning = 'none';
   const runtime = getSurfaceMeasurementRuntimeForCanvas(ctx);
   return runtime
@@ -808,20 +680,10 @@ function measuredFontMetrics(ctx: CanvasRenderingContext2D, fontInfo: FontInfo):
     : getFontMetrics(ctx, fontInfo, measurementConfig.mode, measurementConfig.fonts);
 }
 
-/** The face (weight/style) a run renders at, for face-aware resolution. */
 function faceOf(run: { bold?: boolean; italic?: boolean }): FaceKey {
   return { weight: run.bold ? '700' : '400', style: run.italic ? 'italic' : 'normal' };
 }
 
-/**
- * Build a CSS font string from Run styling properties
- *
- * @example
- * ```
- * buildFontString({ fontFamily: "Arial", fontSize: 16, bold: true, italic: true })
- * // Returns: { font: "italic bold 16px Arial", fontFamily: "Arial" }
- * ```
- */
 function buildFontString(
   run: { fontFamily: string; fontSize: number; bold?: boolean; italic?: boolean; smallCaps?: boolean },
   fontContext: FontMeasureContext,
@@ -837,15 +699,9 @@ function buildFontString(
   if (run.smallCaps) parts.push('small-caps');
   parts.push(`${run.fontSize}px`);
 
-  // Resolve the logical family (e.g. "Calibri") to the physical render family
-  // (e.g. "Carlito") so text is MEASURED in the same font it is painted with, using THIS
-  // document's resolver so a per-document `fonts.map` is honored. The measure cache keys
-  // on this font string, so the physical family is in the key.
   const physicalFamily = resolvedPhysicalFamily ?? fontContext.resolvePhysical(run.fontFamily, faceOf(run));
 
   if (measurementConfig.mode === 'deterministic') {
-    // Deterministic mode still flattens to one family for reproducible server-side
-    // measurement; per-font resolution here is follow-up T1 work (browser mode first).
     parts.push(
       measurementConfig.fonts.fallbackStack.length > 0
         ? measurementConfig.fonts.fallbackStack.join(', ')
@@ -861,16 +717,6 @@ function buildFontString(
   };
 }
 
-/**
- * Measure the width of a text string with specific styling, including letter spacing
- *
- * @param text - The text to measure
- * @param font - CSS font string (e.g., "16px Arial")
- * @param ctx - Canvas 2D context
- * @param fontFamily - Font family name for calibration
- * @param letterSpacing - Optional letter spacing in pixels
- * @returns Total width including letter spacing, calibration, and glyph overhang
- */
 function measureText(
   text: string,
   font: string,
@@ -878,7 +724,6 @@ function measureText(
   _fontFamily?: string,
   _letterSpacing?: number,
 ): number {
-  // Deprecated direct measurement; kept for backward compatibility in case of direct calls.
   ctx.font = font;
   const metrics = ctx.measureText(text);
   const advanceWidth = metrics.width;
@@ -886,42 +731,15 @@ function measureText(
   return Math.max(advanceWidth, paintedWidth);
 }
 
-/**
- * Calculate typography metrics for a given font size
- *
- * When fontInfo is provided, uses actual Canvas TextMetrics API to get precise
- * ascent/descent values from actualBoundingBoxAscent/Descent. This prevents
- * text clipping that occurs when using hardcoded approximations (0.8/0.2 ratios)
- * which don't account for font-specific glyph heights.
- *
- * Falls back to approximations (0.8/0.2) only when:
- * - fontInfo is not provided (empty paragraphs)
- * - Browser doesn't support actualBoundingBox* metrics (legacy browsers)
- */
-
-/**
- * Frozen-main baseline used by the initial paragraph measurer when a paragraph
- * does not carry explicit line spacing.
- */
 const V1_DEFAULT_PARAGRAPH_LINE_HEIGHT_MULTIPLIER = 1.15;
 
-/**
- * Word permits a bounded amount of inter-word compression before wrapping a
- * justified line. With the evidenced Aptos advance calibration applied, the
- * reviewed Word oracle accepts 27.24% compression and wraps at 29.11%.
- */
 const MAX_JUSTIFIED_SPACE_COMPRESSION_RATIO = 0.275;
-/** Word's Helvetica line fitter wraps before the 25.58% compression observed in the Select Management oracle. */
 const MAX_JUSTIFIED_SPACE_COMPRESSION_RATIO_BY_FAMILY = new Map<string, number>([['helvetica', 0.25]]);
-/** Tiny space adjustments do not need the larger-candidate fit guard. */
 const MINOR_JUSTIFIED_SPACE_COMPRESSION_RATIO = 0.14;
 const MAX_MINOR_CANDIDATE_OVERFLOW_RATIO = 0.6;
-/** Beyond micro-compression, Word normally requires at least 56% of the candidate to fit naturally. */
 const MAX_JUSTIFIED_CANDIDATE_OVERFLOW_RATIO = 0.44;
-/** Borderline candidates remain eligible only when their total overflow is also tightly bounded. */
 const MAX_BORDERLINE_CANDIDATE_OVERFLOW_RATIO = 0.46;
 const MAX_BORDERLINE_OVERFLOW_SPACE_EQUIVALENTS = 3.65;
-/** Word's evidenced Helvetica fitter allows a larger candidate fraction only for micro-compression. */
 const MAX_HELVETICA_MINOR_CANDIDATE_OVERFLOW_RATIO = 0.4;
 const MAX_HELVETICA_CANDIDATE_OVERFLOW_RATIO = 0.3;
 
@@ -965,17 +783,6 @@ function fitsWordJustificationCompression(
   );
 }
 
-/**
- * Counts non-breaking space (U+00A0) characters within a substring committed to a
- * line, so justify (`Line.spaceCount`) treats NBSP as a stretch/compress point the
- * same way CSS `word-spacing` does at paint time (confirmed empirically across
- * Chromium/Firefox/WebKit to affect NBSP identically to a literal space).
- *
- * Only NBSP needs counting here: word tokens produced by `segment.split(' ')`
- * can never contain a literal U+0020 (every one was already extracted as a token
- * boundary), so U+0020 inside a `word`/`chunk.text` substring is impossible by
- * construction.
- */
 function countNbspOccurrences(text: string): number {
   let count = 0;
   for (let i = 0; i < text.length; i += 1) {
@@ -984,47 +791,6 @@ function countNbspOccurrences(text: string): number {
   return count;
 }
 
-/**
- * Calculate typography metrics for a given font size.
- *
- * This function computes the ascent, descent, and line height values needed for text layout.
- *
- * **Ascent/Descent Calculation:**
- * When fontInfo is provided, uses actual Canvas TextMetrics API to get precise
- * ascent/descent values from actualBoundingBoxAscent/Descent. This prevents
- * text clipping that occurs when using hardcoded approximations (0.8/0.2 ratios)
- * which don't account for font-specific glyph heights.
- *
- * Falls back to approximations (0.8/0.2) only when:
- * - fontInfo is not provided (empty paragraphs)
- * - Browser doesn't support actualBoundingBox* metrics (legacy browsers)
- *
- * **Line Height Calculation:**
- * Uses the frozen-main fallback baseline of fontSize × 1.15 only when a
- * paragraph has no explicit line spacing. Explicit multipliers coming from
- * projected OOXML spacing are honored as-is, while `atLeast` spacing still
- * clamps against that baseline.
- *
- * @param fontSize - The font size in pixels
- * @param spacing - Optional paragraph spacing configuration (lineRule, line value)
- * @param fontInfo - Optional font information for precise Canvas-based measurements
- * @returns Object containing ascent, descent, and lineHeight in pixels
- *
- * @example
- * // Basic usage with 16px font
- * const metrics = calculateTypographyMetrics(16);
- * // Returns: { ascent: ~12.8, descent: ~3.2, lineHeight: 18.4 }
- *
- * @example
- * // With an explicit 1.5 line spacing multiplier
- * const metrics = calculateTypographyMetrics(16, { line: 1.5, lineRule: 'auto' });
- * // Returns: { ascent: ~12.8, descent: ~3.2, lineHeight: 24 } // 16 × 1.5
- *
- * @example
- * // With exact line height override
- * const metrics = calculateTypographyMetrics(16, { line: 24, lineRule: 'exact' });
- * // Returns: { ascent: ~12.8, descent: ~3.2, lineHeight: 24 }
- */
 function calculateTypographyMetrics(
   fontSize: number,
   spacing?: ParagraphSpacing,
@@ -1046,14 +812,12 @@ function calculateTypographyMetrics(
     typeof fontInfo.fontFamily === 'string' &&
     fontInfo.fontFamily.trim().length > 0
   ) {
-    // Use actual font metrics from Canvas API for accurate measurements
     const ctx = getCanvasContext(fontContext);
     const metrics = measuredFontMetrics(ctx, fontInfo);
     ascent = roundValue(metrics.ascent);
     descent = roundValue(metrics.descent);
     naturalSingleLine = metrics.naturalSingleLine;
   } else {
-    // Fallback approximations for empty paragraphs or missing font info
     ascent = roundValue(resolvedFontSize * 0.8);
     descent = roundValue(resolvedFontSize * 0.2);
   }
@@ -1067,14 +831,6 @@ function calculateTypographyMetrics(
   };
 }
 
-/**
- * Wraps `calculateTypographyMetrics` and applies inline-image height override.
- *
- * Typography metrics (ascent, descent) stay text-based so the baseline doesn't
- * shift. When the line contains an inline image taller than the text line height,
- * lineHeight is expanded to the image height — matching Word's behaviour where
- * the text baseline stays fixed and the image occupies exactly its own height.
- */
 function finalizeLineMetrics(
   line: {
     maxFontSize: number;
@@ -1102,8 +858,6 @@ function finalizeLineMetrics(
     metrics.descent = Math.max(metrics.descent, line.fontMetricEnvelope.glyphDescent);
     metrics.lineHeight = resolveLineHeight(spacing, metricFontSize, composedNaturalLineHeight(line.fontMetricEnvelope));
   }
-  // Capture the text-derived line height BEFORE the inline-image expansion so the
-  // glyph-vs-line-expanding decision can compare each image against the text box.
   const textLineHeight = metrics.lineHeight;
   const imageH = line.maxImageHeight ?? 0;
   if (imageH > metrics.lineHeight) {
@@ -1122,37 +876,17 @@ function finalizeLineMetrics(
   return { ...metrics, textLineHeight };
 }
 
-/**
- * Tolerance (px) for the "image fits inside the text line box" decision.
- *
- * Canvas-derived text metrics and projected image heights both carry sub-pixel
- * rounding, so an image essentially equal to the text line height should still
- * be treated as a glyph. Kept small so a genuinely taller, line-expanding image
- * stays `top`. The exact Word equality boundary is verified with a generated
- * fixture; see the inline-image glyph baseline alignment plan.
- */
 const INLINE_IMAGE_BASELINE_TOLERANCE_PX = 0.5;
 
-/** One inline-image candidate tracked on the current line for alignment resolution. */
 type InlineImageCandidate = {
   baselineDrawing?: boolean;
-  /** Index into `runsToProcess` (remapped to block.runs space with the line at the end). */
   runIndex: number;
-  /** Image width including authored horizontal spacing (distLeft + distRight). */
   imageWidth: number;
-  /** Image height including authored vertical spacing (distTop + distBottom). */
   imageHeight: number;
-  /** True when the source run carries an explicit `verticalAlign`. */
   hasExplicitVerticalAlign: boolean;
-  /** True when the image has authored vertical margins to preserve as line spacing. */
   hasVerticalMargins: boolean;
 };
 
-/**
- * Inline DrawingML rotation changes the visual line box even though the source
- * `wp:extent` remains unrotated. Keep this calculation shared with drawing
- * measurement so line breaking and paint use the same axis-aligned bounds.
- */
 function resolveInlineImageVisualSize(run: ImageRun): { width: number; height: number } {
   return calculateRotatedBounds({
     width: run.width,
@@ -1163,7 +897,6 @@ function resolveInlineImageVisualSize(run: ImageRun): { width: number; height: n
   });
 }
 
-/** Build an inline-image alignment candidate from an image run on the current line. */
 function makeInlineImageCandidate(
   runIndex: number,
   run: ImageRun,
@@ -1180,15 +913,6 @@ function makeInlineImageCandidate(
   };
 }
 
-/**
- * Resolve measured per-image vertical alignment for one completed line.
- *
- * An inline image is treated as a baseline-aligned glyph only when it fits
- * inside the text-derived line box and the line has real text to align to.
- * Line-expanding images, images with authored vertical margins, and images on
- * text-less lines keep the legacy `top` default (no entry emitted). Images with
- * an explicit source `verticalAlign` are owned by the source and skipped here.
- */
 function resolveInlineImageAlignments(
   candidates: InlineImageCandidate[] | undefined,
   hasVisibleText: boolean,
@@ -1208,26 +932,6 @@ function resolveInlineImageAlignments(
   return alignments.length > 0 ? alignments : undefined;
 }
 
-/**
- * Calculates typography metrics for empty paragraphs.
- *
- * Empty paragraphs in Word use the font size as the base line height rather than
- * the standard 1.15x fallback baseline used for populated paragraphs. This matches
- * Word's behavior where empty paragraphs appear shorter than their populated counterparts.
- *
- * @param fontSize - The font size in pixels
- * @param spacing - Optional paragraph spacing configuration (may override line height)
- * @param fontInfo - Optional font information for precise metric calculation
- * @returns Object containing ascent, descent, and lineHeight in pixels
- *
- * @example
- * ```typescript
- * // Empty paragraph with 12pt font
- * calculateEmptyParagraphMetrics(16); // { ascent: 12.8, descent: 3.2, lineHeight: 16 }
- *
- * // Compare to regular text which would use 16 * 1.15 = 18.4 for lineHeight
- * ```
- */
 function calculateEmptyParagraphMetrics(
   fontSize: number,
   spacing?: ParagraphSpacing,
@@ -1273,7 +977,6 @@ function calculateEmptyParagraphMetrics(
       ? getCalibratedBodyEmptyLine(fontInfo.fontFamily, fontInfo.fontSize)
       : undefined;
   const maxLineHeight = Math.max(resolvedFontSize, bodyNaturalLine ?? naturalSingleLine ?? ascent + descent);
-  // Word treats empty paragraphs as a single font-sized line unless line spacing is explicitly set.
   const lineHeight =
     !spacing || spacing.line == null
       ? roundValue(maxLineHeight)
@@ -1290,16 +993,6 @@ function lineHeightFontSize(run: TextRun): number {
   return resolveBaseFontSizeForVerticalText(run.fontSize, run);
 }
 
-/**
- * Extract FontInfo from a TextRun for typography metrics calculation.
- * Uses the line-height font size so that superscript/subscript runs
- * produce metrics based on their original (un-scaled) base font.
- *
- * Resolves to the PHYSICAL render family (via `fontContext.resolvePhysical`) the same way
- * {@link buildFontString} does, so vertical metrics (ascent/descent from `getFontMetrics`)
- * are taken against the same font that width measurement uses - never the logical family,
- * which may have no loaded face and would yield fallback metrics.
- */
 function getFontInfoFromRun(run: TextRun, fontContext: FontMeasureContext, resolvedPhysicalFamily?: string): FontInfo {
   const face = faceOf(run);
   return {
@@ -1360,7 +1053,6 @@ function addFontInfoToLineMetricEnvelope(
   });
 }
 
-/** Include one rendered face in the line's shared Word baseline envelope. */
 function updateLineFontMetrics(
   line: MutableLineFontMetricState,
   newRun: TextRun,
@@ -1379,9 +1071,6 @@ function updateLineFontMetrics(
   line.maxFontSize = Math.max(line.maxFontSize, newFontSize);
 }
 
-/**
- * Type guard to check if a run is a text run (kind is optional and defaults to 'text').
- */
 function isTextRun(run: Run): run is TextRun {
   return run.kind === 'text' || run.kind === undefined;
 }
@@ -1521,7 +1210,6 @@ const splitSegmentsAtInlineBoxEdges = (
   line.segments = splitSegments;
 };
 
-/** Applies paint-ready geometry after the canonical breaker has reserved box edges. */
 const applyInlineBoxes = (
   block: ParagraphBlock,
   measure: ParagraphMeasure,
@@ -1591,9 +1279,6 @@ const applyInlineBoxes = (
   return measure;
 };
 
-/**
- * Type guard to check if a run is a tab run
- */
 function isTabRun(run: Run): run is TabRun {
   return run.kind === 'tab';
 }
@@ -1602,39 +1287,19 @@ function isVanishedRun(run: Run): boolean {
   return 'vanish' in run && run.vanish === true;
 }
 
-/**
- * Type guard to check if a run is an image run
- */
 function isImageRun(run: Run): run is ImageRun {
   return run.kind === 'image';
 }
 
-/**
- * Type guard to check if a run is an explicit line break run
- */
 function isLineBreakRun(run: Run): run is LineBreakRun {
   return run.kind === 'lineBreak';
 }
 
-/**
- * Type guard to check if a run is an empty text run.
- *
- * An empty text run is a text run (no kind or kind === 'text') with an empty string.
- * This is used to identify empty paragraph placeholders that need special handling
- * for line height calculations.
- *
- * @param run - The run to check
- * @returns True if the run is a text run with empty text
- */
 const isEmptyTextRun = (run: Run): run is TextRun => {
   if (run.kind && run.kind !== 'text') return false;
   return typeof run.text === 'string' && run.text.length === 0;
 };
 
-// The predicate type must be narrower than TextRun (the marker attribute is required here but
-// optional on TextRun) so that a failed check does not remove TextRun from the union entirely,
-// which would collapse later narrowing to `never`. Same pattern as isEmptySdtPlaceholderRun in
-// contracts/run-helpers.
 const isBookmarkMarkerRun = (run: Run): run is TextRun & { dataAttrs: Record<string, string> } => {
   if (run.kind && run.kind !== 'text') return false;
   return typeof run.dataAttrs?.['data-bookmark-marker'] === 'string';
@@ -1650,9 +1315,6 @@ const checkboxPlaceholderText = (run: TextRun): string | null => {
   return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : null;
 };
 
-/**
- * Type guard to check if a run is a field annotation run
- */
 function isFieldAnnotationRun(run: Run): run is FieldAnnotationRun {
   return run.kind === 'fieldAnnotation';
 }
@@ -1669,48 +1331,20 @@ const normalizeRunsForMeasurement = (runs: Run[], fallbackFontSize: number, fall
     return { ...textRun, fontSize, fontFamily };
   });
 
-/**
- * Information about a single run in a tab alignment group.
- * Used for positioning content after right/center/decimal aligned tabs.
- */
 type TabAlignmentGroupRun = {
   runIndex: number;
   width: number;
-  /** For text runs, the full text content */
   text?: string;
-  /** For decimal alignment, width of text before the decimal separator */
   beforeDecimalWidth?: number;
 };
 
-/**
- * Result of measuring content following a tab stop for alignment purposes.
- */
 type TabAlignmentGroupMeasure = {
-  /** Total width of all content in the group */
   totalWidth: number;
-  /** Individual run measurements */
   runs: TabAlignmentGroupRun[];
-  /** Index of the last run in the group (exclusive - next run to process after group) */
   endRunIndex: number;
-  /** For decimal alignment, the width before the decimal point (from first run containing decimal) */
   beforeDecimalWidth?: number;
 };
 
-/**
- * Measures all content following a tab stop until the next tab or end of paragraph.
- *
- * This function implements "look-ahead" measurement for non-start tab alignments (end, center, decimal).
- * Microsoft Word treats all content from a tab to the next tab/EOL as a single unit for alignment:
- * - End (right) tabs: position the group so its right edge aligns at the tab stop
- * - Center tabs: position the group so its center aligns at the tab stop
- * - Decimal tabs: position the group so the decimal point aligns at the tab stop
- *
- * @param startRunIndex - Index of the first run after the tab (where content begins)
- * @param runs - Array of all runs in the paragraph
- * @param ctx - Canvas 2D context for text measurement
- * @param decimalSeparator - Character used as decimal point (for decimal tab alignment)
- * @returns Measurement info including total width and per-run widths
- */
 function measureTabAlignmentGroup(
   startRunIndex: number,
   runs: Run[],
@@ -1729,7 +1363,6 @@ function measureTabAlignmentGroup(
   for (let i = startRunIndex; i < runs.length; i++) {
     const run = runs[i];
 
-    // Stop at the next tab - it marks the end of this alignment group
     if (isTabRun(run)) {
       if (isVanishedRun(run)) {
         continue;
@@ -1738,13 +1371,11 @@ function measureTabAlignmentGroup(
       break;
     }
 
-    // Stop at line breaks - they end the alignment group
     if (isLineBreakRun(run) || (run.kind === 'break' && (run as { breakType?: string }).breakType === 'line')) {
       result.endRunIndex = i;
       break;
     }
 
-    // Measure text runs
     if (run.kind === 'text' || run.kind === undefined) {
       const textRun = run;
       if (textRun.vanish === true) {
@@ -1756,7 +1387,6 @@ function measureTabAlignmentGroup(
         const { font } = buildFontString(textRun, fontContext);
         const width = measureRunWidth(text, font, ctx, textRun, 0);
 
-        // For decimal alignment, find the decimal position
         let beforeDecimalWidth: number | undefined;
         if (!foundDecimal) {
           const decimalIdx = text.indexOf(decimalSeparator);
@@ -1764,7 +1394,6 @@ function measureTabAlignmentGroup(
             foundDecimal = true;
             const beforeText = text.slice(0, decimalIdx);
             beforeDecimalWidth = beforeText.length > 0 ? measureRunWidth(beforeText, font, ctx, textRun, 0) : 0;
-            // Store the cumulative width before decimal (including previous runs)
             result.beforeDecimalWidth = result.totalWidth + beforeDecimalWidth;
           }
         }
@@ -1777,13 +1406,11 @@ function measureTabAlignmentGroup(
         });
         result.totalWidth += width;
       } else {
-        // Empty text run - still track it but with zero width
         result.runs.push({ runIndex: i, width: 0, text: '' });
       }
       continue;
     }
 
-    // Measure image runs
     if (isImageRun(run)) {
       const visualSize = resolveInlineImageVisualSize(run);
       const leftSpace = run.distLeft ?? 0;
@@ -1795,7 +1422,6 @@ function measureTabAlignmentGroup(
       continue;
     }
 
-    // Measure math runs (atomic, pre-computed dimensions like images)
     if (run.kind === 'math') {
       const mathWidth = (run as { width: number }).width ?? 20;
       result.runs.push({ runIndex: i, width: mathWidth });
@@ -1803,7 +1429,6 @@ function measureTabAlignmentGroup(
       continue;
     }
 
-    // Measure field annotation runs
     if (isFieldAnnotationRun(run)) {
       const fontSize = (run as { fontSize?: number }).fontSize ?? DEFAULT_FIELD_ANNOTATION_FONT_SIZE;
       const { font } = buildFontString(
@@ -1823,8 +1448,6 @@ function measureTabAlignmentGroup(
       continue;
     }
 
-    // For other run types (break types we didn't catch, etc.), include with zero width
-    // but they likely shouldn't appear in the middle of alignment groups
     result.runs.push({ runIndex: i, width: 0 });
   }
 
@@ -1834,30 +1457,6 @@ function measureTabAlignmentGroup(
 const V2_RENDER_DIAGNOSTIC_MEASUREMENT_OWNER = Symbol.for('superdoc.v2.render-diagnostic.measurement-owner');
 const offeredMeasurementFailures = new WeakSet<object>();
 
-/**
- * Measure a single FlowBlock and calculate line breaks.
- *
- * Performs greedy line breaking: accumulates text width until exceeding maxWidth,
- * then starts a new line. Breaks on word boundaries when possible.
- *
- * @param block - The FlowBlock to measure (contains runs with text and styling)
- * @param maxWidth - Maximum width for each line in pixels
- * @returns Measure with lines array and total height
- *
- * @example
- * ```typescript
- * const block: FlowBlock = {
- *   id: "0-paragraph",
- *   runs: [
- *     { text: "Hello world", fontFamily: "Arial", fontSize: 16 }
- *   ],
- *   attrs: {}
- * };
- *
- * const measure = await measureBlock(block, 200);
- * // Result: { lines: [...], totalHeight: 19.2 }
- * ```
- */
 export async function measureBlock(
   block: FlowBlock,
   constraints: number | MeasureConstraints,
@@ -1888,8 +1487,6 @@ export async function measureBlock(
       return await measureTableBlock(block, normalized, fontContext, renderDiagnosticOwner);
     }
 
-    // Break blocks (sectionBreak, pageBreak, columnBreak) are pass-through measures
-    // with no dimensions - they only signal layout control flow
     if (block.kind === 'sectionBreak') {
       return { kind: 'sectionBreak' };
     }
@@ -1900,7 +1497,6 @@ export async function measureBlock(
       return { kind: 'columnBreak' };
     }
 
-    // Paragraph/default
     return await measureParagraphBlock(
       block as ParagraphBlock,
       normalized.maxWidth,
@@ -1944,10 +1540,6 @@ async function measureParagraphBlock(
     let baseMeasure = await measureParagraphBlock(unboxedBlock, maxWidth, fontContext, [], emptyParagraphLineMetrics);
     let reservedBudgets: number[] = [];
 
-    // Boundary edges alter the line ranges that determine which continuation
-    // edges exist. Re-run the canonical breaker until those ranges stabilize;
-    // all of its independent fit branches then consume the same per-line
-    // maxWidth through getEffectiveWidth.
     for (let pass = 0; pass < 8; pass += 1) {
       const candidateBudgets = inlineBoxLineBudgets(block, baseMeasure.lines, inlineBoxes);
       reservedBudgets = candidateBudgets.map((budget, index) => Math.max(budget, reservedBudgets[index] ?? 0));
@@ -1965,19 +1557,11 @@ async function measureParagraphBlock(
       baseMeasure = nextMeasure;
     }
 
-    // The monotonic edge budgets above guarantee termination, but a box that
-    // moves forward can leave its old line over-reserved. Replacing them with
-    // the final slice budgets directly would make that box jump backward and
-    // create a two-state cycle. In that case, retain only the smallest guard
-    // that preserves the boundary before the moved box. Box edge budgets still
-    // belong exclusively to the lines that contain the final box slices.
     const finalEdgeBudgets = inlineBoxLineBudgets(block, baseMeasure.lines, inlineBoxes);
     const boundaryGuards: number[] = [];
     const targetLineIndices = inlineBoxes.map((box) => lineIndexAtVisibleOffset(block, baseMeasure.lines, box.from));
     const fitsInlineBoxBudgets = (measure: ParagraphMeasure, appliedBudgets: readonly number[]): boolean => {
       const edgeBudgets = inlineBoxLineBudgets(block, measure.lines, inlineBoxes);
-      // line.maxWidth retains first-line, indent, and drop-cap reductions, but already
-      // excludes the reservation used to measure that line. Add only that reservation back.
       return measure.lines.every(
         (line, index) =>
           line.width + (edgeBudgets[index] ?? 0) <= (line.maxWidth ?? maxWidth) + (appliedBudgets[index] ?? 0),
@@ -2065,11 +1649,6 @@ async function measureParagraphBlock(
     if (convergedCleanedMeasure && preservesTargetLines(convergedCleanedMeasure)) {
       cleanedMeasure = convergedCleanedMeasure;
     } else {
-      // A stable range can still carry a word that was tested against the
-      // preceding line's budget before wrapping. Fall back to the maximum edge
-      // reservation that can occur if every box shares a line rather than
-      // accepting an overflow or re-entering a boundary cycle. Lines before or
-      // after those candidates must retain their ordinary paragraph width.
       const cleanedEdgeBudgets = inlineBoxLineBudgets(block, cleanedMeasure.lines, inlineBoxes);
       const maximumInlineBoxBudget = inlineBoxes.reduce(
         (budget, box) => budget + inlineBoxInlineStart(box, true) + inlineBoxInlineEnd(box, true),
@@ -2125,16 +1704,10 @@ async function measureParagraphBlock(
     | WordParagraphLayoutOutput
     | undefined;
 
-  // Compute fallback font size from the first text run BEFORE marker measurement.
-  // This ensures the marker uses the paragraph's actual font context when its own fontSize is missing.
   const firstTextRunWithSize = block.runs.find((run): run is TextRun => {
     if (!isTextRun(run) || isBookmarkMarkerRun(run) || isVanishedRun(run)) return false;
     return typeof run.fontSize === 'number';
   });
-  // Prefer a text run's size, but fall back to any run (e.g. a tab) carrying a font
-  // size when the paragraph has no sized text run. Otherwise a tab-only line is
-  // measured at the 12px default and renders shorter than a text or empty line in the
-  // same paragraph (SD-3330).
   const firstRunWithSize =
     firstTextRunWithSize ??
     block.runs.find(
@@ -2281,10 +1854,6 @@ async function measureParagraphBlock(
     paragraphFontInfos.set(key, resolved);
     return resolved;
   };
-  // A paragraph repeatedly asks for the same exact word/delimiter widths while
-  // evaluating fit, wrap, and segment geometry. Keep that pass-local reuse in
-  // run/font-indexed maps so the common hit avoids even the surface CLOCK
-  // lookup. Values still originate from the canonical exact runtime cache.
   const paragraphWidths = new WeakMap<Run, Map<string, Map<string, number>>>();
   const resolveParagraphRunWidth = (
     text: string,
@@ -2338,7 +1907,6 @@ async function measureParagraphBlock(
             ? wordLayout.marker.gutterWidthPx
             : LIST_MARKER_GAP;
 
-        // Marker box should match Word's box width when provided; otherwise fall back to glyph + gap.
         const markerBoxWidth = Math.max(0, glyphWidth + LIST_MARKER_GAP);
 
         return {
@@ -2348,59 +1916,24 @@ async function measureParagraphBlock(
             wordLayout.textStartMode === 'paragraph'
               ? (block.attrs?.indent?.left ?? 0)
               : (wordLayout.indentLeftPx ?? 0),
-          // For tab sizing in the renderer: expose gutter for word-layout lists
           gutterWidth: gutter,
         } as ParagraphMeasure['marker'];
       })()
     : undefined;
 
-  /**
-   * Floating-point tolerance for line breaking decisions (0.5px).
-   *
-   * Why this constant exists:
-   * - Canvas text measurement can have minor floating-point precision differences
-   *   between measurement and rendering contexts
-   * - Different browsers may round sub-pixel measurements slightly differently
-   * - Without a tolerance, lines might break prematurely when text is *almost*
-   *   but not quite at maxWidth
-   *
-   * Why 0.5px was chosen:
-   * - Large enough to absorb typical floating-point rounding errors (0.1-0.3px)
-   * - Small enough to be visually imperceptible at standard screen resolutions
-   * - Conservative value that prevents premature breaking without allowing
-   *   significant overflow
-   *
-   * How it's used in line breaking:
-   * - When checking if a word fits: `width + wordWidth <= maxWidth - WIDTH_FUDGE_PX`
-   * - This gives the layout a 0.5px safety margin before triggering a line break
-   * - Prevents edge cases where measured text at 199.7px breaks on a 200px line
-   *   due to rounding, when it would actually render fine
-   */
   const WIDTH_FUDGE_PX = 0.5;
   const lines: Line[] = [];
   const indent = block.attrs?.indent;
   const spacing = block.attrs?.spacing;
-  // Use sanitizeIndent (not sanitizePositive) to allow negative values.
-  // Negative indents extend text into the page margin area (OOXML spec).
   const indentLeft = sanitizeIndent(indent?.left);
   const indentRight = sanitizeIndent(indent?.right);
   const firstLine = indent?.firstLine ?? 0;
   const hanging = indent?.hanging ?? 0;
   const isWordLayoutList = Boolean(wordLayout?.marker) && wordLayout?.textStartMode !== 'paragraph';
-  // Word quirk: justified paragraphs ignore first-line indent. The pm-adapter sets
-  // suppressFirstLineIndent=true for these cases.
   const suppressFirstLine = (block.attrs as Record<string, unknown>)?.suppressFirstLineIndent === true;
   const rawFirstLineOffset = suppressFirstLine ? 0 : firstLine - hanging;
-  // Standard Word list markers already occupy the hanging region, and their
-  // first-line text is painted from indentLeft. Keep authored inline tab stops on
-  // that same origin instead of applying the negative hanging offset twice.
   const firstLineTabIndent = indentLeft + (isWordLayoutList && rawFirstLineOffset < 0 ? 0 : rawFirstLineOffset);
-  // When wordLayout is present, the hanging region is occupied by the list marker/tab,
-  // so keep the same available width as body lines. For normal paragraphs we must honor
-  // negative offsets (hanging indent) so the first line can extend into the hanging region.
   const clampedFirstLineOffset = Math.max(0, rawFirstLineOffset);
-  // Avoid widening the first line when a negative LEFT indent already expands the content area.
-  // Negative right indent doesn't cause this problem — it only extends rightward.
   const hasNegativeLeftIndent = indentLeft < 0;
   const allowNegativeFirstLineOffset = !isWordLayoutList && !hasNegativeLeftIndent && rawFirstLineOffset < 0;
   const firstLineOffset = isWordLayoutList
@@ -2409,31 +1942,9 @@ async function measureParagraphBlock(
       ? rawFirstLineOffset
       : clampedFirstLineOffset;
   const contentWidth = Math.max(1, maxWidth - indentLeft - indentRight);
-  // Body lines use contentWidth (same as first line for most cases).
-  // The hanging indent affects WHERE body lines start (indentLeft), not their available width.
-  // Since indentLeft already accounts for the body line position, no additional offset is needed.
   const bodyContentWidth = contentWidth;
 
-  // Calculate available width for the first line.
-  // There are two list marker layout patterns in OOXML:
-  //
-  // 1. firstLineIndentMode (marker inline with text):
-  //    - Uses indent.firstLine > 0 with no hanging
-  //    - Marker is rendered in-flow, occupying horizontal space
-  //    - Text starts at textStartPx from the left edge
-  //    - Available width = maxWidth - textStartPx - indentRight
-  //
-  // 2. Standard hanging indent (marker in hanging area):
-  //    - Uses indent.left with indent.hanging
-  //    - Marker is positioned absolutely in the hanging region (left of text start)
-  //    - Text starts at indent.left on ALL lines (first and subsequent)
-  //    - Available width = maxWidth - indentLeft - indentRight (same as subsequent lines)
-  //
-  // Note: wordLayout.marker.justification (from lvlJc) describes text alignment WITHIN
-  // the marker box (left/center/right), NOT whether the marker takes in-flow space.
   let initialAvailableWidth: number;
-  // Shared helper is the canonical source for list text-start geometry.
-  // Keep an explicit top-level fallback for producers that only provide textStartPx.
   const rawTextStartPx = (wordLayout as { textStartPx?: unknown } | undefined)?.textStartPx;
   const textStartPx =
     typeof rawTextStartPx === 'number' && Number.isFinite(rawTextStartPx) ? rawTextStartPx : undefined;
@@ -2460,11 +1971,8 @@ async function measureParagraphBlock(
     (hasResolvedTextStartPx ? effectiveTextStartPx !== indentLeft : effectiveTextStartPx > indentLeft);
 
   if (shouldUseListTextStartWidth) {
-    // textStartPx indicates where text actually starts on the first line (after marker + tab/space).
-    // Available width = from textStartPx to right margin.
     initialAvailableWidth = Math.max(1, maxWidth - effectiveTextStartPx - indentRight);
   } else {
-    // No textStartPx: text starts at the normal indent position.
     initialAvailableWidth = Math.max(1, contentWidth - firstLineOffset);
   }
 
@@ -2484,17 +1992,14 @@ async function measureParagraphBlock(
     tabStops.some((stop) => stop.source === 'explicit' && stop.val !== 'bar' && stop.val !== 'clear');
   const decimalSeparator = sanitizeDecimalSeparator(block.attrs?.decimalSeparator);
 
-  // Extract bar tab stops for paragraph-level rendering (OOXML: bars on all lines)
   const barTabStops = tabStops.filter((stop) => stop.val === 'bar');
 
-  // Helper to add bar tabs to a line (paragraph-level decoration)
   const addBarTabsToLine = (line: Line): void => {
     if (barTabStops.length > 0) {
       line.bars = barTabStops.map((stop) => ({ x: stop.pos }));
     }
   };
 
-  // Drop cap handling: measure drop cap and calculate reserved space
   const dropCapDescriptor = block.attrs?.dropCapDescriptor;
   let dropCapMeasure: {
     width: number;
@@ -2504,14 +2009,12 @@ async function measureParagraphBlock(
   } | null = null;
 
   if (dropCapDescriptor) {
-    // Validate required fields before measuring
     if (!dropCapDescriptor.run || !dropCapDescriptor.run.text || !dropCapDescriptor.lines) {
       console.warn('Invalid drop cap descriptor - missing required fields:', dropCapDescriptor);
     } else {
       const dropCapMeasured = measureDropCap(ctx, dropCapDescriptor, spacing, fontContext);
       dropCapMeasure = dropCapMeasured;
 
-      // Update the descriptor with measured dimensions
       (dropCapDescriptor as DropCapDescriptor).measuredWidth = dropCapMeasured.width;
       (dropCapDescriptor as DropCapDescriptor).measuredHeight = dropCapMeasured.height;
     }
@@ -2581,7 +2084,6 @@ async function measureParagraphBlock(
     };
   }
 
-  /** Fallback font info for accurate typography metrics on leading line breaks. */
   const fallbackFontInfo = firstTextRunWithSize ? resolveParagraphFontInfo(firstTextRunWithSize) : undefined;
 
   let currentLine: {
@@ -2590,52 +2092,27 @@ async function measureParagraphBlock(
     toRun: number;
     toChar: number;
     width: number;
-    /** Uncompressed width retained when a justified line fits by compressing spaces. */
     naturalWidth?: number;
     maxFontSize: number;
-    /** Font info for the run with maxFontSize, used for accurate typography metrics */
     maxFontInfo?: FontInfo;
-    /** Aggregate Word line-box extents for every physical face on this baseline. */
     fontMetricEnvelope?: FontLineMetricEnvelope;
-    /** Tallest inline image on this line (pixels) */
     maxImageHeight?: number;
-    /** Font fallback for structural-only text runs such as bookmark markers. */
     structuralFallbackFontSize?: number;
     structuralFallbackFontInfo?: FontInfo;
     maxWidth: number;
     hasExplicitTabStops?: boolean;
     justifyAfterHangingTab?: boolean;
-    /** Every in-progress line owns a concrete segment collection. */
     segments: NonNullable<Line['segments']>;
     leaders?: Line['leaders'];
     leadingTabSegments?: LineSegment[];
-    /** Count of breakable spaces already included on this line (for justify-aware fitting) */
     spaceCount: number;
-    /** Measured tab widths keyed by tab run pmStart (mirrors Line.tabWidths). */
     tabWidths?: Record<number, number>;
-    /** Internal marker for an empty line seeded by an explicit line break. */
     isLineBreakPlaceholder?: boolean;
-    /** Internal marker: a terminal wrap space was already collapsed onto this line. */
     collapsedWrapSpaces?: true;
-    /** Inline image runs on this line, tracked for measured baseline-vs-top resolution. */
     imageRunCandidates?: InlineImageCandidate[];
   } | null = null;
 
-  /**
-   * Single line-finalization helper shared by every line-close path (initial
-   * close, wrap-before-image, explicit break, and final close). It computes
-   * typography metrics, applies bar tabs, and attaches the measured
-   * `inlineImageAlignments` so the glyph-vs-line-expanding decision lives in one
-   * place instead of being duplicated per branch. Transient bookkeeping fields
-   * (`imageRunCandidates`, `textLineHeight`) are stripped from the emitted
-   * {@link Line}.
-   */
   const closeLineWithMetrics = (lineState: NonNullable<typeof currentLine>): Line => {
-    // Word composes the hanging-indent marker into the first line's physical
-    // font envelope. Measuring its width separately is not enough: Symbol and
-    // other marker faces can have taller ascent/descent than the body font,
-    // moving the baseline and increasing the line box. Later wrapped lines do
-    // not contain the marker and retain the body envelope.
     if (lines.length === 0 && markerLineFontInfo) {
       if (!lineState.fontMetricEnvelope && lineState.maxFontInfo) {
         addFontInfoToLineMetricEnvelope(lineState, lineState.maxFontInfo, fontContext);
@@ -2656,9 +2133,6 @@ async function measureParagraphBlock(
       ...rest
     } = lineState;
     const completedLine: Line = { ...rest, ...lineMetrics };
-    // A small inline image on an otherwise textless OOXML run still composes
-    // against that run's font baseline. Callers that do not provide run
-    // typography retain the legacy top-aligned fallback.
     const alignments = resolveInlineImageAlignments(
       imageRunCandidates,
       lineState.maxFontSize > 0 || (lineState.structuralFallbackFontSize ?? 0) > 0,
@@ -2719,8 +2193,6 @@ async function measureParagraphBlock(
     return completedLine;
   };
 
-  // Helper to calculate effective available width based on current line count.
-  // When drop cap is present in 'drop' mode, reduce width for the first N lines.
   const getEffectiveWidth = (baseWidth: number, lineIndex = lines.length): number => {
     const boxAdjustedWidth = Math.max(1, baseWidth - (inlineLineBudgets?.[lineIndex] ?? 0));
     if (dropCapMeasure && lineIndex < dropCapMeasure.lines && dropCapMeasure.mode === 'drop') {
@@ -2730,48 +2202,23 @@ async function measureParagraphBlock(
   };
 
   let lastFontSize = fallbackFontSize;
-  /** Tracks whether we've encountered a text run yet; used to apply fallback font info to leading line breaks. */
   let hasSeenTextRun = false;
   let tabStopCursor = 0;
   let pendingTabAlignment: { target: number; val: TabStop['val']; compensateNegativeLeft?: boolean } | null = null;
   let pendingSegmentPrecedingTabEndX: number | undefined;
   let pendingLeader: LeaderDecoration | null = null;
   let pendingRunSpacing = 0;
-  // Remember the last applied tab alignment so we can clamp end-aligned
-  // segments to the exact target after measuring to avoid 1px drift.
   let lastAppliedTabAlign: { target: number; val: TabStop['val'] } | null = null;
   const warnedTabVals = new Set<string>();
 
-  /**
-   * Active tab alignment group state.
-   *
-   * When processing content after a non-start-aligned tab (end, center, decimal),
-   * we use look-ahead measurement to determine the total width of all content
-   * until the next tab or end of line. This state tracks:
-   * - The pre-measured group information
-   * - The starting X position for the aligned content
-   * - The current X position as we process runs within the group
-   *
-   * This enables proper right/center/decimal alignment where ALL content after
-   * the tab is treated as a unit, matching Microsoft Word's behavior.
-   */
   let activeTabGroup: {
-    /** The measurement result from measureTabAlignmentGroup */
     measure: TabAlignmentGroupMeasure;
-    /** The X position where the aligned group starts */
     startX: number;
-    /** Current X position within the group (cumulative as we process runs) */
     currentX: number;
-    /** The tab stop target position */
     target: number;
-    /** The tab alignment type */
     val: TabStop['val'];
   } | null = null;
 
-  /**
-   * Validate and track tab stop val to ensure it's normalized.
-   * Returns true if validation passed, false if val is invalid (treated as 'start').
-   */
   const validateTabStopVal = (stop: TabStopPx): boolean => {
     if (!ALLOWED_TAB_VALS.has(stop.val) && !warnedTabVals.has(stop.val)) {
       warnedTabVals.add(stop.val);
@@ -2785,14 +2232,9 @@ async function measureParagraphBlock(
     return isRunStart ? pendingRunSpacing : getScaledLetterSpacing(run);
   };
 
-  /**
-   * Apply a pending tab alignment to the next segment/run given its width.
-   * Returns the aligned starting X position when applied.
-   */
   const alignPendingTabForWidth = (segmentWidth: number, beforeDecimalWidth?: number): number | undefined => {
     if (!pendingTabAlignment || !currentLine) return undefined;
 
-    // Guard against negative segment width
     if (segmentWidth < 0) {
       segmentWidth = 0;
     }
@@ -2813,13 +2255,11 @@ async function measureParagraphBlock(
 
     const effectiveIndent = lines.length === 0 ? firstLineTabIndent : indentLeft;
 
-    // Update pending leader to end where aligned content begins
     if (pendingLeader) {
       pendingLeader.to = startX + effectiveIndent;
     }
 
     currentLine.width = roundValue(startX);
-    // Track alignment used for post-segment clamping
     lastAppliedTabAlign = { target, val };
     pendingTabAlignment = null;
     pendingLeader = null;
@@ -2827,12 +2267,6 @@ async function measureParagraphBlock(
     const shouldCompensateNegativeLeft = compensateNegativeLeft === true;
     pendingSegmentPrecedingTabEndX = shouldCompensateNegativeLeft ? startX : undefined;
 
-    // Negative-left paragraphs move the fragment itself left. Explicit segment
-    // x values are still consumed by the DOM painter with indentOffset added.
-    // Only compensate generated/default stops that advance from the negative
-    // line origin; authored explicit stops already have the same geometry Word
-    // uses. The uncompensated tab end is carried on the
-    // following segment as precedingTabEndX.
     return shouldCompensateNegativeLeft ? startX - Math.min(effectiveIndent, 0) : startX;
   };
 
@@ -2845,20 +2279,6 @@ async function measureParagraphBlock(
     pendingSegmentPrecedingTabEndX = undefined;
   };
 
-  /**
-   * Aligns a text segment at a pending tab stop by measuring its width and applying the appropriate alignment.
-   *
-   * This function handles different tab alignment types:
-   * - 'decimal': Aligns text based on the decimal separator position
-   * - 'end': Right-aligns text at the tab stop
-   * - 'center': Centers text at the tab stop
-   * - 'start': Left-aligns text at the tab stop (default)
-   *
-   * @param segmentText - The text content of the segment to align
-   * @param font - CSS font string for measuring text width (e.g., "16px Arial")
-   * @param runContext - The Run object containing styling properties (letterSpacing, etc.)
-   * @returns The aligned starting X position for the segment, or undefined if no tab alignment is pending
-   */
   const alignSegmentAtTab = (
     segmentText: string,
     font: string,
@@ -2888,7 +2308,6 @@ async function measureParagraphBlock(
     return alignPendingTabForWidth(segmentWidth, beforeDecimalWidth);
   };
 
-  // Keep measurement line ranges aligned with the painter's run expansion.
   const newlineExpandedRuns = expandRunsForInlineNewlines(normalizedRuns as Run[]);
   let runsToProcess: Run[] = newlineExpandedRuns;
   let runIndexMap = runsToProcess.map((_, index) => index);
@@ -2992,7 +2411,6 @@ async function measureParagraphBlock(
   const endsAtLineBoundary = (runIndex: number): boolean => {
     for (let nextRunIndex = runIndex + 1; nextRunIndex < runsToProcess.length; nextRunIndex += 1) {
       const nextRun = runsToProcess[nextRunIndex];
-      // Vanished and empty runs paint nothing, so they do not make the space non-terminal.
       if (isVanishedRun(nextRun)) continue;
       if (isTextRun(nextRun) && /^[ ]*$/.test(nextRun.text)) continue;
       return isLineBreakRun(nextRun) || nextRun.kind === 'break';
@@ -3000,16 +2418,6 @@ async function measureParagraphBlock(
     return true;
   };
 
-  /**
-   * Trims trailing regular spaces from a line when it is finalized.
-   *
-   * Our renderer uses `white-space: pre`, so trailing wrap-point spaces would otherwise occupy
-   * width and make the visible right edge look ragged (and would be incorrectly stretched by
-   * word-spacing justify).
-   *
-   * This matches typical word-processor behavior: spaces that exist only because of wrapping at
-   * a word boundary do not render at line ends.
-   */
   const trimTrailingWrapSpaces = (
     lineToTrim: NonNullable<typeof currentLine>,
     preserveSegmentSourceRanges = false,
@@ -3028,7 +2436,6 @@ async function measureParagraphBlock(
     }
     if (trimCount === 0) return;
 
-    // Preserve intentionally space-only lines (used in tests and in some documents).
     if (lineToTrim.fromRun === lineToTrim.toRun && sliceText.trim().length === 0) {
       return;
     }
@@ -3041,7 +2448,6 @@ async function measureParagraphBlock(
     const keptWidth = keptText.length > 0 ? resolveParagraphRunWidth(keptText, font, ctx, lastRun, sliceStart) : 0;
     const delta = Math.max(0, fullWidth - keptWidth);
 
-    // Soft-wrap spaces have no painted carrier; terminal boundary spaces retain their source segments.
     const paintEnd = sliceEnd - trimCount;
     for (const segment of preserveSegmentSourceRanges ? [] : lineToTrim.segments) {
       if (segment.runIndex !== lineToTrim.toRun || segment.toChar <= paintEnd) continue;
@@ -3062,13 +2468,6 @@ async function measureParagraphBlock(
     }
   };
 
-  /**
-   * Collapses an overflowing terminal wrap space onto the line it overflowed from.
-   *
-   * Like `trimTrailingWrapSpaces`, the characters stay in the line's source range and
-   * only width and `spaceCount` are dropped. Sibling spaces of the same terminal cluster
-   * that an earlier run or word token already committed are trimmed exactly once.
-   */
   const collapseTerminalWrapSpaces = (
     lineToExtend: NonNullable<typeof currentLine>,
     runIndex: number,
@@ -3084,11 +2483,6 @@ async function measureParagraphBlock(
     appendSegment(lineToExtend.segments, runIndex, fromChar, toChar, 0);
   };
 
-  // Per-line-segment tab counts. The heuristic below binds the last N tabs of a
-  // segment to the last N alignment stops; segments are delimited by explicit
-  // <w:br/> runs because pPr/tabs apply per line, not per paragraph.
-  // sd-1480-two-col-tab-positions: a single paragraph "Page\t2<br/>Page\t5"
-  // must emit a leader on BOTH lines, not only the last.
   const tabSegmentInfo = new Map<number, { localOrdinal: number; segmentTotal: number }>();
   {
     let segmentTabRunIndices: number[] = [];
@@ -3110,11 +2504,6 @@ async function measureParagraphBlock(
     closeSegment();
   }
 
-  // Word-compat heuristic (not ECMA-376 17.3.3.32): the last N tab characters in a
-  // line bind to the last N explicit end/center/decimal stops. Needed for TOC
-  // entries where a right-aligned dot-leader stop coexists with default grid stops —
-  // strict greedy next-stop resolution would land the trailing tab on a default stop
-  // instead of the leader stop. Mirrored in layout-bridge/src/remeasure.ts.
   const getAlignmentStopForOrdinal = (ordinal: number, runIdx?: number): { stop: TabStopPx; index: number } | null => {
     if (alignmentTabStopsPx.length === 0 || totalTabRuns === 0 || !Number.isFinite(ordinal)) {
       return null;
@@ -3189,16 +2578,12 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // Handle explicit line breaks (e.g., DOCX <w:br/>)
     if (isLineBreakRun(run)) {
-      // For leading line breaks (before any text), use fallback font info for accurate height calculation
       const lineBreakFontInfo = hasSeenTextRun ? undefined : fallbackFontInfo;
       if (currentLine) {
         const completedLine: Line = closeLineWithMetrics(currentLine);
         lines.push(completedLine);
       } else {
-        // Line break at the start of paragraph (no currentLine yet):
-        // Create an empty line to represent the leading line break
         const metrics = calculateTypographyMetrics(lastFontSize, spacing, lineBreakFontInfo, fontContext);
         const emptyLine: Line = {
           fromRun: runIndex,
@@ -3214,10 +2599,7 @@ async function measureParagraphBlock(
         lines.push(emptyLine);
       }
 
-      // Start a fresh (currently empty) line after the break. If no further content
-      // is added, this placeholder will become a blank line with the appropriate height.
       const hadPreviousLine = lines.length > 0;
-      // Body lines (line 2+) use bodyContentWidth which accounts for hanging indent.
       const nextLineMaxWidth: number = hadPreviousLine
         ? getEffectiveWidth(bodyContentWidth)
         : getEffectiveWidth(initialAvailableWidth);
@@ -3242,9 +2624,6 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // When a text/tab/atomic run follows an explicit lineBreak, currentLine is a
-    // placeholder line seeded with the break run index. Re-anchor it so line ranges
-    // start at the first visible run on the new line.
     if (currentLine?.isLineBreakPlaceholder) {
       currentLine.fromRun = runIndex;
       currentLine.toRun = runIndex;
@@ -3252,7 +2631,6 @@ async function measureParagraphBlock(
     }
 
     if (isTabRun(run) && isVanishedRun(run)) {
-      // A vanished tab is transparent to tab alignment; keep activeTabGroup/pendingLeader intact.
       const hiddenLength = run.text.length;
       if (!currentLine) {
         currentLine = {
@@ -3286,9 +2664,7 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // Handle tab runs specially
     if (isTabRun(run)) {
-      // Clear any previous tab group when we encounter a new tab
       activeTabGroup = null;
       pendingLeader = null;
       const positioned = (run as TabRun).positionedTab;
@@ -3313,7 +2689,6 @@ async function measureParagraphBlock(
         }
       }
 
-      // Initialize line if needed
       if (!currentLine) {
         currentLine = {
           fromRun: runIndex,
@@ -3322,11 +2697,6 @@ async function measureParagraphBlock(
           toChar: 1,
           width: 0,
           maxFontSize: lastFontSize,
-          // A tab-only paragraph has no text run, so fallbackFontInfo is undefined and the line
-          // would fall back to synthetic 0.8/0.2 ascent/descent. Derive metrics from the tab's own
-          // font (it carries fontFamily/fontSize) so a tab-only underlined line gets the same
-          // measured ascent/descent - hence underline offset and line height - as the equivalent
-          // text line. getFontInfoFromRun reads only fontFamily/fontSize/bold/italic, all on a TabRun.
           maxFontInfo: hasSeenTextRun
             ? undefined
             : (fallbackFontInfo ?? resolveParagraphFontInfo(run as unknown as TextRun)),
@@ -3336,9 +2706,7 @@ async function measureParagraphBlock(
         };
       }
 
-      // Advance to the appropriate tab stop (explicit alignment stops take precedence for trailing tabs)
       const originX = currentLine.width;
-      // Use first-line effective indent (accounts for hanging) on first line, body indent otherwise
       const effectiveIndent = lines.length === 0 ? firstLineTabIndent : indentLeft;
       const absCurrentX: number = currentLine.width + effectiveIndent;
       let stop: TabStopPx | undefined;
@@ -3347,19 +2715,7 @@ async function measureParagraphBlock(
         typeof (run as TabRun).tabIndex === 'number' && Number.isFinite((run as TabRun).tabIndex)
           ? (run as TabRun).tabIndex!
           : sequentialTabIndex;
-      // Keep the sequential counter in sync with explicit tabIndex values so mixed
-      // inputs (explicit + synthetic TabRuns) don't produce out-of-order ordinals.
-      // Mirrors consumeTabOrdinal() in layout-bridge/src/remeasure.ts.
       sequentialTabIndex = Math.max(sequentialTabIndex, resolvedTabIndex + 1);
-      // Compute greedy first so we can decide whether the SD-2447 heuristic is
-      // actually needed. The heuristic exists because when tabStops are seeded
-      // with synthetic 0.5" defaults from origin (TOC styles with only an
-      // alignment stop), greedy lands on a default before reaching the
-      // alignment stop. When the paragraph has an explicit start-aligned stop
-      // ahead of the alignment stop (e.g. TOC1 with `start@740, end@9360`),
-      // greedy already finds the correct stop and the heuristic over-fires.
-      // Only force the heuristic when greedy would land on a `source:default`
-      // stop — which is precisely the SD-2447 condition.
       if (positioned) {
         const boundary = positioned.relativeTo === 'margin' ? maxWidth : currentLine.maxWidth + effectiveIndent;
         target =
@@ -3422,13 +2778,7 @@ async function measureParagraphBlock(
           Math.abs(clampedTarget - indentLeft) < TAB_EPSILON &&
           runsToProcess.slice(0, runIndex).every((prefix) => !isTextRun(prefix) || !/[ \u00a0]/.test(prefix.text));
       }
-      // Persist measured tab width on the TabRun for downstream consumers/tests
       (run as TabRun & { width?: number }).width = tabAdvance;
-      // Also record in Line.tabWidths so the painter has a cache-hit-safe fallback
-      // when FlowBlock re-projection creates fresh run objects (run.width not re-set).
-      // Key by the original block.runs index (runIndexMap[runIndex]) so the entry
-      // remains valid even when annotateParagraphSyntheticPm assigns new pmStart
-      // values after edits shift PM positions upstream.
       const blockRunIndex = runIndexMap[runIndex] ?? runIndex;
       if (!currentLine.tabWidths) currentLine.tabWidths = {};
       currentLine.tabWidths[blockRunIndex] = tabAdvance;
@@ -3442,16 +2792,14 @@ async function measureParagraphBlock(
         });
       }
 
-      // A visible tab can be the first visible metric contributor after vanished content.
       if (currentLine.maxFontSize <= 0) {
         currentLine.maxFontInfo = resolveParagraphFontInfo(run as unknown as TextRun);
       }
       currentLine.maxFontSize = Math.max(currentLine.maxFontSize, lastFontSize);
       currentLine.toRun = runIndex;
-      currentLine.toChar = 1; // tab is a single character
+      currentLine.toChar = 1;
       let currentLeader: LeaderDecoration | null = null;
 
-      // Emit leader decoration if requested
       if (stop && stop.leader && stop.leader !== 'none') {
         const leaderStyle: 'heavy' | 'dot' | 'hyphen' | 'underscore' | 'middleDot' = stop.leader;
         const from = Math.min(originX + effectiveIndent, clampedTarget);
@@ -3464,10 +2812,7 @@ async function measureParagraphBlock(
       if (stop) {
         validateTabStopVal(stop);
 
-        // For non-start alignments (end, center, decimal), use look-ahead measurement
-        // to properly align ALL content until the next tab or end of line
         if (stop.val === 'end' || stop.val === 'center' || stop.val === 'decimal') {
-          // Measure all content from the next run until the next tab or end of paragraph
           const groupMeasure = measureTabAlignmentGroup(
             runIndex + 1,
             runsToProcess,
@@ -3477,27 +2822,21 @@ async function measureParagraphBlock(
           );
 
           if (groupMeasure.totalWidth > 0) {
-            // Calculate the aligned starting X position based on total group width
             const relativeTarget: number = clampedTarget - effectiveIndent;
             let groupStartX: number;
             if (stop.val === 'end') {
-              // Right-align: position so right edge of group is at tab stop
               groupStartX = Math.max(0, relativeTarget - groupMeasure.totalWidth);
             } else if (stop.val === 'center') {
-              // Center-align: position so center of group is at tab stop
               groupStartX = Math.max(0, relativeTarget - groupMeasure.totalWidth / 2);
             } else {
-              // Decimal-align: position so decimal point is at tab stop
               const beforeDecimal = groupMeasure.beforeDecimalWidth ?? groupMeasure.totalWidth;
               groupStartX = Math.max(0, relativeTarget - beforeDecimal);
             }
 
-            // Update current leader "to" ensuring leaders end where right-aligned content begins
             if (currentLeader) {
               currentLeader.to = groupStartX + effectiveIndent;
             }
 
-            // Set up active tab group for subsequent run processing
             activeTabGroup = {
               measure: groupMeasure,
               startX: groupStartX,
@@ -3506,16 +2845,12 @@ async function measureParagraphBlock(
               val: stop.val,
             };
 
-            // Update line width to start of aligned group
-            // (the actual content will extend from groupStartX to groupStartX + totalWidth)
             currentLine.width = roundValue(groupStartX);
           }
 
-          // Don't set pendingTabAlignment - we're using activeTabGroup instead
           pendingTabAlignment = null;
           pendingLeader = null;
         } else {
-          // For start-aligned tabs, use the existing pendingTabAlignment mechanism
           const relativeTarget = clampedTarget - effectiveIndent;
           pendingTabAlignment = {
             target: relativeTarget,
@@ -3532,39 +2867,32 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // Handle image runs
     if (isImageRun(run)) {
       const visualSize = resolveInlineImageVisualSize(run);
       const imageRunFontSize = isValidFontSize(run.fontSize) ? run.fontSize : undefined;
-      // Calculate image width including spacing
       const leftSpace = run.distLeft ?? 0;
       const rightSpace = run.distRight ?? 0;
       const imageWidth = visualSize.width + leftSpace + rightSpace;
 
-      // Calculate image height including spacing (for line height)
       const topSpace = run.distTop ?? 0;
       const bottomSpace = run.distBottom ?? 0;
       const imageHeight = visualSize.height + topSpace + bottomSpace;
 
-      // Determine image position - check active tab group first, then pending alignment
       let imageStartX: number | undefined;
       if (activeTabGroup && currentLine) {
-        // Part of an active tab alignment group - use pre-calculated position
         imageStartX = activeTabGroup.currentX;
         activeTabGroup.currentX = roundValue(activeTabGroup.currentX + imageWidth);
       } else if (pendingTabAlignment && currentLine) {
-        // Legacy: single-segment tab alignment (for start-aligned tabs)
         imageStartX = alignPendingTabForWidth(imageWidth);
       }
       const imagePrecedingTabEndX = imageStartX !== undefined ? consumePendingPrecedingTabEndX() : undefined;
 
-      // Initialize line if needed
       if (!currentLine) {
         currentLine = {
           fromRun: runIndex,
           fromChar: 0,
           toRun: runIndex,
-          toChar: 1, // Images are treated as single atomic units
+          toChar: 1,
           width: imageWidth,
           maxFontSize: 0,
           maxImageHeight: imageHeight,
@@ -3589,20 +2917,16 @@ async function measureParagraphBlock(
           ],
         };
         pendingRunSpacing = 0;
-        // Check if we've reached the end of the tab group
         if (activeTabGroup && runIndex + 1 >= activeTabGroup.measure.endRunIndex) {
           activeTabGroup = null;
         }
         continue;
       }
 
-      // Preserve the tab alignment before the if-else block to avoid TypeScript narrowing issues
       const appliedTabAlign: { target: number; val: TabStop['val'] } | null = lastAppliedTabAlign;
 
-      // Check if image fits on current line (skip fit check if part of tab group - already measured)
       const skipFitCheck = activeTabGroup !== null;
       if (!skipFitCheck && currentLine.width + imageWidth > currentLine.maxWidth && currentLine.width > 0) {
-        // Image doesn't fit - finish current line and start new line with image
         trimTrailingWrapSpaces(currentLine);
         const completedLine: Line = closeLineWithMetrics(currentLine);
         lines.push(completedLine);
@@ -3612,7 +2936,6 @@ async function measureParagraphBlock(
         lastAppliedTabAlign = null;
         activeTabGroup = null;
 
-        // Start new line with the image (body line, so use bodyContentWidth for hanging indent)
         currentLine = {
           fromRun: runIndex,
           fromChar: 0,
@@ -3634,7 +2957,6 @@ async function measureParagraphBlock(
           ],
         };
       } else {
-        // Image fits on current line - append it
         currentLine.toRun = runIndex;
         currentLine.toChar = 1;
         currentLine.width = roundValue(currentLine.width + imageWidth);
@@ -3651,14 +2973,10 @@ async function measureParagraphBlock(
         });
       }
 
-      // Check if we've reached the end of the tab group
       if (activeTabGroup && runIndex + 1 >= activeTabGroup.measure.endRunIndex) {
         activeTabGroup = null;
       }
 
-      // Clamp width if aligned to an end tab to avoid rounding drift
-      // Note: Using type assertion to work around TypeScript control flow narrowing issue
-      // where TS incorrectly infers `never` type after the if-else block above.
       const tabAlign = appliedTabAlign as { target: number; val: TabStop['val'] } | null;
       if (tabAlign && currentLine && tabAlign.val === 'end') {
         currentLine.width = roundValue(tabAlign.target);
@@ -3669,7 +2987,6 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // Handle math runs (atomic, pre-computed dimensions like images)
     if (run.kind === 'math') {
       const mathRun = run as { width: number; height: number };
       const mathWidth = mathRun.width ?? 20;
@@ -3700,48 +3017,37 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // Handle field annotation runs (pill-styled form fields)
     if (isFieldAnnotationRun(run)) {
-      // Use displayLabel for text measurement, with fallback defaults
       const rawDisplayText = run.displayLabel || '';
       const displayText = applyTextTransform(rawDisplayText, run);
 
-      // Use annotation's typography or fallback to defaults (16px Arial is standard)
       const annotationFontSize =
         typeof run.fontSize === 'number'
           ? run.fontSize
           : typeof run.fontSize === 'string'
             ? parseFloat(run.fontSize) || DEFAULT_FIELD_ANNOTATION_FONT_SIZE
             : DEFAULT_FIELD_ANNOTATION_FONT_SIZE;
-      // Resolve to the physical render family (a per-document fonts.map or the bundled substitute),
-      // the same family the pill paints, so the measured pill width matches the painted glyphs.
       const annotationFontFamily = fontContext.resolvePhysical(run.fontFamily || 'Arial, sans-serif', faceOf(run));
 
-      // Build font string for measurement
       const fontWeight = run.bold ? 'bold' : 'normal';
       const fontStyle = run.italic ? 'italic' : 'normal';
       const annotationFont = `${fontStyle} ${fontWeight} ${annotationFontSize}px ${annotationFontFamily}`;
       ctx.font = annotationFont;
 
-      // Measure text width
       const textWidth = displayText ? measuredTextWidth(displayText, annotationFont, 0, ctx) : 0;
 
       const annotationHorizontalPadding = run.highlighted === false ? 0 : FIELD_ANNOTATION_PILL_PADDING;
       const annotationVerticalPadding = run.highlighted === false ? 0 : FIELD_ANNOTATION_VERTICAL_PADDING;
 
-      // Add pill styling overhead: border (2px each side) + padding (2px each side) = 8px total
       const annotationWidth = textWidth + annotationHorizontalPadding;
 
-      // Calculate height including pill styling
       let annotationHeight = annotationFontSize * FIELD_ANNOTATION_LINE_HEIGHT_MULTIPLIER + annotationVerticalPadding;
 
-      // Signature images are capped to 28px in the renderer; reflect that in measurement.
       if (run.variant === 'signature' && run.imageSrc) {
         const signatureHeight = 28 + annotationVerticalPadding;
         annotationHeight = Math.max(annotationHeight, signatureHeight);
       }
 
-      // Image annotations use explicit size when provided.
       if (run.variant === 'image' && run.imageSrc && run.size?.height) {
         const imageHeight = run.size.height + annotationVerticalPadding;
         annotationHeight = Math.max(annotationHeight, imageHeight);
@@ -3751,20 +3057,18 @@ async function measureParagraphBlock(
         annotationHeight = Math.max(annotationHeight, run.size.height);
       }
 
-      // If a tab alignment is pending, apply it
       let annotationStartX: number | undefined;
       if (pendingTabAlignment && currentLine) {
         annotationStartX = alignPendingTabForWidth(annotationWidth);
       }
       const annotationPrecedingTabEndX = annotationStartX !== undefined ? consumePendingPrecedingTabEndX() : undefined;
 
-      // Initialize line if needed
       if (!currentLine) {
         currentLine = {
           fromRun: runIndex,
           fromChar: 0,
           toRun: runIndex,
-          toChar: 1, // Field annotations are atomic units
+          toChar: 1,
           width: annotationWidth,
           maxFontSize: annotationHeight,
           maxWidth: getEffectiveWidth(lines.length === 0 ? initialAvailableWidth : bodyContentWidth),
@@ -3784,9 +3088,7 @@ async function measureParagraphBlock(
         continue;
       }
 
-      // Check if annotation fits on current line
       if (currentLine.width + annotationWidth > currentLine.maxWidth && currentLine.width > 0) {
-        // Doesn't fit - finish current line and start new one
         trimTrailingWrapSpaces(currentLine);
         const completedLine: Line = closeLineWithMetrics(currentLine);
         lines.push(completedLine);
@@ -3795,7 +3097,6 @@ async function measureParagraphBlock(
         pendingLeader = null;
         lastAppliedTabAlign = null;
 
-        // Start new line with the annotation (body line, so use bodyContentWidth for hanging indent)
         currentLine = {
           fromRun: runIndex,
           fromChar: 0,
@@ -3815,7 +3116,6 @@ async function measureParagraphBlock(
           ],
         };
       } else {
-        // Fits on current line - append it
         currentLine.toRun = runIndex;
         currentLine.toChar = 1;
         currentLine.width = roundValue(currentLine.width + annotationWidth);
@@ -3831,7 +3131,6 @@ async function measureParagraphBlock(
         });
       }
 
-      // Handle end tab alignment
       const tabAlign = lastAppliedTabAlign as { target: number; val: TabStop['val'] } | null;
       if (tabAlign && currentLine && tabAlign.val === 'end') {
         currentLine.width = roundValue(tabAlign.target);
@@ -3842,10 +3141,7 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // At this point, we've filtered out break, lineBreak, tab, image, math,
-    // and fieldAnnotation runs. The remaining run must be TextRun.
     if (!('text' in run) || !('fontSize' in run)) {
-      // Safety check - skip if this isn't a TextRun
       pendingRunSpacing = 0;
       continue;
     }
@@ -3960,7 +3256,6 @@ async function measureParagraphBlock(
       continue;
     }
 
-    // Handle text runs
     if (textRun.text === '') {
       pendingRunSpacing = 0;
       continue;
@@ -4033,8 +3328,6 @@ async function measureParagraphBlock(
           const spaceOverflows =
             currentLine.width + boundarySpacing + spacesWidth > currentLine.maxWidth - WIDTH_FUDGE_PX &&
             currentLine.width > 0;
-          // Once part of a terminal cluster has collapsed, the rest must collapse too, even
-          // though each later space now fits against the trimmed width.
           if (isTerminalWrapSpace && (spaceOverflows || currentLine.collapsedWrapSpaces)) {
             collapseTerminalWrapSpaces(currentLine, runIndex, spacesStartChar, spacesEndChar);
             charPosInRun = spacesEndChar;
@@ -4053,7 +3346,6 @@ async function measureParagraphBlock(
               clearPendingPrecedingTabEndX();
             }
 
-            // Body line, so use bodyContentWidth for hanging indent
             currentLine = {
               fromRun: runIndex,
               fromChar: spacesStartChar,
@@ -4081,10 +3373,6 @@ async function measureParagraphBlock(
       }
 
       const words = segment.split(' ');
-      // `split(' ')` produces empty strings for leading, consecutive, AND trailing spaces.
-      // We need to know the last non-empty word index so we don't double-count a trailing space:
-      //   "Por " → ["Por", ""]  (one trailing space)
-      // If we treated "Por" as "not last", we'd append a space AND also process the "" token.
       let lastNonEmptyWordIndex = -1;
       for (let i = words.length - 1; i >= 0; i -= 1) {
         if (words[i] !== '') {
@@ -4093,18 +3381,13 @@ async function measureParagraphBlock(
         }
       }
 
-      // Determine segment position - check active tab group first, then pending alignment
       let segmentStartX: number | undefined;
       let inActiveTabGroup = false;
       if (activeTabGroup && currentLine) {
-        // Part of an active tab alignment group - use pre-calculated position
         segmentStartX = activeTabGroup.currentX;
         inActiveTabGroup = true;
-        // Note: activeTabGroup.currentX will be updated as we process words in this segment
       } else if (currentLine && pendingTabAlignment) {
-        // Legacy: single-segment tab alignment (for start-aligned tabs)
         segmentStartX = alignSegmentAtTab(segment, font, run, charPosInRun);
-        // After alignment, currentLine.width is the X position where this segment starts
         if (segmentStartX == null) {
           segmentStartX = currentLine.width;
         }
@@ -4137,19 +3420,7 @@ async function measureParagraphBlock(
           if (wordCheckpoint) await wordCheckpoint;
         }
         const word = words[wordIndex];
-        /**
-         * Handle empty strings from split(' ') representing space characters.
-         *
-         * Background: segment.split(' ') produces empty strings for leading/consecutive spaces:
-         *   " Hello" → ['', 'Hello']  (leading space)
-         *   "A  B"   → ['A', '', 'B'] (consecutive spaces)
-         *
-         * Previously these were skipped (just incremented charPosInRun), causing spaces
-         * to be dropped from measurements and rendering.
-         */
         if (word === '') {
-          // Empty string from split(' ') indicates a space character (leading or consecutive spaces).
-          // We must add the space width to the line, not just skip it.
           const spaceStartChar = charPosInRun;
           const spaceEndChar = charPosInRun + 1;
           const singleSpaceWidth = resolveParagraphRunWidth(' ', font, ctx, run, spaceStartChar);
@@ -4158,7 +3429,6 @@ async function measureParagraphBlock(
             isLastSegment && wordIndex > lastNonEmptyWordIndex && endsAtLineBoundary(runIndex);
 
           if (!currentLine) {
-            // Start a new line with just the space
             currentLine = {
               fromRun: runIndex,
               fromChar: spaceStartChar,
@@ -4172,8 +3442,6 @@ async function measureParagraphBlock(
               spaceCount: 1,
             };
           } else {
-            // Add space to existing line
-            // Safe cast: only TextRuns produce word segments from split(), other run types are handled earlier
             const boundarySpacing = resolveBoundarySpacing(currentLine.width, isRunStart, run);
             const spaceOverflows =
               currentLine.width + boundarySpacing + singleSpaceWidth > currentLine.maxWidth - WIDTH_FUDGE_PX &&
@@ -4184,7 +3452,6 @@ async function measureParagraphBlock(
               continue;
             }
             if (spaceOverflows) {
-              // Space doesn't fit - finish current line and start new one with the space
               trimTrailingWrapSpaces(currentLine);
               const completedLine: Line = closeLineWithMetrics(currentLine);
               lines.push(completedLine);
@@ -4195,7 +3462,6 @@ async function measureParagraphBlock(
               activeTabGroup = null;
               clearWrapState();
 
-              // Body line, so use bodyContentWidth for hanging indent
               currentLine = {
                 fromRun: runIndex,
                 fromChar: spaceStartChar,
@@ -4209,12 +3475,10 @@ async function measureParagraphBlock(
                 spaceCount: 1,
               };
             } else {
-              // Space fits - add it to current line
               currentLine.toRun = runIndex;
               currentLine.toChar = spaceEndChar;
               currentLine.width = roundValue(currentLine.width + boundarySpacing + singleSpaceWidth);
               updateLineFontMetrics(currentLine, run, fontContext, resolveParagraphFontInfo(run));
-              // If in an active tab alignment group, use explicit X positioning
               let spaceExplicitX: number | undefined;
               let spacePrecedingTabEndX: number | undefined;
               if (inActiveTabGroup && activeTabGroup) {
@@ -4242,15 +3506,7 @@ async function measureParagraphBlock(
         }
         const wordStartChar = charPosInRun;
         const wordOnlyWidth = resolveParagraphRunWidth(word, font, ctx, run, wordStartChar);
-        // NBSP embedded inside `word` (e.g. "10\u00A0km" stays one token since
-        // `.split(' ')` only splits on U+0020) is a justify-relevant space just like a
-        // literal space -- see countNbspOccurrences. Sites below that commit the whole
-        // `word` add this; sites that commit only a chunk/prefix of `word` (long-word
-        // chunking, hyphen-break) recompute the count for that exact substring instead.
         const wordNbspCount = countNbspOccurrences(word);
-        // Only include the implicit single delimiter space when there is a later non-empty word
-        // in this same segment (i.e., before the next word). Do NOT include one before tabs or
-        // at the end of the segment; those spaces are represented explicitly by "" tokens.
         const shouldIncludeDelimiterSpace = wordIndex < lastNonEmptyWordIndex;
         const wordEndNoSpace = charPosInRun + word.length;
         const spaceWidth = shouldIncludeDelimiterSpace
@@ -4259,14 +3515,8 @@ async function measureParagraphBlock(
         const wordCommitWidth = wordOnlyWidth + spaceWidth;
         const wordEndWithSpace = wordEndNoSpace + (shouldIncludeDelimiterSpace ? 1 : 0);
 
-        // Hoisted above the break paths so the CJK line-fill decision consults
-        // exactly the boundary spacing / TOC posture the fit check below uses.
         const isRunStart = charPosInRun === 0 && segmentIndex === 0 && wordIndex === 0;
-        // Safe cast: only TextRuns produce word segments from split(), other run types are handled earlier
         const boundarySpacing = currentLine ? resolveBoundarySpacing(currentLine.width, isRunStart, run) : 0;
-        // Compute the ordinary wrap decision before long-token admission. A
-        // hanging first line can be wider than the continuation line that will
-        // actually receive a wrapped token.
         const justifyAlignment = block.attrs?.alignment === 'justify';
         let totalWidthWithWord = wordOnlyWidth;
         let availableWidth = 0;
@@ -4315,44 +3565,20 @@ async function measureParagraphBlock(
           }
         }
 
-        /**
-         * CJK clauses arrive as ONE "word" because `split(' ')` only
-         * sees ASCII spaces. Wrapping such a word whole strands the preceding
-         * run alone on a short line and opens the next line with the clause's
-         * leading punctuation. Word (and CSS `line-break: normal`) breaks CJK
-         * between ideographs instead, so when the word does not fit the current
-         * line's remainder we route it through the character chunker and give
-         * the first chunk that remainder as its budget. Requires at least one
-         * character to fit; otherwise the plain wrap below is already correct.
-         */
         let cjkLineFillWidth = 0;
         let useCjkLineFill = false;
         if (
           currentLine &&
           currentLine.width > 0 &&
           (!inActiveTabGroup || useRightAlignedCustomTabs) &&
-          // Drop caps narrow the available width by line index, but the chunker
-          // budgets every continuation chunk before any of them is pushed, so the
-          // two would disagree. Keep drop-cap paragraphs on the plain wrap path.
           !(dropCapMeasure && dropCapMeasure.mode === 'drop') &&
-          // A lone closer is eligible too: OOXML routinely fragments punctuation
-          // into its own run, and such a word has no CJK neighbour to make
-          // `hasCjkBreakOpportunity` true, yet it still may not open a line.
           (hasCjkBreakOpportunity(word) || KINSOKU_FORBIDDEN_LINE_START.has(word)) &&
           currentLine.width + boundarySpacing + wordOnlyWidth >
             textWrapWidth(currentLine.maxWidth, runIndex) - WIDTH_FUDGE_PX
         ) {
           const remainingWidth =
             textWrapWidth(currentLine.maxWidth, runIndex) - WIDTH_FUDGE_PX - currentLine.width - boundarySpacing;
-          // The first *break unit*, not the first character: a token like
-          // `SuperDoc中文` may be chunked between its ideographs, but its Latin
-          // head has to move as a whole, so filling the line with part of it
-          // would split the word.
           const leadUnit = firstBreakUnit(word);
-          // Take the chunker whenever that unit fits, and also when the clause
-          // opens with a forbidden closer: hanging it here is the whole point of
-          // the line-start rule, and the plain wrap below would open the next
-          // line with it instead.
           if (
             remainingWidth >= resolveParagraphRunWidth(leadUnit, font, ctx, run, wordStartChar) ||
             KINSOKU_FORBIDDEN_LINE_START.has(leadUnit)
@@ -4374,17 +3600,7 @@ async function measureParagraphBlock(
                 runIndex,
               );
 
-        // Character-level word breaking: if a single word exceeds maxWidth, break it into chunks
-        // This handles narrow table cells where long words would otherwise overflow and be clipped
-        // Note: We use effectiveMaxWidth without WIDTH_FUDGE_PX here because:
-        // - WIDTH_FUDGE_PX is meant to give leeway for fitting text that's very close
-        // - We only want to break mid-word when the word truly exceeds available width
-        // - Breaking words that exactly fit would cause unnecessary fragmentation
         if (!useCjkLineFill && wordOnlyWidth > effectiveMaxWidth + WIDTH_FUDGE_PX && word.length > 1) {
-          // First, finish any existing currentLine before processing the long word
-          // Only push the line if it has actual text content (segments), not just tab positioning.
-          // If the line only has width from tab advances but no text, we should keep it so the
-          // long word can use the pending tab alignment.
           if (currentLine && currentLine.width > 0 && currentLine.segments && currentLine.segments.length > 0) {
             trimTrailingWrapSpaces(currentLine);
             const completedLine: Line = closeLineWithMetrics(currentLine);
@@ -4396,7 +3612,6 @@ async function measureParagraphBlock(
             clearWrapState();
           }
 
-          // Break the word into chunks that fit within maxWidth
           const firstChunkWidth = textWrapWidth(
             getEffectiveWidth(lines.length === 0 ? initialAvailableWidth : contentWidth),
             runIndex,
@@ -4406,8 +3621,6 @@ async function measureParagraphBlock(
               ? textWrapWidth(getEffectiveWidth(bodyContentWidth, lines.length + 1), runIndex, lines.length + 1)
               : firstChunkWidth;
 
-          // If currentLine exists with tab positioning but no text segments, we need to handle
-          // the first chunk specially to preserve the tab alignment
           const chunks = await breakWordIntoChunks(
             word,
             lineMaxWidth,
@@ -4427,7 +3640,6 @@ async function measureParagraphBlock(
             resolveParagraphRunWidth,
           );
 
-          // Process all chunks except the last one as complete lines
           let chunkCharOffset = wordStartChar;
           for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex++) {
             const chunk = chunks[chunkIndex];
@@ -4436,9 +3648,7 @@ async function measureParagraphBlock(
             const isLastChunk = chunkIndex === chunks.length - 1;
             const isFirstChunk = chunkIndex === 0;
 
-            // First chunk: if we have a tab-only line, add to it; otherwise create new line
             if (isFirstChunk && tabOnlyRemainingWidth != null && currentLine && currentLine.segments) {
-              // Add first chunk to the existing line with tab positioning
               currentLine.toRun = runIndex;
               currentLine.toChar = chunkEndChar;
               currentLine.width = roundValue(currentLine.width + chunk.width);
@@ -4454,7 +3664,6 @@ async function measureParagraphBlock(
               currentLine.spaceCount += countNbspOccurrences(chunk.text);
 
               if (isLastChunk) {
-                // If this is also the last chunk, keep currentLine open for more content
                 const ls = getScaledLetterSpacing(run);
                 if (
                   shouldIncludeDelimiterSpace &&
@@ -4468,7 +3677,6 @@ async function measureParagraphBlock(
                   charPosInRun = wordEndWithSpace;
                 }
               } else {
-                // More chunks to come - finish this line and push it
                 trimTrailingWrapSpaces(currentLine);
                 const completedLine: Line = closeLineWithMetrics(currentLine);
                 lines.push(completedLine);
@@ -4479,7 +3687,6 @@ async function measureParagraphBlock(
                 clearWrapState();
               }
             } else if (isLastChunk) {
-              // Last chunk becomes the start of a new line (will be continued with next word)
               currentLine = {
                 fromRun: runIndex,
                 fromChar: chunkStartChar,
@@ -4492,7 +3699,6 @@ async function measureParagraphBlock(
                 segments: [{ runIndex, fromChar: chunkStartChar, toChar: chunkEndChar, width: chunk.width }],
                 spaceCount: countNbspOccurrences(chunk.text),
               };
-              // If trailing space fits, include it
               const ls = getScaledLetterSpacing(run);
               if (
                 shouldIncludeDelimiterSpace &&
@@ -4506,7 +3712,6 @@ async function measureParagraphBlock(
                 charPosInRun = wordEndWithSpace;
               }
             } else {
-              // Not the last chunk - create a complete line
               const chunkLineMaxWidth = getEffectiveWidth(lines.length === 0 ? initialAvailableWidth : contentWidth);
               const metrics = calculateTypographyMetrics(
                 textRun.fontSize,
@@ -4514,11 +3719,6 @@ async function measureParagraphBlock(
                 resolveParagraphFontInfo(textRun),
                 fontContext,
               );
-              // spaceCount intentionally omitted (left undefined), not forced to 0: both
-              // render-line.ts (`line.spaceCount ?? recount`) and text-measurement.ts
-              // (`line.spaceCount ?? 0` then `=== 0` recount) already recompute a
-              // NBSP-inclusive count from this line's own text when spaceCount is
-              // undefined, so this closed single-chunk line self-heals downstream.
               const chunkLine: Line = {
                 fromRun: runIndex,
                 fromChar: chunkStartChar,
@@ -4551,34 +3751,22 @@ async function measureParagraphBlock(
             segments: [{ runIndex, fromChar: wordStartChar, toChar: wordEndNoSpace, width: wordOnlyWidth }],
             spaceCount: wordNbspCount,
           };
-          // If a trailing space exists and fits safely, include it on this line
-          // Safe cast: only TextRuns produce word segments from split(), other run types are handled earlier
           const ls = getScaledLetterSpacing(run);
           if (shouldIncludeDelimiterSpace && currentLine.width + spaceWidth <= currentLine.maxWidth - WIDTH_FUDGE_PX) {
             currentLine.toChar = wordEndWithSpace;
             currentLine.width = roundValue(currentLine.width + spaceWidth + ls);
             charPosInRun = wordEndWithSpace;
             currentLine.spaceCount += 1;
-            // Fix: Also update the segment to include the trailing space character.
-            // Without this, the segment excludes the space even though the line includes it,
-            // causing the space to not be rendered.
             if (currentLine.segments?.[0]) {
               currentLine.segments[0].toChar = wordEndWithSpace;
               currentLine.segments[0].width += spaceWidth;
             }
           } else {
-            // Do not count trailing space at line end
-            // but still advance char index to skip over the space for subsequent words
             charPosInRun = wordEndWithSpace;
           }
           continue;
         }
 
-        // Fill the rest of this line with as many ideographs
-        // as fit, then continue the clause on the following lines, instead of
-        // wrapping the whole clause and stranding whatever opened the line.
-        // Runs after the justify-aware fit above so justified paragraphs keep
-        // their per-space compression escape hatch.
         if (shouldBreak && useCjkLineFill) {
           const chunks = await breakWordIntoChunks(
             word,
@@ -4592,7 +3780,6 @@ async function measureParagraphBlock(
             resolveParagraphRunWidth,
           );
 
-          // Non-null: `shouldBreak` requires a line with committed width.
           let activeLine: NonNullable<typeof currentLine> = currentLine;
           let chunkCharOffset = wordStartChar;
 
@@ -4644,7 +3831,6 @@ async function measureParagraphBlock(
             chunkCharOffset = chunkEndChar;
           }
 
-          // Last chunk stays open so following runs continue on the same line.
           currentLine = activeLine;
           if (shouldIncludeDelimiterSpace && currentLine.width + spaceWidth <= currentLine.maxWidth - WIDTH_FUDGE_PX) {
             currentLine.toChar = wordEndWithSpace;
@@ -4716,9 +3902,6 @@ async function measureParagraphBlock(
               wordIndex === 0 ? segmentStartX : undefined,
               wordIndex === 0 ? consumeSegmentPrecedingTabEndX() : undefined,
             );
-            // Count only NBSP within the committed prefix -- the remainder (from
-            // breakableHyphenEnd onward) is reprocessed as its own `word` next
-            // iteration and will count its own NBSP then.
             currentLine.spaceCount += countNbspOccurrences(word.slice(0, breakableHyphenEnd));
             trimTrailingWrapSpaces(currentLine);
             lines.push(closeLineWithMetrics(currentLine));
@@ -4747,7 +3930,6 @@ async function measureParagraphBlock(
           pendingTabAlignment = null;
           pendingLeader = null;
 
-          // Body line, so use bodyContentWidth for hanging indent
           currentLine = {
             fromRun: runIndex,
             fromChar: wordStartChar,
@@ -4760,26 +3942,20 @@ async function measureParagraphBlock(
             segments: [{ runIndex, fromChar: wordStartChar, toChar: wordEndNoSpace, width: wordOnlyWidth }],
             spaceCount: wordNbspCount,
           };
-          // If trailing space would fit on the new line, consume it here; otherwise skip it
           if (shouldIncludeDelimiterSpace && currentLine.width + spaceWidth <= currentLine.maxWidth - WIDTH_FUDGE_PX) {
             currentLine.toChar = wordEndWithSpace;
             currentLine.width = roundValue(currentLine.width + spaceWidth + getScaledLetterSpacing(run));
             charPosInRun = wordEndWithSpace;
             currentLine.spaceCount += 1;
-            // Fix: Also update the segment to include the trailing space character.
-            // Without this, the segment excludes the space even though the line includes it,
-            // causing the space to not be rendered.
             if (currentLine.segments?.[0]) {
               currentLine.segments[0].toChar = wordEndWithSpace;
               currentLine.segments[0].width += spaceWidth;
             }
           } else {
-            // Skip the space in character indexing even if we don't render it
             charPosInRun = wordEndWithSpace;
           }
         } else {
           currentLine.toRun = runIndex;
-          // If adding the trailing space would exceed, commit only the word and finalize line
           if (
             shouldIncludeDelimiterSpace &&
             currentLine.width + boundarySpacing + wordOnlyWidth + spaceWidth > currentLine.maxWidth - WIDTH_FUDGE_PX
@@ -4787,9 +3963,6 @@ async function measureParagraphBlock(
             currentLine.toChar = wordEndNoSpace;
             currentLine.width = roundValue(currentLine.width + boundarySpacing + wordOnlyWidth);
             updateLineFontMetrics(currentLine, run, fontContext, resolveParagraphFontInfo(run));
-            // Determine explicit X position:
-            // - If in active tab group, use currentX from the group (for ALL words in group)
-            // - Otherwise, only use segmentStartX for first word after a tab
             let explicitXHere: number | undefined;
             if (inActiveTabGroup && activeTabGroup) {
               explicitXHere = activeTabGroup.currentX;
@@ -4806,10 +3979,7 @@ async function measureParagraphBlock(
               explicitXHere,
               wordIndex === 0 ? consumeSegmentPrecedingTabEndX() : undefined,
             );
-            // The trailing delimiter space doesn't fit (excluded above), but `word`
-            // itself may still contain embedded NBSP that must still be counted.
             currentLine.spaceCount += wordNbspCount;
-            // finish current line and start a new one on next iteration
             trimTrailingWrapSpaces(currentLine);
             const completedLine: Line = closeLineWithMetrics(currentLine);
             lines.push(completedLine);
@@ -4818,15 +3988,11 @@ async function measureParagraphBlock(
             pendingLeader = null;
             currentLine = null;
             if (useRightAlignedCustomTabs) clearWrapState();
-            // advance past space
             charPosInRun = wordEndNoSpace + 1;
             continue;
           }
           const newToChar = shouldIncludeDelimiterSpace ? wordEndWithSpace : wordEndNoSpace;
           currentLine.toChar = newToChar;
-          // Determine explicit X position:
-          // - If in active tab group, use currentX from the group (for ALL words in group)
-          // - Otherwise, only use segmentStartX for first word after a tab
           let explicitX: number | undefined;
           if (inActiveTabGroup && activeTabGroup) {
             explicitX = activeTabGroup.currentX;
@@ -4841,7 +4007,6 @@ async function measureParagraphBlock(
                 boundarySpacing +
                 wordCommitWidth +
                 (shouldIncludeDelimiterSpace ? getScaledLetterSpacing(run) : 0);
-          // Preserve natural width when compression is applied for justify calculations
           if (compressedWidth != null) {
             currentLine.naturalWidth = roundValue(totalWidthWithWord);
           }
@@ -4862,8 +4027,6 @@ async function measureParagraphBlock(
         charPosInRun = shouldIncludeDelimiterSpace ? wordEndWithSpace : wordEndNoSpace;
       }
 
-      // If this segment was positioned by a right-aligned tab, clamp the
-      // final width to the tab target to avoid rounding drift.
       if (lastAppliedTabAlign && currentLine) {
         const appliedTab = lastAppliedTabAlign as { target: number; val: TabStop['val'] };
         if (appliedTab.val === 'end') {
@@ -4872,9 +4035,7 @@ async function measureParagraphBlock(
       }
       lastAppliedTabAlign = null;
 
-      // Check if we've reached the end of the active tab alignment group
       if (activeTabGroup && runIndex + 1 >= activeTabGroup.measure.endRunIndex) {
-        // Clamp line width to the tab target to ensure proper alignment
         if (currentLine && activeTabGroup.val === 'end') {
           currentLine.width = roundValue(activeTabGroup.target);
         }
@@ -4900,7 +4061,6 @@ async function measureParagraphBlock(
           };
         }
         const originX = currentLine.width;
-        // Use first-line effective indent (accounts for hanging) on first line, body indent otherwise
         const effectiveIndent = lines.length === 0 ? firstLineTabIndent : indentLeft;
         const absCurrentX = currentLine.width + effectiveIndent;
         const { target, nextIndex, stop } = getNextTabStopPx(absCurrentX, tabStops, tabStopCursor);
@@ -4931,7 +4091,6 @@ async function measureParagraphBlock(
           pendingLeader = null;
         }
 
-        // Emit leader decoration if requested
         if (stop && stop.leader && stop.leader !== 'none' && stop.leader !== 'middleDot') {
           const leaderStyle: 'heavy' | 'dot' | 'hyphen' | 'underscore' = stop.leader;
           const from = Math.min(originX + effectiveIndent, clampedTarget);
@@ -5114,38 +4273,24 @@ async function measureTableBlock(
     ? retainedTable
     : prepareRetainedTableRows(retainedTable, measurementOwner, maxWidth, columnWidths);
 
-  // Derive grid column count from computed columnWidths (handles both explicit tblGrid and fallback cases)
   const gridColumnCount = columnWidths.length;
   const cellSpacingPx = getCellSpacingPx(block.attrs?.cellSpacing);
   const borderCollapse = block.attrs?.borderCollapse ?? (block.attrs?.cellSpacing != null ? 'separate' : 'collapse');
   const tableBorders = block.attrs?.borders;
 
-  /**
-   * Calculate the width for a cell by summing the grid column widths it spans.
-   * @param startCol - The starting grid column index
-   * @param colspan - Number of grid columns this cell spans
-   */
   const calculateCellWidth = (startCol: number, colspan: number): number => {
     let width = 0;
     for (let i = 0; i < colspan && startCol + i < columnWidths.length; i++) {
       width += columnWidths[startCol + i];
     }
-    // Ensure minimum width of 1px
     return Math.max(1, width);
   };
 
-  // Track which grid columns are "occupied" by rowspans from previous rows
-  // Each element contains the number of remaining rows the cell spans into
   const rowspanTracker: number[] = new Array(gridColumnCount).fill(0);
 
-  // Measure each cell paragraph with appropriate column width based on colspan
   const rows: TableRowMeasure[] = boundedRows ? retainedTable!.measure.rows.slice() : [];
   const rowBaseHeights: number[] = new Array(block.rows.length).fill(0);
   const rowAuthoredHeightPadding: number[] = Array.from({ length: block.rows.length }, () => 0);
-  // `w:trHeight` describes the row's authored inner height. In Word's
-  // collapsed-border model an unmerged row adds its cell margins and owned
-  // horizontal grid edge outside that minimum. Keep those insets separate
-  // from automatic cell measurement so `atLeast` cannot consume them.
   const rowAuthoredHeightChrome: number[] = Array.from({ length: block.rows.length }, () => 0);
   const spanConstraints: Array<{ startRow: number; rowSpan: number; requiredHeight: number }> = [];
   const verticalCells: Array<{
@@ -5182,11 +4327,10 @@ async function measureTableBlock(
     const rowConsumedProvisionalMetrics = beginProvisionalMetricWatch(fontContext);
     const normalizedRow = workingInput.rows[rowIndex];
     const cellMeasures: TableCellMeasure[] = [];
-    let gridColIndex = 0; // Track position in the grid
+    let gridColIndex = 0;
     const hiddenDeletedRow = isFinalDeletedTableRow(row);
 
     for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex++) {
-      // Cached cell blocks bypass measureBlock and its execution checkpoint.
       if (++cellsSinceCheckpoint >= 32) {
         cellsSinceCheckpoint = 0;
         const checkpoint = measurementCheckpointIfDue(fontContext);
@@ -5199,8 +4343,6 @@ async function measureTableBlock(
       const normalizedCell = normalizedRow?.cells?.[cellIndex];
       const preferredStartColumn = normalizedCell?.startColumn ?? gridColIndex;
 
-      // Skip grid columns that are occupied by rowspans from previous rows
-      // and advance to the fixed-layout logical start column before processing this cell.
       while (gridColIndex < gridColumnCount && gridColIndex < preferredStartColumn) {
         if (rowspanTracker[gridColIndex] > 0) {
           rowspanTracker[gridColIndex]--;
@@ -5213,7 +4355,6 @@ async function measureTableBlock(
         gridColIndex++;
       }
 
-      // If we've exhausted the grid, stop processing cells
       if (gridColIndex >= gridColumnCount) {
         break;
       }
@@ -5248,14 +4389,12 @@ async function measureTableBlock(
         borderCollapse === 'collapse' ? borderInsets.top : borderInsets.top + borderInsets.bottom,
       );
 
-      // Mark grid columns as occupied for future rows if rowspan > 1
       if (rowspan > 1) {
         for (let c = 0; c < colspan && gridColIndex + c < gridColumnCount; c++) {
           rowspanTracker[gridColIndex + c] = rowspan - 1;
         }
       }
 
-      // Get cell padding for height calculation
       const cellPadding = cell.attrs?.padding ?? DEFAULT_CELL_PADDING;
       const paddingTop = cellPadding.top ?? 0;
       const paddingBottom = cellPadding.bottom ?? 0;
@@ -5265,34 +4404,8 @@ async function measureTableBlock(
         rowAuthoredHeightPadding[rowIndex] = Math.max(rowAuthoredHeightPadding[rowIndex], paddingTop + paddingBottom);
       }
 
-      // The painter uses border-box cells, so nested content is constrained by
-      // both horizontal padding and the resolved painted border insets.
       const contentWidth = Math.max(1, cellWidth - paddingLeft - paddingRight - borderInsets.left - borderInsets.right);
 
-      /**
-       * Measure all blocks in the cell and accumulate total content height.
-       *
-       * Multi-Block Cell Support:
-       * - Cells can contain multiple blocks (paragraphs, lists, images, etc.)
-       * - Each block is measured independently with the cell's content width
-       * - Block heights are accumulated to calculate total content height
-       * - Vertical padding is applied to the total accumulated height
-       *
-       * Backward Compatibility:
-       * - If cell.blocks is not present, falls back to cell.paragraph (legacy format)
-       * - Empty blocks arrays are handled gracefully (no content)
-       *
-       * Height Calculation:
-       * - contentHeight = sum of all block.totalHeight values
-       * - totalCellHeight = contentHeight + paddingTop + paddingBottom
-       *
-       * Example:
-       * ```
-       * cell.blocks = [paragraph1, paragraph2, paragraph3]
-       * contentHeight = para1.height + para2.height + para3.height
-       * totalCellHeight = contentHeight;
-       * ```
-       */
       let contentHeight = 0;
       const paragraphFlowTops = new Map<string, { top: number; firstLineHeight: number }>();
       const layoutInCellAnchors: Array<{
@@ -5386,7 +4499,6 @@ async function measureTableBlock(
       for (let blockIndex = 0; !isVerticalText && blockIndex < cellBlocks.length; blockIndex++) {
         const block = cellBlocks[blockIndex];
         const measure = blockMeasures[blockIndex]!;
-        // Get height from different measure types
         const blockHeight = 'totalHeight' in measure ? measure.totalHeight : 'height' in measure ? measure.height : 0;
         const isAnchoredOutOfFlow =
           (block.kind === 'image' || block.kind === 'drawing') &&
@@ -5400,7 +4512,6 @@ async function measureTableBlock(
           });
         }
 
-        // Anchored/floating objects inside table cells do not contribute to cell height.
         if (isAnchoredOutOfFlow) {
           const anchoredBlock = block as ImageBlock | DrawingBlock;
           if (anchoredBlock.anchor?.layoutInCell === true && !isTableCellVectorOverlay(anchoredBlock)) {
@@ -5411,8 +4522,6 @@ async function measureTableBlock(
 
         contentHeight += blockHeight;
 
-        // Add paragraph spacing.after/spacing.before to content height.
-        // Word absorbs first paragraph's spacing.before into paddingTop and last's spacing.after into paddingBottom.
         const isFirstBlock = blockIndex === 0;
         const isLastBlock = blockIndex === cellBlocks.length - 1;
         if (block.kind === 'paragraph') {
@@ -5439,20 +4548,14 @@ async function measureTableBlock(
               firstLineHeight: paragraph.firstLineHeight,
             })
           : (anchor.offsetV ?? 0);
-        // Word probes for Square, TopAndBottom, and None wrapping all resize the
-        // cell when layoutInCell is true. Both authored vertical wrap distances
-        // participate in that reserved cell-height budget.
         const wrapDistance = (entry.block.wrap?.distTop ?? 0) + (entry.block.wrap?.distBottom ?? 0);
         contentHeight = Math.max(contentHeight, Math.max(0, top + entry.height + wrapDistance));
       }
 
-      // The painter uses border-box cells. Reserve padding and painted border
-      // chrome after layout-in-cell anchors expand the content-height budget.
       const totalCellHeight = contentHeight + paddingTop + paddingBottom + borderInsets.top + borderInsets.bottom;
 
       cellMeasures.push({
         blocks: blockMeasures,
-        // Backward compatibility
         paragraph: blockMeasures[0]?.kind === 'paragraph' ? (blockMeasures[0] as ParagraphMeasure) : undefined,
         width: cellWidth,
         height: totalCellHeight,
@@ -5477,11 +4580,9 @@ async function measureTableBlock(
         spanConstraints.push({ startRow: rowIndex, rowSpan: rowspan, requiredHeight: totalCellHeight });
       }
 
-      // Advance grid column position by colspan
       gridColIndex += colspan;
     }
 
-    // Decrement any remaining rowspan trackers that weren't handled
     for (let col = gridColIndex; col < gridColumnCount; col++) {
       if (rowspanTracker[col] > 0) {
         rowspanTracker[col]--;
@@ -5525,7 +4626,6 @@ async function measureTableBlock(
       }
     }
 
-    // Apply explicit row heights (exact / atLeast) from row attributes
     rowIndices.forEach((index) => {
       const row = block.rows[index]!;
       const spec = row.attrs?.rowHeight as { value?: number; rule?: string } | undefined;
@@ -5561,8 +4661,6 @@ async function measureTableBlock(
     return height - entry.inlineInsets < 1;
   });
   if (cellsWithoutCapacity.length > 0) {
-    // Below the paragraph measurer's one-pixel width floor, retain horizontal text
-    // demand and rerun row resolution instead of hiding content in a zero span.
     const fallbackCells = new Set(horizontalFallbackCells);
     for (const entry of cellsWithoutCapacity) {
       fallbackCells.add(block.rows[entry.rowIndex].cells[entry.cellIndex]);
@@ -5570,8 +4668,6 @@ async function measureTableBlock(
     return measureTableBlock(block, constraints, fontContext, renderDiagnosticOwner, fallbackCells);
   }
 
-  // Resolve physical span capacity first. Rotated paragraph line heights are
-  // cross-axis costs and must not grow rows to remove Word's own clipping.
   for (const entry of verticalCells) {
     const cell = rows[entry.rowIndex].cells[entry.cellIndex];
     const span = Math.min(cell.rowSpan ?? 1, rows.length - entry.rowIndex);
@@ -5598,26 +4694,15 @@ async function measureTableBlock(
     };
   }
 
-  // Preserve the canonical left-to-right floating-point accumulation exactly.
-  // A height-delta addition changes rounding and can alter convergence keys.
   const contentHeight = boundedRows
     ? rows.reduce((sum, row) => sum + row.height, 0)
     : rowHeights.reduce((sum, h) => sum + h, 0);
   const contentWidth = columnWidths.reduce((a, b) => a + b, 0);
 
-  // Cell margins (OOXML cellMargins) are applied as cell padding (attrs.padding) and are already
-  // included in row heights and content width: row height = content + paddingTop + paddingBottom,
-  // and content width per cell = cellWidth - paddingLeft - paddingRight.
-
-  // Cell spacing (border-spacing): gaps between cells plus space before first and after last row/column
   const numRows = block.rows.length;
   const horizontalGaps = gridColumnCount > 0 ? (gridColumnCount + 1) * cellSpacingPx : 0;
   const verticalGaps = numRows > 0 ? (numRows + 1) * cellSpacingPx : 0;
 
-  // Outer table border widths: only add to total dimensions when borderCollapse === 'separate',
-  // since the DOM renderer only paints container-level outer borders in that path. For collapsed
-  // (default), borders are on cells and don't grow the table container, so including them would
-  // overstate size and cause premature wrapping/page breaks or alignment drift.
   const tableBorderWidths = getTableBorderWidths(tableBorders);
   const borderWidthH = tableBorderWidths.left + tableBorderWidths.right;
   const borderWidthV = tableBorderWidths.top + tableBorderWidths.bottom;
@@ -5661,8 +4746,6 @@ async function measureTableBlock(
     autoFitCellMetricCache: tableObservation.autoFitCellMetricCache,
     autoFitTableResultCache: tableObservation.autoFitTableResultCache,
   });
-  // Attempt authority independently rejects geometry from canceled or failed
-  // native discovery, including surfaces without a per-call provenance counter.
   if (!consumedProvisionalMetrics() || measurementOwner?.attempt) {
     recordTableMeasurementOwner(measure, measurementOwner, maxWidth);
     tableWorkingInputs.set(measure, workingInput);
@@ -5671,14 +4754,6 @@ async function measureTableBlock(
   return measure;
 }
 
-/**
- * Resolve the final runtime width vector for a table before downstream cell
- * measurement begins.
- *
- * This is the single measurement-stage switch between:
- * - fixed layout: preferred widths remain authoritative
- * - AutoFit: content metrics participate in width resolution
- */
 async function resolveRuntimeTableColumnWidths(
   block: TableBlock,
   workingInput: WorkingTableGridInput,
@@ -5689,8 +4764,6 @@ async function resolveRuntimeTableColumnWidths(
   const fixedLayout = recordTableMeasurementPhase(observation, 'fixed-column-resolution', () =>
     computeFixedTableColumnWidths(workingInput),
   );
-  // Stable imported grids are content-independent, so skip the intrinsic
-  // measurement pass that would otherwise scan every cell after each edit.
   if (workingInput.layoutMode === 'fixed') {
     return { columnWidths: fixedLayout.columnWidths, mode: 'fixed' };
   }
@@ -5748,13 +4821,6 @@ async function resolveRuntimeTableColumnWidths(
   return { columnWidths: result.columnWidths, mode: 'full-autofit' };
 }
 
-/**
- * Attach measured min/max content widths to normalized AutoFit rows.
- *
- * The normalization layer already contributes skipped-column metadata and
- * preferred widths. This helper supplies the remaining content metrics required
- * by the pure AutoFit solver.
- */
 async function buildMeasuredAutoFitContentMetrics(
   block: TableBlock,
   workingInput: WorkingTableGridInput,
@@ -5766,9 +4832,6 @@ async function buildMeasuredAutoFitContentMetrics(
   contentMetrics: TableAutoFitContentMetricsResult;
   cellMetricKeys: string[];
 }> {
-  // Forward this document's font context into every sub-measurement (paragraph
-  // max-line width, nested tables) so AutoFit honors a per-document `fonts.map`
-  // throughout, not only in the token min-width path.
   const nestedTrace = trace ? { ...trace, depth: trace.depth + 1 } : undefined;
   const measureBlockWithFontContext: AutoFitMeasureBlock = (childBlock, childConstraints) =>
     measureBlock(
@@ -5804,17 +4867,11 @@ async function measureImageBlock(block: ImageBlock, constraints: MeasureConstrai
 
   const maxWidth = isWidthConstraintBypassed ? intrinsic.width : constraints.maxWidth;
 
-  // For anchored images with negative vertical positioning (designed to overflow their container),
-  // bypass the height constraint. This matches MS Word behavior where images in headers/footers
-  // with negative offsets are rendered at their full size regardless of region constraints.
   const hasNegativeVerticalPosition =
     block.anchor?.isAnchored &&
     ((typeof block.anchor?.offsetV === 'number' && block.anchor.offsetV < 0) ||
       (typeof block.margin?.top === 'number' && block.margin.top < 0));
 
-  // Bypass height constraint when:
-  // - Image has negative vertical positioning (designed to overflow container)
-  // - objectFit is 'cover' (image should render at exact extent dimensions, CSS handles content scaling/clipping)
   const shouldBypassHeightConstraint = hasNegativeVerticalPosition || block.objectFit === 'cover';
 
   const maxHeight =
@@ -5836,33 +4893,6 @@ async function measureImageBlock(block: ImageBlock, constraints: MeasureConstrai
   };
 }
 
-/**
- * Measures a drawing block (vector shapes, shape groups, embedded images) and calculates
- * its rendered dimensions within the given constraints.
- *
- * This function handles:
- * - Rotation transformations and their effect on bounding box dimensions
- * - Proportional scaling to fit within maxWidth/maxHeight constraints
- * - Floating drawings preserve their authored dimensions independently of story constraints
- *
- * @param block - The drawing block to measure, containing geometry, anchor, and margin data
- * @param constraints - Measurement constraints with maxWidth and optional maxHeight
- * @returns A DrawingMeasure containing final dimensions, scale factor, and geometry
- *
- * @example
- * ```typescript
- * const block: DrawingBlock = {
- *   kind: 'drawing',
- *   drawingKind: 'vectorShape',
- *   geometry: { width: 200, height: 100, rotation: 0 },
- *   anchor: { isAnchored: true, offsetV: 0 },
- * };
- *
- * const measure = await measureDrawingBlock(block, { maxWidth: 500, maxHeight: 80 });
- * // Result: { width: 200, height: 100, scale: 1 }
- * // (story constraints do not resize anchored drawings)
- * ```
- */
 async function measureDrawingBlock(
   block: DrawingBlock,
   constraints: MeasureConstraints,
@@ -5912,10 +4942,6 @@ async function measureDrawingBlock(
   let contentMeasures: TextboxContentMeasure[] | undefined;
   if (block.drawingKind === 'textboxShape' && Array.isArray(block.contentBlocks)) {
     const insets = block.textInsets ?? { top: 0, right: 0, bottom: 0, left: 0 };
-    // Baseline-composed WordArt preserves the authored logical line. That
-    // includes textButton: its three boundaries compose adjacent baseline
-    // bands rather than a rectangular glyph envelope. Ordinary envelope
-    // presets and textboxes still use the available boundary as a wrap cap.
     const autoFitBoundaryWidth =
       block.autoFit &&
       block.textLayout?.wrap === 'none' &&
@@ -5924,8 +4950,6 @@ async function measureDrawingBlock(
       constraints.maxWidth > 0
         ? constraints.maxWidth
         : undefined;
-    // Text is laid out inside the untransformed shape and the drawing wrapper
-    // applies rotation/scale afterwards, so use the geometry's local width.
     const contentWidth = resolveShapeTextContentMeasureWidth(
       geometry.width,
       insets,
@@ -5952,9 +4976,6 @@ async function measureDrawingBlock(
     if (block.autoFit) {
       if (block.textLayout?.wrap === 'none' && constraints.maxWidth > 0) {
         if (isShapeTextBaselineWarp(block.textWarp) || isShapeTextSingleBandEnvelopeWarp(block.textWarp)) {
-          // Baseline-composed WordArt uses one unwrapped logical line and sizes
-          // its frame from that natural advance. The frame may still be capped
-          // by its container; paint compresses the baseline only at that point.
           const naturalContentWidth = contentMeasures.reduce((widest, measure) => {
             if (measure.kind === 'paragraph') {
               return Math.max(widest, ...measure.lines.map((line) => line.naturalWidth ?? line.width));
@@ -5966,9 +4987,6 @@ async function measureDrawingBlock(
             Math.max(1, insets.left + naturalContentWidth + insets.right),
           );
         } else {
-          // Ordinary unwrapped textboxes grow to the available boundary before
-          // composing their rectangular content. This is observable when a
-          // visible textbox outline spans the column around centered text.
           geometry.width = constraints.maxWidth;
         }
       }
@@ -5988,20 +5006,10 @@ async function measureDrawingBlock(
       geometry.height = Math.max(1, insets.top + contentHeight + insets.bottom);
     }
   }
-  // SD-5244: measure each in-scope shape-group child's canonical textbox
-  // content, mirroring the `textboxShape` branch above but keyed per child
-  // by `textboxId` rather than owning the whole block. Kept off
-  // `block.shapes[i].attrs` (see `DrawingMeasure.groupChildContentMeasures`
-  // doc) — this is `Measure`-side output only.
   let groupChildContentMeasures: Record<string, TextboxContentMeasure[]> | undefined;
   if (block.drawingKind === 'shapeGroup') {
     const measuresByTextboxId: Record<string, TextboxContentMeasure[]> = {};
     for (const shape of block.shapes ?? []) {
-      // `ShapeGroupUnknownChild.shapeType` is a plain `string`, so this guard
-      // cannot narrow the union away statically (a known TS limitation for a
-      // widened discriminant member) — read `attrs` loosely, matching the
-      // painter's own established pattern for this same union
-      // (`renderer.ts`'s `createShapeGroupElement`).
       if (shape.shapeType !== 'vectorShape') continue;
       const childAttrs = shape.attrs as Record<string, unknown>;
       const textboxId = childAttrs.textboxId;
@@ -6013,12 +5021,6 @@ async function measureDrawingBlock(
         | { top: number; right: number; bottom: number; left: number }
         | undefined) ?? { top: 0, right: 0, bottom: 0, left: 0 };
       const childWidth = typeof childAttrs.width === 'number' ? childAttrs.width : geometry.width;
-      // Reuse the ordinary textbox path's width resolution: a `wrap="none"`
-      // shape (no group-child auto-fit boundary exists, out of SD-5244 scope)
-      // measures at unbounded width, exactly like a top-level textboxShape
-      // does — otherwise a one-line, no-wrap group-child label would wrap at
-      // the child's box width during measurement while painting unwrapped,
-      // producing mismatched line breaks and wrong caret geometry.
       const contentWidth = resolveShapeTextContentMeasureWidth(
         childWidth,
         insets,
@@ -6051,13 +5053,7 @@ async function measureDrawingBlock(
   const naturalWidth = Math.max(1, rotatedBounds.width);
   const naturalHeight = Math.max(1, rotatedBounds.height);
 
-  // Anchored and floating drawings are positioned independently — don't constrain
-  // to the content area width (they can extend past margins/page edges).
   const isFloating = block.wrap?.type === 'None' || block.anchor?.isAnchored === true;
-  // `wp:effectExtent` lies outside the authored `wp:extent`. Word constrains the
-  // authored box to the text region but allows strokes/effects to paint past it;
-  // include those outer pixels in the measurement budget so they do not shrink
-  // the shape itself (notably zero-height footer connectors).
   const effectExtent =
     block.drawingKind === 'vectorShape' || block.drawingKind === 'textboxShape' ? block.effectExtent : undefined;
   const effectExtentWidth = (effectExtent?.left ?? 0) + (effectExtent?.right ?? 0);
@@ -6159,9 +5155,7 @@ async function measureListBlock(
     let indentLeft: number;
 
     if ((wordLayout as WordParagraphLayoutOutput | undefined)?.marker) {
-      // Track B: Use wordLayout from @superdoc/word-layout when available
       const marker = (wordLayout as WordParagraphLayoutOutput).marker!;
-      // Fall back to paragraph's primary run fontSize if marker fontSize is missing
       const paragraphFallbackFontSize = getPrimaryRun(item.paragraph).fontSize ?? DEFAULT_PARAGRAPH_FONT_SIZE;
       const markerFontRun: TextRun = {
         kind: 'text',
@@ -6180,7 +5174,6 @@ async function measureListBlock(
           ? (item.paragraph.attrs?.indent?.left ?? 0)
           : ((wordLayout as WordParagraphLayoutOutput).indentLeftPx ?? 0);
     } else {
-      // Fallback: legacy behavior for backwards compatibility
       const markerFontRun = getPrimaryRun(item.paragraph);
       const { font: markerFont } = buildFontString(markerFontRun, fontContext);
       const markerText = item.marker.text ?? '';
@@ -6190,7 +5183,6 @@ async function measureListBlock(
       markerWidth = Math.max(MIN_MARKER_GUTTER, markerTextWidth + LIST_MARKER_GAP, indentHanging);
     }
 
-    // Account for both indentLeft and marker width so paragraph text wraps correctly
     const paragraphWidth = Math.max(1, constraints.maxWidth - indentLeft - markerWidth);
 
     const paragraphMeasure = await measureParagraphBlock(item.paragraph, paragraphWidth, fontContext);
@@ -6249,7 +5241,6 @@ const capitalizeText = (text: string, fullText?: string, startOffset?: number): 
 
 const applyTextTransform = (rawText: string, run: Run | DropCapRun, startOffset?: number): string => {
   const text = 'fontFamily' in run ? normalizeSymbolFontText(rawText, run.fontFamily) : rawText;
-  // Only TextRun and TabRun have textTransform (via RunMarks)
   const transform = 'textTransform' in run ? run.textTransform : undefined;
   if (!text || !transform || transform === 'none') return text;
   if (transform === 'uppercase') return text.toUpperCase();
@@ -6268,7 +5259,6 @@ const measureRunWidth = (
   run: Run,
   startOffset?: number,
 ): number => {
-  // TextRun.kind is optional and defaults to 'text', so check for undefined or 'text'
   const letterSpacing = run.kind === 'text' || run.kind === undefined ? run.letterSpacing || 0 : 0;
   const displayText = applyTextTransform(text, run, startOffset);
   const width = measuredTextWidth(displayText, font, letterSpacing, ctx);
@@ -6283,43 +5273,6 @@ const getRunHorizontalScale = (run: Run | undefined): number => {
 
 const getScaledLetterSpacing = (run: TextRun): number => (run.letterSpacing ?? 0) * getRunHorizontalScale(run);
 
-/**
- * Breaks a word that exceeds maxWidth into character-level chunks that fit within the constraint.
- *
- * This function handles the case where a single word is wider than the available line width,
- * which commonly occurs in table cells with narrow columns. Instead of letting the word overflow
- * and get clipped, this function determines where to break the word across multiple lines.
- * It also owns CJK wrapping, where the whole clause arrives as one space-free "word".
- *
- * The algorithm uses a greedy approach:
- * 1. Start with an empty chunk
- * 2. Add characters one by one, measuring the accumulated width
- * 3. When adding a character would exceed the current chunk's budget, finalize the chunk
- *    (adjusting the boundary for kinsoku when requested)
- * 4. Start a new chunk with the remaining characters
- * 5. Repeat until all characters are processed
- *
- * @param word - The word to break into chunks
- * @param maxWidth - Maximum width in pixels for each chunk
- * @param font - CSS font string for measurement
- * @param ctx - Canvas context for text measurement
- * @param run - The Run object containing styling (for letterSpacing)
- * @param startOffset - Index of the word within its run (text-transform context)
- * @param options - `firstChunkWidth` budgets the first chunk separately so it can
- *   fill the remainder of an already-started line; `applyKinsoku` enables the
- *   fullwidth line-start/line-end rules.
- * @returns Array of chunks, each containing the text and its measured width
- *
- * @example
- * // Word "Supercalifragilisticexpialidocious" in a 50px cell
- * breakWordIntoChunks("Supercalifragilisticexpialidocious", 50, "16px Arial", ctx, run)
- * // Returns: [
- * //   { text: "Super", width: 48 },
- * //   { text: "calif", width: 45 },
- * //   { text: "ragil", width: 42 },
- * //   ...
- * // ]
- */
 const breakWordIntoChunks = async (
   word: string,
   maxWidth: number,
@@ -6338,8 +5291,6 @@ const breakWordIntoChunks = async (
   const budgetForChunk = (chunkIndex: number): number =>
     chunkIndex === 0 && typeof firstChunkWidth === 'number' ? firstChunkWidth : maxWidth;
 
-  // Edge case: maxWidth is too small for even a single character
-  // In this case, put one character per line as a fallback
   if (maxWidth <= 0) {
     for (let i = 0; i < word.length; i = nextCodePointBoundary(word, i)) {
       const end = nextCodePointBoundary(word, i);
@@ -6350,9 +5301,6 @@ const breakWordIntoChunks = async (
     return chunks;
   }
 
-  // Each chunk is measured from its own offset. The previous implementation
-  // measured every chunk from the word's start offset, which mis-capitalized
-  // later chunks under `textTransform: 'capitalize'` and so mis-measured them.
   const pushChunk = (from: number, to: number): void => {
     const text = word.slice(from, to);
     chunks.push({ text, width: measureWidth(text, font, ctx, run, baseOffset + from) });
@@ -6360,10 +5308,6 @@ const breakWordIntoChunks = async (
 
   let chunkStart = 0;
   let index = 0;
-  // `index` always advances a whole code point, so a boundary can never land
-  // between the halves of a surrogate pair (astral CJK, e.g. U+20000). Splitting
-  // there would emit lone surrogates and desync the pm offsets derived from
-  // line fromChar/toChar.
   while (index < word.length) {
     if (fontContext) {
       const checkpoint = measurementCheckpointIfDue(fontContext);
@@ -6373,8 +5317,6 @@ const breakWordIntoChunks = async (
     const candidateWidth = measureWidth(word.slice(chunkStart, candidateEnd), font, ctx, run, baseOffset + chunkStart);
 
     if (candidateWidth > budgetForChunk(chunks.length) && index > chunkStart) {
-      // Current chunk is full. resolveKinsokuBoundary always returns > chunkStart,
-      // so the loop keeps making progress.
       const boundary = applyKinsoku ? resolveKinsokuBoundary(word, chunkStart, index) : index;
       pushChunk(chunkStart, boundary);
       chunkStart = boundary;
@@ -6385,7 +5327,6 @@ const breakWordIntoChunks = async (
     index = candidateEnd;
   }
 
-  // Don't forget the last chunk
   if (chunkStart < word.length) {
     pushChunk(chunkStart, word.length);
   }
@@ -6393,42 +5334,6 @@ const breakWordIntoChunks = async (
   return chunks;
 };
 
-/**
- * Appends a segment to a line's segments array, with optimization for consecutive segments.
- *
- * Segments represent contiguous ranges of text within a run that may have explicit positioning
- * (e.g., from tab alignment). This function handles two cases:
- * 1. Merging: If the new segment is contiguous with the last segment in the same run and has no
- *    explicit X positioning, it merges them to reduce the number of DOM elements created during rendering.
- * 2. Appending: Otherwise, it adds a new segment to the array.
- *
- * CRITICAL: Explicit X positioning (via the `x` parameter) should only be set for the FIRST word
- * after a tab character. This is enforced by the caller checking `wordIndex === 0`. Setting explicit X
- * on all words after a tab would cause incorrect text positioning, as subsequent words should flow
- * naturally from the first word's position.
- *
- * @param segments - The segments array to append to (from a Line object), or undefined if segments are not being tracked
- * @param runIndex - The index of the run this segment belongs to
- * @param fromChar - The starting character index within the run (inclusive)
- * @param toChar - The ending character index within the run (exclusive)
- * @param width - The measured width of this segment in pixels
- * @param x - Optional explicit X position for this segment. Should only be provided for the first word
- *            after a tab character to enable absolute positioning. Subsequent words should have undefined
- *            X to allow natural text flow.
- *
- * @example
- * // First word after tab - gets explicit X
- * appendSegment(line.segments, 2, 0, 5, 50, 200);
- *
- * @example
- * // Second word after tab - no explicit X (flows from first word)
- * appendSegment(line.segments, 2, 6, 12, 60, undefined);
- *
- * @example
- * // Consecutive segments get merged
- * appendSegment(line.segments, 0, 0, 5, 40, undefined);
- * appendSegment(line.segments, 0, 5, 10, 40, undefined); // Merged with previous
- */
 const appendSegment = (
   segments: Line['segments'] | undefined,
   runIndex: number,
@@ -6441,8 +5346,6 @@ const appendSegment = (
 ): void => {
   if (!segments) return;
   const last = segments[segments.length - 1];
-  // Only merge segments if they are contiguous AND have no explicit X positioning
-  // (explicit X means tab-aligned, shouldn't merge)
   if (
     last &&
     last.runIndex === runIndex &&
@@ -6494,14 +5397,6 @@ const resolveLineHeight = (
 const sanitizePositive = (value: number | undefined): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
 
-/**
- * Sanitizes indent values, preserving negative numbers.
- * Unlike sanitizePositive, this allows negative values which represent
- * text extending into the page margin area (per OOXML specification).
- *
- * @param value - The indent value to sanitize (may be undefined, NaN, or Infinity)
- * @returns The sanitized indent value (0 if invalid, preserves negative if valid)
- */
 export const sanitizeIndent = (value: number | undefined): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
@@ -6510,23 +5405,8 @@ const sanitizeDecimalSeparator = (value: unknown): string => {
   return DEFAULT_DECIMAL_SEPARATOR;
 };
 
-/**
- * Default padding around drop cap in pixels.
- * Applied to the right side of the drop cap box.
- */
 const DROP_CAP_PADDING_PX = 4;
 
-/**
- * Measure the drop cap and calculate its dimensions.
- *
- * Uses the drop cap run's font properties to measure the text width,
- * and calculates the height based on the number of lines it should span.
- *
- * @param ctx - Canvas context for text measurement
- * @param descriptor - Drop cap descriptor with run and metadata
- * @param spacing - Paragraph spacing for line height calculation
- * @returns Measured drop cap dimensions
- */
 const measureDropCap = (
   ctx: CanvasRenderingContext2D,
   descriptor: DropCapDescriptor,
@@ -6535,7 +5415,6 @@ const measureDropCap = (
 ): { width: number; height: number; lines: number; mode: 'drop' | 'margin' } => {
   const { run, lines, mode } = descriptor;
 
-  // Build font string for the drop cap run
   const { font } = buildFontString(
     {
       fontFamily: run.fontFamily,
@@ -6546,7 +5425,6 @@ const measureDropCap = (
     fontContext,
   );
 
-  // Measure the text width
   ctx.font = font;
   const displayText = applyTextTransform(run.text, run);
   const metrics = ctx.measureText(displayText);
@@ -6554,11 +5432,8 @@ const measureDropCap = (
   const paintedWidth = (metrics.actualBoundingBoxLeft || 0) + (metrics.actualBoundingBoxRight || 0);
   const textWidth = Math.max(advanceWidth, paintedWidth);
 
-  // Add padding for spacing between drop cap and text
   const width = roundValue(textWidth + DROP_CAP_PADDING_PX);
 
-  // Calculate height based on the number of lines the drop cap should span
-  // This uses the base line height calculation from the paragraph's spacing
   const lineHeight = resolveLineHeight(spacing, run.fontSize);
   const height = roundValue(lineHeight * lines);
 
@@ -6586,12 +5461,7 @@ const resolveIndentHanging = (item: ListBlock['items'][number]): number => {
   return DEFAULT_LIST_HANGING;
 };
 
-/**
- * Build tab stops in pixel coordinates for measurement.
- * Converts indent from px→twips, calls engine with twips, converts result twips→px.
- */
 const buildTabStopsPx = (indent?: ParagraphIndent, tabs?: TabStop[], tabIntervalTwips?: number): TabStopPx[] => {
-  // Convert indent from pixels to twips for the engine
   const paragraphIndentTwips = {
     left: pxToTwips(sanitizePositive(indent?.left)),
     right: pxToTwips(sanitizePositive(indent?.right)),
@@ -6602,11 +5472,9 @@ const buildTabStopsPx = (indent?: ParagraphIndent, tabs?: TabStop[], tabInterval
     left: pxToTwips(sanitizeIndent(indent?.left)),
     right: pxToTwips(sanitizeIndent(indent?.right)),
     firstLine: pxToTwips(sanitizeIndent(indent?.firstLine)),
-    // Hanging is unsigned in OOXML; preserve negative left/right/firstLine only.
     hanging: pxToTwips(sanitizePositive(indent?.hanging)),
   };
 
-  // Engine works in twips (tabs already in twips from PM adapter)
   const stops = computeTabStops({
     explicitStops: tabs ?? [],
     defaultTabInterval: tabIntervalTwips ?? DEFAULT_TAB_INTERVAL_TWIPS,
@@ -6614,7 +5482,6 @@ const buildTabStopsPx = (indent?: ParagraphIndent, tabs?: TabStop[], tabInterval
     rawParagraphIndent: rawParagraphIndentTwips,
   });
 
-  // Convert resulting tab stops from twips to pixels for measurement
   return stops.map((stop) => ({
     pos: twipsToPx(stop.pos),
     val: stop.val,

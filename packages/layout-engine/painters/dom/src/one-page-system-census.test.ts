@@ -1,9 +1,3 @@
-// Exact-page M0 §4: the canonical `.superdoc-page` element is created in
-// exactly ONE place — `renderPageShell` (page-content.ts). The persistent
-// scaffold and its bounded content plane share that root factory, so there is
-// no second page representation to reconcile. Retired stage and mode
-// vocabulary must never appear.
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
@@ -12,7 +6,6 @@ const SRC_ROOT = path.resolve(__dirname);
 
 const PAGE_CLASS_ADD = 'classList.add(CLASS_NAMES.page)';
 
-// String-joined so this census never trips on its own source.
 const RETIRED_STAGE_TOKENS = [
   ['data-v2-stage', 'page'].join('-'),
   ['data-v2-stage', 'visible'].join('-'),

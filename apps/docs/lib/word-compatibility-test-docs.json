@@ -1,0 +1,1576 @@
+{
+  "word": {
+    "application": "Microsoft Word for Windows",
+    "version": "16.0.20625"
+  },
+  "documents": [
+    {
+      "rowId": "1.01",
+      "title": "Bold, italic, bold-italic test",
+      "docx": "/fixtures/word-compatibility/1-01-bold-italic.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-01-bold-italic.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.02",
+      "title": "Underline styles test",
+      "docx": "/fixtures/word-compatibility/1-02-underline-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-02-underline-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.03",
+      "title": "Strikethrough styles test",
+      "docx": "/fixtures/word-compatibility/1-03-strikethrough-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-03-strikethrough-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.05",
+      "title": "Subscript and superscript test",
+      "docx": "/fixtures/word-compatibility/1-05-subscript-superscript.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-05-subscript-superscript.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.06",
+      "title": "Raised and lowered position test",
+      "docx": "/fixtures/word-compatibility/1-06-raised-lowered-position.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-06-raised-lowered-position.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.07",
+      "title": "Font family test",
+      "docx": "/fixtures/word-compatibility/1-07-font-family.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-07-font-family.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.08",
+      "title": "Font size test",
+      "docx": "/fixtures/word-compatibility/1-08-font-size.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-08-font-size.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.09",
+      "title": "Text color test",
+      "docx": "/fixtures/word-compatibility/1-09-text-color.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-09-text-color.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.10",
+      "title": "Highlight test",
+      "docx": "/fixtures/word-compatibility/1-10-highlight.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-10-highlight.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.11",
+      "title": "Character shading test",
+      "docx": "/fixtures/word-compatibility/1-11-character-shading.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-11-character-shading.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.12",
+      "title": "Character borders test",
+      "docx": "/fixtures/word-compatibility/1-12-character-borders.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-12-character-borders.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.13",
+      "title": "Inverse text test",
+      "docx": "/fixtures/word-compatibility/1-13-inverse-text.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-13-inverse-text.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.14",
+      "title": "All caps and small caps test",
+      "docx": "/fixtures/word-compatibility/1-14-all-caps-small-caps.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-14-all-caps-small-caps.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.16",
+      "title": "Hidden text test",
+      "docx": "/fixtures/word-compatibility/1-16-hidden-text.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-16-hidden-text.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.18",
+      "title": "Character spacing test",
+      "docx": "/fixtures/word-compatibility/1-18-character-spacing.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-18-character-spacing.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.19",
+      "title": "Character width scaling test",
+      "docx": "/fixtures/word-compatibility/1-19-character-width-scaling.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-19-character-width-scaling.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.20",
+      "title": "Fit text test",
+      "docx": "/fixtures/word-compatibility/1-20-fit-text.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-20-fit-text.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.21",
+      "title": "Kerning test",
+      "docx": "/fixtures/word-compatibility/1-21-kerning.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-21-kerning.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.22",
+      "title": "OpenType features test",
+      "docx": "/fixtures/word-compatibility/1-22-opentype-features.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-22-opentype-features.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.23",
+      "title": "Classic text effects test",
+      "docx": "/fixtures/word-compatibility/1-23-classic-effects.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-23-classic-effects.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.24",
+      "title": "Word 2010 text effects test",
+      "docx": "/fixtures/word-compatibility/1-24-word-2010-text-effects.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-24-word-2010-text-effects.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.25",
+      "title": "Theme fonts test",
+      "docx": "/fixtures/word-compatibility/1-25-theme-fonts.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-25-theme-fonts.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.27",
+      "title": "Embedded fonts test",
+      "docx": "/fixtures/word-compatibility/1-27-embedded-fonts.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-27-embedded-fonts.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.28",
+      "title": "Font substitution test",
+      "docx": "/fixtures/word-compatibility/1-28-font-substitution.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-28-font-substitution.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.30",
+      "title": "Special symbols test",
+      "docx": "/fixtures/word-compatibility/1-30-special-symbols.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-30-special-symbols.word.webp"
+      ]
+    },
+    {
+      "rowId": "1.31",
+      "title": "Special characters test",
+      "docx": "/fixtures/word-compatibility/1-31-special-characters.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/1-31-special-characters.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.01",
+      "title": "Paragraph alignment test",
+      "docx": "/fixtures/word-compatibility/2-01-alignment.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-01-alignment.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.02",
+      "title": "Paragraph indentation test",
+      "docx": "/fixtures/word-compatibility/2-02-indentation.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-02-indentation.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.03",
+      "title": "Mirror indents test",
+      "docx": "/fixtures/word-compatibility/2-03-mirror-indents.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-03-mirror-indents.word.webp",
+        "/fixtures/word-compatibility/2-03-mirror-indents.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "2.04",
+      "title": "Paragraph spacing test",
+      "docx": "/fixtures/word-compatibility/2-04-paragraph-spacing.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-04-paragraph-spacing.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.05",
+      "title": "Contextual spacing test",
+      "docx": "/fixtures/word-compatibility/2-05-contextual-spacing.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-05-contextual-spacing.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.06",
+      "title": "Line spacing test",
+      "docx": "/fixtures/word-compatibility/2-06-line-spacing.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-06-line-spacing.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.07",
+      "title": "Tab stops test",
+      "docx": "/fixtures/word-compatibility/2-07-tab-stops.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-07-tab-stops.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.08",
+      "title": "Tab leaders test",
+      "docx": "/fixtures/word-compatibility/2-08-tab-leaders.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-08-tab-leaders.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.09",
+      "title": "Widow and orphan control test",
+      "docx": "/fixtures/word-compatibility/2-09-widow-orphan-control.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-09-widow-orphan-control.word.webp",
+        "/fixtures/word-compatibility/2-09-widow-orphan-control.word-2.webp",
+        "/fixtures/word-compatibility/2-09-widow-orphan-control.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "2.10",
+      "title": "Keep with next and keep lines together test",
+      "docx": "/fixtures/word-compatibility/2-10-keep-with-next-keep-lines.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-10-keep-with-next-keep-lines.word.webp",
+        "/fixtures/word-compatibility/2-10-keep-with-next-keep-lines.word-2.webp",
+        "/fixtures/word-compatibility/2-10-keep-with-next-keep-lines.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "2.11",
+      "title": "Page break before test",
+      "docx": "/fixtures/word-compatibility/2-11-page-break-before.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-11-page-break-before.word.webp",
+        "/fixtures/word-compatibility/2-11-page-break-before.word-2.webp",
+        "/fixtures/word-compatibility/2-11-page-break-before.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "2.12",
+      "title": "Paragraph borders test",
+      "docx": "/fixtures/word-compatibility/2-12-paragraph-borders.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-12-paragraph-borders.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.13",
+      "title": "Paragraph shading test",
+      "docx": "/fixtures/word-compatibility/2-13-paragraph-shading.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-13-paragraph-shading.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.14",
+      "title": "Drop caps test",
+      "docx": "/fixtures/word-compatibility/2-14-drop-caps.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-14-drop-caps.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.15",
+      "title": "Text frames test",
+      "docx": "/fixtures/word-compatibility/2-15-text-frames.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-15-text-frames.word.webp"
+      ]
+    },
+    {
+      "rowId": "2.17",
+      "title": "Suppress line numbers and hyphenation test",
+      "docx": "/fixtures/word-compatibility/2-17-suppress-line-numbers-hyphenation.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/2-17-suppress-line-numbers-hyphenation.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.01",
+      "title": "Paragraph styles test",
+      "docx": "/fixtures/word-compatibility/3-01-paragraph-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-01-paragraph-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.02",
+      "title": "Character styles test",
+      "docx": "/fixtures/word-compatibility/3-02-character-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-02-character-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.03",
+      "title": "Linked styles test",
+      "docx": "/fixtures/word-compatibility/3-03-linked-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-03-linked-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.04",
+      "title": "Table styles test",
+      "docx": "/fixtures/word-compatibility/3-04-table-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-04-table-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.05",
+      "title": "List styles test",
+      "docx": "/fixtures/word-compatibility/3-05-list-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-05-list-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.06",
+      "title": "Built-in paragraph styles test",
+      "docx": "/fixtures/word-compatibility/3-06-built-in-paragraph-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-06-built-in-paragraph-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.07",
+      "title": "Built-in character styles test",
+      "docx": "/fixtures/word-compatibility/3-07-built-in-character-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-07-built-in-character-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.08",
+      "title": "Style inheritance test",
+      "docx": "/fixtures/word-compatibility/3-08-style-inheritance.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-08-style-inheritance.word.webp"
+      ]
+    },
+    {
+      "rowId": "3.10",
+      "title": "Themes test",
+      "docx": "/fixtures/word-compatibility/3-10-themes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/3-10-themes.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.01",
+      "title": "Right-to-left and mixed-direction text test",
+      "docx": "/fixtures/word-compatibility/4-01-rtl-mixed-direction.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-01-rtl-mixed-direction.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.02",
+      "title": "Right-to-left tables test",
+      "docx": "/fixtures/word-compatibility/4-02-rtl-tables.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-02-rtl-tables.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.03",
+      "title": "Right-to-left section layout test",
+      "docx": "/fixtures/word-compatibility/4-03-rtl-section-layout.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-03-rtl-section-layout.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.05",
+      "title": "Kashida justification test",
+      "docx": "/fixtures/word-compatibility/4-05-kashida-justification.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-05-kashida-justification.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.07",
+      "title": "Vertical text test",
+      "docx": "/fixtures/word-compatibility/4-07-vertical-text.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-07-vertical-text.word.webp",
+        "/fixtures/word-compatibility/4-07-vertical-text.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "4.09",
+      "title": "Emphasis marks test",
+      "docx": "/fixtures/word-compatibility/4-09-emphasis-marks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-09-emphasis-marks.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.10",
+      "title": "East Asian layout effects test",
+      "docx": "/fixtures/word-compatibility/4-10-east-asian-layout.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-10-east-asian-layout.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.11",
+      "title": "Line-break rules test",
+      "docx": "/fixtures/word-compatibility/4-11-line-break-rules.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-11-line-break-rules.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.12",
+      "title": "Asian spacing and punctuation compression test",
+      "docx": "/fixtures/word-compatibility/4-12-asian-spacing-compression.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-12-asian-spacing-compression.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.13",
+      "title": "Document grid test",
+      "docx": "/fixtures/word-compatibility/4-13-document-grid.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-13-document-grid.word.webp"
+      ]
+    },
+    {
+      "rowId": "4.17",
+      "title": "Thai line breaking and distributed justification test",
+      "docx": "/fixtures/word-compatibility/4-17-thai-line-breaking.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/4-17-thai-line-breaking.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.01",
+      "title": "Bulleted lists test",
+      "docx": "/fixtures/word-compatibility/5-01-bulleted-lists.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-01-bulleted-lists.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.02",
+      "title": "Picture bullets test",
+      "docx": "/fixtures/word-compatibility/5-02-picture-bullets.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-02-picture-bullets.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.03",
+      "title": "Numbered lists: decimal, letter, roman test",
+      "docx": "/fixtures/word-compatibility/5-03-numbered-lists.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-03-numbered-lists.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.04",
+      "title": "Numbered lists: leading zero, ordinal, number as words test",
+      "docx": "/fixtures/word-compatibility/5-04-leading-zero-ordinal-words.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-04-leading-zero-ordinal-words.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.05",
+      "title": "Locale number formats test",
+      "docx": "/fixtures/word-compatibility/5-05-locale-number-formats.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-05-locale-number-formats.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.06",
+      "title": "Multilevel lists test",
+      "docx": "/fixtures/word-compatibility/5-06-multilevel-lists.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-06-multilevel-lists.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.07",
+      "title": "Legal-style numbering and linked headings test",
+      "docx": "/fixtures/word-compatibility/5-07-legal-numbering-linked-headings.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-07-legal-numbering-linked-headings.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.08",
+      "title": "Restart, continue and set numbering value test",
+      "docx": "/fixtures/word-compatibility/5-08-restart-continue-numbering.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-08-restart-continue-numbering.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.09",
+      "title": "Marker alignment, indents and suffix test",
+      "docx": "/fixtures/word-compatibility/5-09-marker-alignment-indents-suffix.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-09-marker-alignment-indents-suffix.word.webp"
+      ]
+    },
+    {
+      "rowId": "5.12",
+      "title": "LISTNUM and SEQ numbering fields test",
+      "docx": "/fixtures/word-compatibility/5-12-listnum-seq-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/5-12-listnum-seq-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.03",
+      "title": "Merge and split cells test",
+      "docx": "/fixtures/word-compatibility/6-03-merge-split-cells.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-03-merge-split-cells.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.05",
+      "title": "Header rows repeated on each page test",
+      "docx": "/fixtures/word-compatibility/6-05-repeated-header-rows.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-05-repeated-header-rows.word.webp",
+        "/fixtures/word-compatibility/6-05-repeated-header-rows.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "6.06",
+      "title": "Sub-header rows test",
+      "docx": "/fixtures/word-compatibility/6-06-multiple-header-rows.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-06-multiple-header-rows.word.webp",
+        "/fixtures/word-compatibility/6-06-multiple-header-rows.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "6.07",
+      "title": "Nested tables test",
+      "docx": "/fixtures/word-compatibility/6-07-nested-tables.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-07-nested-tables.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.10",
+      "title": "Table formulas test",
+      "docx": "/fixtures/word-compatibility/6-10-table-formulas.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-10-table-formulas.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.11",
+      "title": "Fixed width test",
+      "docx": "/fixtures/word-compatibility/6-11-fixed-width-tables.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-11-fixed-width-tables.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.12",
+      "title": "Auto width test",
+      "docx": "/fixtures/word-compatibility/6-12-auto-width-tables.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-12-auto-width-tables.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.13",
+      "title": "Percent width test",
+      "docx": "/fixtures/word-compatibility/6-13-percent-width-tables.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-13-percent-width-tables.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.14",
+      "title": "Column widths and distribute columns test",
+      "docx": "/fixtures/word-compatibility/6-14-column-widths.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-14-column-widths.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.15",
+      "title": "Row height test",
+      "docx": "/fixtures/word-compatibility/6-15-row-height.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-15-row-height.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.16",
+      "title": "Cell margins and cell spacing test",
+      "docx": "/fixtures/word-compatibility/6-16-cell-margins-spacing.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-16-cell-margins-spacing.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.17",
+      "title": "Table alignment and indent test",
+      "docx": "/fixtures/word-compatibility/6-17-table-alignment-indent.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-17-table-alignment-indent.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.18",
+      "title": "Inline table test",
+      "docx": "/fixtures/word-compatibility/6-18-inline-table.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-18-inline-table.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.19",
+      "title": "Floating table test",
+      "docx": "/fixtures/word-compatibility/6-19-floating-table.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-19-floating-table.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.20",
+      "title": "Allow row to break across pages test",
+      "docx": "/fixtures/word-compatibility/6-20-row-break-across-pages.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-20-row-break-across-pages.word.webp",
+        "/fixtures/word-compatibility/6-20-row-break-across-pages.word-2.webp",
+        "/fixtures/word-compatibility/6-20-row-break-across-pages.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "6.21",
+      "title": "Rows of different lengths test",
+      "docx": "/fixtures/word-compatibility/6-21-rows-different-lengths.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-21-rows-different-lengths.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.22",
+      "title": "Table styles with conditional formats test",
+      "docx": "/fixtures/word-compatibility/6-22-table-style-conditional-formats.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-22-table-style-conditional-formats.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.23",
+      "title": "Banded rows and columns test",
+      "docx": "/fixtures/word-compatibility/6-23-banded-rows-columns.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-23-banded-rows-columns.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.24",
+      "title": "Table borders test",
+      "docx": "/fixtures/word-compatibility/6-24-table-borders.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-24-table-borders.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.25",
+      "title": "Cell shading test",
+      "docx": "/fixtures/word-compatibility/6-25-cell-shading.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-25-cell-shading.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.26",
+      "title": "Cell vertical alignment test",
+      "docx": "/fixtures/word-compatibility/6-26-cell-vertical-alignment.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-26-cell-vertical-alignment.word.webp"
+      ]
+    },
+    {
+      "rowId": "6.27",
+      "title": "Vertical cell text test",
+      "docx": "/fixtures/word-compatibility/6-27-vertical-cell-text.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/6-27-vertical-cell-text.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.01",
+      "title": "Paper size test",
+      "docx": "/fixtures/word-compatibility/7-01-paper-size.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-01-paper-size.word.webp",
+        "/fixtures/word-compatibility/7-01-paper-size.word-2.webp",
+        "/fixtures/word-compatibility/7-01-paper-size.word-3.webp",
+        "/fixtures/word-compatibility/7-01-paper-size.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.02",
+      "title": "Orientation test",
+      "docx": "/fixtures/word-compatibility/7-02-orientation.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-02-orientation.word.webp",
+        "/fixtures/word-compatibility/7-02-orientation.word-2.webp",
+        "/fixtures/word-compatibility/7-02-orientation.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "7.03",
+      "title": "Margins and gutter test",
+      "docx": "/fixtures/word-compatibility/7-03-margins-gutter.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-03-margins-gutter.word.webp",
+        "/fixtures/word-compatibility/7-03-margins-gutter.word-2.webp",
+        "/fixtures/word-compatibility/7-03-margins-gutter.word-3.webp",
+        "/fixtures/word-compatibility/7-03-margins-gutter.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.05",
+      "title": "Vertical page alignment test",
+      "docx": "/fixtures/word-compatibility/7-05-vertical-alignment.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-05-vertical-alignment.word.webp",
+        "/fixtures/word-compatibility/7-05-vertical-alignment.word-2.webp",
+        "/fixtures/word-compatibility/7-05-vertical-alignment.word-3.webp",
+        "/fixtures/word-compatibility/7-05-vertical-alignment.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.06",
+      "title": "Pagination test",
+      "docx": "/fixtures/word-compatibility/7-06-pagination.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-06-pagination.word.webp",
+        "/fixtures/word-compatibility/7-06-pagination.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "7.07",
+      "title": "Section breaks test",
+      "docx": "/fixtures/word-compatibility/7-07-section-breaks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-07-section-breaks.word.webp",
+        "/fixtures/word-compatibility/7-07-section-breaks.word-2.webp",
+        "/fixtures/word-compatibility/7-07-section-breaks.word-3.webp",
+        "/fixtures/word-compatibility/7-07-section-breaks.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.08",
+      "title": "Per-section page setup test",
+      "docx": "/fixtures/word-compatibility/7-08-per-section-page-setup.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-08-per-section-page-setup.word.webp",
+        "/fixtures/word-compatibility/7-08-per-section-page-setup.word-2.webp",
+        "/fixtures/word-compatibility/7-08-per-section-page-setup.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "7.09",
+      "title": "Manual page break test",
+      "docx": "/fixtures/word-compatibility/7-09-manual-page-break.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-09-manual-page-break.word.webp",
+        "/fixtures/word-compatibility/7-09-manual-page-break.word-2.webp",
+        "/fixtures/word-compatibility/7-09-manual-page-break.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "7.10",
+      "title": "Column and text-wrapping breaks test",
+      "docx": "/fixtures/word-compatibility/7-10-column-text-wrapping-breaks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-10-column-text-wrapping-breaks.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.11",
+      "title": "Equal-width columns test",
+      "docx": "/fixtures/word-compatibility/7-11-equal-columns.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-11-equal-columns.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.12",
+      "title": "Custom column widths test",
+      "docx": "/fixtures/word-compatibility/7-12-custom-column-widths.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-12-custom-column-widths.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.13",
+      "title": "Column lines and balancing test",
+      "docx": "/fixtures/word-compatibility/7-13-column-lines-balancing.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-13-column-lines-balancing.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.16",
+      "title": "Text watermarks test",
+      "docx": "/fixtures/word-compatibility/7-16-text-watermarks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-16-text-watermarks.word.webp",
+        "/fixtures/word-compatibility/7-16-text-watermarks.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "7.17",
+      "title": "Picture watermarks test",
+      "docx": "/fixtures/word-compatibility/7-17-picture-watermarks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-17-picture-watermarks.word.webp",
+        "/fixtures/word-compatibility/7-17-picture-watermarks.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "7.18",
+      "title": "Page border styles test",
+      "docx": "/fixtures/word-compatibility/7-18-page-border-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-18-page-border-styles.word.webp",
+        "/fixtures/word-compatibility/7-18-page-border-styles.word-2.webp",
+        "/fixtures/word-compatibility/7-18-page-border-styles.word-3.webp",
+        "/fixtures/word-compatibility/7-18-page-border-styles.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.19",
+      "title": "Art and first-page borders test",
+      "docx": "/fixtures/word-compatibility/7-19-page-border-art-first-page.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-19-page-border-art-first-page.word.webp",
+        "/fixtures/word-compatibility/7-19-page-border-art-first-page.word-2.webp",
+        "/fixtures/word-compatibility/7-19-page-border-art-first-page.word-3.webp",
+        "/fixtures/word-compatibility/7-19-page-border-art-first-page.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.20",
+      "title": "Line numbers test",
+      "docx": "/fixtures/word-compatibility/7-20-line-numbers.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-20-line-numbers.word.webp",
+        "/fixtures/word-compatibility/7-20-line-numbers.word-2.webp",
+        "/fixtures/word-compatibility/7-20-line-numbers.word-3.webp",
+        "/fixtures/word-compatibility/7-20-line-numbers.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "7.21",
+      "title": "Pleading paper test",
+      "docx": "/fixtures/word-compatibility/7-21-pleading-paper.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-21-pleading-paper.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.22",
+      "title": "Automatic hyphenation test",
+      "docx": "/fixtures/word-compatibility/7-22-automatic-hyphenation.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-22-automatic-hyphenation.word.webp"
+      ]
+    },
+    {
+      "rowId": "7.23",
+      "title": "Manual and optional hyphens test",
+      "docx": "/fixtures/word-compatibility/7-23-manual-optional-hyphens.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/7-23-manual-optional-hyphens.word.webp"
+      ]
+    },
+    {
+      "rowId": "8.01",
+      "title": "Headers and footers test",
+      "docx": "/fixtures/word-compatibility/8-01-headers-footers.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-01-headers-footers.word.webp",
+        "/fixtures/word-compatibility/8-01-headers-footers.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "8.02",
+      "title": "Different first page test",
+      "docx": "/fixtures/word-compatibility/8-02-different-first-page.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-02-different-first-page.word.webp",
+        "/fixtures/word-compatibility/8-02-different-first-page.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "8.03",
+      "title": "Different odd and even pages test",
+      "docx": "/fixtures/word-compatibility/8-03-odd-even-pages.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-03-odd-even-pages.word.webp",
+        "/fixtures/word-compatibility/8-03-odd-even-pages.word-2.webp",
+        "/fixtures/word-compatibility/8-03-odd-even-pages.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "8.04",
+      "title": "Link to previous section test",
+      "docx": "/fixtures/word-compatibility/8-04-link-to-previous.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-04-link-to-previous.word.webp",
+        "/fixtures/word-compatibility/8-04-link-to-previous.word-2.webp",
+        "/fixtures/word-compatibility/8-04-link-to-previous.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "8.05",
+      "title": "Header and footer distance test",
+      "docx": "/fixtures/word-compatibility/8-05-header-footer-distance.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-05-header-footer-distance.word.webp",
+        "/fixtures/word-compatibility/8-05-header-footer-distance.word-2.webp",
+        "/fixtures/word-compatibility/8-05-header-footer-distance.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "8.07",
+      "title": "Page number formats test",
+      "docx": "/fixtures/word-compatibility/8-07-page-number-formats.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-07-page-number-formats.word.webp",
+        "/fixtures/word-compatibility/8-07-page-number-formats.word-2.webp",
+        "/fixtures/word-compatibility/8-07-page-number-formats.word-3.webp",
+        "/fixtures/word-compatibility/8-07-page-number-formats.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "8.09",
+      "title": "PAGE, NUMPAGES and SECTIONPAGES fields test",
+      "docx": "/fixtures/word-compatibility/8-09-page-count-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/8-09-page-count-fields.word.webp",
+        "/fixtures/word-compatibility/8-09-page-count-fields.word-2.webp",
+        "/fixtures/word-compatibility/8-09-page-count-fields.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "9.01",
+      "title": "Hyperlinks test",
+      "docx": "/fixtures/word-compatibility/9-01-hyperlinks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-01-hyperlinks.word.webp",
+        "/fixtures/word-compatibility/9-01-hyperlinks.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.03",
+      "title": "Bookmarks test",
+      "docx": "/fixtures/word-compatibility/9-03-bookmarks.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-03-bookmarks.word.webp",
+        "/fixtures/word-compatibility/9-03-bookmarks.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.04",
+      "title": "Cross-references test",
+      "docx": "/fixtures/word-compatibility/9-04-cross-references.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-04-cross-references.word.webp",
+        "/fixtures/word-compatibility/9-04-cross-references.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.05",
+      "title": "Table of contents test",
+      "docx": "/fixtures/word-compatibility/9-05-table-of-contents.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-05-table-of-contents.word.webp",
+        "/fixtures/word-compatibility/9-05-table-of-contents.word-2.webp",
+        "/fixtures/word-compatibility/9-05-table-of-contents.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "9.06",
+      "title": "Footnotes test",
+      "docx": "/fixtures/word-compatibility/9-06-footnotes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-06-footnotes.word.webp",
+        "/fixtures/word-compatibility/9-06-footnotes.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.07",
+      "title": "Endnotes test",
+      "docx": "/fixtures/word-compatibility/9-07-endnotes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-07-endnotes.word.webp",
+        "/fixtures/word-compatibility/9-07-endnotes.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.08",
+      "title": "Note options test",
+      "docx": "/fixtures/word-compatibility/9-08-note-options.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-08-note-options.word.webp",
+        "/fixtures/word-compatibility/9-08-note-options.word-2.webp",
+        "/fixtures/word-compatibility/9-08-note-options.word-3.webp",
+        "/fixtures/word-compatibility/9-08-note-options.word-4.webp"
+      ]
+    },
+    {
+      "rowId": "9.09",
+      "title": "Captions test",
+      "docx": "/fixtures/word-compatibility/9-09-captions.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-09-captions.word.webp",
+        "/fixtures/word-compatibility/9-09-captions.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.10",
+      "title": "Table of figures test",
+      "docx": "/fixtures/word-compatibility/9-10-table-of-figures.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-10-table-of-figures.word.webp",
+        "/fixtures/word-compatibility/9-10-table-of-figures.word-2.webp",
+        "/fixtures/word-compatibility/9-10-table-of-figures.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "9.11",
+      "title": "Citations and bibliography test",
+      "docx": "/fixtures/word-compatibility/9-11-citations-bibliography.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-11-citations-bibliography.word.webp"
+      ]
+    },
+    {
+      "rowId": "9.12",
+      "title": "Index test",
+      "docx": "/fixtures/word-compatibility/9-12-index.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-12-index.word.webp",
+        "/fixtures/word-compatibility/9-12-index.word-2.webp"
+      ]
+    },
+    {
+      "rowId": "9.13",
+      "title": "Table of authorities test",
+      "docx": "/fixtures/word-compatibility/9-13-table-of-authorities.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/9-13-table-of-authorities.word.webp",
+        "/fixtures/word-compatibility/9-13-table-of-authorities.word-2.webp",
+        "/fixtures/word-compatibility/9-13-table-of-authorities.word-3.webp"
+      ]
+    },
+    {
+      "rowId": "14.01",
+      "title": "Text content controls test",
+      "docx": "/fixtures/word-compatibility/14-01-text-content-controls.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-01-text-content-controls.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.08",
+      "title": "Inline content controls test",
+      "docx": "/fixtures/word-compatibility/14-08-inline-content-controls.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-08-inline-content-controls.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.09",
+      "title": "Block content controls test",
+      "docx": "/fixtures/word-compatibility/14-09-block-content-controls.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-09-block-content-controls.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.02",
+      "title": "Check box content controls test",
+      "docx": "/fixtures/word-compatibility/14-02-checkbox-content-controls.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-02-checkbox-content-controls.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.03",
+      "title": "Drop-down list and combo box test",
+      "docx": "/fixtures/word-compatibility/14-03-dropdown-combo-box.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-03-dropdown-combo-box.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.04",
+      "title": "Date picker content controls test",
+      "docx": "/fixtures/word-compatibility/14-04-date-picker-content-controls.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-04-date-picker-content-controls.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.06",
+      "title": "Repeating section and group content controls test",
+      "docx": "/fixtures/word-compatibility/14-06-repeating-section-group.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-06-repeating-section-group.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.11",
+      "title": "Content control locking test",
+      "docx": "/fixtures/word-compatibility/14-11-content-control-locking.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-11-content-control-locking.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.12",
+      "title": "Custom XML parts test",
+      "docx": "/fixtures/word-compatibility/14-12-custom-xml-data-binding.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-12-custom-xml-data-binding.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.01",
+      "title": "Stored fields test",
+      "docx": "/fixtures/word-compatibility/10-01-stored-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-01-stored-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.02",
+      "title": "Field locking test",
+      "docx": "/fixtures/word-compatibility/10-02-field-locking.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-02-field-locking.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.04",
+      "title": "Document information fields test",
+      "docx": "/fixtures/word-compatibility/10-04-document-information-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-04-document-information-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.05",
+      "title": "Numbering fields test",
+      "docx": "/fixtures/word-compatibility/10-05-numbering-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-05-numbering-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.06",
+      "title": "Reference fields test",
+      "docx": "/fixtures/word-compatibility/10-06-reference-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-06-reference-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.07",
+      "title": "Index and table fields test",
+      "docx": "/fixtures/word-compatibility/10-07-index-table-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-07-index-table-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.08",
+      "title": "Logic and calculation fields test",
+      "docx": "/fixtures/word-compatibility/10-08-logic-calculation-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-08-logic-calculation-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "10.09",
+      "title": "Mail merge fields test",
+      "docx": "/fixtures/word-compatibility/10-09-mail-merge-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/10-09-mail-merge-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "14.13",
+      "title": "Legacy form fields test",
+      "docx": "/fixtures/word-compatibility/14-13-legacy-form-fields.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/14-13-legacy-form-fields.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.01",
+      "title": "Inline images test",
+      "docx": "/fixtures/word-compatibility/11-01-inline-images.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-01-inline-images.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.02",
+      "title": "Block images (top-and-bottom wrap) test",
+      "docx": "/fixtures/word-compatibility/11-02-top-and-bottom-wrap.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-02-top-and-bottom-wrap.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.03",
+      "title": "Floating image positions test",
+      "docx": "/fixtures/word-compatibility/11-03-floating-image-positions.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-03-floating-image-positions.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.04",
+      "title": "Text wrap styles test",
+      "docx": "/fixtures/word-compatibility/11-04-text-wrap-styles.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-04-text-wrap-styles.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.05",
+      "title": "Edit wrap points test",
+      "docx": "/fixtures/word-compatibility/11-05-wrap-polygon.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-05-wrap-polygon.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.06",
+      "title": "Z-order test",
+      "docx": "/fixtures/word-compatibility/11-06-z-order.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-06-z-order.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.07",
+      "title": "PNG, JPEG and GIF test",
+      "docx": "/fixtures/word-compatibility/11-07-png-jpeg-gif.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-07-png-jpeg-gif.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.08",
+      "title": "BMP test",
+      "docx": "/fixtures/word-compatibility/11-08-bmp.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-08-bmp.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.09",
+      "title": "TIFF test",
+      "docx": "/fixtures/word-compatibility/11-09-tiff.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-09-tiff.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.10",
+      "title": "SVG with PNG fallback test",
+      "docx": "/fixtures/word-compatibility/11-10-svg-png-fallback.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-10-svg-png-fallback.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.11",
+      "title": "EMF and WMF test",
+      "docx": "/fixtures/word-compatibility/11-11-emf-wmf.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-11-emf-wmf.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.13",
+      "title": "WebP, HEIF and AVIF test",
+      "docx": "/fixtures/word-compatibility/11-13-webp-heif-avif.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-13-webp-heif-avif.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.15",
+      "title": "Image cropping test",
+      "docx": "/fixtures/word-compatibility/11-15-image-cropping.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-15-image-cropping.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.16",
+      "title": "Resize, scale and aspect ratio test",
+      "docx": "/fixtures/word-compatibility/11-16-resize-scale.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-16-resize-scale.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.17",
+      "title": "Rotate and flip test",
+      "docx": "/fixtures/word-compatibility/11-17-rotate-flip.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-17-rotate-flip.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.18",
+      "title": "Picture adjustments test",
+      "docx": "/fixtures/word-compatibility/11-18-picture-adjustments.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-18-picture-adjustments.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.19",
+      "title": "Artistic effects and background removal test",
+      "docx": "/fixtures/word-compatibility/11-19-artistic-effects.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-19-artistic-effects.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.20",
+      "title": "Picture borders and frames test",
+      "docx": "/fixtures/word-compatibility/11-20-picture-borders.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-20-picture-borders.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.21",
+      "title": "Picture effects test",
+      "docx": "/fixtures/word-compatibility/11-21-picture-effects.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-21-picture-effects.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.23",
+      "title": "Alt text and decorative test",
+      "docx": "/fixtures/word-compatibility/11-23-alt-text-decorative.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-23-alt-text-decorative.word.webp"
+      ]
+    },
+    {
+      "rowId": "11.25",
+      "title": "Online video test",
+      "docx": "/fixtures/word-compatibility/11-25-online-video.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/11-25-online-video.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.01",
+      "title": "Preset shapes test",
+      "docx": "/fixtures/word-compatibility/12-01-preset-shapes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-01-preset-shapes.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.02",
+      "title": "Custom geometry and freeform shapes test",
+      "docx": "/fixtures/word-compatibility/12-02-freeform-shapes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-02-freeform-shapes.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.03",
+      "title": "Lines, arrows and connectors test",
+      "docx": "/fixtures/word-compatibility/12-03-lines-arrows-connectors.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-03-lines-arrows-connectors.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.04",
+      "title": "Shape fill, outline and effects test",
+      "docx": "/fixtures/word-compatibility/12-04-shape-fill-outline.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-04-shape-fill-outline.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.05",
+      "title": "Text inside shapes test",
+      "docx": "/fixtures/word-compatibility/12-05-text-in-shapes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-05-text-in-shapes.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.06",
+      "title": "Groups and drawing canvases test",
+      "docx": "/fixtures/word-compatibility/12-06-groups-canvases.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-06-groups-canvases.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.07",
+      "title": "Text boxes (DrawingML) test",
+      "docx": "/fixtures/word-compatibility/12-07-drawingml-text-boxes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-07-drawingml-text-boxes.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.08",
+      "title": "Text boxes (VML) test",
+      "docx": "/fixtures/word-compatibility/12-08-vml-text-boxes.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-08-vml-text-boxes.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.10",
+      "title": "WordArt (DrawingML) test",
+      "docx": "/fixtures/word-compatibility/12-10-drawingml-wordart.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-10-drawingml-wordart.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.11",
+      "title": "VML text paths test",
+      "docx": "/fixtures/word-compatibility/12-11-vml-text-paths.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-11-vml-text-paths.word.webp"
+      ]
+    },
+    {
+      "rowId": "12.12",
+      "title": "VML shapes and images test",
+      "docx": "/fixtures/word-compatibility/12-12-vml-shapes-images.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/12-12-vml-shapes-images.word.webp"
+      ]
+    },
+    {
+      "rowId": "13.01",
+      "title": "Charts test",
+      "docx": "/fixtures/word-compatibility/13-01-charts.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/13-01-charts.word.webp"
+      ]
+    },
+    {
+      "rowId": "13.05",
+      "title": "Math equations (OMML) test",
+      "docx": "/fixtures/word-compatibility/13-05-math-equations.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/13-05-math-equations.word.webp"
+      ]
+    },
+    {
+      "rowId": "13.09",
+      "title": "Embedded objects (OLE) test",
+      "docx": "/fixtures/word-compatibility/13-09-embedded-object.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/13-09-embedded-object.word.webp"
+      ]
+    },
+    {
+      "rowId": "18.03",
+      "title": "Print Layout test",
+      "docx": "/fixtures/word-compatibility/18-03-print-layout.docx",
+      "wordImages": [
+        "/fixtures/word-compatibility/18-03-print-layout.word.webp",
+        "/fixtures/word-compatibility/18-03-print-layout.word-2.webp"
+      ]
+    }
+  ]
+}

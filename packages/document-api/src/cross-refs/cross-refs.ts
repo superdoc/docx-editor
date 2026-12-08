@@ -1,5 +1,5 @@
-import type { MutationOptions } from '../write/write.js';
-import { normalizeMutationOptions } from '../write/write.js';
+import type { FieldRebuildOptions, MutationOptions } from '../write/write.js';
+import { normalizeMutationOptions, validateContentWriteHistoryOptions } from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertTargetPresent } from '../validation-primitives.js';
 import type {
@@ -14,23 +14,15 @@ import type {
   CrossRefsListResult,
 } from './cross-refs.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface CrossRefsApi {
   list(query?: CrossRefListInput): CrossRefsListResult;
   get(input: CrossRefGetInput): CrossRefInfo;
   insert(input: CrossRefInsertInput, options?: MutationOptions): CrossRefMutationResult;
-  rebuild(input: CrossRefRebuildInput, options?: MutationOptions): CrossRefMutationResult;
+  rebuild(input: CrossRefRebuildInput, options?: FieldRebuildOptions): CrossRefMutationResult;
   remove(input: CrossRefRemoveInput, options?: MutationOptions): CrossRefMutationResult;
 }
 
 export type CrossRefsAdapter = CrossRefsApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateCrossRefTarget(target: unknown, operationName: string): asserts target is CrossRefAddress {
   assertTargetPresent(target, operationName);
@@ -44,10 +36,6 @@ function validateCrossRefTarget(target: unknown, operationName: string): asserts
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers
-// ---------------------------------------------------------------------------
 
 export function executeCrossRefsList(adapter: CrossRefsAdapter, query?: CrossRefListInput): CrossRefsListResult {
   return adapter.list(query);
@@ -75,9 +63,10 @@ export function executeCrossRefsInsert(
 export function executeCrossRefsRebuild(
   adapter: CrossRefsAdapter,
   input: CrossRefRebuildInput,
-  options?: MutationOptions,
+  options?: FieldRebuildOptions,
 ): CrossRefMutationResult {
   validateCrossRefTarget(input.target, 'crossRefs.rebuild');
+  validateContentWriteHistoryOptions('crossRefs.rebuild', input, options);
   return adapter.rebuild(input, normalizeMutationOptions(options));
 }
 

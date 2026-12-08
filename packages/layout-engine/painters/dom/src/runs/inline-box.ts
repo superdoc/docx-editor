@@ -47,7 +47,6 @@ const sliceTextRun = (run: TextRun, from: number, to: number, lineFrom: number, 
     lineTo,
   );
 
-/** Splits text runs at the segment boundaries emitted for inline-box edges. */
 export const splitInlineBoxRuns = (block: ParagraphBlock, line: Line): Run[] | null => {
   if (!line.inlineBoxes?.length || !line.segments?.length) return null;
 
@@ -97,7 +96,6 @@ const collectTextLeafRanges = (lineElement: HTMLElement): TextLeafRange[] => {
   });
 };
 
-/** Returns the resolved inline advance preceding an explicitly positioned text segment. */
 export const inlineBoxAdvanceBeforeOffset = (boxes: readonly LineInlineBox[] | undefined, offset: number): number =>
   (boxes ?? []).reduce((advance, box) => {
     if (offset > box.from) {

@@ -1,7 +1,6 @@
 import { describe, expect, it, mock, beforeEach, afterEach, beforeAll, afterAll } from 'bun:test';
 import { getFileObject } from './get-file-object';
 
-// Type-safe interface for globalThis augmentation in tests
 interface GlobalThisWithOptionalAPIs {
   fetch: typeof globalThis.fetch;
   File: typeof File;
@@ -82,7 +81,6 @@ describe('getFileObject', () => {
 
     const result = await getFileObject(dataUri, 'test.txt', 'text/plain');
 
-    // Verify fetch was NOT called (CSP-safe)
     expect(globalThis.fetch).not.toHaveBeenCalled();
 
     expect(result).toBeInstanceOf(File);
@@ -92,7 +90,6 @@ describe('getFileObject', () => {
   });
 
   it('handles blank DOCX file import (the SD-720 use case)', async () => {
-    // This is the actual scenario that was failing with CSP
     const blankDocxBase64 = 'UEsDBBQABgAIAAAAIQAykW9XZgEAAKUFAAATAAgCW0NvbnRlbnRfVHlwZXNdLnhtbCCiBAIooAAC';
     const dataUri = `data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,${blankDocxBase64}`;
 
@@ -102,7 +99,6 @@ describe('getFileObject', () => {
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     );
 
-    // Critical: fetch should NOT be called (CSP violation prevention)
     expect(globalThis.fetch).not.toHaveBeenCalled();
 
     expect(result).toBeInstanceOf(File);
@@ -112,12 +108,10 @@ describe('getFileObject', () => {
   });
 
   it('handles non-base64 data URIs with fetch (no regression)', async () => {
-    // Non-base64 data URIs should still work via fetch
     const dataUri = 'data:text/plain,Hello%20World';
 
     const result = await getFileObject(dataUri, 'test.txt', 'text/plain');
 
-    // Non-base64 data URIs use fetch (no CSP issue)
     expect(globalThis.fetch).toHaveBeenCalledWith(dataUri);
 
     expect(result).toBeInstanceOf(File);

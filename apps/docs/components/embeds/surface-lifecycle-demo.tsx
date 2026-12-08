@@ -5,16 +5,15 @@ import type { SurfaceHandle, SurfaceOutcome, UIConfig } from 'superdoc';
 import type { ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/getting-started.docx';
-const NARROW_DEMO_WIDTH = 520;
 const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 
@@ -51,8 +50,6 @@ export function SurfaceLifecycleDemo() {
   const [loadError, setLoadError] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  // A collapsed preview clips the Editor canvas, and SurfaceHost sizes the teleported host to
-  // the visible intersection — a surface opened then would be clipped out of view.
   const [isPreviewExpanded, setIsPreviewExpanded] = useState(true);
   const ownsFullscreenRef = useRef(false);
   const confirmationButtonRef = useRef<HTMLButtonElement>(null);
@@ -110,33 +107,18 @@ export function SurfaceLifecycleDemo() {
         documentMode: 'editing',
         ui: editorUi,
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
-        onReady: ({ superdoc }) => {
+        onReady: () => {
           if (!isCurrent()) return;
-          if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-            const fitWhenMeasured = (attempt: number) => {
-              if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-              requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-            };
-            fitWhenMeasured(0);
-          } else {
-            superdoc.ui.zoom.set(INITIAL_ZOOM.value);
-          }
           readyRef.current = true;
           setState('ready');
           setMessage('Open a surface to see how it finishes.');
         },
         onContentError: () => {
           if (!isCurrent()) return;
-          // The callback also covers failures while *updating* a document, so it can arrive
-          // after onReady with the reader's edits in the session. Only a failure to open
-          // justifies destroying it — the same rule the custom command demo uses.
           if (readyRef.current) {
             setMessage('The Editor could not apply that change. Your edits are still here.');
             return;
@@ -211,9 +193,6 @@ export function SurfaceLifecycleDemo() {
     };
   }, [teardown]);
 
-  // A promise callback's state update is rendered in a later task, so a microtask queued
-  // beside it still sees the disabled opener and its focus() is dropped. Restoring here runs
-  // after the commit that re-enables the button.
   useLayoutEffect(() => {
     if (isDialogOpen || !restoreOpenerFocusRef.current) return;
     restoreOpenerFocusRef.current = false;
@@ -235,9 +214,6 @@ export function SurfaceLifecycleDemo() {
       activeRef.current = null;
       if (activeRef === dialogRef) {
         setIsDialogOpen(false);
-        // SurfaceDialog restores focus during onBeforeUnmount, while this opener is still
-        // disabled, so the restore lands nowhere. Hand the restore to the layout effect below,
-        // which runs after React has committed the re-enabled button.
         restoreOpenerFocusRef.current = true;
       }
       setMessage(outcomeMessage(label, outcome));
@@ -284,10 +260,6 @@ export function SurfaceLifecycleDemo() {
       },
     });
 
-    // A built-in toolbar dropdown teleports its menu to <body>, above the surface host and
-    // outside the inert toolbar mount, so it would stay interactive over this modal. Dismissing
-    // it *after* openSurface() is what keeps the inspector: the manager assigns activeDialog
-    // synchronously, and SurfaceHost's floating Escape handler defers once a dialog is open.
     document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
 
     dialogRef.current = handle;
@@ -338,7 +310,7 @@ export function SurfaceLifecycleDemo() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {
@@ -353,8 +325,6 @@ export function SurfaceLifecycleDemo() {
     root.dataset.fullscreen = 'true';
     try {
       await document.documentElement.requestFullscreen();
-      // The request can settle after an unmount, which has already run the only cleanup.
-      // Hand fullscreen back rather than recording ownership nobody will release.
       if (!mountedRef.current) {
         void document.exitFullscreen().catch(() => {});
         return;
@@ -376,6 +346,7 @@ export function SurfaceLifecycleDemo() {
 
   return (
     <figure
+      data-docs-demo='SurfaceLifecycleDemo'
       className='sd-custom-bold-demo sd-surface-lifecycle-demo'
       data-state={state}
       data-surface-lifecycle-demo
@@ -405,11 +376,6 @@ export function SurfaceLifecycleDemo() {
               zoom={zoom}
             />
           </div>
-          {/*
-            The dialog's focus trap only sees keydowns bubbling through its own backdrop, so
-            anything focusable outside it can take focus and strand Tab and Escape. Everything
-            beside the modal goes inert while it is open, not just the surface buttons.
-          */}
           <div className='sd-custom-bold-demo-built-in-toolbar' inert={isDialogOpen} ref={builtInToolbarRef} />
         </div>
 

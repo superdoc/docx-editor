@@ -4,16 +4,12 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-// SD-3988: a script-tag page loads the engine from a CDN on another origin,
-// so the engine's worker files are cross-origin to the page. The browser
-// refuses to start a cross-origin module worker directly.
 const ENGINE_ORIGIN = 'http://localhost:3334';
 const ENGINE_BASE_URL = `${ENGINE_ORIGIN}/node_modules/@superdoc/docx-engine`;
 const PAGE_ORIGIN = 'http://localhost:3333';
 const DOCX = path.resolve(__dirname, 'fixtures/sample-review.docx');
 const ENGINE_MANIFEST = path.resolve(__dirname, '../../node_modules/@superdoc/docx-engine/dist-cdn/manifest.json');
 
-// Both mounted modes use the same composed dispatcher at a same-origin URL.
 async function engineWorkerPaths(): Promise<Record<'document' | 'collaboration', string>> {
   const manifest = JSON.parse(await readFile(ENGINE_MANIFEST, 'utf8')) as { files: { path: string }[] };
   const find = (prefix: string): string => {
@@ -27,9 +23,7 @@ async function engineWorkerPaths(): Promise<Record<'document' | 'collaboration',
   };
 }
 
-// Both test servers are on loopback, and Chromium's Local Network Access
-// checks block one loopback origin from loading another's scripts. A real CDN
-// is a public origin, where those checks do not apply.
+// SD-3988: Chromium Local Network Access checks block one loopback origin from loading another.
 test.use({ launchOptions: { args: ['--disable-features=LocalNetworkAccessChecks'] } });
 
 const PAGE = `<!DOCTYPE html><html><head>
@@ -201,8 +195,6 @@ test('a DOCX opens and accepts a Document API edit with the engine on another or
   expect(evidence.workerErrors).toEqual([]);
 });
 
-// A host whose engine code is on another origin copies the worker files to
-// its own origin and passes them as `workerUrls` (SD-3988 split-origin hosts).
 test('a split-origin host opens and edits with workerUrls on its own origin', async ({ page }) => {
   test.setTimeout(90_000);
   const workerUrls = await engineWorkerPaths();

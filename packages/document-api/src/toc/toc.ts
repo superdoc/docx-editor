@@ -23,10 +23,6 @@ import type {
   TocEntryMutationResult,
 } from './toc.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface TocApi {
   list(query?: TocListQuery): TocListResult;
   get(input: TocGetInput): TocInfo;
@@ -41,10 +37,6 @@ export interface TocApi {
 }
 
 export type TocAdapter = TocApi;
-
-// ---------------------------------------------------------------------------
-// Target validation
-// ---------------------------------------------------------------------------
 
 function validateTocTarget(target: unknown, operationName: string): asserts target is TocAddress {
   if (target === undefined || target === null) {
@@ -98,19 +90,11 @@ function validateInsertionTarget(target: unknown, operationName: string): void {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Shared input guard
-// ---------------------------------------------------------------------------
-
 function validateTocInput(input: unknown, operationName: string): asserts input is Record<string, unknown> {
   if (!isRecord(input)) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${operationName} input must be a non-null object.`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: TOC lifecycle
-// ---------------------------------------------------------------------------
 
 export function executeTocList(adapter: TocAdapter, query?: TocListQuery): TocListResult {
   return adapter.list(query);
@@ -160,10 +144,6 @@ export function executeTocRemove(
   validateTocTarget(input.target, 'toc.remove');
   return adapter.remove(input, normalizeMutationOptions(options));
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: TC entry operations
-// ---------------------------------------------------------------------------
 
 export function executeTocMarkEntry(
   adapter: TocAdapter,

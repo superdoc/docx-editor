@@ -1,0 +1,25 @@
+---
+title: Granular review permissions
+description: Decide who can edit, comment, resolve, and approve, per user and per action.
+date: '2026-02-07'
+version: 'superdoc@0.25.0'
+cover: /changelog/covers/review-permissions.webp
+---
+
+<Callout>
+  This feature shipped in `superdoc@0.25.0` in October 2025, before SuperDoc 1.0; this announcement followed later. Its
+  APIs changed in SuperDoc 2.0.
+</Callout>
+
+`permissionResolver` decided per user and per action whether a review action was allowed. It received the permission
+being checked, the user's role, the comment or tracked change involved, and the built-in decision. Returning `true`
+or `false` overrode that decision; returning `undefined` kept it.
+
+The permissions covered resolving and rejecting your own or other users' comments and tracked changes, editing and
+deleting comments, uploading versions, and opening version history. The resolver could be set on the instance or on
+the comments module, where the module setting took precedence.
+
+## Current guides
+
+- [Choose interaction capabilities and permissions](/editor/interaction-permissions)
+- [Track changes](/editor/track-changes)

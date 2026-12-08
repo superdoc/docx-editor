@@ -1,30 +1,9 @@
-/**
- * Chart SVG Renderer
- *
- * Renders ChartDrawing blocks as inline SVG elements.
- * Supports bar/column, line, area, pie, doughnut, scatter, bubble, and radar charts
- * with fallback placeholder for unsupported types.
- *
- * Performance guardrails (§11):
- * - Max 20 rendered series
- * - Max 500 data points per series
- * - Max 5,000 SVG elements per chart
- */
-
 import type { ChartModel, ChartSeriesData, DrawingGeometry, RenderPlaceholder } from '@superdoc/contracts';
 import { applyRenderPlaceholderSemantics } from './images/render-placeholder.js';
-
-// ============================================================================
-// Performance Guardrails (§11)
-// ============================================================================
 
 const MAX_RENDERED_SERIES = 20;
 const MAX_POINTS_PER_SERIES = 500;
 const SVG_ELEMENT_BUDGET = 5_000;
-
-// ============================================================================
-// Visual Constants
-// ============================================================================
 
 const SERIES_COLORS = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
 const AXIS_COLOR = '#595959';
@@ -41,14 +20,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHART_PADDING = { top: 30, right: 20, bottom: 50, left: 60 };
 const VALUE_TICK_COUNT = 5;
 
-// ============================================================================
-// Public API
-// ============================================================================
-
-/**
- * Create a chart element from a ChartDrawing block.
- * Routes to the correct renderer based on chart type, with placeholder fallback.
- */
 export function createChartElement(
   doc: Document,
   chartData: ChartModel | undefined,
@@ -99,10 +70,6 @@ export function createChartElement(
   return createChartPlaceholder(doc, container, `Chart: ${chartData.chartType}`);
 }
 
-/**
- * Create a placeholder for charts with missing data or unsupported types.
- * Preserves layout dimensions and is print-visible.
- */
 export function createChartPlaceholder(
   doc: Document,
   container: HTMLElement,
@@ -134,11 +101,6 @@ export function createChartPlaceholder(
   return container;
 }
 
-// ============================================================================
-// Bar Chart Renderer
-// ============================================================================
-
-/** Format a numeric tick value for chart axis labels. */
 export function formatTickValue(value: number): string {
   if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
@@ -157,10 +119,6 @@ type BarChartLayout = {
   maxValue: number;
 };
 
-/**
- * Apply performance guardrails to chart data, truncating series and data points
- * that exceed rendering limits. Returns the truncated data and whether truncation occurred.
- */
 function applyGuardrails(chart: ChartModel): { series: ChartSeriesData[]; truncated: boolean } {
   let truncated = false;
   let series = chart.series;
@@ -236,7 +194,6 @@ function renderBars(doc: Document, svg: SVGSVGElement, series: ChartSeriesData[]
 function renderAxes(doc: Document, svg: SVGSVGElement, layout: BarChartLayout): void {
   const { plotWidth, plotHeight, baselineY } = layout;
 
-  // Vertical axis
   const vAxis = doc.createElementNS(SVG_NS, 'line');
   vAxis.setAttribute('x1', String(CHART_PADDING.left));
   vAxis.setAttribute('y1', String(CHART_PADDING.top));
@@ -246,7 +203,6 @@ function renderAxes(doc: Document, svg: SVGSVGElement, layout: BarChartLayout): 
   vAxis.setAttribute('stroke-width', '1');
   svg.appendChild(vAxis);
 
-  // Horizontal baseline
   const hAxis = doc.createElementNS(SVG_NS, 'line');
   hAxis.setAttribute('x1', String(CHART_PADDING.left));
   hAxis.setAttribute('y1', String(baselineY));
@@ -1414,16 +1370,12 @@ function renderDoughnutChart(
   return container;
 }
 
-/**
- * Estimate the number of SVG elements a bar chart will produce.
- * Used to check the element budget before rendering.
- */
 function estimateSvgElements(series: ChartSeriesData[], categories: string[], hasLegend: boolean): number {
   const bars = series.reduce((sum, s) => sum + s.values.length, 0);
   const axes = 2;
   const categoryLabels = categories.length;
-  const valueTicks = (VALUE_TICK_COUNT + 1) * 2; // labels + grid lines
-  const legend = hasLegend ? series.length * 2 : 0; // swatch + label per series
+  const valueTicks = (VALUE_TICK_COUNT + 1) * 2;
+  const legend = hasLegend ? series.length * 2 : 0;
   return bars + axes + categoryLabels + valueTicks + legend;
 }
 
@@ -1439,7 +1391,6 @@ function renderBarChart(
   const categories = series[0]?.categories ?? [];
   const hasLegend = chart.legendPosition !== undefined;
 
-  // Enforce SVG element budget (§11): fall back to simplified rendering
   const estimated = estimateSvgElements(series, categories, hasLegend);
   if (estimated > SVG_ELEMENT_BUDGET) {
     return createChartPlaceholder(doc, container, `Chart too complex for inline rendering (${estimated} elements)`);

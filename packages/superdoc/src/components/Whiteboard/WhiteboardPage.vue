@@ -36,7 +36,6 @@ const props = defineProps({
 
 const containerRef = ref<HTMLDivElement | null>(null);
 
-// Mount Konva stage and apply current size.
 const mountPage = () => {
   const container = containerRef.value;
   if (!container || !props.page) return;
@@ -46,7 +45,6 @@ const mountPage = () => {
   }
 };
 
-// Handle drop of stickers, images, comments, or text.
 const handleDrop = (event: DragEvent) => {
   if (!props.page || !hasDataTransfer(event)) {
     return;
@@ -85,7 +83,6 @@ function hasDataTransfer(event: DragEvent): event is WhiteboardDropEvent {
   return Boolean(event?.dataTransfer);
 }
 
-// Drop sticker by id (from registry).
 const handleStickerDrop = (event: WhiteboardDropEvent, x: number, y: number, scale: number) => {
   const stickerId = event.dataTransfer.getData('application/sticker');
   if (!stickerId) return false;
@@ -112,7 +109,6 @@ const handleStickerDrop = (event: WhiteboardDropEvent, x: number, y: number, sca
   return true;
 };
 
-// Drop local image file (base64).
 const handleFileImageDrop = (event: WhiteboardDropEvent, x: number, y: number, scale: number) => {
   const files = Array.from(event.dataTransfer.files || []);
   const imageFile = files.find((file) => file.type.startsWith('image/'));
@@ -126,7 +122,6 @@ const handleFileImageDrop = (event: WhiteboardDropEvent, x: number, y: number, s
   return true;
 };
 
-// Drop a predefined comment (text).
 const handleCommentDrop = (event: WhiteboardDropEvent, x: number, y: number) => {
   const commentId = event.dataTransfer.getData('application/comment');
   if (!commentId) return false;
@@ -137,7 +132,6 @@ const handleCommentDrop = (event: WhiteboardDropEvent, x: number, y: number) => 
   return true;
 };
 
-// Drop raw text.
 const handlePlainTextDrop = (event: WhiteboardDropEvent, x: number, y: number) => {
   const text = event.dataTransfer.getData('text/plain');
   if (!text) return false;
@@ -145,7 +139,6 @@ const handlePlainTextDrop = (event: WhiteboardDropEvent, x: number, y: number) =
   return true;
 };
 
-// Re-mount when page or size changes.
 watch(
   () => [props.page, props.pageSize?.width, props.pageSize?.height],
   () => {

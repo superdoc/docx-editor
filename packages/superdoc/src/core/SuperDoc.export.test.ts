@@ -1,18 +1,37 @@
 /** @vitest-environment jsdom */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX } from '@superdoc/common';
-import { SuperDoc } from './SuperDoc.js';
+import JSZip from 'jszip';
+import { useSuperdocStore } from '../stores/superdoc-store.js';
+import { SuperDoc } from '../public/index.js';
 import type { ExportParams } from './types/index.js';
 
+const blankDocx = readFileSync(resolve(__dirname, '../../../../shared/common/data/blank.docx'));
 const mountedInstances: SuperDoc[] = [];
 
-function createInstance(): SuperDoc {
+async function createInstance(): Promise<SuperDoc> {
   const selector = document.createElement('div');
   document.body.append(selector);
 
-  const instance = new SuperDoc({ selector, telemetry: { enabled: false } });
-  mountedInstances.push(instance);
+  const instance = await new Promise<SuperDoc>((resolveReady, rejectReady) => {
+    const mounted = new SuperDoc({
+      selector,
+      document: Uint8Array.from(blankDocx),
+      telemetry: { enabled: false },
+      onReady: ({ superdoc }) => resolveReady(superdoc),
+      onException: (failure) => {
+        if ('code' in failure && failure.code === 'v2-integration-unavailable') {
+          rejectReady(failure.error);
+        }
+      },
+    });
+    mountedInstances.push(mounted);
+  });
+  expect(instance.pinia).toBeDefined();
+  expect(useSuperdocStore(instance.pinia).isReady).toBe(true);
   return instance;
 }
 
@@ -37,16 +56,19 @@ function createForeignDocxBlob(): Blob {
 }
 
 afterEach(() => {
-  for (const instance of mountedInstances.splice(0)) instance.destroy();
+  for (const instance of mountedInstances.splice(0)) {
+    if (instance.pinia) Object.assign(instance, { superdocStore: useSuperdocStore(instance.pinia) });
+    instance.destroy();
+  }
   document.body.innerHTML = '';
   vi.restoreAllMocks();
 });
 
-describe('SuperDoc.export', () => {
+describe('SuperDoc.export', { timeout: 60_000 }, () => {
   it.each([undefined, 'external', 'internal', 'clean'] as const)(
     'rejects a mounted v2 generation failure with commentsType %s',
     async (commentsType) => {
-      const instance = createInstance();
+      const instance = await createInstance();
       const error = new Error('DOCX generation failed');
       const editor = { editorVersion: 2, exportDocx: vi.fn().mockRejectedValue(error) };
       const doc = { id: 'edited-docx', type: DOCX, data: createDocxBlob(), getEditor: () => editor };
@@ -77,7 +99,7 @@ describe('SuperDoc.export', () => {
   );
 
   it('rejects an already bridged v2 generation error without emitting it twice', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const error = new Error('DOCX generation failed');
     const editor = {
       editorVersion: 2,
@@ -94,13 +116,11 @@ describe('SuperDoc.export', () => {
 
     await expect(instance.export({ triggerDownload: false })).rejects.toBe(error);
 
-    // Bridged errors must not also emit the translated diagnostic payload --
-    // the editor's own internal emission already covers this incident.
     expect(onException).toHaveBeenCalledExactlyOnceWith({ error, editor });
   });
 
   it('returns the mounted v2 editor export instead of the opened file', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const original = createDocxBlob();
     const edited = createDocxBlob();
     const editor = { editorVersion: 2, exportDocx: vi.fn().mockResolvedValue(edited) };
@@ -119,7 +139,7 @@ describe('SuperDoc.export', () => {
   });
 
   it('forwards independent policies without injecting conflicting legacy defaults', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const exported = createDocxBlob();
     const editor = { editorVersion: 2, exportDocx: vi.fn().mockResolvedValue(exported) };
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
@@ -138,7 +158,7 @@ describe('SuperDoc.export', () => {
   });
 
   it('rejects policies when no V2 exporter is available instead of returning the original file', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
       documents: [{ id: 'contract-1', type: DOCX, data: createDocxBlob(), getEditor: () => null }],
     };
@@ -151,7 +171,7 @@ describe('SuperDoc.export', () => {
     ['File', new File(['content'], 'contract.docx', { type: DOCX })],
     ['Blob', new Blob(['content'], { type: DOCX })],
   ])('uses a local %s as the DOCX export fallback', async (_label, data) => {
-    const instance = createInstance();
+    const instance = await createInstance();
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
       documents: [{ id: 'contract-1', type: DOCX, data, getEditor: () => null }],
     };
@@ -160,7 +180,7 @@ describe('SuperDoc.export', () => {
   });
 
   it.each(['ArrayBuffer', 'Uint8Array'] as const)('uses a cross-realm %s as the DOCX export fallback', async (kind) => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const data = createForeignByteSource(kind);
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
       documents: [{ id: 'foreign-docx', type: DOCX, data, getEditor: () => null }],
@@ -174,7 +194,7 @@ describe('SuperDoc.export', () => {
   });
 
   it('preserves a cross-realm Blob as the DOCX export fallback', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const data = createForeignDocxBlob();
     expect(data).not.toBeInstanceOf(Blob);
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
@@ -187,7 +207,7 @@ describe('SuperDoc.export', () => {
   });
 
   it('downloads a cross-realm Blob through the default export path', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const data = createForeignDocxBlob();
     expect(data).not.toBeInstanceOf(Blob);
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
@@ -203,7 +223,7 @@ describe('SuperDoc.export', () => {
   });
 
   it('rejects a plain object that mimics a DOCX Blob', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const data = { size: 4, type: DOCX, arrayBuffer: async () => new ArrayBuffer(4) };
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
       documents: [{ id: 'fake-docx', type: DOCX, data, getEditor: () => null }],
@@ -212,13 +232,19 @@ describe('SuperDoc.export', () => {
     await expect(instance.exportEditorsToDOCX()).resolves.toEqual([]);
   });
 
+  it('reports a diagnostic when no DOCX or additional file is available', async () => {
+    const instance = await createInstance();
+    vi.spyOn(instance, 'exportEditorsToDOCX').mockResolvedValue([]);
+    await expect(instance.export({ triggerDownload: false })).rejects.toThrow('No exportable DOCX is available');
+  });
+
   it.each([
     ['pdf only', ['pdf']],
     ['HTML only', ['html']],
     ['an empty list', []],
     ['mixed supported and unsupported types', ['docx', 'pdf']],
   ])('rejects %s before exporting DOCX', async (_label, exportType) => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const exportDocx = vi.spyOn(instance, 'exportEditorsToDOCX').mockResolvedValue([createDocxBlob()]);
 
     await expect(
@@ -231,7 +257,7 @@ describe('SuperDoc.export', () => {
   });
 
   it('rejects unsupported output before downloading an additional file', async () => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const exportDocx = vi.spyOn(instance, 'exportEditorsToDOCX').mockResolvedValue([createDocxBlob()]);
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
@@ -250,7 +276,7 @@ describe('SuperDoc.export', () => {
     ['the default export type', undefined],
     ['DOCX', ['docx']],
   ])('keeps %s working', async (_label, exportType) => {
-    const instance = createInstance();
+    const instance = await createInstance();
     const docx = createDocxBlob();
     const exportDocx = vi.spyOn(instance, 'exportEditorsToDOCX').mockResolvedValue([docx]);
 
@@ -261,5 +287,24 @@ describe('SuperDoc.export', () => {
 
     expect(result).toBe(docx);
     expect(exportDocx).toHaveBeenCalledOnce();
+  });
+
+  it('puts the exported DOCX and additional files in one ZIP', async () => {
+    const instance = await createInstance();
+    vi.spyOn(instance, 'exportEditorsToDOCX').mockResolvedValue([createDocxBlob()]);
+
+    const result = await instance.export({
+      exportedName: 'report',
+      additionalFiles: [new Blob(['audit data'])],
+      additionalFileNames: ['audit.txt'],
+      triggerDownload: false,
+    });
+
+    if (!(result instanceof Blob)) throw new Error('Expected a ZIP blob');
+    const zip = await JSZip.loadAsync(result);
+    await expect(zip.file('report.docx')?.async('uint8array')).resolves.toEqual(
+      new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+    );
+    await expect(zip.file('audit.txt')?.async('string')).resolves.toBe('audit data');
   });
 });

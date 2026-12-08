@@ -60,6 +60,9 @@ shortcut and focus behavior.
 match into view. `observe()` in Vanilla and `useSuperDocSearch()` in React keep the result count and replacement controls
 synchronized as the session settles.
 
+Text typed before the document opens has no Search session to run in. Both examples search again once the Editor is
+ready, so a query entered while the document loads still runs.
+
 `canReplace` reflects the current document mode, not the match count, so it can be `true` before a query runs. Keep
 **Replace** disabled unless there is a match, `canReplace` is `true`, and no replacement is pending. Gate **Replace
 all** on `canReplaceAll` instead: it already requires a match, and a session with more matches than SuperDoc

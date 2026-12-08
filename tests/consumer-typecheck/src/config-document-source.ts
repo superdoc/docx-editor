@@ -1,4 +1,3 @@
-/** Consumer contract for the document sources accepted by `Config.document`. */
 import type {
   Config,
   Document,

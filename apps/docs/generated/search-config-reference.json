@@ -33,7 +33,7 @@
     },
     {
       "name": "floating",
-      "type": "{\n  placement?: \"top-right\" | \"top-left\" | \"bottom-right\" | \"bottom-left\" | \"top-center\" | \"bottom-center\";\n  top?: string | number;\n  right?: string | number;\n  bottom?: string | number;\n  left?: string | number;\n  width?: string | number;\n  maxWidth?: string | number;\n  maxHeight?: string | number;\n  autoFocus?: boolean;\n  closeOnOutsidePointerDown?: boolean;\n}",
+      "type": "{\n  placement?: \"bottom-center\" | \"bottom-left\" | \"bottom-right\" | \"top-center\" | \"top-left\" | \"top-right\";\n  top?: string | number;\n  right?: string | number;\n  bottom?: string | number;\n  left?: string | number;\n  width?: string | number;\n  maxWidth?: string | number;\n  maxHeight?: string | number;\n  autoFocus?: boolean;\n  closeOnOutsidePointerDown?: boolean;\n}",
       "typeName": "SearchFloatingConfig",
       "required": false,
       "description": "Position and focus settings for the floating Search surface.",

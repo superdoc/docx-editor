@@ -1,4 +1,3 @@
-/** Consumer typecheck for named Config callback and public event payloads. */
 import type {
   Config,
   DocumentMode,

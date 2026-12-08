@@ -7,18 +7,17 @@ import type { CommandExecutionResult, CustomCommandHandle, CustomCommandHandleSt
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { CUSTOM_COMMAND_SHORTCUT, matchesCustomCommandShortcut } from './custom-command-shortcut';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/getting-started.docx';
 const COMMAND_ID = 'application.insertClause';
 const CLAUSE_TEXT = ' This agreement is governed by the laws of California.';
-const NARROW_DEMO_WIDTH = 520;
 const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 const INITIAL_COMMAND_STATE = {
@@ -158,33 +157,18 @@ export function CustomCommandDemo() {
         documentMode: 'editing',
         ui: editorUi,
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
-        onReady: ({ superdoc }) => {
+        onReady: () => {
           if (!isCurrent()) return;
-          if ((rootRef.current?.clientWidth ?? NARROW_DEMO_WIDTH) < NARROW_DEMO_WIDTH) {
-            const fitWhenMeasured = (attempt: number) => {
-              if (!isCurrent() || fitRuntimeEditorToWidth(superdoc) || attempt >= 10) return;
-              requestAnimationFrame(() => fitWhenMeasured(attempt + 1));
-            };
-            fitWhenMeasured(0);
-          } else {
-            superdoc.ui.zoom.set(INITIAL_ZOOM.value);
-          }
           readyRef.current = true;
           setState('ready');
           setMessage('Place the caret, then use the button or shortcut.');
         },
         onContentError: () => {
           if (!isCurrent()) return;
-          // `onContentError` covers failures while reading *or updating* a document, so it can
-          // fire after onReady with the reader's edits in the session. Only a failure to open
-          // justifies destroying it.
           if (readyRef.current) {
             setMessage('The editor could not apply that change. Your edits are still here.');
             return;
@@ -205,10 +189,6 @@ export function CustomCommandDemo() {
         shortcut: CUSTOM_COMMAND_SHORTCUT,
         getState: ({ documentMode, selection, state: uiState }) => {
           const settled = uiState.ready && selection.status === 'ready';
-          // A settled read still reports both targets as null until the reader places a caret,
-          // and an insert at a non-collapsed range degrades to a replace in the adapter
-          // (document-api-v2-adapter selection-mutation/adapter.ts:349-363), which would delete
-          // the reader's selection instead of inserting the clause.
           const hasCaret = Boolean(selection.selectionTarget ?? selection.target) && selection.empty;
           return {
             enabled: settled && hasCaret && documentMode !== 'viewing',
@@ -306,7 +286,7 @@ export function CustomCommandDemo() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {
@@ -315,15 +295,14 @@ export function CustomCommandDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';
 
   return (
     <figure
+      data-docs-demo='CustomCommandDemo'
       className='sd-custom-bold-demo sd-custom-command-demo'
       data-custom-command-demo
       data-state={state}

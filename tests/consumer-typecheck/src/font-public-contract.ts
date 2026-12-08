@@ -1,4 +1,3 @@
-/** Consumer typecheck: named font types match the configuration and runtime surfaces that expose them. */
 import type { Config, FontResolutionRecord, FontsConfig, SuperDoc } from 'superdoc';
 
 type AssertEqual<A, B> =

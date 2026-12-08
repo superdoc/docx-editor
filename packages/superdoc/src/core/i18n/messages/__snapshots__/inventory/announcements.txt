@@ -1,0 +1,68 @@
+announcements.boldOn
+  en:    Bold on
+  pt-BR: Com negrito
+  es:    Con Negrita
+announcements.boldOff
+  en:    Bold off
+  pt-BR: Sem negrito
+  es:    Sin Negrita
+announcements.italicOn
+  en:    Italic on
+  pt-BR: Com itálico
+  es:    Con Cursiva
+announcements.italicOff
+  en:    Italic off
+  pt-BR: Sem itálico
+  es:    Sin Cursiva
+announcements.underlineOn
+  en:    Underline on
+  pt-BR: Com sublinhado
+  es:    Con Subrayado
+announcements.underlineOff
+  en:    Underline off
+  pt-BR: Sem sublinhado
+  es:    Sin Subrayado
+announcements.strikethroughOn
+  en:    Strikethrough on
+  pt-BR: Com tachado
+  es:    Con Tachado
+announcements.strikethroughOff
+  en:    Strikethrough off
+  pt-BR: Sem tachado
+  es:    Sin Tachado
+announcements.editingMode
+  en:    Editing mode
+  pt-BR: Modo de edição
+  es:    Modo de edición
+announcements.suggestingMode
+  en:    Suggesting mode
+  pt-BR: Modo de sugestão
+  es:    Modo de revisión
+announcements.viewingMode
+  en:    Viewing mode
+  pt-BR: Modo de exibição
+  es:    Modo de visualización
+announcements.changeAccepted
+  en:    Change accepted
+  pt-BR: Alteração aceita
+  es:    Cambio aceptado
+announcements.changeRejected
+  en:    Change rejected
+  pt-BR: Alteração rejeitada
+  es:    Cambio rechazado
+announcements.changesAccepted
+  en:    Changes accepted
+  pt-BR: Alterações aceitas
+  es:    Cambios aceptados
+announcements.changesRejected
+  en:    Changes rejected
+  pt-BR: Alterações rejeitadas
+  es:    Cambios rechazados
+announcements.allChangesAccepted
+  en:    All changes accepted
+  pt-BR: Todas as alterações aceitas
+  es:    Todos los cambios aceptados
+announcements.allChangesRejected
+  en:    All changes rejected
+  pt-BR: Todas as alterações rejeitadas
+  es:    Todos los cambios rechazados

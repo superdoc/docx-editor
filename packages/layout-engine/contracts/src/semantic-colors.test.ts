@@ -52,6 +52,8 @@ describe('semantic color defaults', () => {
       }
     }
     expect(TRACKED_CHANGE_SEMANTIC_COLOR_KEYS.filter((key) => !isConfigurableSemanticColorKey(key)).sort()).toEqual([
+      'table-column-deletion',
+      'table-column-insertion',
       'table-deletion',
       'table-insertion',
       'table-row-deletion',
@@ -70,6 +72,7 @@ describe('semantic taxonomy', () => {
     );
     expect(semanticColorTargetKind('table-insertion')).toBe('table');
     expect(semanticColorTargetKind('table-row-deletion')).toBe('row');
+    expect(semanticColorTargetKind('table-column-insertion')).toBe('column');
     expect(semanticColorTargetKind('table-cell-insertion')).toBe('cell');
     expect(semanticColorTargetKind('table-split')).toBe('table');
     expect(semanticColorTargetKind('insertion')).toBe('text');
@@ -119,7 +122,6 @@ describe('composeSemanticColorResolver', () => {
       overrides: { 'table-cell-insertion': '#111111' },
     })!;
     expect(resolve({ key: 'table-cell-insertion' })).toBe('#111111');
-    // Keys without an override still fall back to the default.
     expect(resolve({ key: 'table-cell-deletion' })).toBe('#cb0e47');
   });
 
@@ -128,11 +130,8 @@ describe('composeSemanticColorResolver', () => {
       overrides: { 'move-from': '#000000' },
       resolve: (input) => (input.key === 'cell-merge' ? '#abcabc' : undefined),
     })!;
-    // Override wins over resolver.
     expect(resolve({ key: 'move-from' })).toBe('#000000');
-    // Resolver wins over default when it returns a color.
     expect(resolve({ key: 'cell-merge' })).toBe('#abcabc');
-    // Resolver declines (undefined), so default applies.
     expect(resolve({ key: 'cell-split' })).toBe('#f4964f');
   });
 
@@ -235,11 +234,9 @@ describe('stampTrackedChangeSemanticColors', () => {
 
     stampTrackedChangeSemanticColors([makeParagraph(run)], composeSemanticColorResolver({})!);
 
-    // Semantic color stamped, author color untouched.
     expect(run.trackedChanges![0]!.semanticColor).toBe('#cb0e47');
     expect(run.trackedChanges![0]!.color).toBe('#aaaaaa');
 
-    // Clearing semantic colors must still leave author color intact.
     stampTrackedChangeSemanticColors([makeParagraph(run)], undefined);
     expect(run.trackedChanges![0]!.semanticColor).toBeUndefined();
     expect(run.trackedChanges![0]!.color).toBe('#aaaaaa');
@@ -266,8 +263,6 @@ describe('stampTrackedChangeSemanticColors', () => {
       text: 'hi',
       fontFamily: 'Arial',
       fontSize: 12,
-      // semanticColor present but no key (e.g. reused cached block after the
-      // structural classification changed).
       trackedChanges: [{ kind: 'insert', id: 'tc1', author: 'Alice', semanticColor: '#d4a72c' }],
     };
 
@@ -304,8 +299,6 @@ describe('stampTrackedChangeSemanticColors', () => {
               id: 'row-tc1',
               author: 'Alice',
               semanticColorKey: 'table-row-insertion',
-              // Stale color from a reused cached block must be cleared: the
-              // table-structure categories are themed via CSS variables only.
               semanticColor: '#123456',
             },
           },
@@ -347,7 +340,6 @@ describe('stampTrackedChangeSemanticColors', () => {
     stampTrackedChangeSemanticColors([table], composeSemanticColorResolver({})!);
     expect(table.rows[0]!.cells[0]!.attrs?.trackedChange?.semanticColor).toBe('#cb0e47');
 
-    // And clears when disabled, without touching any author color.
     table.rows[0]!.cells[0]!.attrs!.trackedChange!.color = '#777777';
     stampTrackedChangeSemanticColors([table], undefined);
     expect(table.rows[0]!.cells[0]!.attrs?.trackedChange?.semanticColor).toBeUndefined();

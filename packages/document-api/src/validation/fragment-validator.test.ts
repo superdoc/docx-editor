@@ -1,16 +1,6 @@
-/**
- * SDM/1 fragment validation conformance tests.
- *
- * Each test corresponds to a numbered validation rule from the spec.
- * Tests cover both SDM/1 shapes (kind-discriminated) and legacy backward compat.
- */
 import { describe, it, expect } from 'bun:test';
 import { validateSDFragment, validateDocumentFragment } from './fragment-validator.js';
 import { DocumentApiValidationError } from '../errors.js';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function expectError(fn: () => void, code: string, msgMatch?: string | RegExp) {
   try {
@@ -28,10 +18,6 @@ function expectError(fn: () => void, code: string, msgMatch?: string | RegExp) {
 function validParagraph() {
   return { kind: 'paragraph', paragraph: { inlines: [] } };
 }
-
-// ---------------------------------------------------------------------------
-// Rule 1: Fragment must be non-empty
-// ---------------------------------------------------------------------------
 
 describe('row-span continuation rows', () => {
   it('accepts empty rows covered by an earlier vertical span', () => {
@@ -67,10 +53,6 @@ describe('Rule 1: non-empty fragment', () => {
   it('accepts array of nodes', () => expect(() => validateSDFragment([validParagraph()])).not.toThrow());
 });
 
-// ---------------------------------------------------------------------------
-// Rule 2: kind must match exactly one payload key
-// ---------------------------------------------------------------------------
-
 describe('Rule 2: kind matches payload key', () => {
   it('rejects node missing payload key', () => {
     expectError(
@@ -93,10 +75,6 @@ describe('Rule 2: kind matches payload key', () => {
     expect(() => validateSDFragment({ kind: 'ext.custom' })).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rule 3: IDs must be unique when provided
-// ---------------------------------------------------------------------------
 
 describe('Rule 3: unique IDs', () => {
   it('rejects duplicate IDs in fragment', () => {
@@ -154,10 +132,6 @@ describe('Rule 3: unique IDs', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 4: Inline arrays must be valid inline unions
-// ---------------------------------------------------------------------------
-
 describe('Rule 4: inline array validation', () => {
   it('rejects non-array inlines', () => {
     expectError(
@@ -193,10 +167,6 @@ describe('Rule 4: inline array validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 5: Heading level must be 1–9
-// ---------------------------------------------------------------------------
-
 describe('Rule 5: heading level', () => {
   it('rejects missing level', () => {
     expectError(() => validateSDFragment({ kind: 'heading', heading: {} }), 'INVALID_PAYLOAD', /between 1 and 9/);
@@ -226,10 +196,6 @@ describe('Rule 5: heading level', () => {
     expect(() => validateSDFragment({ kind: 'heading', heading: { level } })).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rule 6: Table row/cell spans must be valid positive integers
-// ---------------------------------------------------------------------------
 
 describe('Rule 6: table spans', () => {
   function tableWithCellSpans(rowSpan?: unknown, colSpan?: unknown) {
@@ -309,10 +275,6 @@ describe('horizontalRule content node', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 7: SDT/CustomXml — exactly one of inlines/content
-// ---------------------------------------------------------------------------
-
 describe('Rule 7: sdt inlines/content exclusivity', () => {
   it('rejects both inlines and content on sdt', () => {
     expectError(
@@ -339,10 +301,6 @@ describe('Rule 7: sdt inlines/content exclusivity', () => {
     ).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rule 8: Hyperlink nesting forbidden
-// ---------------------------------------------------------------------------
 
 describe('Rule 8: hyperlink nesting', () => {
   it('rejects nested hyperlinks', () => {
@@ -378,10 +336,6 @@ describe('Rule 8: hyperlink nesting', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 9: Unknown kinds only via ext.*
-// ---------------------------------------------------------------------------
-
 describe('Rule 9: extension kinds', () => {
   it('rejects unknown kind without ext. prefix', () => {
     expectError(() => validateSDFragment({ kind: 'foobar' }), 'INVALID_PAYLOAD', /not a valid content node kind/);
@@ -391,10 +345,6 @@ describe('Rule 9: extension kinds', () => {
     expect(() => validateSDFragment({ kind: 'ext.myPlugin' })).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rule 10: TOC ranges 1..9, from <= to
-// ---------------------------------------------------------------------------
 
 describe('Rule 10: TOC outline level range', () => {
   it('rejects outlineLevels from > to', () => {
@@ -434,10 +384,6 @@ describe('Rule 10: TOC outline level range', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 11: displayConfig.includePageNumbers vs displayConfig.omitPageNumberLevels
-// ---------------------------------------------------------------------------
-
 describe('Rule 11: TOC page number exclusion', () => {
   it('rejects both includePageNumbers=false and omitPageNumberLevels', () => {
     expectError(
@@ -452,10 +398,6 @@ describe('Rule 11: TOC page number exclusion', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 12: displayConfig.tabLeader vs displayConfig.separator
-// ---------------------------------------------------------------------------
-
 describe('Rule 12: TOC tabLeader vs separator', () => {
   it('rejects both tabLeader and separator', () => {
     expectError(
@@ -469,10 +411,6 @@ describe('Rule 12: TOC tabLeader vs separator', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rule 13: paragraph.numbering.level 0..8
-// ---------------------------------------------------------------------------
 
 describe('Rule 13: numbering level', () => {
   it('rejects level -1', () => {
@@ -517,10 +455,6 @@ describe('Rule 13: numbering level', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 14: paragraph.tabs[*].position must be positive
-// ---------------------------------------------------------------------------
-
 describe('Rule 14: tab stop position', () => {
   it('rejects zero position', () => {
     expectError(
@@ -555,10 +489,6 @@ describe('Rule 14: tab stop position', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rule 15: sectionBreak.targetSectionId shape check (string when present)
-// ---------------------------------------------------------------------------
-
 describe('Rule 15: sectionBreak targetSectionId shape', () => {
   it('rejects empty string targetSectionId', () => {
     expectError(
@@ -581,10 +511,6 @@ describe('Rule 15: sectionBreak targetSectionId shape', () => {
     ).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Rule 16: SDList + paragraph.numbering conflict
-// ---------------------------------------------------------------------------
 
 describe('Rule 16: list/numbering conflict', () => {
   it('rejects paragraph with numbering inside SDList', () => {
@@ -660,10 +586,6 @@ describe('Rule 16: list/numbering conflict', () => {
     ).not.toThrow();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Legacy backward compatibility
-// ---------------------------------------------------------------------------
 
 describe('Legacy shape backward compat', () => {
   it('accepts legacy paragraph with type discriminant', () => {

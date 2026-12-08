@@ -10,8 +10,8 @@ explain this upfront so you don’t spend time on a PR we can’t accept.
 
 ## Ways to contribute
 
-Report suspected security vulnerabilities privately through
-[GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new),
+Report suspected security vulnerabilities privately to security@superdoc.dev or
+through [GitHub Security Advisories](https://github.com/superdoc/docx-editor/security/advisories/new),
 as described in our [security policy](SECURITY.md). Do not include vulnerability
 details in public issues.
 
@@ -76,16 +76,8 @@ the [CLA](CLA.md).
 
 ## Set up locally
 
-Fork the repository on GitHub, then:
-
-```bash
-git clone https://github.com/<your-username>/docx-editor.git
-cd docx-editor
-pnpm install
-pnpm dev
-```
-
-`pnpm dev` gives you a live editor to try your changes in.
+Fork the repository on GitHub, clone your fork, run `pnpm install`, and use `pnpm dev` for a live
+editor to try your changes in.
 
 ## Where to make changes
 
@@ -103,17 +95,53 @@ properties and the style engine resolves them at render time. Resolving styles
 during import bakes them into node attributes and loses the original document
 intent on export.
 
+### Built-in UI
+
+The built-in UI is written in Vue and lives in three places:
+
+- `shared/common/components/`: shared parts, which take plain props and emit events, in one folder per role:
+  `dialogs/`, `popovers/`, `pickers/`, `overlays/`, `menu/`, `comments/`, `editor/` for on-page controls such as the
+  ruler and the table and image handles, and `ui/` for form parts and layouts.
+- `packages/superdoc/src/components/`: features of the `superdoc` package (comments, the PDF viewer, the whiteboard,
+  and the password, watermark and find-and-replace windows), plus `surfaces/`, which mounts dialogs and popovers.
+- `packages/superdoc/src/internal/toolbar/built-in/`: the built-in toolbar.
+
+A shared component's name says its role, and its folder in `shared/common/components/` matches its name: `*Dialog`
+in `dialogs/`, `*Popover` in `popovers/`, `*Picker` in `pickers/`, `*Overlay` in `overlays/` or `editor/`, and `Form*`
+parts in `ui/`. A part that only one feature uses sits next to that feature and keeps its role suffix, such as
+`CommentsLayer/CommentDialog.vue`, `surfaces/SurfaceDialog.vue`, or the toolbar's `ToolbarLinkPopover.vue`.
+
+## Add a language
+
+Each language is a set of message files, one per area. English, the source for every language, lives in
+`shared/common/ui-strings/<area>.ts`. A translation lives in
+`packages/superdoc/src/core/i18n/messages/<language>/<area>.ts`. To add a language:
+
+1. Copy the `pt-BR` folder and name it after the language tag, such as `fr` or `es-MX`.
+2. Translate each value with the terms Microsoft Word uses in that language. Keep `{placeholders}` such as `{name}`
+   unchanged. For a `{count, plural, ...}` value, write a form for every plural category the language uses for whole
+   numbers, such as `one`, `few`, and `many` in Russian. List the Word terms you used, and where Word shows them, in
+   the folder's `GLOSSARY.md`.
+3. Register the folder in `packages/superdoc/src/core/i18n/messages/index.ts`. Add the tag to the supported languages
+   table and the `translations` key list in
+   [`apps/docs/content/docs/editor/localization/index.mdx`](apps/docs/content/docs/editor/localization/index.mdx),
+   and to the `locale` JSDoc in `packages/superdoc/src/core/types/index.ts`.
+4. Run the package tests. They check that the message files cover every English area, that translation keys and
+   placeholders match, that plural messages use the language's forms, and that the bundled language lists match the
+   registered folders. The string inventory records every key in each language for review.
+
 ## Test your change
 
-```bash
-pnpm test          # all packages
-pnpm test:superdoc # just the superdoc package
-pnpm run lint
-pnpm run format
-```
-
-Unit tests sit next to the source they cover. Test placement, fixture rules, and
-DOCX fixture privacy are documented in [`tests/README.md`](tests/README.md).
+Unit tests sit next to the source they cover. One exception: tests for
+`shared/common/components/` live under `packages/superdoc/src/components/`,
+because `shared/common` runs its tests with Bun, which cannot mount Vue
+components. Most sit in the matching role folder. Tests for `ui/` parts sit at
+the root (`shared-ui.test.ts`, `form-text-input-trim.test.ts`, `icons.test.ts`),
+`CommentMentionInput` is tested in `CommentsLayer/`, and `ColorPicker` is tested
+with the toolbar in `packages/superdoc/src/internal/toolbar/built-in/`. Run the
+built-in UI tests with `pnpm test:superdoc src/components/ src/internal/toolbar/built-in/`.
+Test placement, fixture rules, and DOCX fixture privacy are documented in
+[`tests/README.md`](tests/README.md).
 Read the fixture privacy section before committing a `.docx`: fixtures are
 synthetic by default, and `pnpm check:docx-privacy` will fail on a document it
 cannot verify.
@@ -121,13 +149,9 @@ cannot verify.
 For rendering changes, run the unit suites and then compare the affected `.docx`
 side by side in Microsoft Word and SuperDoc. There is no pixel-diff gate.
 
-Full local CI is a separate, slower step and needs
+Full local CI (`pnpm ci:local`) is a separate, slower step and needs
 [Bun](https://bun.sh/) 1.3.13 on your PATH for the checks that parse TypeScript
-directly:
-
-```bash
-pnpm ci:local
-```
+directly.
 
 ## Open a pull request
 
@@ -148,7 +172,7 @@ A local Git hook checks the message format before the commit lands.
 
 Peer dependencies are a compatibility contract with applications that install a published SuperDoc package. Any authored change to that contract requires manual review. CI compares the effective packed ranges, including `catalog:` and `workspace:` resolutions, with the pull request base and leaves a review comment when they differ.
 
-Use a `feat:` title for a backward-compatible expansion such as widening a tested range, adding an optional peer, or making a required peer optional. Use a breaking `!` title for a change that removes accepted versions, adds a required peer, makes an optional peer required, or removes or replaces a peer contract. The protected check fails when the configured release planner would produce less than the required release impact; a breaking peer change cannot merge until the release path can produce the required major release.
+Use a `feat:` title for a backward-compatible expansion such as widening a tested range, adding an optional peer, or making a required peer optional. Use a breaking `!` title for a change that removes accepted versions, adds a required peer, makes an optional peer required, or removes or replaces a peer contract. The protected check fails when the configured release planner would produce less than the required release impact. Next prereleases may carry an intentional breaking peer contract only with that `!` marker and an explicit candidate record, while Stable promotion still requires a major-capable release. Stable preflight replays every peer change since the source recorded by the previous Stable release, including changes made only through workspace catalogs.
 
 The existing exact `superdoc` dependency and peer in `@superdoc/react` are a release-managed exception: the version stamper moves both pins only as part of the coordinated React and SuperDoc release train after protected PR checks. Changing the pin form, optionality, or compatibility policy is still an authored contract change and follows the rules above.
 

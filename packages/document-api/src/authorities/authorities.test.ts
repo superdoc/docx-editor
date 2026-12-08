@@ -37,7 +37,6 @@ const validAuthoritiesTarget = { kind: 'block', nodeType: 'tableOfAuthorities', 
 const validEntryTarget = { kind: 'inline', nodeType: 'authorityEntry' };
 
 describe('authorities validation', () => {
-  // ── Authorities target validation ───────────────────────────────────
   describe('validateAuthoritiesTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -91,7 +90,6 @@ describe('authorities validation', () => {
     });
   });
 
-  // ── Authority entry target validation ───────────────────────────────
   describe('validateAuthorityEntryTarget', () => {
     it('throws INVALID_TARGET for null target', () => {
       const adapter = makeAdapter();
@@ -124,7 +122,6 @@ describe('authorities validation', () => {
     });
   });
 
-  // ── Input validation ────────────────────────────────────────────────
   describe('executeAuthorityEntriesInsert', () => {
     it('throws INVALID_INPUT when entry is missing', () => {
       const adapter = makeAdapter();
@@ -156,7 +153,6 @@ describe('authorities validation', () => {
     });
   });
 
-  // ── Authorities delegation tests ────────────────────────────────────
   describe('executeAuthoritiesList', () => {
     it('delegates to adapter.list', () => {
       const adapter = makeAdapter();
@@ -256,7 +252,6 @@ describe('authorities validation', () => {
     });
   });
 
-  // ── Authority entry delegation tests ────────────────────────────────
   describe('executeAuthorityEntriesList', () => {
     it('delegates to adapter.entries.list', () => {
       const adapter = makeAdapter();

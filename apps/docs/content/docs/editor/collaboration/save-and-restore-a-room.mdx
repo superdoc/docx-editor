@@ -58,6 +58,26 @@ The example enables these hooks only when `COLLABORATION_STORAGE_DIR` is set:
 
 Only a missing file is treated as a new room. Unreadable or corrupt state must fail rather than silently replace saved content with the original DOCX.
 
+## Checkpoint an append-only room
+
+A checkpoint replaces already-applied update records with a full binary Yjs update for the **same room**.
+It reduces log overhead, but does not remove Yjs history or guarantee faster fresh opens.
+
+1. Under the room's writer lock, or behind a storage revision that also covers deletions, choose an accepted
+   update boundary. Encode the committed room as a full update. Save the checkpoint, the room ID, its boundary
+   revision, and a checksum. Retain all updates after that revision.
+2. Publish the new checkpoint and its boundary atomically. A reader must never combine an older checkpoint
+   with a suffix that assumes the new one. Keep the previous checkpoint and covered records available until
+   verification succeeds.
+3. Restore the full update and its suffix into a fresh room instance before admitting clients. Check its state
+   vector and document contents, including pending review IDs and authors. A state vector alone does not check
+   deletions. Confirm a connected peer can continue editing and a returning offline peer can both send its
+   queued edit and receive newer ones. Check convergence and review history before retiring the covered records.
+
+Do not rebuild an active room from an exported DOCX and reuse its identity. DOCX exports do not retain the Yjs
+identifiers that returning peers use. A DOCX-based migration needs a new room generation, a cutover that stops
+old writers, recovery for offline edits, and separate verification of reviews and history.
+
 ## Before using production storage
 
 This single-process example uses synchronous writes and a temporary-file rename. It does not provide multi-server coordination, backups, or a power-loss durability guarantee. Use your provider's storage integration for your database or object store, with authorization and a recovery policy.
@@ -65,3 +85,28 @@ This single-process example uses synchronous writes and a temporary-file rename.
 `onCollaborationReady` means the editor has synchronized and is ready. It is not a storage acknowledgment. Show “Saved” only when your storage flow confirms the changes it committed.
 
 Next, [control access to a room](/editor/collaboration/control-room-access) so only authorized users can connect to the saved document.
+
+## Resolve a persisted room name
+
+Use the supported resolver in browser or server code instead of copying a room prefix:
+
+```ts
+import { resolveCollaborationRoomName } from 'superdoc/collaboration';
+
+const roomName = resolveCollaborationRoomName('doc-42');
+```
+
+The result is `sd2/v2.1/doc-42`, exactly the key used by the V2 client with
+Hocuspocus, y-websocket, and Liveblocks. Use it when authorizing access, listing,
+or cleaning up persisted provider rooms. The `superdoc/collaboration` entry
+does not load the editor or require DOM globals.
+
+Pass the document ID, without a provider prefix. The resolver preserves supported
+IDs unchanged and applies the same validation as a V2 connection. Empty IDs,
+IDs longer than 200 characters, paths, URLs, legacy room names, and IDs containing
+`::` throw a diagnostic error with code `COLLAB_V2_ROOM_NAME_INVALID`.
+
+The `v2.1` marker is a customer persistence key. Compatible releases keep it
+stable. An intentional namespace change requires an approved breaking major
+release and a customer migration and rollout plan. The resolver does not migrate
+existing rooms or change their ownership.

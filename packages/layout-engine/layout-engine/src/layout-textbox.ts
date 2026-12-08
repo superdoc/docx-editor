@@ -24,7 +24,6 @@ export function layoutTextboxContent(
   );
 }
 
-/** Prefer canonical measurement output, retaining the synchronous bridge as a legacy fallback. */
 export function resolveTextboxContentMeasures(
   block: TextboxDrawing,
   measure: DrawingMeasure,

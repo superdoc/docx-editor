@@ -15,6 +15,7 @@
   "examples/custom-ui",
   "examples/document-comparison",
   "examples/document-modes",
+  "examples/localization",
   "examples/proofing",
   "examples/react",
   "examples/search",

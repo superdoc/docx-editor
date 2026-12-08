@@ -23,12 +23,13 @@ export default defineConfig({
     minify: true,
     sourcemap: false,
     rollupOptions: {
-      external: ['react', 'react-dom', 'react/jsx-runtime', 'superdoc'],
+      external: ['react', 'react-dom', 'react-dom/server', 'react/jsx-runtime', 'superdoc'],
       output: {
         exports: 'named',
         globals: {
           react: 'React',
           'react-dom': 'ReactDOM',
+          'react-dom/server': 'ReactDOMServer',
           'react/jsx-runtime': 'jsxRuntime',
           superdoc: 'SuperDoc',
         },

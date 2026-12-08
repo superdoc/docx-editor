@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 type Items = ReturnType<typeof makeDefaultItems>;
 
@@ -20,6 +21,8 @@ const build = (overrides: {
     superToolbar: { config: {}, ...overrides.superToolbar },
     toolbarIcons: { ...toolbarIcons, ...overrides.icons },
     toolbarTexts: { ...toolbarTexts, ...overrides.texts },
+    t: ENGLISH_I18N.t,
+    formatNumber: ENGLISH_I18N.formatNumber,
   } as Parameters<typeof makeDefaultItems>[0]);
 
 const renderLinkInputProps = (items: Items) => {

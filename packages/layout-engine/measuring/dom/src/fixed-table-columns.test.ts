@@ -190,9 +190,6 @@ describe('computeFixedTableColumnWidths', () => {
     expect(result.totalWidth).toBe(190);
   });
 
-  // SD-3880: fixed 100%-width tables with an authored grid and repeated
-  // full-grid merged rows whose tcW restates the grid total must not skew
-  // width into the last logical column after preferred-table shrink.
   it('keeps authored proportions when later full-grid spans restate the grid total under a pct table width', () => {
     const preferredColumnWidths = [
       55.93333333333333, 46.86666666666667, 56.266666666666666, 38.53333333333333, 41.666666666666664, 44,
@@ -491,9 +488,6 @@ describe('computeFixedTableColumnWidths', () => {
   });
 
   it('preserves authored grid for AutoFit tables under preserveAutoGrid', () => {
-    // Repro for TABLES-FIDELITY-AUTOFIT-COMPLETE-GRID-AUTO-WIDTH-001: when tblW=auto
-    // with a complete authored grid, the first-row tcW requests must not inflate
-    // the table beyond the authored-grid total.
     const result = computeFixedTableColumnWidths(
       buildFixedInput({
         layoutMode: 'autofit',
@@ -536,10 +530,6 @@ describe('computeFixedTableColumnWidths', () => {
   });
 });
 
-/**
- * Build a complete fixed-layout working-grid input with sensible defaults for
- * focused unit tests.
- */
 function buildFixedInput(overrides: Partial<WorkingTableGridInput>): WorkingTableGridInput {
   return {
     layoutMode: 'fixed',

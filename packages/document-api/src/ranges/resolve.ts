@@ -1,21 +1,9 @@
-/**
- * `ranges.resolve` operation: deterministic range construction from
- * explicit document anchors.
- *
- * Validates input shape, then delegates to the RangeResolverAdapter
- * for ProseMirror-level resolution, ref encoding, and preview generation.
- */
-
 import type { ResolveRangeInput, ResolveRangeOutput, RangeResolverAdapter, RangeAnchor } from './ranges.types.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { assertNoUnknownFields } from '../validation-primitives.js';
 import { isRecord } from '../object-guards.js';
 import { isSelectionPoint } from '../validation/selection-target-validator.js';
 import { validateStoryLocator } from '../validation/story-validator.js';
-
-// ---------------------------------------------------------------------------
-// Anchor validation
-// ---------------------------------------------------------------------------
 
 const VALID_DOCUMENT_EDGES: ReadonlySet<string> = new Set(['start', 'end']);
 const VALID_REF_BOUNDARIES: ReadonlySet<string> = new Set(['start', 'end']);
@@ -74,10 +62,6 @@ function validateAnchor(value: unknown, fieldName: string): asserts value is Ran
   }
 }
 
-// ---------------------------------------------------------------------------
-// Input validation
-// ---------------------------------------------------------------------------
-
 const RESOLVE_RANGE_ALLOWED_KEYS = new Set(['start', 'end', 'expectedRevision', 'in']);
 
 function validateResolveRangeInput(input: unknown): asserts input is ResolveRangeInput {
@@ -112,10 +96,6 @@ function validateResolveRangeInput(input: unknown): asserts input is ResolveRang
 
   validateStoryLocator(input.in, 'in');
 }
-
-// ---------------------------------------------------------------------------
-// Execution
-// ---------------------------------------------------------------------------
 
 export function executeResolveRange(adapter: RangeResolverAdapter, input: ResolveRangeInput): ResolveRangeOutput {
   validateResolveRangeInput(input);

@@ -71,22 +71,18 @@ const superdoc = new SuperDoc({
       shortcut: 'Ctrl-Shift-Y',
       getState: ({ state, selection, documentMode }) => {
         const settled = state.ready && selection.status === 'ready';
-        // `status: 'ready'` only means the selection read settled. Before the reader places a
-        // caret both targets are null, and `insertText()` then has no insertion point.
-        // Insert at a non-collapsed range degrades to a replace, which would delete the
-        // reader's selection, so require a collapsed caret rather than any target.
         const hasCaret = Boolean(selection.selectionTarget ?? selection.target) && selection.empty;
         return {
           enabled: settled && hasCaret && documentMode !== 'viewing',
           active: false,
           supported: true,
-          reason: !settled
-            ? 'not-ready'
+          ...(!settled
+            ? { reason: 'not-ready' }
             : !hasCaret
-              ? 'selection-required'
+              ? { reason: 'selection-required' }
               : documentMode === 'viewing'
-                ? 'document-readonly'
-                : undefined,
+                ? { reason: 'document-readonly' }
+                : {}),
         };
       },
       execute: ({ payload, insertText }) => (payload?.text ? insertText(payload.text) : false),
@@ -98,9 +94,6 @@ const superdoc = new SuperDoc({
     const runShortcut = (event: KeyboardEvent) => {
       if (!event.composedPath().includes(commandDemo)) return;
       if (event.repeat) return;
-      // Match the advertised character. Alt is excluded, so `event.key` is not an AltGr
-      // composition here, and `event.code` would match a US physical position instead.
-      // An IME can emit a matching keydown mid-composition; ignore those.
       if (event.isComposing) return;
       if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'y') return;
       event.preventDefault();

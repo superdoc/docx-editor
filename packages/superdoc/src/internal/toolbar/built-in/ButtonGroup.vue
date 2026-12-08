@@ -7,9 +7,11 @@ import OverflowMenu from './OverflowMenu.vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 import FontFamilyCombobox from './FontFamilyCombobox.vue';
 import FontSizeCombobox from './FontSizeCombobox.vue';
-import SdTooltip from './SdTooltip.vue';
+import ToolbarTooltip from './ToolbarTooltip.vue';
 import { refocusEditorSurface } from './toolbar-focus-helpers.js';
+import { DEFAULT_UI_FONT_FAMILY } from '../../../core/theme/default-ui-font-family.js';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 import type { BuiltInToolbar, ToolbarItem, ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
 import type { ComboBoxCommand, ComboBoxItem, ComboBoxTabOut } from './ToolbarComboBox.vue';
 
@@ -80,15 +82,9 @@ const props = defineProps({
     type: Array as PropType<ToolbarGroupItem[]>,
     default: () => [],
   },
-  /**
-   * The font-family to use for UI elements like dropdowns and tooltips.
-   * This ensures consistent typography across toolbar UI components.
-   * @type {string}
-   * @default 'Arial, Helvetica, sans-serif'
-   */
   uiFontFamily: {
     type: String,
-    default: 'Arial, Helvetica, sans-serif',
+    default: DEFAULT_UI_FONT_FAMILY,
   },
   position: {
     type: String,
@@ -106,7 +102,7 @@ const props = defineProps({
 
 const currentItem = ref<ToolbarGroupItem | null>(null);
 const { isHighContrastMode } = useHighContrastMode();
-// Matches media query from SuperDoc.vue
+const { t } = useSuperDocI18n();
 const isMobile = window.matchMedia('(max-width: 768px)').matches;
 
 const getPositionStyle = computed(() => {
@@ -125,7 +121,6 @@ const getPositionStyle = computed(() => {
   }
 
   return {
-    // Only grow if not on a mobile device
     flexGrow: isMobile ? 0 : 1,
     justifyContent: 'center',
   };
@@ -238,7 +233,7 @@ const handleComboboxItemClicked = () => {
 };
 
 const focusEditorElement = () => {
-  const editor = document.querySelector('[role="textbox"][aria-label*="SuperDoc body"], .ProseMirror');
+  const editor = document.querySelector('[data-editor-host="v2"][role="textbox"], .ProseMirror');
   if (!(editor instanceof HTMLElement)) return false;
   editor.focus({ preventScroll: true });
   return true;
@@ -272,8 +267,6 @@ const getToolbarItemFocusTarget = (container: Element) => {
   );
 };
 
-// Walk the toolbar-item siblings in `direction`, skipping separators/disabled
-// controls, and move focus to the first item that exposes a focusable target.
 const focusAdjacentToolbarControl = (event: FocusMoveEvent, direction: number) => {
   const current = event?.target?.closest?.('.sd-toolbar-item-ctn');
   if (!(current instanceof HTMLElement)) return false;
@@ -293,9 +286,6 @@ const focusAdjacentToolbarControl = (event: FocusMoveEvent, direction: number) =
   return false;
 };
 
-// Word-style Tab chain for the font-family combobox: Tab moves to the next
-// toolbar control (the font-size field), Shift+Tab to the previous one, and the
-// editor receives focus when there is no adjacent control to land on.
 const handleComboboxTabOut = (event: ComboBoxTabOut) => {
   closeDropdowns();
   const direction = event?.shiftKey ? -1 : 1;
@@ -334,7 +324,9 @@ const dropdownOptions = (item: ToolbarGroupItem) => {
 const getDropdownAttributes = (option: DropdownOption, item: ToolbarGroupItem) => {
   return {
     role: 'menuitem',
-    'aria-label': `${item.attributes.value.ariaLabel} - ${option.label}`,
+    'aria-label': option.label
+      ? `${item.attributes.value.ariaLabel} - ${option.label}`
+      : item.attributes.value.ariaLabel,
   };
 };
 
@@ -362,7 +354,6 @@ const moveToNextButtonGroup = (target: Element) => {
     nextButtonGroup.setAttribute('tabindex', '0');
     nextButtonGroup.focus();
   } else {
-    // Move to the editor
     const editor = document.querySelector('.ProseMirror');
     if (editor instanceof HTMLElement) {
       editor.focus();
@@ -389,18 +380,11 @@ const activateToolbarItem = (item: ToolbarGroupItem) => {
   handleToolbarButtonClick(item);
 };
 
-// Implement keyboard navigation using Roving Tabindex
-// https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_roving_tabindex
-// Set tabindex to 0 for the current focused button
-// Set tabindex to -1 for all other buttons
 const handleKeyDown = (e: KeyboardEvent, item: ToolbarGroupItem) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
   const isTypingField = target.nodeName === 'INPUT' || target.nodeName === 'TEXTAREA';
   const isTypingToolbarItem = item.name.value === 'fontSize' || item.name.value === 'fontFamily';
-  // If the user is typing in a field or textarea, and the toolbar item is one
-  // of the inline combobox controls, don't prevent the default behavior.
-  // don't prevent the default behavior. Allow normal typing behavior.
   if (isTypingField && isTypingToolbarItem) {
     return;
   }
@@ -438,7 +422,6 @@ const handleKeyDown = (e: KeyboardEvent, item: ToolbarGroupItem) => {
   }
 };
 const handleFocus = () => {
-  // Set the focus to the first button inside the button group that is not disabled
   const firstButton = toolbarItemRefs.value.find((item) => !item.classList.contains('sd-disabled'));
   if (firstButton) {
     firstButton.setAttribute('tabindex', '0');
@@ -468,8 +451,6 @@ const handleDocumentPointerDown = (event: PointerEvent) => {
   const target = event.target;
   if (!(target instanceof Element)) return;
 
-  // Dropdown content is teleported outside the toolbar group.
-  // Treat menu clicks as "inside" so option clicks do not close before selection.
   if (target.closest('[data-sd-part="dropdown-menu"]')) return;
   if (buttonGroupRef.value?.contains(target)) return;
 
@@ -513,11 +494,9 @@ onBeforeUnmount(() => {
       :tabindex="index === 0 ? 0 : -1"
       :data-item-id="item.id.value"
     >
-      <!-- toolbar separator -->
       <ToolbarSeparator v-if="isSeparator(item)" style="width: 20px" />
 
-      <!-- Font-family editable combobox (typeahead + Word Tab chain) -->
-      <SdTooltip
+      <ToolbarTooltip
         v-if="isFontFamily(item) && hasNestedOptions(item)"
         trigger="hover"
         :disabled="!item.tooltip?.value"
@@ -536,12 +515,11 @@ onBeforeUnmount(() => {
         </template>
         <div>
           {{ item.tooltip }}
-          <span v-if="item.disabled.value">(disabled)</span>
+          <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
-      </SdTooltip>
+      </ToolbarTooltip>
 
-      <!-- Font-size editable combobox (typeahead + Word Tab chain to the editor) -->
-      <SdTooltip
+      <ToolbarTooltip
         v-else-if="isFontSize(item) && hasNestedOptions(item)"
         trigger="hover"
         :disabled="!item.tooltip?.value"
@@ -560,11 +538,10 @@ onBeforeUnmount(() => {
         </template>
         <div>
           {{ item.tooltip }}
-          <span v-if="item.disabled.value">(disabled)</span>
+          <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
-      </SdTooltip>
+      </ToolbarTooltip>
 
-      <!-- Toolbar button -->
       <ToolbarDropdown
         v-else-if="isDropdown(item) && item.nestedOptions?.value?.length"
         :options="dropdownOptions(item)"
@@ -586,7 +563,7 @@ onBeforeUnmount(() => {
         :node-props="(option) => getDropdownAttributes(option, item)"
       >
         <template #trigger>
-          <SdTooltip
+          <ToolbarTooltip
             trigger="hover"
             :disabled="!item.tooltip?.value"
             :content-style="{ fontFamily: props.uiFontFamily }"
@@ -602,13 +579,13 @@ onBeforeUnmount(() => {
             </template>
             <div>
               {{ item.tooltip }}
-              <span v-if="item.disabled.value">(disabled)</span>
+              <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
             </div>
-          </SdTooltip>
+          </ToolbarTooltip>
         </template>
       </ToolbarDropdown>
 
-      <SdTooltip
+      <ToolbarTooltip
         trigger="hover"
         v-else-if="isButton(item)"
         class="sd-editor-toolbar-tooltip"
@@ -624,11 +601,10 @@ onBeforeUnmount(() => {
         </template>
         <div v-if="item.tooltip">
           {{ item.tooltip }}
-          <span v-if="item.disabled.value">(disabled)</span>
+          <span v-if="item.disabled.value">{{ t('toolbar.disabledSuffix') }}</span>
         </div>
-      </SdTooltip>
+      </ToolbarTooltip>
 
-      <!-- Overflow menu -->
       <OverflowMenu
         v-if="isOverflow(item) && overflowItems.length"
         :toolbar-item="item"

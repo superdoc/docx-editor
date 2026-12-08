@@ -1,10 +1,3 @@
-/**
- * Stable dependency classes that an incremental page checkpoint may fence.
- *
- * This list is proof metadata, never a feature switch. Producers must name
- * every retained dependency that required the checkpoint; consumers reject
- * empty, duplicate, or unknown lists instead of trusting a generic boolean.
- */
 export type PageCheckpointDependencyClass =
   | 'multiple-sections'
   | 'furniture-page-tokens'
@@ -34,12 +27,6 @@ export const PAGE_CHECKPOINT_DEPENDENCY_CLASSES = Object.freeze([
   'furniture-anchored-objects',
 ] as const satisfies readonly PageCheckpointDependencyClass[]);
 
-/**
- * Exact retained-generation proof for page/margin-relative body anchors that
- * cannot influence paragraph flow (`wrap=None`). The host builds this once
- * from a canonical layout generation; warm consumers validate the epoch,
- * inventory, identities, and page ownership before admitting bounded layout.
- */
 export type NonFlowingPageRelativeAnchorDependencyProof = {
   version: 2;
   sourceLayoutEpoch: number;

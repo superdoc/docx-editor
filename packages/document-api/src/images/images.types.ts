@@ -11,10 +11,6 @@ import type {
   ImageCropInfo,
 } from '../types/media.types.js';
 
-// ---------------------------------------------------------------------------
-// Address
-// ---------------------------------------------------------------------------
-
 /** Stable address for an image node in the document. */
 export interface ImageAddress {
   /** Always 'inline': ProseMirror node kind (all images are PM inline nodes). */
@@ -25,10 +21,6 @@ export interface ImageAddress {
   placement: 'inline' | 'floating';
 }
 
-// ---------------------------------------------------------------------------
-// Location (for create / move)
-// ---------------------------------------------------------------------------
-
 export type ImageCreateLocation =
   | { kind: 'documentStart' }
   | { kind: 'documentEnd' }
@@ -36,19 +28,11 @@ export type ImageCreateLocation =
   | { kind: 'after'; target: BlockNodeAddress }
   | { kind: 'inParagraph'; target: BlockNodeAddress; offset?: number };
 
-// ---------------------------------------------------------------------------
-// Summary
-// ---------------------------------------------------------------------------
-
 export interface ImageSummary {
   sdImageId: string;
   address: ImageAddress;
   properties: ImageProperties;
 }
-
-// ---------------------------------------------------------------------------
-// Wrap distances
-// ---------------------------------------------------------------------------
 
 export interface ImageWrapDistances {
   distTop?: number;
@@ -56,10 +40,6 @@ export interface ImageWrapDistances {
   distLeft?: number;
   distRight?: number;
 }
-
-// ---------------------------------------------------------------------------
-// Position input
-// ---------------------------------------------------------------------------
 
 export interface ImagePositionInput {
   hRelativeFrom?: string;
@@ -69,10 +49,6 @@ export interface ImagePositionInput {
   marginOffset?: ImageMarginOffset;
 }
 
-// ---------------------------------------------------------------------------
-// Anchor options input
-// ---------------------------------------------------------------------------
-
 export interface ImageAnchorOptionsInput {
   behindDoc?: boolean;
   allowOverlap?: boolean;
@@ -81,18 +57,10 @@ export interface ImageAnchorOptionsInput {
   simplePos?: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// Z-order input
-// ---------------------------------------------------------------------------
-
 export interface ImageZOrderInput {
   /** Raw OOXML relativeHeight unsigned 32-bit integer (0..4294967295). */
   relativeHeight: number;
 }
-
-// ---------------------------------------------------------------------------
-// Geometry inputs (SD-2100)
-// ---------------------------------------------------------------------------
 
 export interface ScaleInput {
   imageId: string;
@@ -128,20 +96,12 @@ export interface ResetCropInput {
   imageId: string;
 }
 
-// ---------------------------------------------------------------------------
-// Content replacement (SD-2100)
-// ---------------------------------------------------------------------------
-
 export interface ReplaceSourceInput {
   imageId: string;
   src: string;
   /** If true, recompute size from the new image's intrinsic dimensions (data URIs only). */
   resetSize?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Semantic metadata (SD-2100)
-// ---------------------------------------------------------------------------
 
 export interface SetAltTextInput {
   imageId: string;
@@ -167,10 +127,6 @@ export interface SetHyperlinkInput {
   tooltip?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Caption lifecycle (SD-2100)
-// ---------------------------------------------------------------------------
-
 export interface InsertCaptionInput {
   imageId: string;
   text: string;
@@ -184,10 +140,6 @@ export interface UpdateCaptionInput {
 export interface RemoveCaptionInput {
   imageId: string;
 }
-
-// ---------------------------------------------------------------------------
-// Operation inputs
-// ---------------------------------------------------------------------------
 
 export interface CreateImageInput {
   /** Target story for the new image. Omit for body (backward compatible). */
@@ -269,10 +221,6 @@ export interface SetZOrderInput {
   imageId: string;
   zOrder: ImageZOrderInput;
 }
-
-// ---------------------------------------------------------------------------
-// Operation outputs
-// ---------------------------------------------------------------------------
 
 export interface CreateImageSuccessResult extends ReceiptSuccess {
   success: true;

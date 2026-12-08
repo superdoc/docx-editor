@@ -7,7 +7,6 @@ type CacheEntry = {
   letterSpacing: number;
   estimatedBytes: number;
   recent: boolean;
-  /** Measured from a discovery placeholder; dropped before the settled rerun. */
   provisional: boolean;
   slot: number;
   textEntries: Map<string, CacheEntry>;
@@ -32,11 +31,6 @@ export interface TextWidthCacheStats {
 export interface TextWidthCacheOptions {
   maxEntries?: number;
   maxEstimatedBytes?: number;
-  /**
-   * Monotonic count of canvas replies that were discovery placeholders. A
-   * width whose `measureText` advanced this count is retained only until
-   * `clearProvisional()`; settled widths survive native metric retries.
-   */
   provisionalMeasurementCount?: () => number;
 }
 
@@ -64,19 +58,9 @@ function positiveLimit(value: number | undefined, fallback: number): number {
 }
 
 function estimateEntryBytes(text: string, font: string): number {
-  // Conservative owned-data estimate: UTF-16 key storage plus the entry and
-  // hierarchical-map/index overhead. Runtime heap gates remain authoritative
-  // for engine-specific Map/string overhead this estimate cannot observe.
   return CACHE_ENTRY_FIXED_BYTES + (text.length + font.length) * 2;
 }
 
-/**
- * Exact text-width cache with bounded second-chance eviction.
- *
- * Hits only set a bit. They never delete/reinsert an entry or allocate a
- * composite key, which keeps the common paragraph path constant-time even
- * when a document's working set contains tens of thousands of exact strings.
- */
 export class TextWidthMeasurementCache {
   private maxEntries: number;
   private maxEstimatedBytes: number;
@@ -198,20 +182,14 @@ export class TextWidthMeasurementCache {
     return { ...this.stats };
   }
 
-  /** Resident entries measured from a discovery placeholder. */
   get provisionalResidentEntries(): number {
     return this.provisionalEntries;
   }
 
-  /** Monotonic reads of cached placeholders, including reads by another cell. */
   get provisionalReadCount(): number {
     return this.provisionalReads;
   }
 
-  /**
-   * Drop only the provisional entries. Settled widths stay resident so a native
-   * metric retry re-measures the newly discovered strings, not the whole block.
-   */
   clearProvisional(): number {
     this.assertLive();
     if (this.provisionalEntries === 0) return 0;

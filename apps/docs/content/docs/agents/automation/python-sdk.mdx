@@ -230,27 +230,45 @@ await document.presence.set({"clear": True})
 The cursor stays on that text while other people edit around it. Only body text can hold the cursor. When the
 session closes, the agent leaves the room.
 
-## Close a Liveblocks collaboration session
+## Close a collaboration session
 
-In a Liveblocks room, `close` waits until Liveblocks confirms it has every change from the session, then leaves
-the room. You can close right after your last edit; you don't need a delay or a poll of the room first.
+In a Hocuspocus or Liveblocks room, `close()` waits until the server confirms it has every change from the session,
+then leaves the room. You can close right after your last edit.
 
 The wait ends at the collaboration profile's `syncTimeoutMs` (30 seconds by default) or shortly before the close
-request's own timeout, whichever comes first. If Liveblocks has not confirmed by then, the session is still released
-and `close` raises `COLLABORATION_SYNC_TIMEOUT`. Treat that as
-"the room may be missing edits from this session":
+request's own timeout, whichever comes first. If confirmation times out before teardown, `close()` raises
+`COLLABORATION_SYNC_TIMEOUT` and keeps the document open. You can read your edits through the same handle and
+retry `close()` after the connection recovers. If the error includes `details["sessionReleased"]` set to `True`,
+teardown has already closed the handle. Check which edits reached the room before reapplying any of them.
+
+If `client.dispose()` raises `HOST_SHUTDOWN_FAILED`, check the working documents in the state directory named in
+`error.details["path"]` when available. Use those documents to inspect your local edits before reapplying them.
+
+## Lower peak host memory
+
+The host sizes its heap from the machine or container memory. In a memory-limited container, a smaller heap size lowers the peak during large joins and saves, at some cost in time. 1,024 MB is a good starting point.
 
 ```python
-from superdoc import SuperDocError
-
-try:
-    document.close({"discard": True})
-except SuperDocError as error:
-    if error.code == "COLLABORATION_SYNC_TIMEOUT":
-        # Reopen the room with roomMode "join" and check or reapply the session's edits.
-        pass
-    raise
+client = SuperDocClient(host_heap_size_mb=1024)
 ```
+
+`AsyncSuperDocClient` takes the same argument.
+
+Measured on Linux with SDK 2.33.0, joining and saving a 15.7 MB test room that holds 9,000 content controls:
+
+| Heap size | Peak host memory | Join time        |
+| --------- | ---------------- | ---------------- |
+| Default   | about 1,700 MB   | baseline         |
+| 1,024 MB  | 20–22% lower     | 0 to 9% longer   |
+| 512 MB    | 29% lower        | about 30% longer |
+
+In a 31.5 MB room, 1,024 MB still lowered the peak by 25% but the join took up to 2.8 times as long, because the
+host collects garbage more often once the document's live data passes the size. The saved files were identical in
+every run.
+
+This is not a memory cap. A document that needs more memory still uses it, so keep headroom in the container. The
+option starts with each new host process and has no effect on a host that is already running. If the host's
+environment already sets `BUN_JSC_forceRAMSize`, that value is used instead.
 
 ## Record who changed what
 

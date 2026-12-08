@@ -19,9 +19,6 @@ import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
 import { clickToPosition } from '../src/index.ts';
 import type { Layout, FlowBlock, Measure } from '@superdoc/contracts';
 
-/**
- * Helper: temporarily mock document.elementsFromPoint for the duration of `run()`.
- */
 function withMockedElementsFromPoint(elements: Element[], run: () => void): void {
   const originalElementsFromPoint = document.elementsFromPoint;
   document.elementsFromPoint = (_x: number, _y: number) => elements;
@@ -36,8 +33,6 @@ function withMockedElementsFromPoint(elements: Element[], run: () => void): void
 describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () => {
   let container: HTMLElement;
 
-  // Layout: page 1 has a filler paragraph, page 2 has a paragraph followed by a table.
-  // The paragraph on page 2 is at y=40 (page-relative), table at y=120.
   const paraBlock: FlowBlock = {
     kind: 'paragraph',
     id: 'page2-para',
@@ -144,7 +139,6 @@ describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () =
     totalHeight: 16,
   };
 
-  // Page 2 paragraph at y=40, table at y=120 (page-relative)
   const layout: Layout = {
     pageSize: { w: 600, h: 800 },
     pageGap: 24,
@@ -210,9 +204,6 @@ describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () =
   });
 
   it('resolves click on page 2 paragraph to paragraph position, not table', () => {
-    // Set up DOM with two page elements.
-    // Page 1 is at DOM top=0, height=800.
-    // Page 2 is at DOM top=824 (800 + 24 gap), height=800.
     container.innerHTML = `
       <div class="superdoc-page" data-page-index="0"
            style="position:absolute; top:0px; left:0px; width:600px; height:800px;"></div>
@@ -222,25 +213,10 @@ describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () =
 
     const page2El = container.querySelectorAll('.superdoc-page')[1] as HTMLElement;
 
-    // Mock elementsFromPoint to return only the page element (no fragment/line found).
-    // This simulates clicking on the left margin of the paragraph where no fragment
-    // DOM element is under the pointer.
     withMockedElementsFromPoint([page2El, container], () => {
-      // clientY = 864 → page 2 top (824) + 40 = paragraph Y on page 2
-      // container-space Y = 864 (same as clientY at zoom=1 with no offset)
-      // Page-relative Y should be 864 - 824 = 40 (where the paragraph is)
-      const result = clickToPosition(
-        layout,
-        allBlocks,
-        allMeasures,
-        { x: 72, y: 864 }, // container-space point
-        container, // DOM container
-        72, // clientX
-        864, // clientY
-      );
+      const result = clickToPosition(layout, allBlocks, allMeasures, { x: 72, y: 864 }, container, 72, 864);
 
       expect(result).not.toBeNull();
-      // Should resolve to the paragraph (PM 100-128), NOT the table (PM 130-139)
       expect(result!.pos).toBeGreaterThanOrEqual(100);
       expect(result!.pos).toBeLessThanOrEqual(128);
       expect(result!.blockId).toBe('page2-para');
@@ -249,16 +225,7 @@ describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () =
   });
 
   it('falls back to geometry when no DOM container is provided', () => {
-    // Without DOM container, uses pure geometry path.
-    // container-space Y = 864, geometry page 2 top = 824 (800 + 24 gap)
-    // page-relative Y = 864 - 824 = 40 → should hit the paragraph
-    const result = clickToPosition(
-      layout,
-      allBlocks,
-      allMeasures,
-      { x: 72, y: 864 }, // container-space point
-      // No DOM container — geometry fallback
-    );
+    const result = clickToPosition(layout, allBlocks, allMeasures, { x: 72, y: 864 });
 
     expect(result).not.toBeNull();
     expect(result!.pos).toBeGreaterThanOrEqual(100);
@@ -268,9 +235,6 @@ describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () =
   });
 
   it('DOM-based Y handles zoom correctly', () => {
-    // At 2x zoom, DOM page height is 1600px but layout height is 800.
-    // Page 2 DOM top = (800*2) + 24*2 = 1648
-    // clientY = 1728 → page-relative = (1728 - 1648) / 2 = 40
     container.innerHTML = `
       <div class="superdoc-page" data-page-index="0"
            style="position:absolute; top:0px; left:0px; width:1200px; height:1600px;"></div>
@@ -281,18 +245,9 @@ describe('clickToPosition: DOM-based page-relative Y on page 2+ (SD-2024)', () =
     const page2El = container.querySelectorAll('.superdoc-page')[1] as HTMLElement;
 
     withMockedElementsFromPoint([page2El, container], () => {
-      const result = clickToPosition(
-        layout,
-        allBlocks,
-        allMeasures,
-        { x: 72, y: 864 }, // container-space (layout coordinates, not zoomed)
-        container,
-        144, // clientX at 2x
-        1728, // clientY at 2x: page2 DOM top (1648) + 40*2 = 1728
-      );
+      const result = clickToPosition(layout, allBlocks, allMeasures, { x: 72, y: 864 }, container, 144, 1728);
 
       expect(result).not.toBeNull();
-      // Should still resolve to the paragraph
       expect(result!.pos).toBeGreaterThanOrEqual(100);
       expect(result!.pos).toBeLessThanOrEqual(128);
       expect(result!.blockId).toBe('page2-para');

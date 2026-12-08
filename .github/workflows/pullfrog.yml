@@ -22,14 +22,16 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 1
       - name: Run agent
-        uses: pullfrog/pullfrog@v0
+        uses: pullfrog/pullfrog@9f8b98f6db0a4ef403ee5f0698eb0387b70730c9 # v0.1.160
         with:
           prompt: ${{ inputs.prompt }}
         env:
+          # run the CLI version this pinned action ships, not the newest in its range
+          PULLFROG_EXACT_VERSION: '1'
           # add at least one provider API key
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

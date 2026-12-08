@@ -1,7 +1,6 @@
 import type { Line, ParagraphBlock } from '@superdoc/contracts';
 import { isBodyNoteReferenceRun, isEmptySdtPlaceholderRun } from '@superdoc/contracts';
 
-/** Build a measurement-only suffix while keeping line coordinates in the original paragraph. */
 export function paragraphContinuation(block: ParagraphBlock, first: Line) {
   const runOffset = first.fromRun;
   const runs = block.runs.slice(runOffset);
@@ -12,9 +11,6 @@ export function paragraphContinuation(block: ParagraphBlock, first: Line) {
     runs[0] = {
       ...firstRun,
       text: firstRun.text.slice(charOffset),
-      // Note labels and SDT placeholders can have several paint characters
-      // while occupying one source position. Slice their paint text without
-      // shifting that atomic source range.
       ...(firstRun.pmStart != null && !isBodyNoteReferenceRun(firstRun) && !isEmptySdtPlaceholderRun(firstRun)
         ? { pmStart: firstRun.pmStart + charOffset }
         : {}),

@@ -6,7 +6,7 @@ import type { UIConfig } from 'superdoc';
 import type { TrackChangesItem, TrackChangesSlice, ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/custom-track-changes-workflow.docx';
@@ -14,7 +14,7 @@ const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 const INITIAL_TRACK_CHANGES = {
@@ -54,18 +54,15 @@ function changeText(change: TrackChangesItem) {
   );
 }
 
-/** A row's exact occurrence: the id plus its story when the change is outside the body. */
 function decisionTarget(change: TrackChangesItem): { id: string; story?: unknown } {
   const story = change.address?.story;
   return story ? { id: change.id, story } : { id: change.id };
 }
 
-/** Stable per-occurrence key. The same id can appear in the body and in a footnote or header. */
 function rowKey(change: TrackChangesItem): string {
   return `${change.id}:${JSON.stringify(change.address?.story ?? null)}`;
 }
 
-/** Whether this row is the active occurrence, not merely a row sharing the active id. */
 function isActiveRow(change: TrackChangesItem, activeId: string | null, activeRow: ActiveRow | null): boolean {
   if (change.id !== activeId) return false;
   return activeRow === null || activeRow.id !== activeId || activeRow.key === rowKey(change);
@@ -84,9 +81,6 @@ export function CustomTrackChangesDemo() {
   const [state, setState] = useState<DemoState>('idle');
   const [trackChanges, setTrackChanges] = useState<TrackChangesSlice>(INITIAL_TRACK_CHANGES);
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null);
-  // The occurrence this panel focused. `activeId` alone cannot tell a body row
-  // from a same-id footnote or header row, so the panel remembers which one it
-  // asked for and only trusts it while the controller still reports that id.
   const [activeRow, setActiveRow] = useState<ActiveRow | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoom, setZoom] = useState<ZoomSlice>(INITIAL_ZOOM);
@@ -138,16 +132,12 @@ export function CustomTrackChangesDemo() {
         ui: editorUi,
         user: { name: 'Alex Rivera', email: 'alex@example.com' },
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
         onReady: () => {
           if (!isCurrent()) return;
-          instance.ui.zoom.set(INITIAL_ZOOM.value);
           setState('ready');
         },
         onContentError: () => {
@@ -223,8 +213,6 @@ export function CustomTrackChangesDemo() {
   async function showChange(change: TrackChangesItem) {
     const instance = instanceRef.current;
     const trackChangesHandle = instance?.ui.trackChanges;
-    // The row's { id, story } pins the clicked occurrence. The pinned runtime's
-    // scrollTo takes a bare id and resolves the story from the loaded row.
     const target = decisionTarget(change);
     if (!trackChangesHandle?.setActive(target)) {
       setMessage('That tracked change is no longer available.');
@@ -241,7 +229,6 @@ export function CustomTrackChangesDemo() {
     const instance = instanceRef.current;
     const trackChangesHandle = instance?.ui.trackChanges;
     if (!trackChangesHandle || pendingDecision) return;
-    // Navigation picks the occurrence, so the panel stops asserting its own.
     setActiveRow(null);
 
     const result =
@@ -257,19 +244,12 @@ export function CustomTrackChangesDemo() {
     setPendingDecision({ key: rowKey(change), decision });
     setMessage(decision === 'accept' ? 'Accepting change…' : 'Rejecting change…');
 
-    // The pinned runtime predates `acceptAsync()`, and its `executeAsync()`
-    // waits on a fresh selection read before an id-scoped decision. So the demo
-    // awaits the one Document API operation the controller's decision routes
-    // to, which settles with the receipt and never consults the selection. The
-    // snippets on this page use `acceptAsync()` / `rejectAsync()`, which await
-    // the same operation on a current runtime.
     const doc = instance.activeEditor?.doc;
     if (!doc) {
       setPendingDecision(null);
       setMessage('The review decision is unavailable.');
       return;
     }
-    // The row's address carries the typed story locator the Document API wants.
     const story = change.address?.story;
     let outcome: string;
     try {
@@ -283,7 +263,6 @@ export function CustomTrackChangesDemo() {
           : 'Change rejected.'
         : receipt.failure.message;
     } catch (cause) {
-      // A runtime or worker failure rejects instead of returning a receipt.
       outcome = cause instanceof Error ? cause.message : 'The review decision could not run.';
     }
     if (!mountedRef.current || instanceRef.current !== instance) return;
@@ -299,7 +278,7 @@ export function CustomTrackChangesDemo() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {
@@ -308,18 +287,16 @@ export function CustomTrackChangesDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';
-  // The CDN runtime pinned in config/editor-demo-runtime.json can predate listStatus.
   const changesReady = (trackChanges.listStatus ?? trackChanges.status) !== 'pending';
   const fitActive = zoom.mode === 'fit-width';
 
   return (
     <figure
+      data-docs-demo='CustomTrackChangesDemo'
       className='sd-custom-bold-demo sd-custom-track-changes-demo'
       data-custom-track-changes-demo
       data-state={state}

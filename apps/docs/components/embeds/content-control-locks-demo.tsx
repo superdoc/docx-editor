@@ -2,7 +2,6 @@
 
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { LockMode } from '@superdoc/document-api';
 import type { BrowserDocumentApi, ContentControlInfo, SuperDocUI, ZoomSlice } from 'superdoc/ui';
 import {
   getContentControlLockMode,
@@ -27,19 +26,6 @@ const initialZoom = {
 
 type DemoState = 'loading' | 'ready' | 'error';
 type LockableControl = Pick<ContentControlInfo, 'lockMode' | 'target'>;
-
-type PageMetricsHandle = {
-  getSnapshot(): { pages: ReadonlyArray<{ base: { widthPx: number } }> };
-  subscribe(listener: () => void): () => void;
-};
-
-function getPageMetrics(instance: SuperDocInstance): PageMetricsHandle | null {
-  const candidate = (instance.activeEditor as { pageMetrics?: unknown } | null)?.pageMetrics;
-  if (!candidate || typeof candidate !== 'object') return null;
-  const metrics = candidate as Partial<PageMetricsHandle>;
-  if (typeof metrics.getSnapshot !== 'function' || typeof metrics.subscribe !== 'function') return null;
-  return metrics as PageMetricsHandle;
-}
 
 function describeLocks(options: ContentControlLockOptions) {
   const contents = options.cannotEdit ? 'Contents protected' : 'Contents editable';
@@ -87,7 +73,7 @@ export function ContentControlLocksDemo() {
 
   function connectFitToWidth(instance: SuperDocInstance) {
     const mount = mountRef.current;
-    const metrics = getPageMetrics(instance);
+    const metrics = instance.activeEditor?.pageMetrics;
     if (!mount || !metrics) return;
 
     const fit = () => {
@@ -314,7 +300,13 @@ export function ContentControlLocksDemo() {
   const controlsDisabled = state !== 'ready' || busy || fieldRemoved;
 
   return (
-    <section ref={demoRef} className='sd-editor-demo sd-content-control-locks-demo' aria-label='Lock a template field'>
+    <section
+      data-docs-demo='ContentControlLocksDemo'
+      data-state={state}
+      ref={demoRef}
+      className='sd-editor-demo sd-content-control-locks-demo'
+      aria-label='Lock a template field'
+    >
       <div className='sd-editor-demo-header'>
         <div className='sd-editor-demo-copy'>
           <strong>Lock a template field</strong>

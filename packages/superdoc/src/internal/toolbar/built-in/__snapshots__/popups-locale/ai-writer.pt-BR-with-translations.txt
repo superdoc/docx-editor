@@ -1,0 +1,2 @@
+textarea.sd-form-textarea aria-label="Digite um comando para gerar texto" placeholder="Digite um comando para gerar texto"
+button.sd-pill-button "Gerar"

@@ -4,10 +4,6 @@ import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { TocCreateLocation } from '../toc/toc.types.js';
 
-// ---------------------------------------------------------------------------
-// Address types
-// ---------------------------------------------------------------------------
-
 export interface IndexAddress {
   kind: 'block';
   nodeType: 'index';
@@ -20,41 +16,29 @@ export interface IndexEntryAddress {
   anchor: InlineAnchor;
 }
 
-// ---------------------------------------------------------------------------
-// Config (Amendment 7: expanded with all useful switches)
-// ---------------------------------------------------------------------------
-
 export interface IndexConfig {
-  headingSeparator?: string; // \h switch
-  entryPageSeparator?: string; // \e switch
-  pageRangeSeparator?: string; // \g switch
-  sequenceId?: string; // \s switch
-  columns?: number; // \c switch
-  entryTypeFilter?: string; // \f switch
-  pageRangeBookmark?: string; // \b switch (bookmark-limited page range)
-  letterRange?: { from: string; to: string }; // \p switch
-  runIn?: boolean; // \r switch (run-in format)
-  accentedSorting?: boolean; // \a switch
+  headingSeparator?: string;
+  entryPageSeparator?: string;
+  pageRangeSeparator?: string;
+  sequenceId?: string;
+  columns?: number;
+  entryTypeFilter?: string;
+  pageRangeBookmark?: string;
+  letterRange?: { from: string; to: string };
+  runIn?: boolean;
+  accentedSorting?: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Entry data (Amendment 7: expanded with all XE switches)
-// ---------------------------------------------------------------------------
 
 export interface IndexEntryData {
   text: string;
   subEntry?: string;
-  bold?: boolean; // \b
-  italic?: boolean; // \i
-  crossReference?: string; // \t switch
-  pageRangeBookmark?: string; // \r switch
-  entryType?: string; // \f switch
-  yomi?: string; // \y switch
+  bold?: boolean;
+  italic?: boolean;
+  crossReference?: string;
+  pageRangeBookmark?: string;
+  entryType?: string;
+  yomi?: string;
 }
-
-// ---------------------------------------------------------------------------
-// Input types: INDEX lifecycle
-// ---------------------------------------------------------------------------
 
 export interface IndexListInput {
   limit?: number;
@@ -83,10 +67,6 @@ export interface IndexRemoveInput {
   target: IndexAddress;
 }
 
-// ---------------------------------------------------------------------------
-// Input types: XE entries
-// ---------------------------------------------------------------------------
-
 export interface IndexEntryListInput {
   entryType?: string;
   limit?: number;
@@ -111,10 +91,6 @@ export interface IndexEntryRemoveInput {
   target: IndexEntryAddress;
 }
 
-// ---------------------------------------------------------------------------
-// Info / Domain: INDEX
-// ---------------------------------------------------------------------------
-
 export interface IndexInfo {
   address: IndexAddress;
   instruction: string;
@@ -128,10 +104,6 @@ export interface IndexDomain {
   config: IndexConfig;
   entryCount: number;
 }
-
-// ---------------------------------------------------------------------------
-// Info / Domain: XE entries (Amendment 9: includes all expanded fields)
-// ---------------------------------------------------------------------------
 
 export interface IndexEntryInfo {
   address: IndexEntryAddress;
@@ -156,10 +128,6 @@ export interface IndexEntryDomain {
   instruction: string;
 }
 
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
-
 export interface IndexMutationSuccess {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
@@ -175,10 +143,6 @@ export interface IndexEntryMutationSuccess {
 }
 
 export type IndexEntryMutationResult = IndexEntryMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List results
-// ---------------------------------------------------------------------------
 
 export type IndexListResult = DiscoveryOutput<IndexDomain>;
 export type IndexEntryListResult = DiscoveryOutput<IndexEntryDomain>;

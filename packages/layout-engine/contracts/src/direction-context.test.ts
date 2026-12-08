@@ -16,8 +16,6 @@ describe('getParagraphInlineDirection', () => {
   });
 
   it('falls back past directionContext when inlineDirection is null', () => {
-    // Per resolver semantics, inlineDirection=null/undefined means "no explicit
-    // w:bidi"; paragraphProperties.rightToLeft is the PM-node/editor fallback.
     const attrs = {
       directionContext: { inlineDirection: null },
       paragraphProperties: { rightToLeft: true },

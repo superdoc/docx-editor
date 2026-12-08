@@ -12,11 +12,9 @@ describe('useMemoByValue', () => {
     const first = result.current;
     expect(first).toBe(initial);
 
-    // Parent passes a fresh object literal with identical content
     rerender({ value: { name: 'Alex', email: 'alex@example.com' } });
-    expect(result.current).toBe(first); // same reference — critical for effect deps
+    expect(result.current).toBe(first);
 
-    // And again, still stable
     rerender({ value: { name: 'Alex', email: 'alex@example.com' } });
     expect(result.current).toBe(first);
   });
@@ -69,7 +67,6 @@ describe('useMemoByValue', () => {
     const circularB: { self?: unknown; name: string } = { name: 'a' };
     circularB.self = circularB;
     rerender({ value: circularB });
-    // The compare throws; the hook falls back to adopting the new reference.
     expect(result.current).toBe(circularB);
   });
 });

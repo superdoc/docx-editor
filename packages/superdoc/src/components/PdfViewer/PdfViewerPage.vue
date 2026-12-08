@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
   overflow: visible;
   /* border: 9px solid transparent; */
   background-clip: content-box;
-  background-color: #fff;
+  background-color: var(--sd-ui-pdf-page-bg, #fff);
   box-sizing: content-box;
   margin: 0 0 calc(var(--scale-factor) * 10px);
 }
@@ -383,8 +383,8 @@ onBeforeUnmount(() => {
 }
 
 .sd-pdf-viewer-page__text-layer .highlight {
-  --highlight-bg-color: rgb(180 0 170 / 0.25);
-  --highlight-selected-bg-color: rgb(0 100 0 / 0.25);
+  --highlight-bg-color: var(--sd-ui-pdf-highlight-bg, rgb(180 0 170 / 0.25));
+  --highlight-selected-bg-color: var(--sd-ui-pdf-highlight-selected-bg, rgb(0 100 0 / 0.25));
   --highlight-backdrop-filter: none;
   --highlight-selected-backdrop-filter: none;
 }
@@ -404,7 +404,7 @@ onBeforeUnmount(() => {
   background-color: var(--highlight-bg-color);
   -webkit-backdrop-filter: var(--highlight-backdrop-filter);
   backdrop-filter: var(--highlight-backdrop-filter);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-pdf-highlight-radius, 4px);
 }
 
 .appended:is(.sd-pdf-viewer-page__text-layer .highlight) {
@@ -412,11 +412,11 @@ onBeforeUnmount(() => {
 }
 
 .begin:is(.sd-pdf-viewer-page__text-layer .highlight) {
-  border-radius: 4px 0 0 4px;
+  border-radius: var(--sd-ui-pdf-highlight-radius, 4px) 0 0 var(--sd-ui-pdf-highlight-radius, 4px);
 }
 
 .end:is(.sd-pdf-viewer-page__text-layer .highlight) {
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--sd-ui-pdf-highlight-radius, 4px) var(--sd-ui-pdf-highlight-radius, 4px) 0;
 }
 
 .middle:is(.sd-pdf-viewer-page__text-layer .highlight) {

@@ -12,7 +12,7 @@
   "fields": [
     {
       "name": "placement",
-      "type": "\"top-right\" | \"top-left\" | \"bottom-right\" | \"bottom-left\" | \"top-center\" | \"bottom-center\"",
+      "type": "\"bottom-center\" | \"bottom-left\" | \"bottom-right\" | \"top-center\" | \"top-left\" | \"top-right\"",
       "required": false,
       "description": "Position preset (default: `'top-right'`). Explicit insets override it.",
       "group": "other"

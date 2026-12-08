@@ -128,7 +128,6 @@ describe('font resolver', () => {
   });
 
   it('resolves the PRIMARY family of a CSS stack and keeps the fallbacks', () => {
-    // The real shape reaching measure/paint (toCssFontFamily output).
     expect(resolvePhysicalFamily('Calibri, sans-serif')).toBe('Carlito, sans-serif');
     expect(resolvePhysicalFamily('Times New Roman, serif')).toBe('Liberation Serif, serif');
     expect(resolvePhysicalFamily('Calibri , Arial , sans-serif')).toBe('Carlito, Arial, sans-serif');
@@ -140,7 +139,6 @@ describe('font resolver', () => {
   });
 
   it('passes through a family with no known substitute', () => {
-    // Aptos has no open clone, so it passes through unchanged.
     expect(resolvePhysicalFamily('Aptos')).toBe('Aptos');
     expect(resolveFontFamily('Aptos')).toEqual({
       logicalFamily: 'Aptos',
@@ -254,15 +252,11 @@ describe('font resolver', () => {
   });
 
   it('aliases Helvetica to the already-bundled Liberation Sans (metric_safe alias, no new asset)', () => {
-    // docfonts records Helvetica -> Liberation Sans as metric_safe (0.000% analytic advance, all four
-    // faces; resolver-alias only, no layout proof). Resolves like a bundled substitute, not a visual
-    // fallback.
     expect(resolveFontFamily('Helvetica')).toEqual({
       logicalFamily: 'Helvetica',
       physicalFamily: 'Liberation Sans',
       reason: 'bundled_substitute',
     });
-    // Resolves like the other clones: CSS stack keeps fallbacks, case/quote-insensitive.
     expect(resolvePhysicalFamily('Helvetica, Arial, sans-serif')).toBe('Liberation Sans, Arial, sans-serif');
     expect(resolvePhysicalFamily('"helvetica"')).toBe('Liberation Sans');
     expect(resolvePrimaryPhysicalFamily('Helvetica, sans-serif')).toBe('Liberation Sans');
@@ -299,7 +293,6 @@ describe('FontResolver (per-document context)', () => {
       physicalFamily: 'Gelasio',
       reason: 'custom_mapping',
     });
-    // An override beats the bundled map for the same logical family.
     resolver.map('Calibri', 'MyCalibri');
     expect(resolver.resolvePrimaryPhysicalFamily('Calibri')).toBe('MyCalibri');
   });
@@ -308,13 +301,13 @@ describe('FontResolver (per-document context)', () => {
     const resolver = createFontResolver();
     resolver.map('Georgia', 'Gelasio');
     expect(resolver.version).toBe(1);
-    resolver.map('Georgia', 'Gelasio'); // same -> no bump
+    resolver.map('Georgia', 'Gelasio');
     expect(resolver.version).toBe(1);
     resolver.unmap('Georgia');
     expect(resolver.version).toBe(2);
-    resolver.unmap('Georgia'); // absent -> no bump
+    resolver.unmap('Georgia');
     expect(resolver.version).toBe(2);
-    expect(resolver.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio'); // reverted to bundled default
+    expect(resolver.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio');
   });
 
   it('identity self-map is a no-op, but an explicit pin to the bundled clone is a STORED override', () => {
@@ -322,15 +315,11 @@ describe('FontResolver (per-document context)', () => {
     const registeredBoth = (f: string) => norm(f) === 'calibri' || norm(f) === 'carlito';
     const resolver = createFontResolver();
 
-    // Identity self-map (and a quoted/cased variant of it) is the ABSENCE of an override: dropped, so
-    // the document keeps the shareable empty signature.
     resolver.map('Georgia', 'Georgia');
     resolver.map('"Georgia"', 'Georgia');
     expect(resolver.version).toBe(0);
     expect(resolver.signature).toBe('');
 
-    // Mapping to the bundled CLONE is an explicit PIN, not a no-op (after provider precedence a
-    // registered real Calibri would otherwise outrank the clone). It is stored as a custom_mapping.
     resolver.map('Calibri', 'Carlito');
     expect(resolver.signature).not.toBe('');
     expect(resolver.resolveFontFamily('Calibri')).toEqual({
@@ -338,13 +327,11 @@ describe('FontResolver (per-document context)', () => {
       physicalFamily: 'Carlito',
       reason: 'custom_mapping',
     });
-    // The pin wins even when a real Calibri face is registered (custom_mapping > registered_face).
     expect(resolver.resolveFace('Calibri', { weight: '400', style: 'normal' }, registeredBoth)).toMatchObject({
       physicalFamily: 'Carlito',
       reason: 'custom_mapping',
     });
 
-    // unmap reverts to normal provider precedence (back to the shareable empty signature).
     resolver.unmap('Calibri');
     expect(resolver.signature).toBe('');
     expect(resolver.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito');
@@ -358,24 +345,21 @@ describe('FontResolver (per-document context)', () => {
 
     expect(docA.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio');
     expect(docB.resolvePrimaryPhysicalFamily('Georgia')).toBe('Tinos');
-    // A document with no override still gets the bundled default, unaffected by the others.
     expect(createFontResolver().resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio');
-    expect(docA.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito'); // bundled map intact
+    expect(docA.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito');
   });
 
   it('signature is stable, order-independent, and distinguishes different mappings at the same version', () => {
     const empty = createFontResolver();
-    expect(empty.signature).toBe(''); // default docs share cache safely
+    expect(empty.signature).toBe('');
 
     const docA = createFontResolver();
     docA.map('Georgia', 'Gelasio');
     const docB = createFontResolver();
     docB.map('Georgia', 'Tinos');
-    // Same version (1), DIFFERENT mappings -> signatures MUST differ (else measure/paint collide).
     expect(docA.version).toBe(docB.version);
     expect(docA.signature).not.toBe(docB.signature);
 
-    // Order-independent: the same set of mappings yields the same signature regardless of insertion order.
     const x = createFontResolver();
     x.map('Georgia', 'Gelasio');
     x.map('Arial', 'MyArial');
@@ -384,7 +368,6 @@ describe('FontResolver (per-document context)', () => {
     y.map('Georgia', 'Gelasio');
     expect(x.signature).toBe(y.signature);
 
-    // Identical mapping -> identical signature (safe cross-document cache sharing).
     const z = createFontResolver();
     z.map('Georgia', 'Gelasio');
     expect(z.signature).toBe(docA.signature);
@@ -397,28 +380,24 @@ describe('FontResolver (per-document context)', () => {
     expect(resolver.signature).not.toBe('');
 
     resolver.reset();
-    expect(resolver.signature).toBe(''); // back to default identity
-    expect(resolver.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio'); // override gone, bundled default restored
-    expect(resolver.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito'); // bundled default restored
-    expect(resolver.version).toBe(3); // 2 maps + 1 reset
+    expect(resolver.signature).toBe('');
+    expect(resolver.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio');
+    expect(resolver.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito');
+    expect(resolver.version).toBe(3);
 
     const before = resolver.version;
-    resolver.reset(); // already empty -> no-op, no version bump
+    resolver.reset();
     expect(resolver.version).toBe(before);
   });
 
   it('signature returns to empty after map()+unmap() and converges regardless of add/remove order', () => {
     const resolver = createFontResolver();
 
-    // map then unmap the SAME family -> signature reverts to '' (the memoized signature MUST
-    // invalidate on unmap, not serve a stale non-empty value). Cross-render measure reuse depends
-    // on this reversibility.
     resolver.map('Georgia', 'Gelasio');
     expect(resolver.signature).not.toBe('');
     resolver.unmap('Georgia');
     expect(resolver.signature).toBe('');
 
-    // Two maps, unmapped in REVERSE order, fully revert to ''.
     resolver.map('Calibri', 'Carlito');
     resolver.map('Cambria', 'Caladea');
     expect(resolver.signature).not.toBe('');
@@ -426,8 +405,6 @@ describe('FontResolver (per-document context)', () => {
     resolver.unmap('Calibri');
     expect(resolver.signature).toBe('');
 
-    // Order-independent: reaching the same {Georgia, Calibri} mapping set via different add/remove
-    // paths converges to ONE signature, so two documents that arrived differently still share cache.
     const viaForward = createFontResolver();
     viaForward.map('Georgia', 'Gelasio');
     viaForward.map('Calibri', 'Carlito');
@@ -444,11 +421,11 @@ describe('FontResolver (per-document context)', () => {
   it('trims the physical family and ignores empty/whitespace mappings', () => {
     const resolver = createFontResolver();
     resolver.map('Georgia', '  Gelasio  ');
-    expect(resolver.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio'); // trimmed
+    expect(resolver.resolvePrimaryPhysicalFamily('Georgia')).toBe('Gelasio');
     expect(resolver.version).toBe(1);
-    resolver.map('Georgia', 'Gelasio'); // same after trim -> no bump
+    resolver.map('Georgia', 'Gelasio');
     expect(resolver.version).toBe(1);
-    resolver.map('Verdana', '   '); // whitespace-only physical -> ignored
+    resolver.map('Verdana', '   ');
     expect(resolver.resolvePrimaryPhysicalFamily('Verdana')).toBe('Noto Sans');
     expect(resolver.version).toBe(1);
   });
@@ -466,7 +443,6 @@ describe('FontResolver (bundled activation gating)', () => {
       physicalFamily: 'Calibri',
       reason: 'as_requested',
     });
-    // Even the baseline families render with system fonts when no pack is served.
     expect(r.resolvePrimaryPhysicalFamily('Arial')).toBe('Arial');
   });
 
@@ -482,12 +458,12 @@ describe('FontResolver (bundled activation gating)', () => {
 
   it('curation gates substitution per logical family', () => {
     const excluded = createFontResolver(createBundledActivation({ packConfigured: true, exclude: ['Cooper Black'] }));
-    expect(excluded.resolvePrimaryPhysicalFamily('Cooper Black')).toBe('Cooper Black'); // excluded -> inert
-    expect(excluded.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito'); // others still substitute
+    expect(excluded.resolvePrimaryPhysicalFamily('Cooper Black')).toBe('Cooper Black');
+    expect(excluded.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito');
 
     const only = createFontResolver(createBundledActivation({ packConfigured: true, include: ['Calibri'] }));
     expect(only.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito');
-    expect(only.resolvePrimaryPhysicalFamily('Cambria')).toBe('Cambria'); // not included -> inert
+    expect(only.resolvePrimaryPhysicalFamily('Cambria')).toBe('Cambria');
   });
 
   it('an explicit fonts.map override is honored even with no pack (customer instruction, not a suggestion)', () => {
@@ -503,13 +479,10 @@ describe('FontResolver (bundled activation gating)', () => {
   it('a registered real face is honored with no pack; an inactive bundled clone is treated as no provider', () => {
     const r = createFontResolver(BASELINE_BUNDLED);
     const face = { weight: '400', style: 'normal' } as const;
-    // Customer fonts.add registered a real Calibri face -> render it (registered_face).
     expect(r.resolveFace('Calibri', face, (f) => norm(f) === 'calibri')).toMatchObject({
       physicalFamily: 'Calibri',
       reason: 'registered_face',
     });
-    // No registered face and no pack: the clone is inert, so the family passes through as_requested
-    // (NOT fallback_face_absent - an inactive clone is no provider, not a present-but-faceless one).
     expect(r.resolveFace('Calibri', face, () => false)).toMatchObject({
       physicalFamily: 'Calibri',
       reason: 'as_requested',
@@ -519,30 +492,27 @@ describe('FontResolver (bundled activation gating)', () => {
   it('activation is folded into the signature: no-pack and curated are isolated; full-pack == default', () => {
     const baseline = createFontResolver(BASELINE_BUNDLED);
     const full = createFontResolver(FULLY_ACTIVE_BUNDLED);
-    const def = createFontResolver(); // defaults to fully active
+    const def = createFontResolver();
     const excl = createFontResolver(createBundledActivation({ packConfigured: true, exclude: ['Calibri'] }));
 
-    // A configured full-pack document shares the empty (cache-sharing) signature with the default.
     expect(full.signature).toBe('');
     expect(def.signature).toBe('');
-    // No-pack and curated documents get distinct, non-empty signatures, so their measures never
-    // collide with a full-pack document's.
     expect(baseline.signature).not.toBe('');
     expect(excl.signature).not.toBe('');
     expect(new Set([baseline.signature, full.signature, excl.signature]).size).toBe(3);
   });
 
   it('setActivation re-gates resolution and busts the signature; re-applying the same is a no-op', () => {
-    const r = createFontResolver(); // fully active
+    const r = createFontResolver();
     expect(r.resolvePrimaryPhysicalFamily('Calibri')).toBe('Carlito');
     expect(r.signature).toBe('');
 
     r.setActivation(BASELINE_BUNDLED);
-    expect(r.resolvePrimaryPhysicalFamily('Calibri')).toBe('Calibri'); // now inert
+    expect(r.resolvePrimaryPhysicalFamily('Calibri')).toBe('Calibri');
     expect(r.signature).not.toBe('');
 
     const v = r.version;
-    r.setActivation(createBundledActivation({ packConfigured: false })); // same signature -> no bump
+    r.setActivation(createBundledActivation({ packConfigured: false }));
     expect(r.version).toBe(v);
   });
 
@@ -551,9 +521,7 @@ describe('FontResolver (bundled activation gating)', () => {
     a.map('Georgia', 'Gelasio');
     const b = createFontResolver(BASELINE_BUNDLED);
     b.map('Georgia', 'Tinos');
-    // Same activation, different overrides -> distinct signatures.
     expect(a.signature).not.toBe(b.signature);
-    // Same override under a DIFFERENT activation -> distinct signature (activation folded in).
     const c = createFontResolver(FULLY_ACTIVE_BUNDLED);
     c.map('Georgia', 'Gelasio');
     expect(a.signature).not.toBe(c.signature);
@@ -562,8 +530,6 @@ describe('FontResolver (bundled activation gating)', () => {
 
 describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', () => {
   const norm = (f: string) => f.replace(/^["']|["']$/g, '').toLowerCase();
-  // Realistic registries: the bundled CLONE (Carlito) is registered but the logical Calibri is NOT -
-  // the normal bundled-substitute case. `registered` lets a test say a logical family has a real face.
   const cloneFaces = (f: string) => norm(f) === 'carlito';
   const registered = (...families: string[]) => {
     const set = new Set(families.map(norm));
@@ -581,7 +547,6 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
   it('four-face clones substitute on EVERY face when the logical family is NOT registered', () => {
     const r = createFontResolver();
     for (const face of FACES) {
-      // Calibri has no registered real face; the bundled Carlito clone does -> bundled_substitute.
       expect(r.resolveFace('Calibri', face, cloneFaces)).toEqual({
         logicalFamily: 'Calibri',
         physicalFamily: 'Carlito',
@@ -593,21 +558,16 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
   it('a REGISTERED real face for the logical family wins over the bundled substitute (registered_face)', () => {
     const r = createFontResolver();
-    // A customer `fonts.add` registered real Calibri faces under the logical name (document-agnostic, so
-    // the physical IS the logical family). Embedded document fonts take a separate path - a
-    // document-unique physical family via `mapEmbedded` (see the embedded-provider-identity tests below).
     for (const face of FACES) {
       expect(r.resolveFace('Calibri', face, registered('Calibri'))).toEqual({
         logicalFamily: 'Calibri',
-        physicalFamily: 'Calibri', // the real family, NOT Carlito
+        physicalFamily: 'Calibri',
         reason: 'registered_face',
       });
-      // CSS stack is unchanged (the registered Calibri face renders), no swap to the clone.
       expect(r.resolvePhysicalFamilyForFace('Calibri, sans-serif', face, registered('Calibri'))).toBe(
         'Calibri, sans-serif',
       );
     }
-    // Per face: a registered Bold but Regular-only-clone family still prefers the real Bold.
     expect(r.resolveFace('Calibri', { weight: '700', style: 'normal' }, registered('Calibri')).reason).toBe(
       'registered_face',
     );
@@ -616,7 +576,6 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
   it('an explicit fonts.map override wins over a registered real face', () => {
     const r = createFontResolver();
     r.map('Calibri', 'Tinos');
-    // Even though Calibri is registered, the explicit map to Tinos takes precedence (still face-aware).
     expect(r.resolveFace('Calibri', { weight: '400', style: 'normal' }, registered('Calibri', 'Tinos'))).toEqual({
       logicalFamily: 'Calibri',
       physicalFamily: 'Tinos',
@@ -626,19 +585,16 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
   it('when the mapped target lacks the face but the logical family is registered, use the real face (not missing)', () => {
     const r = createFontResolver();
-    r.map('Calibri', 'Tinos'); // Tinos is Regular-only; real Calibri is registered for every face.
+    r.map('Calibri', 'Tinos');
     const hasFace = (f: string, w: '400' | '700', s: 'normal' | 'italic') => {
-      if (norm(f) === 'calibri') return true; // real Calibri: all faces
-      if (norm(f) === 'tinos') return w === '400' && s === 'normal'; // Tinos: Regular only
+      if (norm(f) === 'calibri') return true;
+      if (norm(f) === 'tinos') return w === '400' && s === 'normal';
       return false;
     };
-    // Regular: the explicit map to Tinos applies (Tinos has Regular).
     expect(r.resolveFace('Calibri', { weight: '400', style: 'normal' }, hasFace)).toMatchObject({
       physicalFamily: 'Tinos',
       reason: 'custom_mapping',
     });
-    // Bold: Tinos lacks it, but real Calibri Bold is registered -> render the real face, NOT a
-    // fallback_face_absent that would be reported missing.
     expect(r.resolveFace('Calibri', { weight: '700', style: 'normal' }, hasFace)).toEqual({
       logicalFamily: 'Calibri',
       physicalFamily: 'Calibri',
@@ -648,13 +604,12 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
   it('custom map with one registered target face maps that face and passes other faces through', () => {
     const r = createFontResolver();
-    r.map('Georgia', 'Gelasio'); // custom target with Regular only registered in this test
+    r.map('Georgia', 'Gelasio');
     expect(r.resolveFace('Georgia', { weight: '400', style: 'normal' }, regularOnly)).toEqual({
       logicalFamily: 'Georgia',
       physicalFamily: 'Gelasio',
       reason: 'custom_mapping',
     });
-    // Bold/italic: substitute lacks the face -> pass the LOGICAL family through, reported non-metric.
     expect(r.resolveFace('Georgia', { weight: '700', style: 'normal' }, regularOnly)).toEqual({
       logicalFamily: 'Georgia',
       physicalFamily: 'Georgia',
@@ -663,8 +618,6 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
     expect(r.resolveFace('Georgia', { weight: '400', style: 'italic' }, regularOnly).reason).toBe(
       'fallback_face_absent',
     );
-    // CSS-stack variant: substitute only the present face; return the value UNCHANGED for an absent
-    // face (so the painter never faux-styles the substitute's Regular).
     expect(r.resolvePhysicalFamilyForFace('Georgia, serif', { weight: '400', style: 'normal' }, regularOnly)).toBe(
       'Gelasio, serif',
     );
@@ -779,7 +732,7 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
   it('map to an UNREGISTERED physical family passes through (fallback_face_absent), never faux-styled', () => {
     const r = createFontResolver();
-    r.map('Georgia', 'Some System Font'); // not bundled, not added via fonts.add() -> hasFace false
+    r.map('Georgia', 'Some System Font');
     expect(r.resolveFace('Georgia', { weight: '400', style: 'normal' }, noFaces)).toEqual({
       logicalFamily: 'Georgia',
       physicalFamily: 'Georgia',
@@ -799,15 +752,11 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
   it('strips surrounding quotes from a quoted registered family (registered_face returns the bare family)', () => {
     const r = createFontResolver();
-    // A quoted CSS primary for a registered real Calibri: physicalFamily MUST be the bare 'Calibri'
-    // (case preserved), not '"Calibri"'. Otherwise the load/preload probe (faceProbe -> quoteFamily)
-    // quotes it again and the browser probes a literal "Calibri" that never matches the registered face.
     expect(r.resolveFace('"Calibri", sans-serif', { weight: '400', style: 'normal' }, registered('Calibri'))).toEqual({
       logicalFamily: '"Calibri", sans-serif',
       physicalFamily: 'Calibri',
       reason: 'registered_face',
     });
-    // The CSS paint variant KEEPS the quoted stack (valid CSS); measure awaits the bare family above.
     expect(
       r.resolvePhysicalFamilyForFace(
         '"Calibri", sans-serif',
@@ -819,13 +768,11 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
   it('strips quotes for as_requested and fallback_face_absent structured returns (case preserved)', () => {
     const r = createFontResolver();
-    // as_requested: no provider; the bare, case-preserved family passes through.
     expect(r.resolveFace('"Aptos"', { weight: '400', style: 'normal' }, noFaces)).toMatchObject({
       physicalFamily: 'Aptos',
       reason: 'as_requested',
     });
-    // fallback_face_absent: a mapped substitute that cannot supply the face -> the bare logical family.
-    r.map('Georgia', 'Some System Font'); // unregistered target (noFaces) -> override known but no face
+    r.map('Georgia', 'Some System Font');
     expect(r.resolveFace('"Georgia"', { weight: '400', style: 'normal' }, noFaces)).toMatchObject({
       physicalFamily: 'Georgia',
       reason: 'fallback_face_absent',
@@ -835,7 +782,7 @@ describe('face-aware resolution (resolveFace / resolvePhysicalFamilyForFace)', (
 
 describe('category_fallback (non-metric family fallback: Calibri Light -> Carlito)', () => {
   const norm = (f: string) => f.replace(/^["']|["']$/g, '').toLowerCase();
-  const carlito = (f: string) => norm(f) === 'carlito'; // bundled Carlito is registered; Calibri Light is not
+  const carlito = (f: string) => norm(f) === 'carlito';
   const noFaces = () => false;
   const R400 = { weight: '400', style: 'normal' } as const;
 
@@ -845,9 +792,7 @@ describe('category_fallback (non-metric family fallback: Calibri Light -> Carlit
       physicalFamily: 'Carlito',
       reason: 'category_fallback',
     });
-    // Calibri (Regular) stays a metric clone, unaffected.
     expect(resolveFontFamily('Calibri').reason).toBe('bundled_substitute');
-    // CSS stack keeps fallbacks; case/quote-insensitive.
     expect(resolvePhysicalFamily('Calibri Light, sans-serif')).toBe('Carlito, sans-serif');
     expect(resolvePhysicalFamily('"calibri light"')).toBe('Carlito');
     expect(resolvePrimaryPhysicalFamily('Calibri Light, sans-serif')).toBe('Carlito');
@@ -865,13 +810,11 @@ describe('category_fallback (non-metric family fallback: Calibri Light -> Carlit
   it('paint/measure: resolvePhysicalFamilyForFace swaps the stack to Carlito (incl. a quoted primary)', () => {
     const r = createFontResolver();
     expect(r.resolvePhysicalFamilyForFace('Calibri Light, sans-serif', R400, carlito)).toBe('Carlito, sans-serif');
-    // The normalized swap guard swaps a quoted/cased primary too (not a raw physical !== parts[0]).
     expect(r.resolvePhysicalFamilyForFace('"Calibri Light"', R400, carlito)).toBe('Carlito');
   });
 
   it('category target lacking the face falls through to as_requested (no swap, NOT fallback_face_absent)', () => {
     const r = createFontResolver();
-    // Carlito provides no faces here: there is no metric substitute that could be "absent".
     expect(r.resolveFace('Calibri Light', R400, noFaces)).toEqual({
       logicalFamily: 'Calibri Light',
       physicalFamily: 'Calibri Light',
@@ -922,20 +865,18 @@ describe('embedded provider identity (mapEmbedded / clearEmbedded)', () => {
   it('binds a logical family to a unique physical family (registered_face), beating the bundled clone', () => {
     const r = createFontResolver();
     r.mapEmbedded('Calibri', PHYS);
-    const hasFace = registeredOf(PHYS, 'Carlito'); // embed physical + bundled clone both loadable
+    const hasFace = registeredOf(PHYS, 'Carlito');
     expect(r.resolveFace('Calibri', regular, hasFace)).toEqual({
       logicalFamily: 'Calibri',
-      physicalFamily: PHYS, // this document's OWN embedded font, not Carlito and not a shared "Calibri"
+      physicalFamily: PHYS,
       reason: 'registered_face',
     });
-    // Paint/measure swaps the primary to the unique physical family (fallbacks preserved).
     expect(r.resolvePhysicalFamilyForFace('Calibri, sans-serif', regular, hasFace)).toBe(`${PHYS}, sans-serif`);
   });
 
   it('beats a same-named registered face (the document embed wins over a global "Calibri")', () => {
     const r = createFontResolver();
     r.mapEmbedded('Calibri', PHYS);
-    // Both the unique physical AND a bare "Calibri" (e.g. another document's fonts.add) are loadable.
     expect(r.resolveFace('Calibri', regular, registeredOf(PHYS, 'Calibri')).physicalFamily).toBe(PHYS);
   });
 
@@ -943,15 +884,14 @@ describe('embedded provider identity (mapEmbedded / clearEmbedded)', () => {
     const r = createFontResolver();
     r.mapEmbedded('Calibri', PHYS);
     const hasFace = (f: string, w: '400' | '700', s: 'normal' | 'italic') => {
-      if (norm(f) === norm(PHYS)) return w === '400' && s === 'normal'; // embed: Regular only
-      if (norm(f) === 'carlito') return true; // bundled clone: every face
+      if (norm(f) === norm(PHYS)) return w === '400' && s === 'normal';
+      if (norm(f) === 'carlito') return true;
       return false;
     };
     expect(r.resolveFace('Calibri', { weight: '400', style: 'normal' }, hasFace)).toMatchObject({
       physicalFamily: PHYS,
       reason: 'registered_face',
     });
-    // Bold: the embed lacks it -> bundled substitute, never the embed faux-styled.
     expect(r.resolveFace('Calibri', { weight: '700', style: 'normal' }, hasFace)).toEqual({
       logicalFamily: 'Calibri',
       physicalFamily: 'Carlito',
@@ -995,12 +935,12 @@ describe('embedded provider identity (mapEmbedded / clearEmbedded)', () => {
     const r = createFontResolver();
     expect(r.signature).toBe('');
     r.mapEmbedded('Calibri', PHYS);
-    expect(r.signature).not.toBe(''); // its physical is document-unique -> de-opts shared cache
+    expect(r.signature).not.toBe('');
     const other = createFontResolver();
     other.mapEmbedded('Calibri', '__superdoc_embedded_8__0_Calibri');
-    expect(other.signature).not.toBe(r.signature); // two documents, same logical, distinct signatures
+    expect(other.signature).not.toBe(r.signature);
     r.clearEmbedded();
-    expect(r.signature).toBe(''); // back to shared-default identity
+    expect(r.signature).toBe('');
   });
 
   it('keeps the existing signature format when there are no embedded bindings', () => {
@@ -1008,7 +948,7 @@ describe('embedded provider identity (mapEmbedded / clearEmbedded)', () => {
     const b = createFontResolver();
     a.map('Georgia', 'Gelasio');
     b.map('Georgia', 'Gelasio');
-    expect(a.signature).toBe(b.signature); // same mappings -> same signature (unchanged)
+    expect(a.signature).toBe(b.signature);
     expect(a.signature).not.toBe('');
   });
 });

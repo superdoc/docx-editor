@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { getNonce } from './nonce';
 
 function debug(message: string) {
   console.log('[SuperDoc - Provider]', message);
@@ -41,7 +42,6 @@ export class SuperDocEditorProvider implements vscode.CustomEditorProvider<Super
     webviewPanel.webview.html = this.getWebviewContent(webviewPanel.webview);
     this.setupMessageHandler(webviewPanel.webview, document);
 
-    // Send document data when webview is ready
     const readyListener = webviewPanel.webview.onDidReceiveMessage((message) => {
       if (message.type === 'ready') {
         debug(`Sending document to webview, size: ${document.data.length}`);
@@ -52,7 +52,6 @@ export class SuperDocEditorProvider implements vscode.CustomEditorProvider<Super
       }
     });
 
-    // Watch for external file changes
     const fileWatcher = this.setupFileWatcher(document, webviewPanel.webview);
 
     webviewPanel.onDidDispose(() => {
@@ -67,7 +66,6 @@ export class SuperDocEditorProvider implements vscode.CustomEditorProvider<Super
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(fileDir, fileName));
 
     watcher.onDidChange(async (uri) => {
-      // Ignore our own saves (within 1 second)
       if (Date.now() - document.lastSaveTime < 1000) {
         debug('Ignoring file change - recent save');
         return;
@@ -128,7 +126,6 @@ export class SuperDocEditorProvider implements vscode.CustomEditorProvider<Super
     });
   }
 
-  // Required by CustomEditorProvider interface
   async saveCustomDocument(document: SuperDocDocument): Promise<void> {
     await document.save();
   }
@@ -190,9 +187,4 @@ class SuperDocDocument implements vscode.CustomDocument {
   }
 
   dispose(): void {}
-}
-
-function getNonce(): string {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  return Array.from({ length: 32 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 }

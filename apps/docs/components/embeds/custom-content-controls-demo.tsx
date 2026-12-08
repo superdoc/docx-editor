@@ -6,7 +6,7 @@ import type { UIConfig } from 'superdoc';
 import type { ContentControlInfo, ContentControlsSlice, ZoomSlice } from 'superdoc/ui';
 import { CollapsibleEditorPreview } from './collapsible-editor-preview';
 import { EditorDemoViewControls } from './editor-demo-view-controls';
-import { EDITOR_DEMO_FIT_WIDTH_PADDING, fitRuntimeEditorToWidth } from './editor-demo-zoom';
+import { EDITOR_DEMO_FIT_WIDTH_PADDING } from './editor-demo-zoom';
 import { loadRuntime, type SuperDocInstance } from './superdoc-runtime';
 
 const DEMO_DOCUMENT = '/fixtures/custom-content-controls-workflow.docx';
@@ -14,7 +14,7 @@ const INITIAL_ZOOM = {
   max: 200,
   min: 10,
   fitWidth: { min: 10, max: 200 },
-  mode: 'manual',
+  mode: 'fit-width',
   value: 80,
 } satisfies ZoomSlice;
 const INITIAL_CONTENT_CONTROLS = {
@@ -149,16 +149,12 @@ export function CustomContentControlsDemo() {
         documentMode: 'editing',
         ui: editorUi,
         zoom: {
-          mode: 'manual',
-          fitWidth: {
-            min: INITIAL_ZOOM.min,
-            max: INITIAL_ZOOM.max,
-            padding: EDITOR_DEMO_FIT_WIDTH_PADDING,
-          },
+          initial: INITIAL_ZOOM.value,
+          mode: INITIAL_ZOOM.mode,
+          fitWidth: { ...INITIAL_ZOOM.fitWidth, padding: EDITOR_DEMO_FIT_WIDTH_PADDING },
         },
         onReady: () => {
           if (!isCurrent()) return;
-          instance.ui.zoom.set(INITIAL_ZOOM.value);
           setState('ready');
         },
         onContentError: () => {
@@ -257,10 +253,6 @@ export function CustomContentControlsDemo() {
     setMessage(messageText);
   }
 
-  // The pinned 2.11 embed predates observer lease renewal. The source examples
-  // rely on that fix; this compatibility read can go when the pin advances. A
-  // refresh failure is not a mutation failure: the document already changed,
-  // so the panel reports that and retries on the next observer emission.
   async function refreshPinnedRuntimeCatalog(instance: SuperDocInstance, mutation: PendingMutation) {
     let result:
       | Awaited<ReturnType<NonNullable<NonNullable<typeof instance.activeEditor>['doc']>['contentControls']['list']>>
@@ -378,7 +370,7 @@ export function CustomContentControlsDemo() {
   }
 
   function fitToWidth() {
-    if (instanceRef.current) fitRuntimeEditorToWidth(instanceRef.current);
+    instanceRef.current?.ui.zoom.setMode('fit-width');
   }
 
   async function toggleFullscreen() {
@@ -387,9 +379,7 @@ export function CustomContentControlsDemo() {
     try {
       if (document.fullscreenElement === node) await document.exitFullscreen();
       else await node.requestFullscreen();
-    } catch {
-      // The inline demo remains usable when the browser refuses fullscreen.
-    }
+    } catch {}
   }
 
   const controlsReady = state === 'ready';
@@ -398,6 +388,7 @@ export function CustomContentControlsDemo() {
 
   return (
     <figure
+      data-docs-demo='CustomContentControlsDemo'
       className='sd-custom-bold-demo sd-custom-content-controls-demo'
       data-custom-content-controls-demo
       data-state={state}

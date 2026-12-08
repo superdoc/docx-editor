@@ -21,6 +21,7 @@ export interface SuperDocCollaborationProviderAttachInput {
   readonly rootId: string;
   readonly ydoc: YDoc;
   readonly providerRoomName: string;
+  onScopeChange(scope: 'unknown' | 'read-write' | 'readonly'): void;
   onSynced(): void;
   onDegraded(): void;
   onFailed(detail: Record<string, unknown>): void;
@@ -28,6 +29,7 @@ export interface SuperDocCollaborationProviderAttachInput {
 }
 
 export interface SuperDocCollaborationProviderTransport {
+  readonly readOnly?: boolean;
   readonly awareness?: SuperDocCollaborationProviderAwareness | null;
   disconnect(): void;
   destroy(): void;
@@ -56,8 +58,5 @@ export interface SuperDocCollaborationWorkerOptions {
 
 /** Register provider adapters and start the worker used by `workerUrls.collaboration`. */
 export function bootstrapSuperDocCollaborationWorker(options: SuperDocCollaborationWorkerOptions): void {
-  // The public facade owns the consumer-facing Yjs peer type. The engine may
-  // resolve the same peer range to a different nominal TypeScript identity in
-  // this monorepo, while the runtime object crossing this seam is unchanged.
   bootstrapEngineCollaborationWorker(options as unknown as Parameters<typeof bootstrapEngineCollaborationWorker>[0]);
 }

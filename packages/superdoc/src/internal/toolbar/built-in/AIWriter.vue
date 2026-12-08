@@ -2,7 +2,10 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { SelectionTarget } from '@superdoc/document-api';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import FormTextarea from '@superdoc/common/components/ui/FormTextarea.vue';
 import { isPlainObject } from '../../../helpers/object-guards.js';
+import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
 
 interface AiWriterDocument {
   replace?: (input: { target: SelectionTarget; text: string }) => unknown;
@@ -44,13 +47,16 @@ const props = defineProps({
   },
 });
 
+class AiWriterFailure extends Error {}
+
+const { t } = useSuperDocI18n();
 const promptText = ref('');
 const isLoading = ref(false);
 const errorMessage = ref('');
-const textareaRef = ref<HTMLTextAreaElement | null>(null);
+const textareaRef = ref<InstanceType<typeof FormTextarea> | null>(null);
 
 const placeholderText = computed(() =>
-  props.selectedText ? 'Insert prompt to update text' : 'Insert prompt to generate text',
+  props.selectedText ? t('toolbar.aiPromptUpdate') : t('toolbar.aiPromptGenerate'),
 );
 const canSubmit = computed(() => promptText.value.trim().length > 0 && !isLoading.value);
 
@@ -104,14 +110,14 @@ async function requestAiText(prompt: string) {
   });
 
   if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(body || `AI request failed with ${response.status}`);
+    console.warn(`[SuperDoc] AI Writer request failed with status ${response.status}.`);
+    throw new AiWriterFailure(t('toolbar.aiRequestFailed', { status: response.status }));
   }
 
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : await response.text();
   const generated = extractGeneratedText(payload).trim();
-  if (!generated) throw new Error('AI returned no text.');
+  if (!generated) throw new AiWriterFailure(t('toolbar.aiNoText'));
   return generated;
 }
 
@@ -123,7 +129,7 @@ function receiptSucceeded(receipt: unknown) {
 
 function insertGeneratedText(text: string) {
   const doc = props.doc;
-  if (!doc) throw new Error('Document API is unavailable.');
+  if (!doc) throw new AiWriterFailure(t('toolbar.aiDocumentUnavailable'));
 
   props.restoreSelection?.();
 
@@ -140,8 +146,18 @@ function insertGeneratedText(text: string) {
     handled = true;
   }
 
-  if (!handled) throw new Error('Document text insertion is unavailable.');
-  if (!receiptSucceeded(receipt)) throw new Error('Unable to insert generated text.');
+  if (!handled) throw new AiWriterFailure(t('toolbar.aiInsertUnavailable'));
+  if (!receiptSucceeded(receipt)) throw new AiWriterFailure(t('toolbar.aiInsertFailed'));
+}
+
+function insertOrReport(text: string) {
+  try {
+    insertGeneratedText(text);
+  } catch (error) {
+    if (error instanceof AiWriterFailure) throw error;
+    console.warn('[SuperDoc] AI Writer could not insert the generated text.', error);
+    throw new AiWriterFailure(t('toolbar.aiInsertFailed'));
+  }
 }
 
 async function handleSubmit() {
@@ -150,10 +166,15 @@ async function handleSubmit() {
   isLoading.value = true;
   try {
     const generatedText = await requestAiText(promptText.value.trim());
-    insertGeneratedText(generatedText);
+    insertOrReport(generatedText);
     props.handleClose();
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : String(error);
+    if (error instanceof AiWriterFailure) {
+      errorMessage.value = error.message;
+    } else {
+      console.warn('[SuperDoc] AI Writer failed.', error);
+      errorMessage.value = t('toolbar.aiFailed');
+    }
   } finally {
     isLoading.value = false;
   }
@@ -168,19 +189,20 @@ function handleKeydown(event: KeyboardEvent) {
 
 <template>
   <form class="sd-ai-writer" data-item="ai-writer" @submit.prevent="handleSubmit">
-    <textarea
+    <FormTextarea
       ref="textareaRef"
       v-model="promptText"
       class="sd-ai-writer__input"
       :placeholder="placeholderText"
+      :aria-label="placeholderText"
       rows="4"
       @keydown="handleKeydown"
-    ></textarea>
+    />
     <div class="sd-ai-writer__footer">
       <p v-if="errorMessage" class="sd-ai-writer__error" role="alert">{{ errorMessage }}</p>
-      <button class="sd-ai-writer__submit" type="submit" :disabled="!canSubmit">
-        {{ isLoading ? 'Generating' : 'Generate' }}
-      </button>
+      <FormButton variant="pill" class="sd-ai-writer__submit" type="submit" :disabled="!canSubmit">
+        {{ isLoading ? t('toolbar.aiGenerating') : t('toolbar.aiGenerate') }}
+      </FormButton>
     </div>
   </form>
 </template>
@@ -189,10 +211,10 @@ function handleKeydown(event: KeyboardEvent) {
 .sd-ai-writer {
   width: 300px;
   padding: 12px;
-  border: 1px solid #7715b3;
+  border: 1px solid var(--sd-ui-ai-writer-border, #7715b3);
   border-radius: var(--sd-ui-radius, 6px);
   background: var(--sd-ui-dropdown-bg, #fff);
-  box-shadow: 0 0 2px 2px #7715b366;
+  box-shadow: var(--sd-ui-ai-writer-shadow, 0 0 2px 2px #7715b366);
   box-sizing: border-box;
 }
 
@@ -201,7 +223,7 @@ function handleKeydown(event: KeyboardEvent) {
   min-height: 76px;
   resize: vertical;
   border: 1px solid var(--sd-ui-border, #dbdbdb);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   box-sizing: border-box;
   color: var(--sd-ui-text, #47484a);
   font-family: var(--sd-ui-font-family, Arial, Helvetica, sans-serif);
@@ -226,16 +248,16 @@ function handleKeydown(event: KeyboardEvent) {
 .sd-ai-writer__error {
   flex: 1;
   margin: 0;
-  color: #b42318;
+  color: var(--sd-ui-ai-writer-error-text, #b42318);
   font-size: var(--sd-ui-font-size-200, 12px);
   line-height: 1.3;
 }
 
 .sd-ai-writer__submit {
   border: 1px solid var(--sd-ui-action, #7715b3);
-  border-radius: 4px;
+  border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   background: var(--sd-ui-action, #7715b3);
-  color: #fff;
+  color: var(--sd-ui-ai-writer-submit-text, #fff);
   cursor: pointer;
   font-family: var(--sd-ui-font-family, Arial, Helvetica, sans-serif);
   font-size: var(--sd-ui-font-size-300, 13px);

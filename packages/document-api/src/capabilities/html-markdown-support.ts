@@ -83,6 +83,7 @@ export interface SDHtmlMarkdownProjectionCheckResult extends SDHtmlMarkdownCheck
     story: StoryLocator;
     scope: SDResolvedProjectionScope;
     includeSourceMap: boolean;
+    includeTextboxes?: boolean;
   };
   projection?: SDContentProjectionResult<'html' | 'markdown'>;
 }
@@ -93,7 +94,7 @@ const CHECK_OPERATIONS = new Set(['insert', 'replace', 'projectHtml', 'projectMa
 const WRITE_REQUEST_FIELDS = new Set(['operation', 'input', 'options']);
 const PROJECTION_REQUEST_FIELDS = new Set(['operation', 'input']);
 const WRITE_OPTION_FIELDS = new Set(['changeMode', 'author', 'date']);
-const PROJECTION_FIELDS = new Set(['in', 'reviewMode', 'scope', 'includeSourceMap']);
+const PROJECTION_FIELDS = new Set(['in', 'reviewMode', 'scope', 'includeSourceMap', 'includeTextboxes']);
 
 export function validateSDHtmlMarkdownSupportCheckInput(
   input: unknown,
@@ -148,4 +149,5 @@ export function validateSDHtmlMarkdownSupportCheckInput(
   const projectionInput = (input.input === undefined ? {} : input.input) as ProjectHtmlInput | ProjectMarkdownInput;
   validateProjectionReadInput(projectionInput, input.operation, PROJECTION_FIELDS);
   validateOptionalBoolean(projectionInput.includeSourceMap, 'includeSourceMap', input.operation);
+  validateOptionalBoolean(projectionInput.includeTextboxes, 'includeTextboxes', input.operation);
 }

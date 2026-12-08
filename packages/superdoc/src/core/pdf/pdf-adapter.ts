@@ -77,7 +77,10 @@ export class PDFJSAdapter extends PDFAdapter {
   async getDocument(file: PdfSource): Promise<PDFDocumentProxy> {
     const pdfLib = this.pdfLib;
     if (!hasDocumentLoader(pdfLib)) throw new TypeError(REQUIRES_PDFJS);
-    return pdfLib.getDocument(file).promise;
+    const usesDataOptions =
+      'version' in pdfLib && typeof pdfLib.version === 'string' && pdfLib.version.startsWith('6.');
+    const source = usesDataOptions && (file instanceof ArrayBuffer || ArrayBuffer.isView(file)) ? { data: file } : file;
+    return pdfLib.getDocument(source).promise;
   }
 
   async getPages<Page = PDFPageProxy>(

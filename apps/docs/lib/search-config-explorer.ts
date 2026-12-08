@@ -2,6 +2,7 @@ import generatedSearchConfig from '@/generated/search-config-reference.json';
 import generatedSearchFloatingConfig from '@/generated/search-floating-config-reference.json';
 import generatedSearchStrings from '@/generated/search-strings-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample } from './config-explorer';
+import { requirePresentation } from './config-presentation';
 import type { SearchConfig, SearchFloatingConfig, SearchStrings } from 'superdoc';
 
 type SearchGroupId = 'behavior' | 'position' | 'focus' | 'text' | 'accessibility';
@@ -55,18 +56,14 @@ const stringsPresentation = {
   invalidPattern: textOption('text', 'Invalid pattern'),
 } satisfies Record<keyof SearchStrings, SearchPresentation>;
 
-const generated = generatedSearchConfig as ConfigExplorerData;
-const generatedFloating = generatedSearchFloatingConfig as ConfigExplorerData;
-const generatedStrings = generatedSearchStrings as ConfigExplorerData;
-
 const behaviorFields = Object.entries(behaviorPresentation).map(([name, presentation]) =>
-  presentField(findField(generated, name), presentation),
+  presentField(findField(name), presentation),
 );
-const floatingFields = generatedFloating.fields.map((field) =>
-  presentField(field, floatingPresentation[field.name as keyof SearchFloatingConfig], 'floating'),
+const floatingFields = generatedSearchFloatingConfig.fields.map((field) =>
+  presentField(field, requirePresentation(floatingPresentation, field, 'Search'), 'floating'),
 );
-const stringFields = generatedStrings.fields.map((field) =>
-  presentField(field, stringsPresentation[field.name as keyof SearchStrings], 'strings'),
+const stringFields = generatedSearchStrings.fields.map((field) =>
+  presentField(field, requirePresentation(stringsPresentation, field, 'Search'), 'strings'),
 );
 
 export const searchConfigExplorer: ConfigExplorerData = {
@@ -102,9 +99,9 @@ function quote(value: string) {
   return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 }
 
-function findField(data: ConfigExplorerData, name: string) {
-  const field = data.fields.find((candidate) => candidate.name === name);
-  if (!field) throw new Error(`${data.name}.${name} is missing from the generated Search reference.`);
+function findField(name: string) {
+  const field = generatedSearchConfig.fields.find((candidate) => candidate.name === name);
+  if (!field) throw new Error(`${generatedSearchConfig.name}.${name} is missing from the generated Search reference.`);
   return field;
 }
 
@@ -113,7 +110,6 @@ function presentField(
   presentation: SearchPresentation,
   prefix?: 'floating' | 'strings',
 ): ConfigField {
-  if (!presentation) throw new Error(`${field.name} is missing its Search reference presentation.`);
   const key = field.name;
   return {
     ...field,

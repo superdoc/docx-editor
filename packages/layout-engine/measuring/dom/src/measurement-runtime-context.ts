@@ -5,7 +5,6 @@ import { TextWidthMeasurementCache } from './measurementCache.js';
 
 export interface SurfaceMeasurementExecutionControl {
   throwIfAborted?(): void;
-  /** Returns null on the allocation-free under-budget path. */
   checkpointIfDue?(): Promise<void> | null;
 }
 
@@ -20,13 +19,7 @@ export interface SurfaceMeasurementRuntimeState {
   measurementAttempt: { settled: boolean } | null;
   activePass: boolean;
   disposed: boolean;
-  /**
-   * Monotonic count of canvas replies that were discovery placeholders rather
-   * than settled browser metrics (see `DomMeasurementRuntimeOptions.provisionalTextMetrics`).
-   * Null when the surface measures synchronously with exact local fonts.
-   */
   provisionalMetrics: (() => number) | null;
-  /** Async metrics without a provenance counter cannot certify derived cache entries. */
   untrackedProvisionalMetrics: boolean;
 }
 
@@ -62,15 +55,6 @@ export function createSurfaceMeasurementRuntimeState(options: {
   };
 }
 
-/**
- * Start watching whether the bound surface serves a provisional canvas reply.
- * The returned probe includes reads of cached placeholder widths and font
- * bounds: another cell can consume them without calling `measureText` again.
- * Derived results computed under a true probe must
- * not enter a cache that outlives the current measurement attempt: the attempt
- * is discarded and rerun once the browser metrics settle, and the settled rerun
- * records the exact result under the same font signature.
- */
 export function beginProvisionalMetricWatch(fontContext: FontMeasureContext | undefined): () => boolean {
   const runtime = fontContext ? runtimeByFontContext.get(fontContext) : undefined;
   const count = runtime?.provisionalMetrics;
@@ -96,7 +80,6 @@ export function getSurfaceMeasurementRuntimeForCanvas(
   return runtimeByCanvasContext.get(context);
 }
 
-/** Canvas2D is the measurement contract; workers use their own OffscreenCanvas. */
 export function createMeasurementCanvasContext(): CanvasRenderingContext2D {
   const canvas =
     typeof document !== 'undefined'

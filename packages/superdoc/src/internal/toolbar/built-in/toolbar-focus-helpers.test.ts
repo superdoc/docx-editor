@@ -24,8 +24,6 @@ describe('refocusEditorSurface', () => {
   });
 
   it('moves focus from a focused popover control back onto the editable surface', () => {
-    // Simulates a toolbar dropdown popover (e.g. the table-size grid) that took
-    // real DOM focus for its own keyboard navigation before a selection was made.
     popoverControl = document.createElement('div');
     popoverControl.setAttribute('tabindex', '0');
     document.body.appendChild(popoverControl);
@@ -38,7 +36,6 @@ describe('refocusEditorSurface', () => {
 
     const superToolbar = { activeEditor: { focus: () => editorEl!.focus() } };
 
-    // Popover close removes the control, matching the real dropdown-close flow.
     popoverControl.remove();
 
     refocusEditorSurface(superToolbar);
@@ -57,9 +54,6 @@ describe('refocusEditorSurface', () => {
   });
 
   it('calls the focus handle with preventScroll: true so refocus never jumps the page', () => {
-    // Regression guard: a color/highlight swatch selection refocuses the editor after
-    // the popover closes, and an unguarded focus() lets the browser scroll-into-view
-    // even though the surface never left the viewport.
     const focus = vi.fn();
     const superToolbar = { superdoc: { focus } };
 
@@ -68,10 +62,11 @@ describe('refocusEditorSurface', () => {
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
-  it('falls back to querying the document when no toolbar focus handle is available', () => {
+  it('falls back to the editor host, whatever its translated name, when no toolbar focus handle is available', () => {
     editorEl = document.createElement('div');
     editorEl.setAttribute('role', 'textbox');
-    editorEl.setAttribute('aria-label', 'SuperDoc body');
+    editorEl.setAttribute('data-editor-host', 'v2');
+    editorEl.setAttribute('aria-label', 'Editor de documentos');
     editorEl.setAttribute('tabindex', '0');
     document.body.appendChild(editorEl);
 

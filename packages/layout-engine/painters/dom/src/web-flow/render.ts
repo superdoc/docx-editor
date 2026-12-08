@@ -331,8 +331,6 @@ function renderTable(block: TableBlock, context: RenderContext): HTMLElement {
     );
     block.columnWidths.forEach((width) => {
       const col = context.doc.createElement('col');
-      // Web flow owns no physical page width. Preserve the authored column
-      // proportions while allowing the table to shrink with its container.
       if (Number.isFinite(width) && width > 0 && totalWidth > 0) {
         col.style.width = `${(width / totalWidth) * 100}%`;
       }
@@ -466,7 +464,6 @@ function collectRebaseBlocks(block: FlowBlock): RebaseBlockEntry[] {
   return result;
 }
 
-/** Identity-only signature for deciding whether a retained node needs dataset rebasing. */
 export function webFlowItemIdentityFingerprint(item: WebFlowPaintItem): string {
   const identities = [...(item.layoutIdentities ?? [])]
     .map((identity) => ({
@@ -483,7 +480,6 @@ export function webFlowItemIdentityFingerprint(item: WebFlowPaintItem): string {
   return JSON.stringify({ blocks, identities });
 }
 
-/** Rebase canonical identity datasets without replacing an unchanged retained node. */
 export function rebaseWebFlowItemNode(
   node: HTMLElement,
   previous: WebFlowPaintItem,

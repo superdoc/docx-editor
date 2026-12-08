@@ -48,8 +48,6 @@ const options: SearchQueryOptions = {
 const slice: SearchSnapshot = handle.find('Client', options);
 const compatibleHandle: SearchHandle = handle;
 
-// Config types come from `superdoc`; controller types come from `superdoc/ui`.
-// Previously published spellings remain source-compatible.
 const legacyConfig: FindReplaceConfig = {
   replaceEnabled: false,
   includeDeletedText: true,
@@ -67,7 +65,6 @@ const legacySlice: SearchSlice = {
   includeDeletedText: false,
   regex: false,
   canReplace: false,
-  // A pre-existing SearchSlice literal keeps compiling without the new field.
 };
 const legacyHandle: SearchHandle = {
   getSnapshot: () => legacySlice,

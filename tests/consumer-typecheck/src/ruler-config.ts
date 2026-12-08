@@ -1,4 +1,3 @@
-/** Consumer typecheck for the canonical ruler configuration and margin-change event. */
 import type { Config, RulerConfig, SuperDoc, SuperDocPageMarginsChangePayload } from 'superdoc';
 
 declare const rulerElement: HTMLElement;

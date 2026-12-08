@@ -165,10 +165,6 @@ describe('custom numbering contract (SD-2513)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Finding 3: validateListItemTarget is now strict — listItem only
-// ---------------------------------------------------------------------------
-
 describe('validateListItemTarget (strict listItem)', () => {
   it('rejects null target', () => {
     expect(() => executeListsIndent(stubAdapter(), { target: null } as any)).toThrow(/requires a target/);
@@ -237,10 +233,6 @@ describe('v2 list capability fallbacks', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lists.get — validates address as ListItemAddress
-// ---------------------------------------------------------------------------
-
 describe('executeListsGet validation', () => {
   it('rejects null input', () => {
     expect(() => executeListsGet(stubAdapter(), null as any)).toThrow(/non-null object/);
@@ -268,10 +260,6 @@ describe('executeListsGet validation', () => {
     expect(adapter.get).toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// lists.insert — validates position enum
-// ---------------------------------------------------------------------------
 
 describe('executeListsInsert validation', () => {
   it('insert validates inheritFrom and forwards a valid formatting source', () => {
@@ -303,10 +291,6 @@ describe('executeListsInsert validation', () => {
     expect(adapter.insert).toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Finding 1: lists.attach — validates target as BlockAddress|BlockRange, attachTo as ListItemAddress
-// ---------------------------------------------------------------------------
 
 describe('executeListsAttach validation', () => {
   it('accepts BlockAddress target', () => {
@@ -357,10 +341,6 @@ describe('executeListsAttach validation', () => {
     ).toThrow(/requires a attachTo/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Finding 2: operation-specific field validation
-// ---------------------------------------------------------------------------
 
 describe('executeListsJoin validates direction', () => {
   it('rejects invalid direction', () => {
@@ -618,10 +598,6 @@ describe('executeListsSetLevelRestart validates scope enum', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lists.create validation
-// ---------------------------------------------------------------------------
-
 describe('executeListsCreate validation', () => {
   it('rejects null input', () => {
     expect(() => executeListsCreate(stubAdapter(), null as any)).toThrow(/non-null object/);
@@ -689,10 +665,6 @@ describe('executeListsCreate validation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// BlockAddress nodeType enforcement for attach
-// ---------------------------------------------------------------------------
-
 describe('lists.attach enforces BlockAddress nodeType paragraph', () => {
   it('rejects non-paragraph target nodeType', () => {
     expect(() =>
@@ -703,10 +675,6 @@ describe('lists.attach enforces BlockAddress nodeType paragraph', () => {
     ).toThrow(/nodeType must be 'paragraph'/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Remaining non-target field validation
-// ---------------------------------------------------------------------------
 
 describe('lists.insert validates text type', () => {
   it('rejects non-string text', () => {
@@ -862,10 +830,6 @@ describe('lists.setLevelLayout validates numeric fields', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lists.create — full union field validation
-// ---------------------------------------------------------------------------
-
 describe('lists.create validates union fields', () => {
   const validAt = { kind: 'block' as const, nodeType: 'paragraph' as const, nodeId: 'p1' };
 
@@ -969,10 +933,6 @@ describe('lists.create validates union fields', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// lists.list — query validation
-// ---------------------------------------------------------------------------
-
 describe('lists story locators', () => {
   const footnote = { kind: 'story', storyType: 'footnote', noteId: '1' } as const;
 
@@ -1066,7 +1026,6 @@ describe('LIST_PRESET_MARKERS (canonical preset → OOXML marker map)', () => {
 
   it('maps ordered presets to the expected numFmt/lvlText and start=1', () => {
     expect(LIST_PRESET_MARKERS.decimal).toEqual({ numFmt: 'decimal', lvlText: '%1.', start: 1 });
-    // The two paren variants share numFmt but differ from their dot variants by lvlText.
     expect(LIST_PRESET_MARKERS.decimalParenthesis).toEqual({ numFmt: 'decimal', lvlText: '%1)', start: 1 });
     expect(LIST_PRESET_MARKERS.upperLetter).toEqual({ numFmt: 'upperLetter', lvlText: '%1.', start: 1 });
     expect(LIST_PRESET_MARKERS.upperLetterParenthesis).toEqual({ numFmt: 'upperLetter', lvlText: '%1)', start: 1 });

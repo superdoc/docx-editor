@@ -5,11 +5,11 @@ describe('engines-tabs computeTabStops', () => {
   it('merges explicit and default stops and filters by indent', () => {
     const stops = computeTabStops({
       explicitStops: [
-        { val: 'start', pos: 720, leader: 'none' }, // 720 twips = 0.5"
-        { val: 'end', pos: 1440, leader: 'dot' }, // 1440 twips = 1"
+        { val: 'start', pos: 720, leader: 'none' },
+        { val: 'end', pos: 1440, leader: 'dot' },
       ],
-      defaultTabInterval: 720, // 0.5 inch in twips
-      paragraphIndent: { left: 360 }, // 0.25 inch in twips
+      defaultTabInterval: 720,
+      paragraphIndent: { left: 360 },
     });
 
     expect(stops[0].pos).toBeGreaterThanOrEqual(360);
@@ -21,7 +21,7 @@ describe('engines-tabs computeTabStops', () => {
     const stops = computeTabStops({
       explicitStops: [
         { val: 'start', pos: 720, leader: 'none' },
-        { val: 'clear', pos: 1440, leader: 'none' }, // Should be filtered
+        { val: 'clear', pos: 1440, leader: 'none' },
         { val: 'decimal', pos: 2160, leader: 'dot' },
       ],
       defaultTabInterval: 720,
@@ -34,32 +34,24 @@ describe('engines-tabs computeTabStops', () => {
   });
 
   it('clear tabs suppress default stops within 20 twips tolerance', () => {
-    // OOXML spec: clear tab at 1440 should prevent default stop from being generated there
     const stops = computeTabStops({
-      explicitStops: [
-        { val: 'clear', pos: 1440, leader: 'none' }, // Clear at 1440 (1.0")
-      ],
-      defaultTabInterval: 720, // Default every 720 twips (0.5")
-      paragraphIndent: { left: 0 },
-    });
-
-    // Should have default stops at 720, 2160, 2880, etc. but NOT at 1440
-    expect(stops.find((stop) => Math.abs(stop.pos - 720) < 20)).toBeDefined(); // 0.5"
-    expect(stops.find((stop) => Math.abs(stop.pos - 1440) < 20)).toBeUndefined(); // 1.0" CLEARED
-    expect(stops.find((stop) => Math.abs(stop.pos - 2160) < 20)).toBeDefined(); // 1.5"
-  });
-
-  it('clear tabs suppress stops within tolerance even with slight offset', () => {
-    // Clear at 1438 should suppress default at 1440 (within 20 twips tolerance)
-    const stops = computeTabStops({
-      explicitStops: [
-        { val: 'clear', pos: 1438, leader: 'none' }, // 2 twips off
-      ],
+      explicitStops: [{ val: 'clear', pos: 1440, leader: 'none' }],
       defaultTabInterval: 720,
       paragraphIndent: { left: 0 },
     });
 
-    // Default at 1440 should be suppressed due to clear at 1438 (within 20 twips)
+    expect(stops.find((stop) => Math.abs(stop.pos - 720) < 20)).toBeDefined();
+    expect(stops.find((stop) => Math.abs(stop.pos - 1440) < 20)).toBeUndefined();
+    expect(stops.find((stop) => Math.abs(stop.pos - 2160) < 20)).toBeDefined();
+  });
+
+  it('clear tabs suppress stops within tolerance even with slight offset', () => {
+    const stops = computeTabStops({
+      explicitStops: [{ val: 'clear', pos: 1438, leader: 'none' }],
+      defaultTabInterval: 720,
+      paragraphIndent: { left: 0 },
+    });
+
     expect(stops.find((stop) => Math.abs(stop.pos - 1440) < 20)).toBeUndefined();
   });
 
@@ -114,7 +106,7 @@ describe('engines-tabs computeTabStops', () => {
       paragraphIndent: { left: 0, hanging: 567 },
     });
 
-    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default' });
+    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default', implicitIndent: true });
     expect(stops.find((stop) => stop.pos === 720)).toBeDefined();
   });
 
@@ -131,8 +123,8 @@ describe('engines-tabs computeTabStops', () => {
       paragraphIndent: { left: -600, hanging: 141 },
     });
 
-    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default' });
-    expect(stops[1]).toEqual({ val: 'start', pos: 600, leader: 'none', source: 'default' });
+    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default', implicitIndent: true });
+    expect(stops[1]).toEqual({ val: 'start', pos: 600, leader: 'none', source: 'default', implicitIndent: true });
     expect(stops.find((stop) => stop.pos === 720)).toBeDefined();
   });
 
@@ -143,7 +135,7 @@ describe('engines-tabs computeTabStops', () => {
       paragraphIndent: { left: -567, hanging: 0 },
     });
 
-    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default' });
+    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default', implicitIndent: true });
     expect(stops.find((stop) => stop.pos === 567)).toBeUndefined();
     expect(stops.find((stop) => stop.pos === 720)).toBeDefined();
   });
@@ -156,14 +148,12 @@ describe('engines-tabs computeTabStops', () => {
       rawParagraphIndent: { left: -567, hanging: 0 },
     });
 
-    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default' });
+    expect(stops[0]).toEqual({ val: 'start', pos: 0, leader: 'none', source: 'default', implicitIndent: true });
     expect(stops.find((stop) => stop.pos === 567)).toBeUndefined();
     expect(stops.find((stop) => stop.pos === 720)).toBeDefined();
   });
 
   it('preserves tab stops between (left - hanging) and left when hanging indent exists', () => {
-    // SD-1472 regression: When left=709 and hanging=709, the first line starts at 0.
-    // Tab stops at 340 (between 0 and 709) should be preserved for first-line use.
     const stops = computeTabStops({
       explicitStops: [
         { val: 'start', pos: 340, leader: 'none' },
@@ -173,63 +163,50 @@ describe('engines-tabs computeTabStops', () => {
       paragraphIndent: { left: 709, hanging: 709 },
     });
 
-    // Tab at 340 should NOT be filtered out (it's valid for first line starting at 0)
     expect(stops.find((stop) => stop.pos === 340)).toBeDefined();
     expect(stops.find((stop) => stop.pos === 709)).toBeDefined();
   });
 
   it('filters tab stops before effective first-line indent with partial hanging', () => {
-    // With left=500 and hanging=200, first line starts at 300.
-    // Tab stops at 200 (before 300) should be filtered out.
     const stops = computeTabStops({
       explicitStops: [
-        { val: 'start', pos: 200, leader: 'none' }, // Before effective indent, should be filtered
-        { val: 'start', pos: 400, leader: 'none' }, // After effective indent, should be kept
+        { val: 'start', pos: 200, leader: 'none' },
+        { val: 'start', pos: 400, leader: 'none' },
       ],
       defaultTabInterval: 720,
       paragraphIndent: { left: 500, hanging: 200 },
     });
 
-    // Tab at 200 should be filtered (200 < 300 effective indent)
     expect(stops.find((stop) => stop.pos === 200)).toBeUndefined();
-    // Tab at 400 should be kept (400 >= 300 effective indent)
     expect(stops.find((stop) => stop.pos === 400)).toBeDefined();
   });
 
   it('handles hanging indent larger than left indent gracefully', () => {
-    // Edge case: hanging > left, effective indent would be negative, clamped to 0
     const stops = computeTabStops({
       explicitStops: [
         { val: 'start', pos: 100, leader: 'none' },
         { val: 'start', pos: 500, leader: 'none' },
       ],
       defaultTabInterval: 720,
-      paragraphIndent: { left: 200, hanging: 400 }, // effective = max(0, 200-400) = 0
+      paragraphIndent: { left: 200, hanging: 400 },
     });
 
-    // Both stops should be preserved since effective min indent is 0
     expect(stops.find((stop) => stop.pos === 100)).toBeDefined();
     expect(stops.find((stop) => stop.pos === 500)).toBeDefined();
   });
 
   it('default tabs respect leftIndent even with hanging indent (no explicit stops)', () => {
-    // Regression test: When there are no explicit stops, default tabs should be filtered
-    // by leftIndent, not effectiveMinIndent (0).
-    // This ensures "$100" in "Purchase Price Per Share <tab> $100..." aligns correctly.
     const stops = computeTabStops({
-      explicitStops: [], // No explicit stops - relies on defaults
+      explicitStops: [],
       defaultTabInterval: 720,
-      paragraphIndent: { left: 3600, hanging: 3600 }, // effective = 0, but defaults respect leftIndent
+      paragraphIndent: { left: 3600, hanging: 3600 },
     });
 
-    // Default stops are generated at 720, 1440, ..., 3600, 4320, ...
-    // But filtered to only include those >= leftIndent (3600)
-    // So first default is at 3600 (which happens to be a multiple of 720)
     const firstStop = stops[0];
-    expect(firstStop.pos).toBe(3600); // First multiple of 720 >= leftIndent
-    expect(stops.find((stop) => stop.pos === 720)).toBeUndefined(); // No stop at 720
-    expect(stops.find((stop) => stop.pos === 1440)).toBeUndefined(); // No stop at 1440
-    expect(stops.find((stop) => stop.pos === 4320)).toBeDefined(); // Second default at 4320
+    expect(firstStop.pos).toBe(3600);
+    expect(stops.find((stop) => stop.pos === 720)).toBeUndefined();
+    expect(stops.find((stop) => stop.pos === 1440)).toBeUndefined();
+    expect(stops.find((stop) => stop.pos === 4320)).toBeDefined();
   });
 
   it('adds an implicit stop at the hanging-indent body text start', () => {
@@ -244,6 +221,7 @@ describe('engines-tabs computeTabStops', () => {
       val: 'start',
       leader: 'none',
       source: 'default',
+      implicitIndent: true,
     });
     expect(stops[0]?.pos).toBe(1000);
     expect(stops.find((stop) => stop.pos === 720)).toBeUndefined();
@@ -272,37 +250,31 @@ describe('engines-tabs computeTabStops', () => {
   });
 
   it('combines explicit stops in hanging range with defaults starting at leftIndent', () => {
-    // When explicit stops exist in the hanging indent range AND there's a gap before leftIndent,
-    // explicit stops should be preserved, but defaults should start from leftIndent.
     const stops = computeTabStops({
       explicitStops: [
-        { val: 'start', pos: 340, leader: 'none' }, // In hanging range (0-709)
-        { val: 'start', pos: 709, leader: 'none' }, // At leftIndent
+        { val: 'start', pos: 340, leader: 'none' },
+        { val: 'start', pos: 709, leader: 'none' },
       ],
       defaultTabInterval: 720,
       paragraphIndent: { left: 709, hanging: 709 },
     });
 
-    // Explicit stop at 340 should be preserved (for first line)
     expect(stops.find((stop) => stop.pos === 340)).toBeDefined();
-    // Explicit stop at 709 should be preserved
     expect(stops.find((stop) => stop.pos === 709)).toBeDefined();
-    // First default should align with Word's 0.5" grid offset from leftIndent (709 + 720 = 1429).
     expect(stops.find((stop) => stop.pos === 1429)).toBeDefined();
-    // No duplicate default at 720 because explicit stop at 709 occupies that slot
     expect(stops.filter((stop) => stop.pos === 720).length).toBe(0);
   });
 
   it('adds the implicit left-indent stop before explicit right tabs (TOC regression)', () => {
     const stops = computeTabStops({
-      explicitStops: [{ val: 'end', pos: 10593, leader: 'dot' }], // TOC1 style tab
+      explicitStops: [{ val: 'end', pos: 10593, leader: 'dot' }],
       defaultTabInterval: 720,
-      paragraphIndent: { left: 454, hanging: 454 }, // first line begins near 0"
+      paragraphIndent: { left: 454, hanging: 454 },
     });
 
     const startStops = stops.filter((stop) => stop.val === 'start' && stop.leader === 'none');
-    expect(startStops[0]?.pos).toBe(454); // Word implicit stop at left indent
-    expect(startStops.find((stop) => stop.pos === 720)).toBeDefined(); // Word default 0.5" tab stop
+    expect(startStops[0]?.pos).toBe(454);
+    expect(startStops.find((stop) => stop.pos === 720)).toBeDefined();
     expect(startStops[0]!.pos).toBeLessThan(10593);
     expect(stops.find((stop) => stop.val === 'end' && stop.pos === 10593)).toBeDefined();
   });
@@ -315,15 +287,16 @@ describe('engines-tabs computeTabStops', () => {
     });
 
     expect(stops.filter((stop) => stop.pos === 720)).toHaveLength(1);
-    expect(stops[0]).toEqual({ val: 'start', pos: 720, leader: 'none', source: 'default' });
-    expect(stops.find((stop) => stop.pos === 1440)).toBeDefined();
+    expect(stops[0]).toEqual({ val: 'start', pos: 720, leader: 'none', source: 'default', implicitIndent: true });
+    expect(stops.find((stop) => stop.pos === 1440)).toEqual({
+      val: 'start',
+      pos: 1440,
+      leader: 'none',
+      source: 'default',
+    });
   });
 
   it('preserves legacy defaults-after-rightmost behavior when a start stop is present', () => {
-    // Paragraphs with a start-aligned explicit stop (e.g. signature lines, invoice
-    // headers) must keep the pre-fix behavior: defaults begin after the rightmost
-    // explicit stop, not from zero. Regression guard for the hasStartAlignedExplicit
-    // branch added alongside the TOC fix.
     const explicitStops = [
       { val: 'start' as const, pos: 500, leader: 'none' as const },
       { val: 'end' as const, pos: 5000, leader: 'dot' as const },
@@ -335,11 +308,8 @@ describe('engines-tabs computeTabStops', () => {
     });
 
     const explicitPositions = new Set(explicitStops.map((s) => s.pos));
-    // No *default* (non-explicit) stop should appear between 0 and the rightmost
-    // explicit stop (5000). Explicit stops themselves are allowed.
     const generatedBelowEnd = stops.filter((stop) => stop.pos < 5000 && !explicitPositions.has(stop.pos));
     expect(generatedBelowEnd).toHaveLength(0);
-    // Defaults should resume at 5720 (5000 + 720 interval).
     expect(stops.find((stop) => stop.val === 'start' && stop.pos === 5720)).toBeDefined();
   });
 });
@@ -377,7 +347,6 @@ describe('engines-tabs layoutWithTabs', () => {
     });
 
     const priceRun = positioned.find((entry) => entry.run === 'Price');
-    // Decimal at index 2: "12" = 10px, so x = 1000 - 10 = 990
     expect(priceRun?.x).toBe(990);
   });
 
@@ -395,7 +364,6 @@ describe('engines-tabs layoutWithTabs', () => {
     });
 
     const priceRun = positioned.find((entry) => entry.run === 'PriceComma');
-    // Decimal comma at index 2: "12" = 10px, so x = 1000 - 10 = 990
     expect(priceRun?.x).toBe(990);
   });
 
@@ -420,7 +388,6 @@ describe('engines-tabs layoutWithTabs', () => {
 
     const positioned = layoutWithTabs(runs, stops, 2000);
     const centeredRun = positioned.find((entry) => entry.run === 'Centered');
-    // Text width = 60, so x = 1000 - (60/2) = 970
     expect(centeredRun?.x).toBe(970);
   });
 
@@ -436,7 +403,6 @@ describe('engines-tabs layoutWithTabs', () => {
     });
 
     const titleRun = positioned.find((entry) => entry.run === 'Title');
-    // measureTextWidth returns 40 (5 chars * 8), so x = 800 - 20 = 780
     expect(titleRun?.x).toBe(780);
   });
 
@@ -449,7 +415,6 @@ describe('engines-tabs layoutWithTabs', () => {
 
     const positioned = layoutWithTabs(runs, stops, 2000);
     const rightRun = positioned.find((entry) => entry.run === 'RightAlign');
-    // Text width = 80, so x = 1200 - 80 = 1120
     expect(rightRun?.x).toBe(1120);
   });
 
@@ -465,8 +430,6 @@ describe('engines-tabs layoutWithTabs', () => {
     });
 
     const amountRun = positioned.find((entry) => entry.run === 'Amount');
-    // measureTextWidth returns 60 (6 chars * 10), but we use run width = 50
-    // x = 1500 - 50 = 1450
     expect(amountRun?.x).toBe(1450);
   });
 
@@ -478,24 +441,24 @@ describe('engines-tabs layoutWithTabs', () => {
     ];
 
     const runs = [
-      { run: '\t', width: 0, isTab: true }, // Tab to 400 (start)
-      { run: 'Left', width: 30 }, // Start at 400
-      { run: '\t', width: 0, isTab: true }, // Tab to 1000 (center)
-      { run: 'Center', width: 40 }, // Center at 1000
-      { run: '\t', width: 0, isTab: true }, // Tab to 1800 (end)
-      { run: 'Right', width: 50 }, // End at 1800
+      { run: '\t', width: 0, isTab: true },
+      { run: 'Left', width: 30 },
+      { run: '\t', width: 0, isTab: true },
+      { run: 'Center', width: 40 },
+      { run: '\t', width: 0, isTab: true },
+      { run: 'Right', width: 50 },
     ];
 
     const positioned = layoutWithTabs(runs, stops, 2000);
 
     const leftRun = positioned.find((entry) => entry.run === 'Left');
-    expect(leftRun?.x).toBe(400); // Start alignment
+    expect(leftRun?.x).toBe(400);
 
     const centerRun = positioned.find((entry) => entry.run === 'Center');
-    expect(centerRun?.x).toBe(980); // 1000 - 40/2 = 980
+    expect(centerRun?.x).toBe(980);
 
     const rightRun = positioned.find((entry) => entry.run === 'Right');
-    expect(rightRun?.x).toBe(1750); // 1800 - 50 = 1750
+    expect(rightRun?.x).toBe(1750);
   });
 
   it('handles center and end with decimal alignment', () => {
@@ -519,14 +482,13 @@ describe('engines-tabs layoutWithTabs', () => {
     });
 
     const headerRun = positioned.find((entry) => entry.run === 'Header');
-    expect(headerRun?.x).toBe(470); // 500 - 60/2 = 470
+    expect(headerRun?.x).toBe(470);
 
     const priceRun = positioned.find((entry) => entry.run === 'Price');
-    // Decimal at index 2: "99" = 10px, so x = 1000 - 10 = 990
     expect(priceRun?.x).toBe(990);
 
     const totalRun = positioned.find((entry) => entry.run === 'Total');
-    expect(totalRun?.x).toBe(1450); // 1500 - 50 = 1450
+    expect(totalRun?.x).toBe(1450);
   });
 
   it('clamps center alignment to prevent negative x position', () => {
@@ -538,7 +500,6 @@ describe('engines-tabs layoutWithTabs', () => {
 
     const positioned = layoutWithTabs(runs, stops, 2000);
     const wideRun = positioned.find((entry) => entry.run === 'Wide');
-    // Would be 20 - 50 = -30, but clamped to 0
     expect(wideRun?.x).toBe(0);
   });
 
@@ -551,7 +512,6 @@ describe('engines-tabs layoutWithTabs', () => {
 
     const positioned = layoutWithTabs(runs, stops, 2000);
     const veryWideRun = positioned.find((entry) => entry.run === 'VeryWide');
-    // Would be 30 - 100 = -70, but clamped to 0
     expect(veryWideRun?.x).toBe(0);
   });
 });
@@ -594,7 +554,6 @@ describe('calculateTabWidth', () => {
       followingText: 'abcd',
       measureText: (text) => text.length * 5,
     });
-    // base width = 100, adjust by half of followingText (4*5/2 = 10)
     expect(Math.round(result.width)).toBe(90);
     expect(result.alignment).toBe('center');
     expect(result.leader).toBe('dot');
@@ -609,7 +568,6 @@ describe('calculateTabWidth', () => {
       decimalSeparator: ',',
       measureText: (text) => text.length * 4,
     });
-    // base width = 120; before decimal "12" = 8px; width should subtract 8
     expect(result.width).toBe(112);
     expect(result.alignment).toBe('decimal');
   });

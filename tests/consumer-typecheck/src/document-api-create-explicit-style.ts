@@ -18,7 +18,6 @@ const headingInput: Parameters<DocumentApi['create']['heading']>[0] = {
 const paragraphResult: ReturnType<DocumentApi['create']['paragraph']> = doc.create.paragraph(paragraphInput);
 const headingResult: ReturnType<DocumentApi['create']['heading']> = doc.create.heading(headingInput);
 
-// styleId is optional — omitting it keeps existing callers valid.
 doc.create.paragraph({ at: { kind: 'documentEnd' }, text: 'Default style' });
 doc.create.heading({ level: 1, at: { kind: 'documentEnd' }, text: 'Default heading style' });
 

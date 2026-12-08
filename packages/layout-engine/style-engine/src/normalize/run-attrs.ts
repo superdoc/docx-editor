@@ -1,17 +1,3 @@
-/**
- * Editor-neutral run-attribute normalization.
- *
- * Maps the typed style-engine `RunProperties` into the visual subset of
- * `@superdoc/contracts` `TextRun` attrs that the v2 review adapter is
- * allowed to emit from resolved properties alone.
- *
- * Theme font / theme color resolution is done here, against the compiled
- * theme palette / font scheme owned by `@superdoc/style-engine/ooxml`'s
- * `WordStyleModel`. `auto` is intentionally returned as `undefined` so the
- * painter applies the document-safe default rather than inheriting the
- * app-shell color (a red flag for the v2 render path).
- */
-
 import { normalizeBaselineShift } from '@superdoc/contracts';
 import { toCssFontFamily } from '@superdoc/font-utils';
 
@@ -22,20 +8,10 @@ import { halfPointsToPx, twipsToPx } from './units.js';
 import type { TextRunStyleAttrs } from './types.js';
 
 export interface NormalizeRunAttrsContext {
-  /** Font track selected from the text segment, independently of run language. */
   fontScript?: 'eastAsia';
-  /** Compiled theme color palette from the Word style model. */
   themeColors?: WordThemeColorPalette;
-  /** Compiled theme font scheme. */
   themeFontScheme?: WordThemeFontScheme;
-  /** Font-table family and pitch, keyed by font name or its normalized lowercase name. */
   fontTable?: Readonly<Record<string, { readonly family?: string; readonly pitch?: string }>>;
-  /**
-   * Resolved background color in which the run will render (e.g. shaded cell
-   * background). When set and the run color resolves to `auto`, the
-   * normalizer picks a contrasting color so dark-on-dark text does not
-   * silently render unreadable inside shaded cells.
-   */
   backgroundColor?: string;
 }
 
@@ -108,7 +84,6 @@ export function normalizeRunAttrsFromOoxml(
     props.position != null && Number.isFinite(props.position) ? props.position / 2 : undefined,
   );
   if (baselineShift != null) {
-    // w:position is stored in half-points (positive = raise, negative = lower).
     out.baselineShift = baselineShift;
   }
 
@@ -125,9 +100,6 @@ export function normalizeRunAttrsFromOoxml(
   if (props.specVanish != null) out.specVanish = props.specVanish === true;
   if (props.noProof != null) out.noProof = props.noProof === true;
 
-  // SD-3098: w:rPr/w:rtl carries the run-level bidi override signal, whether it
-  // comes from direct formatting or a character-style/docDefaults cascade layer.
-  // The painter reads TextRun.bidi.rtl to resolve run direction.
   if (props.rtl) out.bidi = { rtl: true };
 
   return out;
@@ -156,14 +128,6 @@ function resolveFontFamily(
       if (family) return family;
     }
   }
-  // Per ECMA-376 §17.3.2.26, each script slot is independent; for the
-  // ascii/hAnsi track the resolution order is:
-  //   ascii → hAnsi → asciiTheme(major/minor) → hAnsiTheme(major/minor)
-  // We only fall back to eastAsia / cs slots when the Latin/hAnsi track
-  // resolved to nothing. Skipping over the theme path because a sibling
-  // slot has a concrete name (e.g. `cs: 'Calibri'`) drops the explicit
-  // major theme intent and was the bug behind SD-style Heading1 rendering
-  // as Calibri instead of Cambria.
   if (ff.ascii) return ff.ascii;
   if (ff.hAnsi) return ff.hAnsi;
   if (fontScheme) {
@@ -207,8 +171,6 @@ function resolveFontSize(fontSizeHalfPoints: number | undefined): number | undef
 function resolveColor(props: RunProperties, palette: WordThemeColorPalette | undefined): string | undefined {
   const color = props.color;
   if (!color) return undefined;
-  // Direct hex wins; `auto` is intentionally dropped (the painter reset owns
-  // the safe default; inheriting app-shell color is a red flag).
   const direct = normalizeHexColor(color.val);
   if (direct) return direct;
   if (color.themeColor) {
@@ -298,7 +260,6 @@ function pickContrastingColor(background: string): string | undefined {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   if ([r, g, b].some((c) => Number.isNaN(c))) return undefined;
-  // Relative luminance approximation per WCAG sRGB heuristic.
   const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   return luminance < 0.5 ? '#FFFFFF' : '#000000';
 }
@@ -321,7 +282,6 @@ function mapRunScriptContext(props: RunProperties): TextRunStyleAttrs['script'] 
   return out;
 }
 
-/** East Asian text whose authored w:rFonts slot is independent of Latin fonts. */
 const EAST_ASIAN =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\u2e80-\u33ff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef]/u;
 const COMBINING_MARK = /\p{Mark}/u;
@@ -331,10 +291,6 @@ interface FontScriptSegment {
   fontScript?: 'eastAsia';
 }
 
-/**
- * Preserve Latin and East Asian font attribution across compatible text leaves.
- * Iteration uses code points so supplementary Han and combining marks stay intact.
- */
 export function splitEastAsianFontSegments(text: string, precedingFontScript?: 'eastAsia'): FontScriptSegment[] {
   if (text.length === 0) return [{ text }];
   if (!EAST_ASIAN.test(text) && !precedingFontScript) return [{ text }];

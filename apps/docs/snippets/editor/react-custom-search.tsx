@@ -42,8 +42,6 @@ function SearchControls() {
   const [replacementPending, setReplacementPending] = useState(false);
   const [status, setStatus] = useState('');
 
-  // Runs on mount, whenever the query or its options change, and again once
-  // the Editor becomes ready, so text typed while loading still searches.
   useEffect(() => {
     if (!ui) return;
     setStatus('');

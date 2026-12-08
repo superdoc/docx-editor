@@ -1,9 +1,3 @@
-/**
- * Column Balancing Tests
- *
- * Tests for Word-compatible column balancing algorithm.
- */
-
 import { describe, it, expect } from 'bun:test';
 import {
   calculateBalancedColumnHeight,
@@ -15,7 +9,6 @@ import {
   type ColumnBalancingConfig,
 } from './column-balancing.js';
 
-// Helper to create a mock balancing block
 function createBlock(id: string, height: number, options: Partial<BalancingBlock> = {}): BalancingBlock {
   return {
     blockId: id,
@@ -27,7 +20,6 @@ function createBlock(id: string, height: number, options: Partial<BalancingBlock
   };
 }
 
-// Helper to create a mock balancing context
 function createContext(
   columnCount: number,
   blocks: BalancingBlock[],
@@ -57,11 +49,9 @@ describe('calculateBalancedColumnHeight', () => {
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
       expect(result.success).toBe(true);
-      // Total height = 400, target should be around 200 per column
       expect(result.targetColumnHeight).toBeGreaterThanOrEqual(190);
       expect(result.targetColumnHeight).toBeLessThanOrEqual(210);
 
-      // Check assignments - should split evenly
       const col0Blocks = [...result.columnAssignments.entries()].filter(([, col]) => col === 0);
       const col1Blocks = [...result.columnAssignments.entries()].filter(([, col]) => col === 1);
       expect(col0Blocks.length + col1Blocks.length).toBe(4);
@@ -81,7 +71,6 @@ describe('calculateBalancedColumnHeight', () => {
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
       expect(result.success).toBe(true);
-      // Total height = 600, target should be around 200 per column
       expect(result.targetColumnHeight).toBeGreaterThanOrEqual(190);
       expect(result.targetColumnHeight).toBeLessThanOrEqual(210);
     });
@@ -97,7 +86,6 @@ describe('calculateBalancedColumnHeight', () => {
 
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
-      // All blocks should be assigned
       expect(result.columnAssignments.size).toBe(4);
     });
   });
@@ -139,11 +127,8 @@ describe('calculateBalancedColumnHeight', () => {
 
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
-      // block-2 should be in the same column as block-3 (or earlier)
       const block2Col = result.columnAssignments.get('block-2');
       const block3Col = result.columnAssignments.get('block-3');
-      // Note: keepWithNext means block-2 should stay with block-3
-      // The algorithm should try to keep them together
       expect(block2Col).toBeDefined();
       expect(block3Col).toBeDefined();
     });
@@ -159,7 +144,6 @@ describe('calculateBalancedColumnHeight', () => {
 
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
-      // Should still produce a result
       expect(result.columnAssignments.size).toBe(2);
     });
 
@@ -172,7 +156,6 @@ describe('calculateBalancedColumnHeight', () => {
 
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
-      // Should handle gracefully even if balancing isn't perfect
       expect(result.columnAssignments.size).toBe(2);
     });
   });
@@ -182,7 +165,7 @@ describe('calculateBalancedColumnHeight', () => {
       const blocks = [
         createBlock('block-1', 100, {
           canBreak: true,
-          lineHeights: [20, 20, 20, 20, 20], // 5 lines of 20px each
+          lineHeights: [20, 20, 20, 20, 20],
         }),
         createBlock('block-2', 100),
         createBlock('block-3', 100),
@@ -191,7 +174,6 @@ describe('calculateBalancedColumnHeight', () => {
 
       const result = calculateBalancedColumnHeight(ctx, DEFAULT_BALANCING_CONFIG);
 
-      // Should produce a result
       expect(result.columnAssignments.size).toBeGreaterThan(0);
     });
   });
@@ -255,23 +237,20 @@ describe('shouldSkipBalancing', () => {
   });
 
   it('should skip for single unbreakable block', () => {
-    // Single block that can't break - can't distribute a single atomic block
     const ctx = createContext(2, [createBlock('block-1', 100, { canBreak: false })]);
 
     expect(shouldSkipBalancing(ctx, DEFAULT_BALANCING_CONFIG)).toBe(true);
   });
 
   it('should NOT skip for single breakable block that overflows', () => {
-    // Single paragraph that CAN be split across columns AND overflows available height
     const ctx = createContext(2, [createBlock('block-1', 100, { canBreak: true })], {
-      availableHeight: 50, // Block overflows single column
+      availableHeight: 50,
     });
 
     expect(shouldSkipBalancing(ctx, DEFAULT_BALANCING_CONFIG)).toBe(false);
   });
 
   it('should skip for content smaller than minColumnHeight', () => {
-    // Content (15px) is less than minColumnHeight (20px)
     const ctx = createContext(2, [createBlock('block-1', 7), createBlock('block-2', 8)], {
       availableHeight: 1000,
     });
@@ -280,7 +259,6 @@ describe('shouldSkipBalancing', () => {
   });
 
   it('should skip when balanced height per column would be too small', () => {
-    // 30px total / 2 columns = 15px per column, less than minColumnHeight (20px)
     const ctx = createContext(2, [createBlock('block-1', 15), createBlock('block-2', 15)], {
       availableHeight: 1000,
     });
@@ -289,7 +267,6 @@ describe('shouldSkipBalancing', () => {
   });
 
   it('should NOT skip when content height clears the minimum thresholds', () => {
-    // 100px total / 2 columns = 50px per column, which is above minColumnHeight (20px).
     const ctx = createContext(2, [createBlock('block-1', 50), createBlock('block-2', 50)]);
 
     expect(shouldSkipBalancing(ctx, DEFAULT_BALANCING_CONFIG)).toBe(false);
@@ -305,15 +282,8 @@ describe('DEFAULT_BALANCING_CONFIG', () => {
   });
 });
 
-// ============================================================================
-// balanceSectionOnPage Tests (Section-scoped balancing)
-// ============================================================================
-
 import { balanceSectionOnPage } from './column-balancing.js';
 
-/**
- * Helper to create measure data for paragraph fragments.
- */
 function createMeasure(kind: string, lineHeights: number[]): { kind: string; lines: Array<{ lineHeight: number }> } {
   return {
     kind,
@@ -332,7 +302,6 @@ describe('balanceSectionOnPage', () => {
     columnIndex?: number;
   };
 
-  /** Build a fragment + section mapping for section-scoped tests. */
   function buildSectionFixture(
     sectionIndex: number,
     count: number,
@@ -356,9 +325,6 @@ describe('balanceSectionOnPage', () => {
   }
 
   it('keeps an RTL section right-to-left on the balanced page', () => {
-    // Balancing REBUILDS the geometry and then overwrites every fragment's x from it, so a dropped
-    // direction does not fail loudly: the last page of a two-column Hebrew section would simply be
-    // laid out left-to-right while every earlier page of the same section was right-to-left.
     const top = 96;
     const { fragments, measureMap, blockSectionMap } = buildSectionFixture(2, 6, 20, top);
 
@@ -376,21 +342,14 @@ describe('balanceSectionOnPage', () => {
     });
 
     expect(result).not.toBeNull();
-    // The FIRST three paragraphs land in the RIGHT column (x = left margin + 288 + 48), the last
-    // three in the left one — the mirror image of the LTR case above.
     expect(fragments.slice(0, 3).map((f) => f.x)).toEqual([432, 432, 432]);
     expect(fragments.slice(3).map((f) => f.x)).toEqual([96, 96, 96]);
   });
 
   it('reads an already-columnised RTL page in document order, not left to right', () => {
-    // Balancing re-derives document order from the fragments' current positions, because the
-    // paginator fills column 0 top-to-bottom before moving on. In an RTL section column 0 is the
-    // RIGHT one, so document order DESCENDS in x; ordering the page left-to-right would feed the
-    // balancer the trailing column first and scramble the reading order of the balanced page.
     const top = 96;
-    const RIGHT = 432; // left margin 96 + column width 288 + gap 48
+    const RIGHT = 432;
     const LEFT = 96;
-    // Paragraphs 0-3 were laid out in the right column, 4-5 spilled into the left one.
     const placements: Array<{ x: number; y: number }> = [
       { x: RIGHT, y: top },
       { x: RIGHT, y: top + 20 },
@@ -423,7 +382,6 @@ describe('balanceSectionOnPage', () => {
     });
 
     expect(result).not.toBeNull();
-    // 3+3 balance, still in document order: 0-2 in the right column, 3-5 in the left one.
     expect(fragments.map((f) => f.x)).toEqual([RIGHT, RIGHT, RIGHT, LEFT, LEFT, LEFT]);
     expect(fragments.map((f) => f.y)).toEqual([top, top + 20, top + 40, top, top + 20, top + 40]);
   });
@@ -467,7 +425,6 @@ describe('balanceSectionOnPage', () => {
   });
 
   it('balances the target section and returns the tallest balanced column bottom', () => {
-    // 6 equal paragraphs in a 2-col section → 3+3 balanced, tallest col ends at top + 3×20 = top + 60.
     const top = 96;
     const { fragments, measureMap, blockSectionMap } = buildSectionFixture(2, 6, 20, top);
 
@@ -484,11 +441,9 @@ describe('balanceSectionOnPage', () => {
       measureMap,
     });
 
-    // Returned maxY is the bottom of the tallest balanced column.
     expect(result).not.toBeNull();
     expect(result!.maxY).toBe(top + 60);
 
-    // Observable outcome: fragments split evenly across two columns.
     const col0 = fragments.filter((f) => f.x === 96).length;
     const col1 = fragments.filter((f) => f.x === 96 + 288 + 48).length;
     expect(col0).toBe(3);
@@ -526,11 +481,6 @@ describe('balanceSectionOnPage', () => {
   });
 
   it('balances equal-width columns with non-uniform gaps using per-column geometry (SD-2629 F9)', () => {
-    // The headline SD-2629 case: equal column WIDTHS (so the equal-width guard admits balancing) but
-    // NON-UNIFORM gaps [0, 48]. Column x must follow the resolved per-column geometry, not a uniform
-    // stride. With 6 paragraphs across 3 columns (2 each): col1 sits at margin(96) + width(192) +
-    // gaps[0]=0 = 288 (a uniform scalar gap of 24 would wrongly place it at 312); col2 at
-    // 96 + 192 + 0 + 192 + gaps[1]=48 = 528.
     const top = 96;
     const { fragments, measureMap, blockSectionMap } = buildSectionFixture(2, 6, 20, top);
 
@@ -550,7 +500,6 @@ describe('balanceSectionOnPage', () => {
     expect(result).not.toBeNull();
     const xs = [...new Set(fragments.map((f) => f.x))].sort((a, b) => a - b);
     expect(xs).toEqual([96, 288, 528]);
-    // col1 is at the per-column position 288, never the uniform-stride 312.
     expect(fragments.filter((f) => f.x === 288).length).toBe(2);
     expect(fragments.filter((f) => f.x === 312).length).toBe(0);
   });
@@ -580,7 +529,6 @@ describe('balanceSectionOnPage', () => {
   });
 
   it('returns null when section contains an explicit column break', () => {
-    // Author-placed column breaks override balancing — preserve their intent.
     const { fragments, measureMap, blockSectionMap } = buildSectionFixture(2, 6);
     const snapshot = fragments.map((f) => f.x);
 
@@ -621,10 +569,6 @@ describe('balanceSectionOnPage', () => {
   });
 
   it('balances explicit columns that declare EQUAL widths (equalWidth=0 with equal w:col widths)', () => {
-    // SD-2324: continuous newspaper sections commonly use `<w:cols w:num="N" w:equalWidth="0">`
-    // with explicit `<w:col w:w>` children that are all EQUAL (e.g. 4×2340). The unequal-width
-    // skip must NOT catch these — they balance like implicit equal columns. Genuinely-unequal
-    // widths (the test above, [200,376]) are still skipped.
     const top = 96;
     const { fragments, measureMap, blockSectionMap } = buildSectionFixture(2, 6, 20, top);
 
@@ -650,8 +594,6 @@ describe('balanceSectionOnPage', () => {
   });
 
   it('only moves fragments of the target section when the page has mixed sections', () => {
-    // Page has 3 fragments in section 1 (already positioned in col 0) and 6 in section 2.
-    // Balancing section 2 must not touch section 1 fragments.
     const sec1 = buildSectionFixture(1, 3, 20, 96);
     const sec2 = buildSectionFixture(2, 6, 20, 160);
     const fragments = [...sec1.fragments, ...sec2.fragments];
@@ -674,14 +616,12 @@ describe('balanceSectionOnPage', () => {
 
     expect(result).not.toBeNull();
 
-    // Section 1 fragments unchanged.
     for (const s of sec1Snapshot) {
       const f = fragments.find((x) => x.blockId === s.id)!;
       expect(f.x).toBe(s.x);
       expect(f.y).toBe(s.y);
     }
 
-    // Section 2 fragments now split across two columns.
     const sec2Xs = new Set(sec2.fragments.map((f) => f.x));
     expect(sec2Xs.size).toBe(2);
   });
@@ -691,7 +631,7 @@ describe('balanceSectionOnPage', () => {
 
     const result = balanceSectionOnPage({
       fragments,
-      sectionIndex: 99, // different section
+      sectionIndex: 99,
       sectionColumns: { count: 2, gap: 48, width: 288 },
       sectionHasExplicitColumnBreak: false,
       blockSectionMap,
@@ -705,10 +645,6 @@ describe('balanceSectionOnPage', () => {
     expect(result).toBeNull();
   });
 
-  // SD-3359: Word balances a continuous multi-column section by flowing content
-  // line-by-line — a paragraph that straddles the column boundary SPLITS at a line
-  // boundary (the IT-1150 complaint). Atomic per-fragment assignment leaves the
-  // columns lumpy whenever one fragment is large relative to the section.
   describe('paragraph line splitting across columns (SD-3359)', () => {
     type SplitFragment = TestFragment & {
       fromLine?: number;
@@ -720,8 +656,6 @@ describe('balanceSectionOnPage', () => {
     const TOP = 96;
     const COL1_X = 96 + 288 + 48;
 
-    /** A (5 lines) + B (3 lines) + C (14 lines): atomic best is 160 | 280 (120px lumpy);
-     * line-balanced is 220 | 220 with C split across the boundary. */
     function straddleFixture(cLines = 14): {
       fragments: SplitFragment[];
       measureMap: Map<string, { kind: string; lines: Array<{ lineHeight: number }> }>;
@@ -775,14 +709,11 @@ describe('balanceSectionOnPage', () => {
       const result = balance(fragments, measureMap, blockSectionMap);
 
       expect(result).not.toBeNull();
-      // C was split into two fragments.
       const cFrags = fragments.filter((f) => f.blockId === 'C') as SplitFragment[];
       expect(cFrags.length).toBe(2);
       const [c1, c2] = cFrags.sort((a, b) => (a.fromLine ?? 0) - (b.fromLine ?? 0));
-      // The halves partition C's lines contiguously.
       expect(c1.toLine).toBe(c2.fromLine!);
       expect(c2.toLine).toBe(14);
-      // First half continues in col 0 below A+B; second half tops col 1.
       expect(c1.x).toBe(96);
       expect(c2.x).toBe(COL1_X);
       expect(c1.columnIndex).toBe(0);
@@ -790,7 +721,6 @@ describe('balanceSectionOnPage', () => {
       expect(c2.y).toBe(TOP);
       expect(c1.continuesOnNext).toBe(true);
       expect(c2.continuesFromPrev).toBe(true);
-      // Column bottoms balance within one line height (vs 120px atomic lumpiness).
       const bottom = (f: SplitFragment): number => {
         const from = f.fromLine ?? 0;
         const to = f.toLine ?? measureMap.get(f.blockId)!.lines.length;
@@ -799,7 +729,6 @@ describe('balanceSectionOnPage', () => {
       const col0Bottom = Math.max(...fragments.filter((f) => f.x === 96).map(bottom));
       const col1Bottom = Math.max(...fragments.filter((f) => f.x === COL1_X).map(bottom));
       expect(Math.abs(col0Bottom - col1Bottom)).toBeLessThanOrEqual(LINE);
-      // The balanced bottom beats the atomic assignment (TOP + 280).
       expect(result!.maxY).toBeLessThan(TOP + 280);
       expect(result!.maxY).toBe(Math.max(col0Bottom, col1Bottom));
     });
@@ -812,7 +741,6 @@ describe('balanceSectionOnPage', () => {
       });
 
       expect(result).not.toBeNull();
-      // C stays whole — no extra fragment, no partial line range.
       expect(fragments.filter((f) => f.blockId === 'C').length).toBe(1);
       const c = fragments.find((f) => f.blockId === 'C')! as SplitFragment;
       expect(c.fromLine ?? 0).toBe(0);
@@ -821,12 +749,10 @@ describe('balanceSectionOnPage', () => {
 
     it('balances a single tall paragraph alone in the section by splitting it', () => {
       const { fragments, measureMap, blockSectionMap } = straddleFixture();
-      const only = [{ ...fragments[2], y: TOP }]; // C alone (14 lines = 280px)
+      const only = [{ ...fragments[2], y: TOP }];
 
       const result = balance(only, measureMap, blockSectionMap);
 
-      // Previously skipped (single atomic block can't distribute); a breakable
-      // paragraph CAN balance — Word splits it across the columns.
       expect(result).not.toBeNull();
       expect(only.length).toBe(2);
       const [c1, c2] = (only as SplitFragment[]).sort((a, b) => (a.fromLine ?? 0) - (b.fromLine ?? 0));
@@ -836,11 +762,6 @@ describe('balanceSectionOnPage', () => {
     });
 
     it('slices remeasured fragment.lines across the split (no duplicated halves)', () => {
-      // A fragment remeasured for a narrower column carries its own `lines`, and
-      // resolveParagraph renders that array INSTEAD of measure.lines[fromLine..toLine].
-      // The split must slice `lines` for each half, or both columns render the whole
-      // paragraph. The remeasured heights (22px) also differ from the stale measure
-      // (20px), so the break point and cursors must come from the remeasured lines.
       const { fragments, measureMap, blockSectionMap } = straddleFixture();
       const REMEASURED = 22;
       const c = fragments[2] as SplitFragment & { lines?: Array<{ lineHeight: number }> };
@@ -854,14 +775,11 @@ describe('balanceSectionOnPage', () => {
       ).sort((a, b) => (a.fromLine ?? 0) - (b.fromLine ?? 0));
       expect(cFrags.length).toBe(2);
       const [c1, c2] = cFrags;
-      // Each half carries ONLY its own remeasured lines, partitioning the original 14.
       expect(c1.lines).toBeDefined();
       expect(c2.lines).toBeDefined();
       expect(c1.lines!.length + c2.lines!.length).toBe(14);
       expect(c1.lines!.length).toBe((c1.toLine ?? 0) - (c1.fromLine ?? 0));
       expect(c2.lines!.length).toBe(c2.toLine! - c2.fromLine!);
-      // Cursors advanced by the remeasured heights: the second column's bottom is
-      // its line count at 22px, not at the stale 20px measure.
       const col1Frags = fragments.filter((f) => f.x === COL1_X) as Array<
         SplitFragment & { lines?: Array<{ lineHeight: number }> }
       >;
@@ -873,7 +791,6 @@ describe('balanceSectionOnPage', () => {
 
     it('offsets the split by the fragment fromLine when pagination already split the paragraph', () => {
       const { fragments, measureMap, blockSectionMap } = straddleFixture();
-      // C is the tail of a 16-line paragraph: this page renders lines [2, 16).
       measureMap.set('C', createMeasure('paragraph', Array(16).fill(LINE)));
       const c = fragments[2];
       c.fromLine = 2;

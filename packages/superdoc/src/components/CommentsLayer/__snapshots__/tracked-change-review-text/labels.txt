@@ -1,0 +1,484 @@
+addedSectionBreak {}
+  en:    Added section break
+  pt-BR: Quebra de seção inserida
+  es:    Salto de sección insertado
+deletedSectionBreak {}
+  en:    Deleted section break
+  pt-BR: Quebra de seção excluída
+  es:    Salto de sección eliminado
+addedField {}
+  en:    Added field
+  pt-BR: Campo inserido
+  es:    Campo insertado
+deletedField {}
+  en:    Deleted field
+  pt-BR: Campo excluído
+  es:    Campo eliminado
+addedLink {}
+  en:    Added link
+  pt-BR: Link inserido
+  es:    Vínculo insertado
+deletedLink {}
+  en:    Deleted link
+  pt-BR: Link excluído
+  es:    Vínculo eliminado
+addedFootnote {}
+  en:    Added footnote
+  pt-BR: Nota de rodapé inserida
+  es:    Nota al pie insertada
+deletedFootnote {}
+  en:    Deleted footnote
+  pt-BR: Nota de rodapé excluída
+  es:    Nota al pie eliminada
+addedEndnote {}
+  en:    Added endnote
+  pt-BR: Nota de fim inserida
+  es:    Nota al final insertada
+deletedEndnote {}
+  en:    Deleted endnote
+  pt-BR: Nota de fim excluída
+  es:    Nota al final eliminada
+addedContentControl {}
+  en:    Added content control
+  pt-BR: Controle de conteúdo inserido
+  es:    Control de contenido insertado
+deletedContentControl {}
+  en:    Deleted content control
+  pt-BR: Controle de conteúdo excluído
+  es:    Control de contenido eliminado
+addedRow {}
+  en:    Added row
+  pt-BR: Linha inserida
+  es:    Fila insertada
+addedColumn {}
+  en:    Added column
+  pt-BR: Coluna inserida
+  es:    Columna insertada
+addedCell {}
+  en:    Added cell
+  pt-BR: Célula inserida
+  es:    Celda insertada
+deletedRow {}
+  en:    Deleted row
+  pt-BR: Linha excluída
+  es:    Fila eliminada
+deletedColumn {}
+  en:    Deleted column
+  pt-BR: Coluna excluída
+  es:    Columna eliminada
+deletedCell {}
+  en:    Deleted cell
+  pt-BR: Célula excluída
+  es:    Celda eliminada
+addedImage {}
+  en:    Added image
+  pt-BR: Imagem inserida
+  es:    Imagen insertada
+deletedImage {}
+  en:    Deleted image
+  pt-BR: Imagem excluída
+  es:    Imagen eliminada
+changedImage {}
+  en:    Changed image
+  pt-BR: Imagem alterada
+  es:    Imagen cambiada
+addedText {}
+  en:    Added text
+  pt-BR: Texto inserido
+  es:    Texto insertado
+deletedText {}
+  en:    Deleted text
+  pt-BR: Texto excluído
+  es:    Texto eliminado
+linkText {}
+  en:    Link text
+  pt-BR: Texto do link
+  es:    Texto del vínculo
+deletedPageBreak {}
+  en:    Deleted page break
+  pt-BR: Quebra de página excluída
+  es:    Salto de página eliminado
+deletedParagraphBreak {}
+  en:    Deleted paragraph break
+  pt-BR: Quebra de parágrafo excluída
+  es:    Marca de párrafo eliminada
+addedParagraph {}
+  en:    Added paragraph
+  pt-BR: Parágrafo inserido
+  es:    Párrafo insertado
+deletedParagraphMarks {"marks":"¶"}
+  en:    Deleted: ¶
+  pt-BR: Excluído: ¶
+  es:    Eliminado: ¶
+moved {}
+  en:    Moved
+  pt-BR: Movido
+  es:    Movido
+movedUp {}
+  en:    Moved up
+  pt-BR: Movido para cima
+  es:    Subido
+movedDown {}
+  en:    Moved down
+  pt-BR: Movido para baixo
+  es:    Bajado
+movedWithText {"move":{"code":"movedUp"},"text":{"excerpt":"Oi"}}
+  en:    Moved up: Oi (document text)
+  pt-BR: Movido para cima: Oi (document text)
+  es:    Subido: Oi (document text)
+movedInsertion {}
+  en:    Moved (insertion)
+  pt-BR: Movido (inserção)
+  es:    Movido (inserción)
+formatted {"details":{"code":"formatFontColor","params":{"color":{"code":"colorRed"}}}}
+  en:    Formatted: Font color: Red
+  pt-BR: Formatado: Cor da fonte: Vermelho
+  es:    Con formato: Color de fuente: Rojo
+formattedTable {}
+  en:    Formatted Table
+  pt-BR: Tabela formatada
+  es:    Tabla con formato
+formatFont {"details":{"code":"formatFontColor","params":{"color":{"code":"colorRed"}}}}
+  en:    Format: Font Font color: Red
+  pt-BR: Formatado: Fonte: Cor da fonte: Vermelho
+  es:    Con formato: Fuente: Color de fuente: Rojo
+formatDetails {"details":{"code":"formatFontColor","params":{"color":{"code":"colorRed"}}}}
+  en:    Format: Font color: Red
+  pt-BR: Formatado: Cor da fonte: Vermelho
+  es:    Con formato: Color de fuente: Rojo
+formattingList {"first":{"code":"formatBold"},"rest":{"code":"formatItalic"}}
+  en:    Bold, Italic
+  pt-BR: Negrito, Itálico
+  es:    Negrita, Cursiva
+formattingDetail {"detail":"vertAlign superscript"}
+  en:    vertAlign superscript
+  pt-BR: vertAlign superscript
+  es:    vertAlign superscript
+formatDefaultFont {"font":"Arial"}
+  en:    (Default) Arial
+  pt-BR: (Padrão) Arial
+  es:    (Predeterminada) Arial
+formatBold {}
+  en:    Bold
+  pt-BR: Negrito
+  es:    Negrita
+formatBoldOff {}
+  en:    Bold off
+  pt-BR: Sem negrito
+  es:    Sin Negrita
+formatItalic {}
+  en:    Italic
+  pt-BR: Itálico
+  es:    Cursiva
+formatItalicOff {}
+  en:    Italic off
+  pt-BR: Sem itálico
+  es:    Sin Cursiva
+formatUnderline {}
+  en:    Underline
+  pt-BR: Sublinhado
+  es:    Subrayado
+formatUnderlineOff {}
+  en:    Underline off
+  pt-BR: Sem sublinhado
+  es:    Sin Subrayado
+formatUnderlineStyle {"style":"double"}
+  en:    Underline double
+  pt-BR: Sublinhado double
+  es:    Subrayado double
+formatStrikethrough {}
+  en:    Strikethrough
+  pt-BR: Tachado
+  es:    Tachado
+formatStrikethroughOff {}
+  en:    Strikethrough off
+  pt-BR: Sem tachado
+  es:    Sin Tachado
+formatFontColor {"color":{"code":"colorBlue"}}
+  en:    Font color: Blue
+  pt-BR: Cor da fonte: Azul
+  es:    Color de fuente: Azul
+colorRed {}
+  en:    Red
+  pt-BR: Vermelho
+  es:    Rojo
+colorYellow {}
+  en:    Yellow
+  pt-BR: Amarelo
+  es:    Amarillo
+colorGreen {}
+  en:    Green
+  pt-BR: Verde
+  es:    Verde
+colorBlue {}
+  en:    Blue
+  pt-BR: Azul
+  es:    Azul
+colorBlack {}
+  en:    Black
+  pt-BR: Preto
+  es:    Negro
+colorWhite {}
+  en:    White
+  pt-BR: Branco
+  es:    Blanco
+formatHighlight {"value":"12 pt"}
+  en:    Highlight 12 pt
+  pt-BR: Realce 12 pt
+  es:    Resaltado 12 pt
+formatAlignment {"value":"12 pt"}
+  en:    Alignment 12 pt
+  pt-BR: Alinhamento 12 pt
+  es:    Alineación 12 pt
+formatStyle {"value":"12 pt"}
+  en:    Style 12 pt
+  pt-BR: Estilo 12 pt
+  es:    Estilo 12 pt
+formatSpaceBefore {"value":"12 pt"}
+  en:    Space before 12 pt
+  pt-BR: Espaço antes 12 pt
+  es:    Espacio antes 12 pt
+formatSpaceAfter {"value":"12 pt"}
+  en:    Space after 12 pt
+  pt-BR: Espaço depois 12 pt
+  es:    Espacio después 12 pt
+formatLineSpacing {"value":"12 pt"}
+  en:    Line spacing 12 pt
+  pt-BR: Espaçamento entre linhas 12 pt
+  es:    Interlineado 12 pt
+formatLeftIndent {"value":"12 pt"}
+  en:    Left indent 12 pt
+  pt-BR: Recuo à esquerda 12 pt
+  es:    Sangría izquierda 12 pt
+formatRightIndent {"value":"12 pt"}
+  en:    Right indent 12 pt
+  pt-BR: Recuo à direita 12 pt
+  es:    Sangría derecha 12 pt
+formatHighlightInline {"value":"12 pt"}
+  en:    highlight 12 pt
+  pt-BR: realce 12 pt
+  es:    resaltado 12 pt
+formatAlignmentInline {"value":"12 pt"}
+  en:    alignment 12 pt
+  pt-BR: alinhamento 12 pt
+  es:    alineación 12 pt
+formatStyleInline {"value":"12 pt"}
+  en:    style 12 pt
+  pt-BR: estilo 12 pt
+  es:    estilo 12 pt
+formatSpaceBeforeInline {"value":"12 pt"}
+  en:    space before 12 pt
+  pt-BR: espaço antes 12 pt
+  es:    espacio antes 12 pt
+formatSpaceAfterInline {"value":"12 pt"}
+  en:    space after 12 pt
+  pt-BR: espaço depois 12 pt
+  es:    espacio después 12 pt
+formatLineSpacingInline {"value":"12 pt"}
+  en:    line spacing 12 pt
+  pt-BR: espaçamento entre linhas 12 pt
+  es:    interlineado 12 pt
+formatLeftIndentInline {"value":"12 pt"}
+  en:    left indent 12 pt
+  pt-BR: recuo à esquerda 12 pt
+  es:    sangría izquierda 12 pt
+formatRightIndentInline {"value":"12 pt"}
+  en:    right indent 12 pt
+  pt-BR: recuo à direita 12 pt
+  es:    sangría derecha 12 pt
+alignmentLeft {}
+  en:    left
+  pt-BR: à esquerda
+  es:    izquierda
+alignmentCenter {}
+  en:    center
+  pt-BR: centralizado
+  es:    centrada
+alignmentRight {}
+  en:    right
+  pt-BR: à direita
+  es:    derecha
+alignmentBoth {}
+  en:    both
+  pt-BR: justificado
+  es:    justificada
+alignmentStart {}
+  en:    start
+  pt-BR: no início
+  es:    inicio
+alignmentEnd {}
+  en:    end
+  pt-BR: no fim
+  es:    final
+alignmentDistribute {}
+  en:    distribute
+  pt-BR: distribuído
+  es:    distribuida
+indentLeft {"value":"12 pt"}
+  en:    Indent: Left: 12 pt
+  pt-BR: Recuo: À esquerda: 12 pt
+  es:    Sangría: Izquierda: 12 pt
+indentRight {"value":"12 pt"}
+  en:    Indent: Right: 12 pt
+  pt-BR: Recuo: À direita: 12 pt
+  es:    Sangría: Derecha: 12 pt
+spaceBefore {"value":"12 pt"}
+  en:    Space before: 12 pt
+  pt-BR: Espaço antes: 12 pt
+  es:    Espacio Antes: 12 pt
+spaceAfter {"value":"12 pt"}
+  en:    Space after: 12 pt
+  pt-BR: Espaço depois: 12 pt
+  es:    Espacio Después: 12 pt
+lineSpacing {"value":"12 pt"}
+  en:    Line spacing: 12 pt
+  pt-BR: Espaçamento entre linhas: 12 pt
+  es:    Interlineado: 12 pt
+lineSpacingExactly {"value":"12 pt"}
+  en:    Exactly 12 pt
+  pt-BR: Exatamente 12 pt
+  es:    Exacto 12 pt
+lineSpacingAtLeast {"value":"12 pt"}
+  en:    At least 12 pt
+  pt-BR: Pelo menos 12 pt
+  es:    Mínimo 12 pt
+lineSpacingSingle {}
+  en:    Single
+  pt-BR: Simples
+  es:    Sencillo
+lineSpacingDouble {}
+  en:    Double
+  pt-BR: Duplo
+  es:    Doble
+lineSpacingLines {"count":3}
+  en:    3 lines
+  pt-BR: 3 linhas
+  es:    3 líneas
+mergedCells {}
+  en:    Merged cells
+  pt-BR: Células mescladas
+  es:    Celdas combinadas
+splitCells {}
+  en:    Split cells
+  pt-BR: Dividir células
+  es:    Dividir celdas
+splitTable {}
+  en:    Split table
+  pt-BR: Tabela dividida
+  es:    Tabla dividida
+tableCellMergeCaption {}
+  en:    table cell merge
+  pt-BR: células da tabela mescladas
+  es:    combinación de celdas de tabla
+cellMergeCaption {}
+  en:    cell merge
+  pt-BR: células mescladas
+  es:    combinación de celdas
+tableCellSplitCaption {}
+  en:    table cell split
+  pt-BR: células da tabela divididas
+  es:    división de celdas de tabla
+pointsValue {"value":1234.5}
+  en:    1234.5 pt
+  pt-BR: 1234.5 pt
+  es:    1234.5 pto
+inchesValue {"value":1234.5}
+  en:    1234.5"
+  pt-BR: 1234.5 pol
+  es:    1234.5 pulg.
+fontSizeValue {"value":1234.5}
+  en:    1234.5pt
+  pt-BR: 1234.5 pt
+  es:    1234.5 pto
+mergedListItems {}
+  en:    Merged list items
+  pt-BR: Itens de lista mesclados
+  es:    Elementos de lista combinados
+splitListItem {}
+  en:    Split list item
+  pt-BR: Item de lista dividido
+  es:    Elemento de lista dividido
+addedToList {}
+  en:    Added to list
+  pt-BR: Adicionado à lista
+  es:    Agregado a la lista
+addedItemsToList {"count":3}
+  en:    Added 3 items to a list
+  pt-BR: 3 itens adicionados a uma lista
+  es:    3 elementos agregados a una lista
+removedFromList {}
+  en:    Removed from list
+  pt-BR: Removido da lista
+  es:    Quitado de la lista
+removedItemsFromList {"count":3}
+  en:    Removed 3 items from list
+  pt-BR: 3 itens removidos da lista
+  es:    3 elementos quitados de la lista
+indentedItem {}
+  en:    Indented item
+  pt-BR: Recuo do item aumentado
+  es:    Sangría del elemento aumentada
+indentedItems {"count":3}
+  en:    Indented 3 items
+  pt-BR: Recuo de 3 itens aumentado
+  es:    Sangría de 3 elementos aumentada
+outdentedItem {}
+  en:    Outdented item
+  pt-BR: Recuo do item diminuído
+  es:    Sangría del elemento disminuida
+outdentedItems {"count":3}
+  en:    Outdented 3 items
+  pt-BR: Recuo de 3 itens diminuído
+  es:    Sangría de 3 elementos disminuida
+changedListLevel {}
+  en:    Changed list level
+  pt-BR: Nível da lista alterado
+  es:    Nivel de lista cambiado
+changedListStyle {}
+  en:    Changed list style
+  pt-BR: Estilo da lista alterado
+  es:    Estilo de lista cambiado
+changedListStyleFromTo {"from":{"code":"listStyleNumbers"},"to":{"code":"listStyleBullets"}}
+  en:    Changed list style: numbers → bullets
+  pt-BR: Estilo da lista alterado: números → marcadores
+  es:    Estilo de lista cambiado: números → viñetas
+listStyleBullets {}
+  en:    bullets
+  pt-BR: marcadores
+  es:    viñetas
+listStyleNumbers {}
+  en:    numbers
+  pt-BR: números
+  es:    números
+listStyleLetters {}
+  en:    letters
+  pt-BR: letras
+  es:    letras
+listStyleRomanNumerals {}
+  en:    roman numerals
+  pt-BR: algarismos romanos
+  es:    números romanos
+listStyleOther {}
+  en:    list
+  pt-BR: lista
+  es:    lista
+restartedNumbering {}
+  en:    Restarted numbering
+  pt-BR: Numeração reiniciada
+  es:    Numeración reiniciada
+restartedNumberingAt {"start":2}
+  en:    Restarted numbering at 2
+  pt-BR: Numeração reiniciada em 2
+  es:    Numeración reiniciada en 2
+changedIndent {}
+  en:    Changed indent
+  pt-BR: Recuo alterado
+  es:    Sangría cambiada
+changedFormatting {}
+  en:    Changed formatting
+  pt-BR: Formatação alterada
+  es:    Formato cambiado
+changedListFormattingItems {"count":3}
+  en:    Changed list formatting (3 items)
+  pt-BR: Formatação da lista alterada (3 itens)
+  es:    Formato de lista cambiado (3 elementos)

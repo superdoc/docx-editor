@@ -25,10 +25,6 @@ import type {
   AuthorityEntryListResult,
 } from './authorities.types.js';
 
-// ---------------------------------------------------------------------------
-// Adapter / API interfaces
-// ---------------------------------------------------------------------------
-
 export interface AuthoritiesApi {
   list(query?: AuthoritiesListInput): AuthoritiesListResult;
   get(input: AuthoritiesGetInput): AuthoritiesInfo;
@@ -47,10 +43,6 @@ export interface AuthoritiesApi {
 }
 
 export type AuthoritiesAdapter = AuthoritiesApi;
-
-// ---------------------------------------------------------------------------
-// Validation helpers
-// ---------------------------------------------------------------------------
 
 function validateAuthoritiesTarget(target: unknown, operationName: string): asserts target is AuthoritiesAddress {
   assertTargetPresent(target, operationName);
@@ -75,10 +67,6 @@ function validateAuthorityEntryTarget(target: unknown, operationName: string): a
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: TOA lifecycle
-// ---------------------------------------------------------------------------
 
 export function executeAuthoritiesList(
   adapter: AuthoritiesAdapter,
@@ -127,10 +115,6 @@ export function executeAuthoritiesRemove(
   validateAuthoritiesTarget(input.target, 'authorities.remove');
   return adapter.remove(input, normalizeMutationOptions(options));
 }
-
-// ---------------------------------------------------------------------------
-// Execute wrappers: TA entries
-// ---------------------------------------------------------------------------
 
 export function executeAuthorityEntriesList(
   adapter: AuthoritiesAdapter,

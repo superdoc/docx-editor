@@ -1,11 +1,3 @@
-/**
- * Consumer typecheck: root SuperDoc method coverage.
- *
- * This file satisfies the strict public-method coverage gate for root
- * members that do not need scenario-specific fixtures. It deliberately
- * asserts the consumer-visible method/getter types without executing the
- * methods.
- */
 import type { SuperDoc } from 'superdoc';
 
 type AddSharedUserParameters = Parameters<SuperDoc['addSharedUser']>;

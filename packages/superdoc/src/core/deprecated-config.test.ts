@@ -45,3 +45,46 @@ describe('deprecated configuration', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('`doc.insert()` or `doc.replace()`'));
   });
 });
+
+describe('SuperDoc v1 options', () => {
+  function mount(config: Omit<ConstructorParameters<typeof SuperDoc>[0], 'selector'>): void {
+    const selector = document.createElement('div');
+    document.body.append(selector);
+    instances.push(new SuperDoc({ selector, telemetry: { enabled: false }, ...config }));
+  }
+
+  function v1Warnings(warn: { mock: { calls: unknown[][] } }): unknown[] {
+    return warn.mock.calls
+      .map((call) => call[0])
+      .filter((message) => String(message).includes('is a SuperDoc v1 option'));
+  }
+
+  it('does not warn for a v2 configuration', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    mount({ extensions: [], documentMode: 'editing', onReady: () => {} });
+
+    expect(v1Warnings(warn)).toEqual([]);
+  });
+
+  it('warns once across instances when editorExtensions is passed', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    mount({ editorExtensions: [{}] });
+    mount({ editorExtensions: [{}] });
+
+    expect(v1Warnings(warn)).toHaveLength(1);
+    expect(v1Warnings(warn)[0]).toContain('"editorExtensions" is a SuperDoc v1 option');
+    expect(v1Warnings(warn)[0]).toContain('https://docs.superdoc.dev/');
+  });
+
+  it('warns for v1 collaboration configuration without changing construction', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(() =>
+      mount({ modules: { collaboration: { providerType: 'superdoc', url: 'wss://collaboration.test' } } }),
+    ).not.toThrow();
+
+    expect(v1Warnings(warn)).toEqual([expect.stringContaining('"modules.collaboration" is a SuperDoc v1 option')]);
+  });
+});

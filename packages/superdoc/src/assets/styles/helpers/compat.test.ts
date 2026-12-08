@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { themePresets, varCalls } from '../../../test-support/custom-properties.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const variablesCss = readFileSync(resolve(__dirname, 'variables.css'), 'utf-8');
 const compatCss = readFileSync(resolve(__dirname, 'compat.css'), 'utf-8');
 const themesCss = readFileSync(resolve(__dirname, 'themes.css'), 'utf-8');
 
-/** Extract all --sd-* variable declarations from a CSS string. */
+const sharedComponents = resolve(__dirname, '../../../../../../shared/common/components');
+const sharedUiFiles = [
+  ...readdirSync(sharedComponents, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.vue'))
+    .map((file) => join(sharedComponents, file)),
+  resolve(__dirname, '../../../components/surfaces/SurfaceDialog.vue'),
+];
+
+const sharedUiReads = sharedUiFiles.flatMap((file) =>
+  varCalls(readFileSync(file, 'utf-8')).map((call) => ({ ...call, file: file.split('/').pop() })),
+);
+
 const extractDeclaredVars = (css: string): Set<string> => {
   const vars = new Set<string>();
   for (const match of css.matchAll(/(--sd-[\w-]+)\s*:/g)) {
@@ -17,19 +29,10 @@ const extractDeclaredVars = (css: string): Set<string> => {
   return vars;
 };
 
-/** Extract all var(--sd-*) references from a CSS string. */
-const extractReferencedVars = (css: string): Set<string> => {
-  const vars = new Set<string>();
-  for (const match of css.matchAll(/var\((--sd-[\w-]+)/g)) {
-    vars.add(match[1]);
-  }
-  return vars;
-};
-
 describe('backward compatibility', () => {
   const declaredInVariables = extractDeclaredVars(variablesCss);
   const declaredInCompat = extractDeclaredVars(compatCss);
-  const referencedByCompat = extractReferencedVars(compatCss);
+  const referencedByCompat = new Set(varCalls(compatCss).map(({ name }) => name));
 
   describe('compat.css aliases', () => {
     it('every alias points to a variable defined in variables.css', () => {
@@ -53,17 +56,13 @@ describe('backward compatibility', () => {
     });
 
     it('has no circular references with variables.css', () => {
-      // A circular reference: compat declares --old pointing to --new,
-      // AND variables.css declares --new pointing back to --old.
       const circular: string[] = [];
       for (const compatVar of declaredInCompat) {
-        // Find what this compat alias points to
         const match = compatCss.match(
           new RegExp(`${compatVar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*var\\((--sd-[\\w-]+)`),
         );
         if (!match) continue;
         const target = match[1];
-        // Check if variables.css references the compat var name
         const targetDecl = variablesCss.match(
           new RegExp(
             `${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:[^;]*var\\(${compatVar.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
@@ -95,6 +94,18 @@ describe('backward compatibility', () => {
         );
         expect(variablesCss, `Expected ${newName} to fall back to ${oldName}`).toMatch(pattern);
       }
+    });
+
+    it('keeps the avatar tokens off :root, so an old name set on a host element still reaches the avatar', () => {
+      const avatarTokens = [
+        '--sd-ui-comments-avatar-size',
+        '--sd-ui-comments-avatar-font-size',
+        '--sd-ui-comments-avatar-text',
+        '--sd-ui-comments-avatar-bg',
+        '--sd-ui-comments-avatar-border',
+        '--sd-ui-comments-avatar-author-bg',
+      ];
+      expect(avatarTokens.filter((name) => declaredInVariables.has(name) || declaredInCompat.has(name))).toEqual([]);
     });
 
     it('honors old tracked change variable names', () => {
@@ -154,34 +165,79 @@ describe('backward compatibility', () => {
     });
   });
 
-  describe('preset themes', () => {
-    /** Extract variables declared inside each .sd-theme-* block. */
-    const extractThemeBlocks = (css: string): Map<string, Set<string>> => {
-      const themes = new Map<string, Set<string>>();
-      const blockRegex = /\.(sd-theme-[\w-]+)\s*\{([^}]+)\}/g;
-      for (const match of css.matchAll(blockRegex)) {
-        const vars = new Set<string>();
-        for (const decl of match[2].matchAll(/(--sd-[\w-]+)\s*:/g)) {
-          vars.add(decl[1]);
-        }
-        themes.set(match[1], vars);
-      }
-      return themes;
-    };
+  describe('shared UI parts', () => {
+    const defaults = new Map(
+      [...variablesCss.matchAll(/(--sd-[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]),
+    );
 
-    const themeBlocks = extractThemeBlocks(themesCss);
-
-    it('contains all expected preset themes', () => {
-      expect([...themeBlocks.keys()].sort()).toEqual(['sd-theme-blueprint', 'sd-theme-docs', 'sd-theme-word']);
+    it('read only tokens declared in variables.css or derived from another token where they are read', () => {
+      const unresolved = sharedUiReads
+        .filter(({ name, fallback }) => !defaults.has(name) && !fallback?.includes('var(--sd-'))
+        .map(({ file, name, fallback }) => `${file}: ${name} falls back to ${fallback}`);
+      expect(unresolved).toEqual([]);
     });
 
-    it('every theme variable is declared in variables.css', () => {
-      const declaredInVariables = extractDeclaredVars(variablesCss);
+    it('leave control tokens derived where they are read, so a scoped semantic override reaches them', () => {
+      const controlToken =
+        /^--sd-ui-(focus-ring|color-picker-focus-ring|button-|input-|checkbox-|segmented-|popover-|dialog-(header|subtitle|footer)-)/;
+      const rootAliases = [...defaults]
+        .filter(([name, value]) => controlToken.test(name) && value.includes('var('))
+        .map(([name]) => name);
+      expect(rootAliases).toEqual([]);
+    });
+
+    it('fall back to the same value or token that variables.css declares', () => {
+      const firstToken = (value: string) => value.match(/^var\((--sd-[\w-]+)/)?.[1];
+      const longHex = (value: string) =>
+        value.replace(/^#([\da-f])([\da-f])([\da-f])$/i, '#$1$1$2$2$3$3').toLowerCase();
+      const mismatched = sharedUiReads
+        .filter(({ name, fallback }) => fallback !== null && defaults.has(name))
+        .filter(({ name, fallback }) => {
+          const declared = defaults.get(name)!;
+          const declaredToken = firstToken(declared);
+          const fallbackToken = firstToken(fallback!);
+          if (declaredToken && fallbackToken) return declaredToken !== fallbackToken;
+          return (
+            !declaredToken && !fallbackToken && !declared.includes('(') && longHex(fallback!) !== longHex(declared)
+          );
+        })
+        .map(
+          ({ file, name, fallback }) => `${file}: ${name} falls back to ${fallback}, declared ${defaults.get(name)}`,
+        );
+      expect(mismatched).toEqual([]);
+    });
+  });
+
+  describe('preset themes', () => {
+    const presets = themePresets(themesCss);
+
+    it('records the preset manifest that the catalog and snapshot tools read', async () => {
+      await expect(`${JSON.stringify(presets, null, 2)}\n`).toMatchFileSnapshot('./theme-presets.json');
+    });
+
+    it('lists each preset once with the tokens its rules set, including grouped and nested rules', () => {
+      const css = `
+        .sd-theme-a { --sd-ui-bg: #fff; color: red; }
+        .sd-theme-a, .sd-theme-b .superdoc-toolbar { --sd-ui-text: #000; }
+        @media (min-width: 1px) { .sd-theme-b { --sd-ui-bg: #eee; } }
+        .superdoc:not(.sd-theme-c) { --sd-ui-border: #ccc; }
+      `;
+      expect(themePresets(css)).toEqual([
+        { name: 'a', className: 'sd-theme-a', tokens: ['--sd-ui-bg', '--sd-ui-text'] },
+        { name: 'b', className: 'sd-theme-b', tokens: ['--sd-ui-text', '--sd-ui-bg'] },
+      ]);
+    });
+
+    it('every theme variable is declared in variables.css or read by a shared UI part', () => {
+      const declaredInVariables = new Set([
+        ...extractDeclaredVars(variablesCss),
+        ...sharedUiReads.map(({ name }) => name),
+      ]);
       const broken: string[] = [];
-      for (const [theme, vars] of themeBlocks) {
-        for (const v of vars) {
-          if (!declaredInVariables.has(v)) {
-            broken.push(`${theme}: ${v}`);
+      for (const { className, tokens } of presets) {
+        for (const token of tokens) {
+          if (!declaredInVariables.has(token)) {
+            broken.push(`${className}: ${token}`);
           }
         }
       }

@@ -1,0 +1,4 @@
+div.comment-item role="listitem" aria-label="Review clause 4"
+div.comment-item role="listitem" aria-label="Review item"
+div.comment-item role="listitem" aria-label="Added row"
+div.comment-item role="listitem" aria-label="Moved up: Oi"

@@ -51,6 +51,24 @@ describe('packaged internal Vue selection', () => {
     expect(calls[0][1]).toBe(context);
   });
 
+  it('merges defineModel props and emits like Vue without an installed runtime', async () => {
+    delete globalThis[key];
+    const runtime = await import('./internal-vue-runtime.js');
+    const props = { type: { type: String, default: 'text' } };
+    const models = { modelValue: { default: '' }, modelModifiers: {} };
+    const cases = [
+      [props, models],
+      [['close'], ['update:modelValue']],
+      [['close'], { 'update:modelValue': null }],
+      [undefined, ['update:modelValue']],
+      [props, null],
+    ];
+    for (const [first, second] of cases) {
+      expect(runtime.mergeModels(first, second)).toEqual(Vue.mergeModels(first, second));
+    }
+    expect(globalThis[key]).toBeUndefined();
+  });
+
   it('forwards effects to the installed runtime without replacing registry peers', async () => {
     const peer = {};
     globalThis[key] = { vue: Vue, peer };
@@ -115,11 +133,12 @@ describe('packaged internal Vue selection', () => {
     }
   });
 
-  it('binds checkbox and select v-model and renders static markup through the installed runtime', async () => {
+  it('binds checkbox, radio and select v-model and renders static markup through the installed runtime', async () => {
     globalThis[key] = { vue: Vue };
     const runtime = await import('./internal-vue-runtime.js');
     const checked = Vue.ref(false);
     const format = Vue.ref('decimal');
+    const orientation = Vue.ref('horizontal');
     const container = document.createElement('div');
     const app = Vue.createApp({
       render: () => [
@@ -127,6 +146,14 @@ describe('packaged internal Vue selection', () => {
         Vue.withDirectives(
           Vue.h('input', { type: 'checkbox', 'onUpdate:modelValue': (value) => (checked.value = value) }),
           [[runtime.vModelCheckbox, checked.value]],
+        ),
+        Vue.withDirectives(
+          Vue.h('input', {
+            type: 'radio',
+            value: 'diagonal',
+            'onUpdate:modelValue': (value) => (orientation.value = value),
+          }),
+          [[runtime.vModelRadio, orientation.value]],
         ),
         Vue.withDirectives(
           Vue.h('select', { 'onUpdate:modelValue': (value) => (format.value = value) }, [
@@ -139,13 +166,18 @@ describe('packaged internal Vue selection', () => {
     });
     app.mount(container);
     expect(container.querySelector('b')?.textContent).toBe('static');
-    const checkbox = container.querySelector('input');
+    const checkbox = container.querySelector('input[type="checkbox"]');
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change'));
     const select = container.querySelector('select');
     select.value = 'lowerRoman';
     select.dispatchEvent(new Event('change'));
+    const radio = container.querySelector('input[type="radio"]');
+    expect(radio.checked).toBe(false);
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
     await Vue.nextTick();
+    expect(orientation.value).toBe('diagonal');
     expect(checked.value).toBe(true);
     expect(format.value).toBe('lowerRoman');
     app.unmount();

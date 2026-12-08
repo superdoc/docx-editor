@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
-import { mount } from '@vue/test-utils';
+import { mount, type VueWrapper } from '@vue/test-utils';
 import { shallowRef, defineComponent, h, nextTick } from 'vue';
 import SurfaceHost from './SurfaceHost.vue';
 import SurfaceDialog from './SurfaceDialog.vue';
-import type { ActiveSurface } from '../../core/surface-manager.js';
+import { SurfaceManager, type ActiveSurface } from '../../core/surface-manager.js';
+import type { SurfaceHandle } from '../../core/types/index.js';
 import { domRect } from '../../test-support/dom-rect.js';
 
-/** Minimal SurfaceManager stub that exposes the same reactive refs */
 function createManagerStub() {
   const activeDialog = shallowRef<SurfaceFixture | null>(null);
   const activeFloating = shallowRef<SurfaceFixture | null>(null);
@@ -47,17 +47,18 @@ function createSurface(overrides: Partial<ActiveSurface> = {}) {
     },
     component: TestContent,
     props: {},
-    render: null,
     resolve: vi.fn(),
     close: vi.fn(),
     settle: vi.fn(() => {
+      if (settled) return false;
       settled = true;
+      return true;
     }),
     get settled() {
       return settled;
     },
     ...overrides,
-  };
+  } satisfies ActiveSurface;
 }
 
 type SurfaceFixture = ReturnType<typeof createSurface>;
@@ -111,6 +112,46 @@ describe('SurfaceHost', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(wrapper.find('[role="dialog"]').exists()).toBe(!closeOnBackdrop);
     wrapper.unmount();
+  });
+
+  it.each(['body', 'removed opener'] as const)(
+    'preserves editor focus on dialog close after opening from %s',
+    async (origin) => {
+      const previousTabIndex = document.body.getAttribute('tabindex');
+      const editor = document.createElement('textarea');
+      const opener = document.createElement('button');
+      document.body.append(editor, opener);
+      document.body.tabIndex = -1;
+      (origin === 'body' ? document.body : opener).focus();
+      const wrapper = mount(SurfaceDialog, { attachTo: document.body, props: { surface: createSurface() } });
+      try {
+        await nextTick();
+        if (origin === 'removed opener') opener.remove();
+        editor.focus();
+        wrapper.unmount();
+        expect(document.activeElement).toBe(editor);
+      } finally {
+        editor.remove();
+        opener.remove();
+        if (previousTabIndex === null) document.body.removeAttribute('tabindex');
+        else document.body.setAttribute('tabindex', previousTabIndex);
+      }
+    },
+  );
+
+  it('returns dialog focus to its connected opener', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const wrapper = mount(SurfaceDialog, { attachTo: document.body, props: { surface: createSurface() } });
+    try {
+      await nextTick();
+      expect(document.activeElement).not.toBe(opener);
+      wrapper.unmount();
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
   });
 
   it('renders a floating when activeFloating is set', async () => {
@@ -286,162 +327,121 @@ describe('SurfaceHost', () => {
     expect(wrapper.find('.sd-surface-floating--top-left').exists()).toBe(true);
   });
 
-  describe('floating Escape — document-level listener', () => {
-    it('closes floating on Escape via document-level listener', async () => {
-      manager.activeFloating.value = createSurface({
-        id: 'float-1',
-        mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: true,
-          floating: { placement: 'top-right' },
-        },
-      });
-      const wrapper = mountHost(manager);
-      await nextTick();
+  describe('floating dismissal with the real surface manager', () => {
+    const realManagers: SurfaceManager[] = [];
+    const hosts: VueWrapper[] = [];
 
-      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-      document.dispatchEvent(event);
-
-      expect(manager.close).toHaveBeenCalledWith('float-1');
-      wrapper.unmount();
+    afterEach(() => {
+      for (const host of hosts.splice(0)) host.unmount();
+      for (const real of realManagers.splice(0)) real.destroy();
     });
 
-    it('does not close floating on Escape when closeOnEscape is false', async () => {
-      manager.activeFloating.value = createSurface({
+    function openWithRealManager({
+      floating = {},
+      closeOnEscape,
+      withDialog = false,
+    }: {
+      floating?: { closeOnOutsidePointerDown?: boolean };
+      closeOnEscape?: boolean;
+      withDialog?: boolean;
+    } = {}) {
+      const real = new SurfaceManager({ getModuleConfig: () => undefined });
+      realManagers.push(real);
+      const dialog = withDialog
+        ? real.open({ id: 'dialog-1', mode: 'dialog', title: 'Dialog', component: TestContent })
+        : null;
+      const handle = real.open({
         id: 'float-1',
         mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: false,
-          floating: { placement: 'top-right' },
-        },
+        component: TestContent,
+        closeOnEscape,
+        floating: { placement: 'top-right', ...floating },
       });
-      const wrapper = mountHost(manager);
+      const host = mount(SurfaceHost, {
+        attachTo: document.body,
+        global: { provide: { surfaceManager: real }, stubs: { teleport: true } },
+      });
+      hosts.push(host);
+      const outcome = (target: SurfaceHandle | null = handle) =>
+        Promise.race([target?.result, Promise.resolve('open')]);
+      const floatingShown = () => host.find('.sd-surface-floating').exists();
+      return { host, real, dialog, outcome, floatingShown };
+    }
+
+    const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const pointerDown = (target: EventTarget) =>
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+
+    it('closes the floating on Escape', async () => {
+      const surface = openWithRealManager();
+      await nextTick();
+      expect(surface.floatingShown()).toBe(true);
+
+      press('Escape');
       await nextTick();
 
-      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-      document.dispatchEvent(event);
-
-      expect(manager.close).not.toHaveBeenCalled();
-      wrapper.unmount();
+      expect(surface.floatingShown()).toBe(false);
+      expect(await surface.outcome()).toEqual({ status: 'closed', reason: undefined });
     });
 
-    it('does not close floating on Escape when a dialog is also open', async () => {
-      manager.activeDialog.value = createSurface({ mode: 'dialog' });
-      manager.activeFloating.value = createSurface({
-        id: 'float-1',
-        mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: true,
-          floating: { placement: 'top-right' },
-        },
-      });
-      const wrapper = mountHost(manager);
+    it.each([
+      ['another key', { key: 'Enter' }],
+      ['closeOnEscape is false', { key: 'Escape', closeOnEscape: false }],
+      ['a dialog is also open', { key: 'Escape', withDialog: true }],
+    ])('keeps the floating open on a keydown when %s', async (_case, { key, ...options }) => {
+      const surface = openWithRealManager(options);
       await nextTick();
 
-      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-      document.dispatchEvent(event);
+      press(key);
+      await nextTick();
 
-      // Floating Escape is suppressed when dialog is open — dialog owns Escape
-      expect(manager.close).not.toHaveBeenCalled();
-      wrapper.unmount();
+      expect(surface.floatingShown()).toBe(true);
+      expect(await surface.outcome()).toBe('open');
+      if (surface.dialog) expect(await surface.outcome(surface.dialog)).toBe('open');
     });
 
-    it('cleans up document listener when floating is removed', async () => {
-      manager.activeFloating.value = createSurface({
-        id: 'float-1',
-        mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: true,
-          floating: { placement: 'top-right' },
-        },
-      });
-      const wrapper = mountHost(manager);
+    it('closes a floating opened after the previous one was closed by its handle', async () => {
+      const surface = openWithRealManager();
+      await nextTick();
+      surface.real.close('float-1');
+      await nextTick();
+      expect(surface.floatingShown()).toBe(false);
+
+      const next = surface.real.open({ id: 'float-2', mode: 'floating', component: TestContent });
+      await nextTick();
+      expect(surface.floatingShown()).toBe(true);
+
+      press('Escape');
       await nextTick();
 
-      manager.activeFloating.value = null;
-      await nextTick();
-
-      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
-      document.dispatchEvent(event);
-
-      expect(manager.close).not.toHaveBeenCalled();
-      wrapper.unmount();
-    });
-  });
-
-  describe('floating outside-pointer-down', () => {
-    it('closes floating when closeOnOutsidePointerDown is true and pointer is outside', async () => {
-      manager.activeFloating.value = createSurface({
-        id: 'float-1',
-        mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: true,
-          floating: { placement: 'top-right', closeOnOutsidePointerDown: true },
-        },
-      });
-      const wrapper = mountHost(manager);
-      await nextTick();
-
-      const event = new PointerEvent('pointerdown', { bubbles: true });
-      document.dispatchEvent(event);
-
-      expect(manager.close).toHaveBeenCalledWith('float-1');
-      wrapper.unmount();
+      expect(surface.floatingShown()).toBe(false);
+      expect(await surface.outcome(next)).toEqual({ status: 'closed', reason: undefined });
     });
 
-    it('does not close floating when closeOnOutsidePointerDown is false (default)', async () => {
-      manager.activeFloating.value = createSurface({
-        id: 'float-1',
-        mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: true,
-          floating: { placement: 'top-right' },
-        },
-      });
-      const wrapper = mountHost(manager);
+    it('closes the floating on a pointer down outside it when closeOnOutsidePointerDown is true', async () => {
+      const surface = openWithRealManager({ floating: { closeOnOutsidePointerDown: true } });
       await nextTick();
 
-      // Pointer down outside — but closeOnOutsidePointerDown defaults to false
-      const event = new PointerEvent('pointerdown', { bubbles: true });
-      document.dispatchEvent(event);
+      pointerDown(document.body);
+      await nextTick();
 
-      expect(manager.close).not.toHaveBeenCalled();
-      wrapper.unmount();
+      expect(surface.floatingShown()).toBe(false);
+      expect(await surface.outcome()).toEqual({ status: 'closed', reason: undefined });
     });
 
-    it('does not close floating on outside pointer when a dialog is also open', async () => {
-      manager.activeDialog.value = createSurface({ mode: 'dialog' });
-      manager.activeFloating.value = createSurface({
-        id: 'float-1',
-        mode: 'floating',
-        request: {
-          id: 'float-1',
-          mode: 'floating',
-          closeOnEscape: true,
-          floating: { placement: 'top-right', closeOnOutsidePointerDown: true },
-        },
-      });
-      const wrapper = mountHost(manager);
+    it.each([
+      ['closeOnOutsidePointerDown is left at its default', {}, 'outside'],
+      ['a dialog is also open', { floating: { closeOnOutsidePointerDown: true }, withDialog: true }, 'outside'],
+      ['the pointer goes down inside the floating', { floating: { closeOnOutsidePointerDown: true } }, 'inside'],
+    ] as const)('keeps the floating open on a pointer down when %s', async (_case, options, where) => {
+      const surface = openWithRealManager(options);
       await nextTick();
 
-      const event = new PointerEvent('pointerdown', { bubbles: true });
-      document.dispatchEvent(event);
+      pointerDown(where === 'inside' ? surface.host.get('.test-content').element : document.body);
+      await nextTick();
 
-      // Outside-pointer-down is suppressed when dialog is open
-      expect(manager.close).not.toHaveBeenCalled();
-      wrapper.unmount();
+      expect(surface.floatingShown()).toBe(true);
+      expect(await surface.outcome()).toBe('open');
     });
   });
 
@@ -497,8 +497,6 @@ describe('SurfaceHost', () => {
   });
 
   describe('viewport-aware geometry', () => {
-    // Create a .superdoc > .superdoc__layers structure and pass the layers
-    // element as the geometryTarget prop (mirrors what SuperDoc.vue does).
     function mountHostInSuperdoc(managerStub: ManagerStub) {
       const superdocRoot = document.createElement('div');
       superdocRoot.className = 'superdoc';
@@ -534,7 +532,6 @@ describe('SurfaceHost', () => {
 
       const host = wrapper.find<HTMLElement>('.sd-surface-host');
       expect(host.exists()).toBe(true);
-      // happy-dom returns zero rects, so style has position:fixed with 0px values
       expect(host.element.style.position).toBe('fixed');
       wrapper.unmount();
     });
@@ -641,7 +638,6 @@ describe('SurfaceHost', () => {
     });
 
     it('clips to a scrollable overflow ancestor, not just the browser viewport', async () => {
-      // Build: scrollableWrapper(overflow:auto, 300px tall) > .superdoc > .superdoc__layers
       const scrollWrapper = document.createElement('div');
       scrollWrapper.style.overflow = 'auto';
       document.body.appendChild(scrollWrapper);
@@ -654,7 +650,6 @@ describe('SurfaceHost', () => {
       layers.className = 'superdoc__layers';
       superdocRoot.appendChild(layers);
 
-      // happy-dom's getComputedStyle doesn't resolve inline styles to overflowX/overflowY.
       const origGetComputedStyle = window.getComputedStyle;
       vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
         const real = origGetComputedStyle(el);
@@ -664,9 +659,6 @@ describe('SurfaceHost', () => {
         return real;
       });
 
-      // Mock getBoundingClientRect:
-      // - scrollWrapper clips to 0..300 vertically, 0..800 horizontally
-      // - layers extends from -100..600 (partially scrolled above wrapper)
       vi.spyOn(scrollWrapper, 'getBoundingClientRect').mockReturnValue(
         domRect({
           top: 0,
@@ -701,10 +693,6 @@ describe('SurfaceHost', () => {
 
       const host = wrapper.find<HTMLElement>('.sd-surface-host');
       expect(host.element.style.position).toBe('fixed');
-      // The host should be clipped by the scroll wrapper:
-      // top = max(layers.top=-100, wrapper.top=0, viewport=0) = 0
-      // bottom = min(layers.bottom=600, wrapper.bottom=300, viewport=768) = 300
-      // So height = 300, not 600 or 700
       expect(host.element.style.top).toBe('0px');
       expect(host.element.style.height).toBe('300px');
       expect(host.element.style.width).toBe('800px');

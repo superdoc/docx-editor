@@ -5,10 +5,6 @@ import type { AdapterMutationFailure } from '../types/adapter-result.js';
 import type { DiscoveryOutput } from '../types/discovery.js';
 import type { TocCreateLocation } from '../toc/toc.types.js';
 
-// ---------------------------------------------------------------------------
-// Address types
-// ---------------------------------------------------------------------------
-
 export interface CitationAddress {
   kind: 'inline';
   nodeType: 'citation';
@@ -34,10 +30,6 @@ export interface BibliographyAddress {
   nodeType: 'bibliography';
   nodeId: string;
 }
-
-// ---------------------------------------------------------------------------
-// Citation source types
-// ---------------------------------------------------------------------------
 
 export type CitationSourceType =
   | 'book'
@@ -80,10 +72,6 @@ export interface CitationSourceFields {
   standardNumber?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Citation inputs (inline reference marker)
-// ---------------------------------------------------------------------------
-
 export interface CitationListInput {
   limit?: number;
   offset?: number;
@@ -110,10 +98,6 @@ export interface CitationUpdateInput {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Citation info / domain
-// ---------------------------------------------------------------------------
-
 export interface CitationInfo {
   address: CitationAddress;
   sourceIds: string[];
@@ -127,10 +111,6 @@ export interface CitationDomain {
   displayText: string;
   instruction: string;
 }
-
-// ---------------------------------------------------------------------------
-// Citation source inputs
-// ---------------------------------------------------------------------------
 
 export interface CitationSourceListInput {
   type?: CitationSourceType;
@@ -156,10 +136,6 @@ export interface CitationSourceUpdateInput {
   patch: Partial<CitationSourceFields>;
 }
 
-// ---------------------------------------------------------------------------
-// Citation source info / domain
-// ---------------------------------------------------------------------------
-
 export interface CitationSourceInfo {
   address: CitationSourceAddress;
   sourceId: string;
@@ -175,10 +151,6 @@ export interface CitationSourceDomain {
   type: CitationSourceType;
   fields: CitationSourceFields;
 }
-
-// ---------------------------------------------------------------------------
-// Bibliography inputs
-// ---------------------------------------------------------------------------
 
 export interface BibliographyInsertInput {
   at: TocCreateLocation;
@@ -202,20 +174,12 @@ export interface BibliographyGetInput {
   target: BibliographyAddress;
 }
 
-// ---------------------------------------------------------------------------
-// Bibliography info
-// ---------------------------------------------------------------------------
-
 export interface BibliographyInfo {
   address: BibliographyAddress;
   style: string;
   sourceCount: number;
   instruction: string;
 }
-
-// ---------------------------------------------------------------------------
-// Mutation results
-// ---------------------------------------------------------------------------
 
 export interface CitationMutationSuccess {
   success: true;
@@ -239,10 +203,6 @@ export interface BibliographyMutationSuccess {
 }
 
 export type BibliographyMutationResult = BibliographyMutationSuccess | AdapterMutationFailure;
-
-// ---------------------------------------------------------------------------
-// List results
-// ---------------------------------------------------------------------------
 
 export type CitationsListResult = DiscoveryOutput<CitationDomain>;
 export type CitationSourcesListResult = DiscoveryOutput<CitationSourceDomain>;

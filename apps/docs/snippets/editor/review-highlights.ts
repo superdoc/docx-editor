@@ -17,20 +17,9 @@ export type ReviewFindingPayload = {
 export type ReviewFinding = {
   anchorStatus: 'orphan' | 'resolved';
   id: string;
-  /**
-   * The activation that listed this row. Carried on the row itself so an immutable copy
-   * (`{ ...finding }`) stays valid, while a row retained across a document swap does not —
-   * a replacement DOCX can reuse metadata IDs, so the ID alone is not proof of provenance.
-   */
   sourceToken: string;
-  /**
-   * The document binding that listed this row. `sourceToken` proves the activation, not the
-   * document: `refresh()` can bind a different Editor's `doc` within one activation, and two
-   * copies of a DOCX share metadata IDs.
-   */
   documentEpoch: number;
   payload: ReviewFindingPayload;
-  /** A tracked suggestion was created from this finding. */
   suggested: boolean;
 };
 
@@ -39,25 +28,15 @@ export type BoundReviewSelection = {
 };
 
 export type ReviewFindingsOptions = {
-  /** Called with the current rows whenever an edit forces the findings to re-resolve. */
   onFindingsChanged?: (findings: readonly ReviewFinding[]) => void;
-  /** Called when a re-resolve fails and the stale highlights have been cleared. */
   onFindingsError?: (error: unknown) => void;
 };
 
 type FindingActionResult = { success: true; id: string } | { success: false; message: string };
 type AttachableCapture = SelectionCapture & { target: TextTarget };
 
-/**
- * `ranges.resolve()` truncates its verification preview past this many UTF-16 units and sets
- * `preview.truncated`, which `suggest()` treats as unverifiable. Saving a longer capture would
- * strand a finding that can never be applied.
- */
-const MAX_VERIFIABLE_CAPTURE_LENGTH = 200;
-
 const SUPERSEDED_REFRESH = 'ReviewFindingsRefreshSuperseded';
 
-/** A refresh another call or another document already owns. Safe for a caller to ignore. */
 function supersededRefresh(message: string): Error {
   const error = new Error(message);
   error.name = SUPERSEDED_REFRESH;
@@ -70,19 +49,26 @@ export function isSupersededRefresh(error: unknown): boolean {
 
 const STALE_SELECTION_MESSAGE = 'The document changed after this text was selected. Select the text again.';
 const STALE_FINDING_MESSAGE = 'The document changed after this finding was listed. Refresh the findings.';
+const SELECT_ONE_PARAGRAPH_MESSAGE = 'Select text inside one paragraph of plain body text before saving the finding.';
+const TOO_LONG_TO_VERIFY_MESSAGE =
+  'The selection is too long for a suggestion to verify. Select a shorter part of the paragraph.';
 
 function isReviewFindingPayload(value: unknown): value is ReviewFindingPayload {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<ReviewFindingPayload>;
   return (
-    candidate.kind === 'risk' &&
-    typeof candidate.question === 'string' &&
-    typeof candidate.quote === 'string' &&
-    typeof candidate.summary === 'string' &&
-    (candidate.suggestedText === undefined || typeof candidate.suggestedText === 'string') &&
-    (candidate.suggestionStatus === undefined ||
-      candidate.suggestionStatus === 'pending' ||
-      candidate.suggestionStatus === 'created')
+    'kind' in value &&
+    value.kind === 'risk' &&
+    'question' in value &&
+    typeof value.question === 'string' &&
+    'quote' in value &&
+    typeof value.quote === 'string' &&
+    'summary' in value &&
+    typeof value.summary === 'string' &&
+    (!('suggestedText' in value) || value.suggestedText === undefined || typeof value.suggestedText === 'string') &&
+    (!('suggestionStatus' in value) ||
+      value.suggestionStatus === undefined ||
+      value.suggestionStatus === 'pending' ||
+      value.suggestionStatus === 'created')
   );
 }
 
@@ -126,47 +112,24 @@ function canAttach(capture: SelectionCapture | null | undefined): capture is Att
   if (!target || target.coordinateSpace === 'tracked') return false;
   if (target.story !== undefined && target.story.storyType !== 'body') return false;
   if (!target.segments.every((segment) => segment.range.start < segment.range.end)) return false;
-  // Save only what `suggest()` can act on. `toSelectionTarget()` rejects a target that
-  // spans paragraphs, so accepting one here would persist a finding that can never be
-  // suggested. It also rejects an empty segment list.
-  if (toSelectionTarget(target) === null) return false;
-  const length = target.segments.reduce((total, segment) => total + (segment.range.end - segment.range.start), 0);
-  return length <= MAX_VERIFIABLE_CAPTURE_LENGTH;
+  return toSelectionTarget(target) !== null;
 }
 
 export function createReviewFindings(options: ReviewFindingsOptions = {}) {
   let highlightLayer: SuperDocVisualHandle | null = null;
   const suggestedFindingIds = new Set<string>();
   const visualTargetsByFindingId = new Map<string, readonly SuperDocVisualTarget[]>();
-  // A replacement document can reuse block IDs, so each action is bound to the extension activation that produced it
-  // and to the document that activation last listed.
-  // Disposal invalidates the checks before dispatch, but cannot cancel issued writes.
-  // The application must await pending review actions before replacing the document.
   let activeSource: object | null = null;
 
   const sourceBindings = new WeakMap<object, object>();
-  // Per-activation token stamped onto every listed row. Survives immutable copies and, unlike
-  // the metadata ID, is not reused by a replacement document.
   let activeSourceToken = '';
-  // A bound capture holds frozen block offsets. Any committed edit can move the text under
-  // them, and the document identity does not change, so record the edit count at bind time
-  // and refuse to attach across it.
   let mutationEpoch = 0;
   const boundMutationEpoch = new WeakMap<BoundReviewSelection, number>();
-  // Only the newest refresh may publish. Two overlapping calls both pass the source check,
-  // and the older one finishing last would otherwise restore its stale listing.
   let refreshSequence = 0;
   let lastRefreshedDoc: BrowserDocumentApi | null = null;
-  // Increments whenever `refresh()` binds a different document. Stamped onto every listed row
-  // and bound capture so work from an earlier binding fails its provenance check.
   let documentEpoch = 0;
   const boundDocumentEpoch = new WeakMap<BoundReviewSelection, number>();
 
-  /**
-   * One mutation refresh at a time, with at most one queued behind it. A typing burst
-   * otherwise starts a listing plus a `get` and `resolve` per finding on every keystroke;
-   * the sequence guard stops stale results publishing but cannot cancel the requests.
-   */
   let mutationRefreshRunning = false;
   let mutationRefreshQueued = false;
 
@@ -208,9 +171,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
       activeSource = source;
       suggestedFindingIds.clear();
       visualTargetsByFindingId.clear();
-      // Unique across controller instances too: two Editors showing copies of the same DOCX
-      // share metadata IDs, so a per-controller counter would collide on their first
-      // activations.
       activeSourceToken = globalThis.crypto.randomUUID();
       lastRefreshedDoc = null;
       const layer = ctx.visuals.highlight('findings', {
@@ -220,8 +180,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
       highlightLayer = layer;
       ctx.disposables.add(layer);
 
-      // Cached visual targets are numeric. An edit moves the durable metadata anchor but not
-      // the paint, so re-resolve instead of leaving a highlight over different text.
       ctx.disposables.add(
         ctx.onMutation({ affects: ['text', 'block'] }, () => {
           mutationEpoch += 1;
@@ -251,10 +209,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
 
   function sourceIsCurrent(value: BoundReviewSelection | ReviewFinding, doc: BrowserDocumentApi) {
     if (activeSource === null) return false;
-    // The application supplies `doc` on every call, so an action can arrive carrying a second
-    // Editor's document. Copies of one DOCX reuse block IDs, so that target would resolve and
-    // attach this finding to unrelated content. Once a refresh has named this activation's
-    // document, refuse every other one; before that there is nothing to contradict.
     if (lastRefreshedDoc !== null && lastRefreshedDoc !== doc) return false;
     if ('sourceToken' in value) {
       return value.sourceToken === activeSourceToken && value.documentEpoch === documentEpoch;
@@ -268,9 +222,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
 
   async function refresh(doc: BrowserDocumentApi | null | undefined): Promise<readonly ReviewFinding[]> {
     const sequence = (refreshSequence += 1);
-    // Rebinding is legitimate — a replacement document, or a swap racing an in-flight refresh —
-    // but rows and captures from the previous binding must not survive it. The activation token
-    // cannot see this: it is unchanged by a document swap within one activation.
     if ((doc ?? null) !== lastRefreshedDoc) documentEpoch += 1;
     lastRefreshedDoc = doc ?? null;
     if (!doc) {
@@ -342,10 +293,7 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
   ): Promise<FindingActionResult> {
     const capture = context?.capture;
     if (!doc || !canAttach(capture) || !capture.target) {
-      return {
-        success: false,
-        message: 'Select up to 200 characters inside one paragraph of plain body text before saving the finding.',
-      };
+      return { success: false, message: SELECT_ONE_PARAGRAPH_MESSAGE };
     }
     if (!context || !captureIsCurrent(context, doc)) {
       return { success: false, message: STALE_SELECTION_MESSAGE };
@@ -360,14 +308,27 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
         return { success: false, message: 'That text already has an attached record.' };
       }
 
-      // The record anchors to `capture.target`, so a quote that disagrees with the captured
-      // text makes every later `suggest()` report a changed document and can never be applied.
-      // Refuse it here rather than persisting a finding that is dead on arrival.
       if (payload.quote !== capture.quotedText) {
         return {
           success: false,
           message: 'The quote does not match the selected text. Save the finding from the current selection.',
         };
+      }
+
+      const selection = toSelectionTarget(capture.target);
+      if (!selection) {
+        return { success: false, message: SELECT_ONE_PARAGRAPH_MESSAGE };
+      }
+      const range = await doc.ranges.resolve({
+        start: { kind: 'point', point: selection.start },
+        end: { kind: 'point', point: selection.end },
+        expectedRevision: overlapping.evaluatedRevision,
+      });
+      if (!captureIsCurrent(context, doc)) {
+        return { success: false, message: STALE_SELECTION_MESSAGE };
+      }
+      if (range.preview.truncated) {
+        return { success: false, message: TOO_LONG_TO_VERIFY_MESSAGE };
       }
 
       const receipt = await doc.metadata.attach(
@@ -397,14 +358,9 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
     finding: ReviewFinding,
   ): Promise<FindingActionResult> {
     if (!doc) return { success: false, message: 'The document is not ready.' };
-    // `''` is a valid suggestion: it proposes deleting the anchored text. Only an absent
-    // value means the finding carries no edit, which is how the payload type and `save()`
-    // already treat it.
     if (finding.payload.suggestedText === undefined) {
       return { success: false, message: 'This finding does not include a suggested edit.' };
     }
-    // A rendered row keeps its suggestedText after the tracked change is created, so a panel
-    // that re-renders from `refresh()` would otherwise offer the action a second time.
     if (suggestedFindingIds.has(finding.id)) {
       return { success: false, message: 'This finding already has a tracked suggestion.' };
     }
@@ -422,9 +378,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
         return { success: false, message: 'That finding is no longer available.' };
       }
 
-      // The panel row can predate another writer's update. `expectedRevision` accepts the
-      // newer revision, so read the stored payload back rather than replacing with the
-      // suggestion the panel happens to be holding.
       const [record, resolved] = await Promise.all([
         doc.metadata.get({ id: finding.id }),
         doc.metadata.resolve({ id: finding.id }),
@@ -472,7 +425,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
         }
       };
 
-      // Reserve the action durably before editing: an interrupted call must not become a retry after reopening.
       const reserved = await doc.metadata.update(
         { id: finding.id, payload: { ...record.payload, suggestionStatus: 'pending' } },
         { expectedRevision: current.evaluatedRevision },
@@ -484,9 +436,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
       const pending = await doc.metadata.get({ id: finding.id });
       const currentAnchor = await doc.metadata.resolve({ id: finding.id });
       if (!sourceIsCurrent(finding, doc)) return { success: false, message: STALE_FINDING_MESSAGE };
-      // The reservation only pins status. Another writer can still change the quote before
-      // these reads, and the verification below compares against the pre-reservation quote,
-      // so a mismatch here would apply an edit the stored finding no longer describes.
       if (
         !pending ||
         !isReviewFindingPayload(pending.payload) ||
@@ -494,9 +443,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
         pending.payload.suggestedText !== suggestedText ||
         pending.payload.quote !== record.payload.quote
       ) {
-        // A quote-only change leaves our reservation in place, so clear it or the finding stays
-        // durably pending and its action stays disabled. releaseReservation() no-ops when the
-        // pending row is no longer ours.
         await releaseReservation();
         return { success: false, message: 'The finding changed while requesting its suggestion. Check the document.' };
       }
@@ -516,7 +462,7 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
         return {
           success: false,
           message: range.preview.truncated
-            ? 'The text is too long to verify. Ask AI about a shorter selection.'
+            ? 'The text is too long to verify. Remove this finding, then ask AI about a shorter selection.'
             : 'The text changed since this finding was saved. Ask AI about the current text.',
         };
       }
@@ -537,8 +483,6 @@ export function createReviewFindings(options: ReviewFindingsOptions = {}) {
       if (!latest || !isReviewFindingPayload(latest.payload)) {
         return { success: false, message: 'The edit was added, but its finding is no longer available.' };
       }
-      // Promoting to `created` records which quote the tracked replacement came from, so a quote
-      // rewritten between `doc.replace()` and this read must not be marked as its source.
       if (
         latest.payload.suggestionStatus !== 'pending' ||
         latest.payload.suggestedText !== suggestedText ||

@@ -1,7 +1,3 @@
-/**
- * Tests for ImeHandler
- */
-
 import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { ImeHandler } from '../src/ime-handler';
 

@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+
+import fs from 'node:fs';
+import path from 'node:path';
+import typescript from 'typescript';
+
+import { auditInternalVue, findPrivateVue } from './audit-internal-vue.mts';
+import { npmDistRoot as distRoot } from './build-output-paths.mts';
+import { auditEntryGzipBudgets } from './entry-closure-size.ts';
+import { findUnanalyzableRequires } from './webpack-require-audit.ts';
+
+const prosemirrorFingerprint = 'ProseMirror expects the CSS white-space property to be set';
+const vueDevtoolsKitFingerprint = '__VUE_DEVTOOLS_KIT_';
+const bundledKonvaFingerprint = /Several Konva instances detected|node_modules\/(?:\.pnpm\/)?konva[@/]/;
+const esKonvaImport = /\bfrom\s*["']konva["']/;
+const cjsKonvaRequire = /\brequire\(\s*["']konva(?:\/[^"']*)?["']\s*\)/;
+const failures: string[] = [];
+let cjsBundlesKonva = false;
+
+if (!fs.existsSync(distRoot)) {
+  throw new Error('Missing dist directory');
+}
+
+try {
+  auditInternalVue(
+    ['superdoc.es.js', 'superdoc.cjs', 'public/ui.es.js', 'public/ui.cjs'].map((file) => path.join(distRoot, file)),
+    { typescript, vueEntries: ['superdoc.es.js', 'superdoc.cjs'].map((file) => path.join(distRoot, file)) },
+  );
+} catch (error) {
+  failures.push(error instanceof Error ? error.message : String(error));
+}
+
+failures.push(
+  ...findPrivateVue(
+    ['ui', 'ui-react', 'ui-vue'].flatMap((name) => [`public/${name}.es.js`, `public/${name}.cjs`]),
+    { root: distRoot, typescript },
+  ),
+);
+
+for (const file of walkFiles(distRoot)) {
+  const relative = path.relative(distRoot, file).split(path.sep).join('/');
+  if (/^(?:browser|collaboration|dom)-worker-entry-/.test(path.basename(file))) {
+    failures.push(`${relative} is a DOCX Engine worker asset`);
+  }
+  if (!/\.[cm]?js$/.test(file)) continue;
+  const source = fs.readFileSync(file, 'utf8');
+  const copies = source.split(prosemirrorFingerprint).length - 1;
+  if (copies > 1) failures.push(`${relative} contains ${copies} copies of prosemirror-view`);
+  if (source.includes(vueDevtoolsKitFingerprint)) {
+    failures.push(`${relative} bundles @vue/devtools-kit; build with the @vue/devtools-api stub alias`);
+  }
+  if (file.endsWith('.cjs')) {
+    for (const finding of findUnanalyzableRequires(source)) {
+      failures.push(`${relative} ${finding}, which stops webpack from building a CommonJS consumer`);
+    }
+    if (cjsKonvaRequire.test(source)) failures.push(`${relative} requires the ES-module-only konva package`);
+    if (bundledKonvaFingerprint.test(source)) cjsBundlesKonva = true;
+  } else if (bundledKonvaFingerprint.test(source)) {
+    failures.push(`${relative} bundles konva instead of importing the dependency`);
+  }
+}
+
+const esEntry = path.join(distRoot, 'superdoc.es.js');
+if (fs.existsSync(esEntry) && !esKonvaImport.test(fs.readFileSync(esEntry, 'utf8'))) {
+  failures.push('superdoc.es.js does not import the konva dependency');
+}
+if (!cjsBundlesKonva) failures.push('CommonJS output does not include konva for the whiteboard renderer');
+
+for (const budget of [
+  { file: 'superdoc.es.js', soft: 3_145_728, hard: 4_194_304 },
+  { file: 'superdoc.cjs', soft: 3_145_728, hard: 4_194_304 },
+  { file: 'style.css', soft: 153_600, hard: 204_800 },
+]) {
+  const filePath = path.join(distRoot, budget.file);
+  if (!fs.existsSync(filePath)) {
+    failures.push(`missing ${budget.file}`);
+    continue;
+  }
+  const size = fs.statSync(filePath).size;
+  if (size > budget.hard) failures.push(`${budget.file} exceeds ${Math.round(budget.hard / 1024)} KB`);
+  else if (size > budget.soft) console.warn(`[audit-npm-bundle] ${budget.file} is ${Math.round(size / 1024)} KB`);
+}
+
+const staticClosureGzip = auditEntryGzipBudgets(distRoot, [
+  { entry: 'superdoc.es.js', limitBytes: 484_500 },
+  { entry: 'public/ui.es.js', limitBytes: 142_000 },
+  { entry: 'public/ui-react.es.js', limitBytes: 144_500 },
+  { entry: 'public/ui-vue.es.js', limitBytes: 145_500 },
+  { entry: 'style.css', limitBytes: 25_500 },
+  { entry: 'superdoc.cjs', limitBytes: 562_500 },
+  { entry: 'public/ui.cjs', limitBytes: 143_500 },
+  { entry: 'public/ui-react.cjs', limitBytes: 146_000 },
+  { entry: 'public/ui-vue.cjs', limitBytes: 147_000 },
+]);
+failures.push(...staticClosureGzip.failures);
+for (const summary of staticClosureGzip.summaries) console.log(`[audit-npm-bundle] ${summary}`);
+
+if (failures.length > 0) {
+  console.error('[audit-npm-bundle] npm bundle failed:');
+  for (const failure of failures) console.error(`  - ${failure}`);
+  process.exit(1);
+}
+
+console.log('[audit-npm-bundle] SuperDoc npm output keeps the DOCX Engine external');
+
+function* walkFiles(root: string): Generator<string> {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const absolute = path.join(root, entry.name);
+    if (entry.isDirectory()) yield* walkFiles(absolute);
+    else if (entry.isFile()) yield absolute;
+  }
+}

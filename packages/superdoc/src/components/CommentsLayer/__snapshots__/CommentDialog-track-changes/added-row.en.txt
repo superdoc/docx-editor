@@ -1,0 +1,8 @@
+div.comments-dialog role="article" aria-label="Added row"
+  span.change-type "Added row"
+  span.tracked-change-text "\"Alpha\""
+  span.change-type "—"
+  span.change-type "Added text"
+  span.tracked-change-text "\"Beta\""
+  span.change-type "—"
+  span.change-type "Added text"

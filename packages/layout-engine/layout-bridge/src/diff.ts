@@ -29,29 +29,15 @@ import { inlineBoxKey } from './inline-box-key.js';
 import { hashRunVisualMarks } from './run-visual-marks.js';
 import { hasTrackedChange, resolveTrackedChangesEnabled } from './tracked-changes-utils.js';
 
-/**
- * Comment annotation structure attached to runs.
- */
 type CommentAnnotation = {
   commentId?: string;
   internal?: boolean;
 };
 
-/**
- * Run type with validated comment annotations.
- */
 type RunWithComments = Run & {
   comments: CommentAnnotation[];
 };
 
-/**
- * Type guard to check if a run has valid comment annotations.
- * Ensures the comments property exists, is an array, and is non-empty
- * before attempting to access comment metadata.
- *
- * @param run - The run to check for comments
- * @returns True if run has valid comments array, false otherwise
- */
 function hasComments(run: Run): run is RunWithComments {
   return (
     'comments' in run &&
@@ -65,36 +51,10 @@ export type DirtyRegion = {
   lastStableIndex: number;
   insertedBlockIds: string[];
   deletedBlockIds: string[];
-  /**
-   * Existing blocks whose render-relevant content changed. This is distinct
-   * from insertion/deletion churn and lets pagination establish the complete
-   * affected frontier without guessing from only the first dirty ordinal.
-   */
   changedBlockIds: string[];
   stableBlockIds: Set<string>;
 };
 
-/**
- * Computes dirty regions between two versions of a document's flow blocks.
- *
- * Identifies which blocks have changed, been added, or removed, and determines
- * the minimal region that needs to be re-laid out. Uses block IDs and tracked
- * change metadata to detect modifications.
- *
- * @param previous - Previous version of flow blocks
- * @param next - New version of flow blocks
- * @returns DirtyRegion describing the extent of changes
- *
- * @example
- * ```typescript
- * const region = computeDirtyRegions(oldBlocks, newBlocks);
- * if (region.isEntireDocument) {
- *   relayoutAll();
- * } else {
- *   relayoutRange(region.firstDirtyIndex, region.lastDirtyIndex);
- * }
- * ```
- */
 export const computeDirtyRegions = (previous: FlowBlock[], next: FlowBlock[]): DirtyRegion => {
   const prevMap = new Map(previous.map((block, index) => [block.id, { block, index }]));
   const nextMap = new Map(next.map((block, index) => [block.id, { block, index }]));
@@ -173,13 +133,6 @@ const shallowEqual = (a: FlowBlock, b: FlowBlock): boolean => {
   return false;
 };
 
-/**
- * Compare the canonical, render-relevant table tree while deliberately
- * ignoring source anchors and paragraph PM coordinates. Those coordinates
- * shift after an earlier text edit without changing table geometry; treating
- * every unchanged table as dirty widens the affected frontier and defeats the
- * admitted table checkpoint profile.
- */
 const tableBlocksEqual = (a: TableBlock, b: TableBlock): boolean => {
   if (a === b) return true;
   if (!jsonEqual(a.attrs, b.attrs)) return false;
@@ -300,13 +253,6 @@ const optionalFlowBlocksEqual = (a: FlowBlock[] | undefined, b: FlowBlock[] | un
   return true;
 };
 
-/**
- * Generates a hash key from tracked change metadata for equality comparison.
- * Used to detect when runs have changed tracked change state.
- *
- * @param run - The run to extract tracked change key from
- * @returns Hash string, or empty string if no tracked change metadata
- */
 const getTrackedChangeKey = (run: Run): string => {
   if (hasTrackedChange(run)) {
     return trackedChangeMetaSignature(run.trackedChange);
@@ -314,34 +260,11 @@ const getTrackedChangeKey = (run: Run): string => {
   return '';
 };
 
-/**
- * Generates a hash key from comment annotations for equality comparison.
- * Includes comment IDs and internal flag to catch visibility changes.
- * Uses type guard to safely access comment metadata.
- *
- * @param run - The run to extract comment key from
- * @returns Hash string, or empty string if no comments
- */
 const getCommentKey = (run: Run): string => {
   if (!hasComments(run)) return '';
   return run.comments.map((c) => `${c.commentId ?? ''}:${c.internal ? '1' : '0'}`).join('|');
 };
 
-// ============================================================================
-// Paragraph Attribute Comparison Helpers
-// ============================================================================
-// These functions provide deep equality checks for paragraph-level attributes
-// that affect visual rendering. Changes to any of these should trigger cache
-// invalidation and re-layout.
-//
-// NOTE: When adding new visual paragraph attributes to ParagraphAttrs,
-// ensure they are added to paragraphAttrsEqual below.
-// ============================================================================
-
-/**
- * Compares paragraph spacing properties for equality.
- * Spacing affects vertical layout between paragraphs and line height.
- */
 const paragraphSpacingEqual = (a?: ParagraphSpacing, b?: ParagraphSpacing): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
@@ -355,34 +278,18 @@ const paragraphSpacingEqual = (a?: ParagraphSpacing, b?: ParagraphSpacing): bool
   );
 };
 
-/**
- * Compares paragraph indent properties for equality.
- * Indentation affects horizontal positioning of text.
- */
 const paragraphIndentEqual = (a?: ParagraphIndent, b?: ParagraphIndent): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
   return a.left === b.left && a.right === b.right && a.firstLine === b.firstLine && a.hanging === b.hanging;
 };
 
-/**
- * Compares a single paragraph border for equality.
- * Checks border style, width, color, and spacing properties.
- *
- * @param a - First paragraph border to compare
- * @param b - Second paragraph border to compare
- * @returns True if borders are equal or both undefined/null
- */
 const paragraphBorderEqual = (a?: ParagraphBorder, b?: ParagraphBorder): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
   return a.style === b.style && a.width === b.width && a.color === b.color && a.space === b.space;
 };
 
-/**
- * Compares paragraph borders (all four sides) for equality.
- * Borders affect the visual box around the paragraph.
- */
 const paragraphBordersEqual = (a?: ParagraphBorders, b?: ParagraphBorders): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
@@ -394,10 +301,6 @@ const paragraphBordersEqual = (a?: ParagraphBorders, b?: ParagraphBorders): bool
   );
 };
 
-/**
- * Compares paragraph shading/background for equality.
- * Shading affects the background fill of the paragraph.
- */
 const paragraphShadingEqual = (a?: ParagraphShading, b?: ParagraphShading): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
@@ -414,22 +317,10 @@ const paragraphShadingEqual = (a?: ParagraphShading, b?: ParagraphShading): bool
   );
 };
 
-/**
- * Compares a single tab stop for equality.
- * Checks tab alignment type, position, and leader character.
- *
- * @param a - First tab stop to compare
- * @param b - Second tab stop to compare
- * @returns True if tab stops have identical properties
- */
 const tabStopEqual = (a: TabStop, b: TabStop): boolean => {
   return a.val === b.val && a.pos === b.pos && a.leader === b.leader;
 };
 
-/**
- * Compares tab stop arrays for equality.
- * Tabs affect horizontal text positioning.
- */
 const tabStopsEqual = (a?: TabStop[], b?: TabStop[]): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
@@ -440,10 +331,6 @@ const tabStopsEqual = (a?: TabStop[], b?: TabStop[]): boolean => {
   return true;
 };
 
-/**
- * Compares paragraph frame properties for equality.
- * Frames affect positioned/floating paragraph layout.
- */
 const paragraphFrameEqual = (a?: ParagraphFrame, b?: ParagraphFrame): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
@@ -458,19 +345,12 @@ const paragraphFrameEqual = (a?: ParagraphFrame, b?: ParagraphFrame): boolean =>
   );
 };
 
-/**
- * Compares drop cap descriptors for equality.
- * Drop caps affect the rendering of the first letter(s) of a paragraph.
- */
 const dropCapDescriptorEqual = (a?: DropCapDescriptor, b?: DropCapDescriptor): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
-  // Compare mode and lines
   if (a.mode !== b.mode || a.lines !== b.lines) return false;
-  // Compare the drop cap run
   const runA = a.run;
   const runB = b.run;
-  // Safety: Check that both runs exist before accessing their properties
   if (!runA || !runB) return !runA && !runB;
   if (
     runA.text !== runB.text ||
@@ -485,25 +365,10 @@ const dropCapDescriptorEqual = (a?: DropCapDescriptor, b?: DropCapDescriptor): b
   return true;
 };
 
-/**
- * Compares all visual paragraph attributes for equality.
- *
- * This function checks every paragraph-level property that affects visual
- * rendering. When any of these change, the cache must be invalidated.
- *
- * Excluded properties (non-visual or handled separately):
- * - trackedChangesMode/trackedChangesEnabled: Handled separately in paragraphBlocksEqual
- * - wordLayout: Computed output data, not input
- * - sdt/containerSdt: Metadata that doesn't directly affect paragraph rendering
- * - styleId: Style resolution happens before FlowBlock creation
- * - numberingProperties: List handling is separate
- * - isTocEntry/tocInstruction: TOC metadata
- */
 const paragraphAttrsEqual = (a?: ParagraphAttrs, b?: ParagraphAttrs): boolean => {
   if (a === b) return true;
   if (!a || !b) return !a && !b;
 
-  // Simple value comparisons
   if (
     a.alignment !== b.alignment ||
     a.contextualSpacing !== b.contextualSpacing ||
@@ -520,7 +385,6 @@ const paragraphAttrsEqual = (a?: ParagraphAttrs, b?: ParagraphAttrs): boolean =>
     return false;
   }
 
-  // Nested object comparisons
   if (!paragraphSpacingEqual(a.spacing, b.spacing)) return false;
   if (!paragraphIndentEqual(a.indent, b.indent)) return false;
   if (!paragraphBordersEqual(a.borders, b.borders)) return false;
@@ -533,7 +397,6 @@ const paragraphAttrsEqual = (a?: ParagraphAttrs, b?: ParagraphAttrs): boolean =>
 };
 
 const paragraphBlocksEqual = (a: FlowBlock & { kind: 'paragraph' }, b: FlowBlock & { kind: 'paragraph' }): boolean => {
-  // Check tracked changes mode and enabled state (handled separately from attrs)
   const aMode = (a.attrs as { trackedChangesMode?: string } | undefined)?.trackedChangesMode ?? 'review';
   const bMode = (b.attrs as { trackedChangesMode?: string } | undefined)?.trackedChangesMode ?? 'review';
   if (aMode !== bMode) return false;
@@ -541,20 +404,13 @@ const paragraphBlocksEqual = (a: FlowBlock & { kind: 'paragraph' }, b: FlowBlock
   const bEnabled = resolveTrackedChangesEnabled(b.attrs, true);
   if (aEnabled !== bEnabled) return false;
 
-  // Marker text/justification change requires a re-measure even when the
-  // paragraph runs are unchanged (e.g. switching list style from decimal to
-  // alpha changes "10." → "j." — different glyph widths and thus a different
-  // suffix-tab width). `wordLayout` is computed output but its
-  // marker.markerText is the canvas measurement input, so we treat a change
-  // as a dirty signal rather than relying on `paragraphAttrsEqual`'s
-  // wordLayout exclusion.
   const aMarker = a.attrs?.wordLayout?.marker;
   const bMarker = b.attrs?.wordLayout?.marker;
   if ((aMarker?.markerText ?? null) !== (bMarker?.markerText ?? null)) return false;
+  if (aMarker?.originalMarkerLength !== bMarker?.originalMarkerLength) return false;
   if ((aMarker?.justification ?? null) !== (bMarker?.justification ?? null)) return false;
   if (markerRunSignature(aMarker?.run) !== markerRunSignature(bMarker?.run)) return false;
 
-  // Check paragraph-level visual attributes (alignment, spacing, indent, borders, etc.)
   if (!paragraphAttrsEqual(a.attrs, b.attrs)) return false;
 
   const aInlineBoxes = a.inlineBoxes ?? [];
@@ -564,7 +420,6 @@ const paragraphBlocksEqual = (a: FlowBlock & { kind: 'paragraph' }, b: FlowBlock
     if (inlineBoxKey(aInlineBoxes[i]!) !== inlineBoxKey(bInlineBoxes[i]!)) return false;
   }
 
-  // Check runs
   if (a.runs.length !== b.runs.length) return false;
   for (let i = 0; i < a.runs.length; i += 1) {
     const runA = a.runs[i];
@@ -575,7 +430,6 @@ const paragraphBlocksEqual = (a: FlowBlock & { kind: 'paragraph' }, b: FlowBlock
       continue;
     }
 
-    // MathRun: compare textContent (derived from OMML) to detect equation changes
     if (runA.kind === 'math' || runB.kind === 'math') {
       if (runA.kind !== runB.kind) return false;
       if (runA.kind === 'math' && runB.kind === 'math') {

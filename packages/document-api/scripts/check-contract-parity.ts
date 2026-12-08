@@ -1,10 +1,3 @@
-/**
- * Purpose: Enforce parity between operation IDs, operation/member maps, and runtime API surface.
- * Caller: Contract maintenance check (local or CI).
- * Reads: `../src/index.js` contract metadata and runtime API shape.
- * Writes: None (exit code + console output only).
- * Fails when: Any catalog/map/member-path parity rule is violated.
- */
 import {
   COMMAND_CATALOG,
   DOCUMENT_API_MEMBER_PATHS,
@@ -21,10 +14,6 @@ import { OPERATION_DEFINITIONS } from '../src/contract/operation-definitions.js'
 import { OPERATION_REFERENCE_DOC_PATH_MAP } from '../src/contract/reference-doc-map.js';
 import { buildDispatchTable } from '../src/invoke/invoke.js';
 
-/**
- * Meta-methods on DocumentApi that are not contract operations: the
- * dispatcher itself plus the documented reference aliases.
- */
 const META_MEMBER_PATHS = ['invoke', ...REFERENCE_OPERATION_ALIASES.map((alias) => alias.memberPath)];
 
 function collectFunctionMemberPaths(value: unknown, prefix = '', seen = new Set<object>()): string[] {
@@ -331,7 +320,6 @@ function run(): void {
     );
   }
 
-  // Verify invoke dispatch table keys match OPERATION_IDS exactly.
   const dispatchKeys = Object.keys(buildDispatchTable(api)).sort();
   const missingDispatch = diff(operationIds, dispatchKeys);
   const extraDispatch = diff(dispatchKeys, operationIds);
@@ -360,7 +348,6 @@ function run(): void {
     }
   }
 
-  // Validate convenience aliases (non-canonical API surface).
   const duplicateAliasPaths = aliasMemberPaths.filter((path, index) => aliasMemberPaths.indexOf(path) !== index);
   if (duplicateAliasPaths.length > 0) {
     errors.push(`reference alias parity failed (duplicate alias member paths: ${duplicateAliasPaths.join(', ')})`);
@@ -382,7 +369,6 @@ function run(): void {
     }
   }
 
-  // Verify OPERATION_DEFINITIONS keys match OPERATION_IDS exactly.
   const definitionKeys = Object.keys(OPERATION_DEFINITIONS).sort();
   const sortedOperationIds = [...operationIds].sort();
   if (definitionKeys.join('|') !== sortedOperationIds.join('|')) {
@@ -391,7 +377,6 @@ function run(): void {
     );
   }
 
-  // Value-level projection checks: catches projection bugs, not just key bugs.
   for (const id of operationIds) {
     const defEntry = OPERATION_DEFINITIONS[id];
     if (COMMAND_CATALOG[id] !== defEntry.metadata) {

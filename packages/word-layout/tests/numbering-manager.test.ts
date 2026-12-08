@@ -34,7 +34,7 @@ describe('NumberingManager', () => {
     const secondLevelOne = manager.calculateCounter('num', 1, 20, 'abs');
 
     expect(firstLevelOne).toBe(3);
-    expect(secondLevelOne).toBe(3); // restart because level 0 was used between siblings
+    expect(secondLevelOne).toBe(3);
   });
 
   it('honors restart thresholds when defined', () => {
@@ -49,7 +49,7 @@ describe('NumberingManager', () => {
 
     expect(first).toBe(1);
     expect(child).toBe(1);
-    expect(second).toBe(2); // restart=0 forces simple increment
+    expect(second).toBe(2);
   });
 
   it('returns ancestor paths including previously recorded counts', () => {
@@ -223,7 +223,7 @@ describe('NumberingManager edge cases', () => {
     manager.setStartSettings('num', 0, 1);
 
     manager.setCounter('num', 0, 5, 10, 'abs');
-    manager.setCounter('num', 0, 5, 20, 'abs'); // overwrite
+    manager.setCounter('num', 0, 5, 20, 'abs');
 
     const value = manager.getCounter('num', 0, 5);
     expect(value).toBe(20);
@@ -236,19 +236,18 @@ describe('NumberingManager edge cases', () => {
     const value0 = manager.calculateCounter('num', 0, 3, 'abs');
     manager.setCounter('num', 0, 3, value0, 'abs');
 
-    manager.enableCache(); // This clears the cache
+    manager.enableCache();
     const value1 = manager.calculateCounter('num', 0, 5, 'abs');
     manager.setCounter('num', 0, 5, value1, 'abs');
 
-    manager.disableCache(); // This also clears the cache
+    manager.disableCache();
 
-    // After disabling cache and clearing, we need to set up counters again
     const value2 = manager.calculateCounter('num', 0, 10, 'abs');
     manager.setCounter('num', 0, 10, value2, 'abs');
 
     expect(value0).toBe(1);
-    expect(value1).toBe(1); // Cache was cleared by enableCache
-    expect(value2).toBe(1); // Cache was cleared by disableCache
+    expect(value1).toBe(1);
+    expect(value2).toBe(1);
   });
 
   it('clears cache when enableCache is called', () => {
@@ -258,7 +257,6 @@ describe('NumberingManager edge cases', () => {
     manager.setCounter('num', 0, 5, 10, 'abs');
     manager.enableCache();
 
-    // After enabling cache, counters should be cleared
     const map = manager.getCountersMap();
     expect(Object.keys(map).length).toBe(0);
   });
@@ -289,7 +287,7 @@ describe('NumberingManager edge cases', () => {
     manager.setStartSettings('num', 1, 1);
 
     const path = manager.calculatePath('num', 1, 10);
-    expect(path).toEqual([1]); // Only ancestor, no current level counter
+    expect(path).toEqual([1]);
   });
 
   it('throws error for non-finite startValue in setStartSettings', () => {
@@ -388,7 +386,6 @@ describe('NumberingManager - numId validation', () => {
 describe('NumberingManager - calculateCounter error handling', () => {
   it('validates startValue is finite during setStartSettings', () => {
     const manager = createNumberingManager();
-    // setStartSettings should validate and throw for NaN
     expect(() => manager.setStartSettings('num', 0, NaN)).toThrow(
       'Invalid startValue: NaN. Start value must be a finite number.',
     );
@@ -398,10 +395,8 @@ describe('NumberingManager - calculateCounter error handling', () => {
     const manager = createNumberingManager();
     manager.setStartSettings('num', 0, 1);
 
-    // Set a counter value near MAX_SAFE_INTEGER
     manager.setCounter('num', 0, 5, Number.MAX_SAFE_INTEGER, 'abs');
 
-    // Next calculation should overflow
     expect(() => manager.calculateCounter('num', 0, 10, 'abs')).toThrow('Counter overflow');
   });
 
@@ -564,16 +559,12 @@ describe('NumberingManager - abstract ID mapping edge cases', () => {
     manager.setStartSettings('num', 0, 1);
     manager.setStartSettings('num', 1, 1);
 
-    // First use abstract1
     const value1 = manager.calculateCounter('num', 0, 5, 'abstract1');
     manager.setCounter('num', 0, 5, value1, 'abstract1');
 
     const child1 = manager.calculateCounter('num', 1, 10, 'abstract1');
     manager.setCounter('num', 1, 10, child1, 'abstract1');
 
-    // Switch to abstract2: per v1 the counter restarts because counters live
-    // on the abstract scope, not the numId scope, and abstract2 has no prior
-    // entries.
     const value2 = manager.calculateCounter('num', 0, 15, 'abstract2');
     manager.setCounter('num', 0, 15, value2, 'abstract2');
 
@@ -581,26 +572,20 @@ describe('NumberingManager - abstract ID mapping edge cases', () => {
 
     expect(value1).toBe(1);
     expect(child1).toBe(1);
-    expect(value2).toBe(1); // abstract2 has no previous sibling at level 0
-    expect(child2).toBe(1); // abstract2 has no previous sibling at level 1
+    expect(value2).toBe(1);
+    expect(child2).toBe(1);
   });
 
   it('handles mixed abstractId usage (per-abstract scoping)', () => {
     const manager = createNumberingManager();
     manager.setStartSettings('num', 0, 1);
 
-    // First counter without abstractId — abstract scope falls back to the
-    // numId-as-key (toKey of `undefined` is the numId itself in v1 path).
     const value1 = manager.calculateCounter('num', 0, 5);
     manager.setCounter('num', 0, 5, value1);
 
-    // Second counter with abstract1 — separate abstract scope, restarts.
     const value2 = manager.calculateCounter('num', 0, 10, 'abstract1');
     manager.setCounter('num', 0, 10, value2, 'abstract1');
 
-    // Third counter without abstractId — abstractIdMap['num'] has been
-    // overwritten to 'abstract1' by the prior call, so this continues the
-    // 'abstract1' sequence (v1 parity: abstractIdMap is sticky).
     const value3 = manager.calculateCounter('num', 0, 15);
     manager.setCounter('num', 0, 15, value3);
 
@@ -616,21 +601,18 @@ describe('NumberingManager - abstract ID mapping edge cases', () => {
     manager.setStartSettings('num2', 0, 1);
     manager.setStartSettings('num2', 1, 1);
 
-    // num1 with abstract1
     const num1_val1 = manager.calculateCounter('num1', 0, 5, 'abstract1');
     manager.setCounter('num1', 0, 5, num1_val1, 'abstract1');
 
     const num1_child1 = manager.calculateCounter('num1', 1, 10, 'abstract1');
     manager.setCounter('num1', 1, 10, num1_child1, 'abstract1');
 
-    // num2 with abstract2 (different abstract ID)
     const num2_val1 = manager.calculateCounter('num2', 0, 15, 'abstract2');
     manager.setCounter('num2', 0, 15, num2_val1, 'abstract2');
 
     const num2_child1 = manager.calculateCounter('num2', 1, 20, 'abstract2');
     manager.setCounter('num2', 1, 20, num2_child1, 'abstract2');
 
-    // More num1 counters - should continue from where it left off
     const num1_val2 = manager.calculateCounter('num1', 0, 25, 'abstract1');
     manager.setCounter('num1', 0, 25, num1_val2, 'abstract1');
 
@@ -644,7 +626,6 @@ describe('NumberingManager - abstract ID mapping edge cases', () => {
 
 describe('NumberingManager - cache correctness', () => {
   it('produces same results with and without cache', () => {
-    // Test without cache
     const manager1 = createNumberingManager();
     manager1.setStartSettings('num', 0, 1);
     manager1.setStartSettings('num', 1, 1);
@@ -660,7 +641,6 @@ describe('NumberingManager - cache correctness', () => {
 
     const val1_4 = manager1.calculateCounter('num', 1, 20, 'abs');
 
-    // Test with cache
     const manager2 = createNumberingManager();
     manager2.enableCache();
     manager2.setStartSettings('num', 0, 1);
@@ -688,10 +668,6 @@ describe('NumberingManager - cache correctness', () => {
     manager.enableCache();
     manager.setStartSettings('num', 0, 1);
 
-    // In cache mode v1 only checks the cached `lastSeen` entry; it does not
-    // fall back to scanning the per-position map, so out-of-order writes
-    // beat the cache and the later (smaller-pos) calculations return the
-    // start value.
     const val3 = manager.calculateCounter('num', 0, 30, 'abs');
     manager.setCounter('num', 0, 30, val3, 'abs');
 
@@ -706,7 +682,7 @@ describe('NumberingManager - cache correctness', () => {
     expect(val3).toBe(1);
     expect(val1).toBe(1);
     expect(val2).toBe(1);
-    expect(val4).toBe(2); // lastSeen pos=30 count=1 → 2.
+    expect(val4).toBe(2);
   });
 
   it('cache preserves ancestor path calculations', () => {
@@ -722,10 +698,8 @@ describe('NumberingManager - cache correctness', () => {
     const mid = manager.calculateCounter('num', 1, 10, 'abs');
     manager.setCounter('num', 1, 10, mid, 'abs');
 
-    // First call - cache miss
     const path1 = manager.getAncestorsPath('num', 2, 15);
 
-    // Second call - cache hit
     const path2 = manager.getAncestorsPath('num', 2, 15);
 
     expect(path1).toEqual([1, 1]);
@@ -740,13 +714,11 @@ describe('NumberingManager - getAncestorsPath detailed tests', () => {
     manager.setStartSettings('num', 1, 20);
     manager.setStartSettings('num', 2, 30);
 
-    // Set actual counters that differ from start values
     manager.setCounter('num', 0, 5, 100, 'abs');
     manager.setCounter('num', 1, 10, 200, 'abs');
 
     const path = manager.getAncestorsPath('num', 2, 15);
 
-    // Should return actual counter values [100, 200], not start values [10, 20]
     expect(path).toEqual([100, 200]);
   });
 
@@ -766,12 +738,10 @@ describe('NumberingManager - getAncestorsPath detailed tests', () => {
     manager.setStartSettings('num', 1, 1);
     manager.setStartSettings('num', 2, 1);
 
-    // Only set counter for level 0
     manager.setCounter('num', 0, 5, 7, 'abs');
 
     const path = manager.getAncestorsPath('num', 2, 15);
 
-    // Should return [7, 1] - actual counter for level 0, start value for level 1
     expect(path).toEqual([7, 1]);
   });
 
@@ -784,7 +754,6 @@ describe('NumberingManager - getAncestorsPath detailed tests', () => {
     manager.setCounter('num', 0, 15, 2, 'abs');
     manager.setCounter('num', 0, 25, 3, 'abs');
 
-    // At position 20, most recent level 0 counter is at position 15
     const path = manager.getAncestorsPath('num', 1, 20);
 
     expect(path).toEqual([2]);
@@ -799,11 +768,9 @@ describe('NumberingManager - comprehensive restart logic', () => {
     manager.setStartSettings('num', 2, 1);
     manager.setStartSettings('num', 3, 1);
 
-    // Level 3 item
     const leaf1 = manager.calculateCounter('num', 3, 10, 'abs');
     manager.setCounter('num', 3, 10, leaf1, 'abs');
 
-    // Use level 0, 1, and 2 between siblings
     const top = manager.calculateCounter('num', 0, 15, 'abs');
     manager.setCounter('num', 0, 15, top, 'abs');
 
@@ -813,41 +780,36 @@ describe('NumberingManager - comprehensive restart logic', () => {
     const mid2 = manager.calculateCounter('num', 2, 25, 'abs');
     manager.setCounter('num', 2, 25, mid2, 'abs');
 
-    // Second level 3 item - should restart because parents were used
     const leaf2 = manager.calculateCounter('num', 3, 30, 'abs');
 
     expect(leaf1).toBe(1);
-    expect(leaf2).toBe(1); // Restarts
+    expect(leaf2).toBe(1);
   });
 
   it('handles exact restart threshold matches', () => {
     const manager = createNumberingManager();
     manager.setStartSettings('num', 0, 1);
     manager.setStartSettings('num', 1, 1);
-    manager.setStartSettings('num', 2, 1, 1); // Restart if level <= 1 is used
+    manager.setStartSettings('num', 2, 1, 1);
 
-    // First level 2 item
     const first = manager.calculateCounter('num', 2, 5, 'abs');
     manager.setCounter('num', 2, 5, first, 'abs');
 
-    // Use level 1 (exactly the threshold) between siblings
     const mid = manager.calculateCounter('num', 1, 10, 'abs');
     manager.setCounter('num', 1, 10, mid, 'abs');
 
-    // Second level 2 item - should restart because level 1 was used (at threshold)
     const second = manager.calculateCounter('num', 2, 15, 'abs');
     manager.setCounter('num', 2, 15, second, 'abs');
 
     expect(first).toBe(1);
-    expect(second).toBe(1); // Should restart because level 1 was used (at threshold)
+    expect(second).toBe(1);
 
-    // Now test that level 0 also causes restart (below threshold)
     const top = manager.calculateCounter('num', 0, 20, 'abs');
     manager.setCounter('num', 0, 20, top, 'abs');
 
     const third = manager.calculateCounter('num', 2, 25, 'abs');
 
-    expect(third).toBe(1); // Should restart because level 0 was used (below threshold)
+    expect(third).toBe(1);
   });
 
   it('does not restart when used level is above threshold', () => {
@@ -855,12 +817,11 @@ describe('NumberingManager - comprehensive restart logic', () => {
     manager.setStartSettings('num', 0, 1);
     manager.setStartSettings('num', 1, 1);
     manager.setStartSettings('num', 2, 1);
-    manager.setStartSettings('num', 3, 1, 0); // Restart only if level <= 0 is used
+    manager.setStartSettings('num', 3, 1, 0);
 
     const first = manager.calculateCounter('num', 3, 5, 'abs');
     manager.setCounter('num', 3, 5, first, 'abs');
 
-    // Use levels 1 and 2 (both above threshold of 0)
     const mid1 = manager.calculateCounter('num', 1, 10, 'abs');
     manager.setCounter('num', 1, 10, mid1, 'abs');
 
@@ -870,7 +831,7 @@ describe('NumberingManager - comprehensive restart logic', () => {
     const second = manager.calculateCounter('num', 3, 20, 'abs');
 
     expect(first).toBe(1);
-    expect(second).toBe(2); // Should NOT restart
+    expect(second).toBe(2);
   });
 
   it('handles deeply nested hierarchies (5+ levels)', () => {
@@ -879,31 +840,25 @@ describe('NumberingManager - comprehensive restart logic', () => {
       manager.setStartSettings('num', i, 1);
     }
 
-    // Build a deep hierarchy at positions 10-16
     for (let level = 0; level < 7; level++) {
       const value = manager.calculateCounter('num', level, 10 + level, 'abs');
       manager.setCounter('num', level, 10 + level, value, 'abs');
     }
-    // At position 16, level 6 has value 1
 
-    // First deep level item at position 20 (after position 16 from the loop)
     const deep1 = manager.calculateCounter('num', 6, 20, 'abs');
     manager.setCounter('num', 6, 20, deep1, 'abs');
 
-    // Second deep level item at position 25 (no parent levels used in between)
     const deep2 = manager.calculateCounter('num', 6, 25, 'abs');
     manager.setCounter('num', 6, 25, deep2, 'abs');
 
-    // Now use top level between siblings
     const top = manager.calculateCounter('num', 0, 30, 'abs');
     manager.setCounter('num', 0, 30, top, 'abs');
 
-    // Third deep level item - should restart
     const deep3 = manager.calculateCounter('num', 6, 35, 'abs');
 
-    expect(deep1).toBe(2); // Continues from position 16 (which was 1)
-    expect(deep2).toBe(3); // Increments, no restart
-    expect(deep3).toBe(1); // Should restart because level 0 was used
+    expect(deep1).toBe(2);
+    expect(deep2).toBe(3);
+    expect(deep3).toBe(1);
   });
 
   it('handles restart logic with no abstractId by using a fallback bucket', () => {
@@ -911,16 +866,16 @@ describe('NumberingManager - comprehensive restart logic', () => {
     manager.setStartSettings('num', 0, 1);
     manager.setStartSettings('num', 1, 1);
 
-    const first = manager.calculateCounter('num', 1, 5); // No abstractId
+    const first = manager.calculateCounter('num', 1, 5);
     manager.setCounter('num', 1, 5, first);
 
-    const top = manager.calculateCounter('num', 0, 10); // No abstractId
+    const top = manager.calculateCounter('num', 0, 10);
     manager.setCounter('num', 0, 10, top);
 
-    const second = manager.calculateCounter('num', 1, 15); // No abstractId
+    const second = manager.calculateCounter('num', 1, 15);
 
     expect(first).toBe(1);
-    expect(second).toBe(1); // Uses fallback bucket, so restart occurs because parent level was used
+    expect(second).toBe(1);
   });
 });
 
@@ -937,9 +892,8 @@ describe('NumberingManager - clearAllState', () => {
     const map = manager.getCountersMap();
     expect(Object.keys(map).length).toBe(0);
 
-    // After clearing, calculations should start fresh
     const value2 = manager.calculateCounter('num', 0, 10, 'abs');
-    expect(value2).toBe(1); // Starts fresh (uses default start value of 1)
+    expect(value2).toBe(1);
   });
 
   it('clears abstract ID mappings', () => {
@@ -955,7 +909,6 @@ describe('NumberingManager - clearAllState', () => {
 
     manager.clearAllState();
 
-    // After clearing, should be able to use different abstractId without conflict
     const val2 = manager.calculateCounter('num', 0, 15, 'abs2');
     manager.setCounter('num', 0, 15, val2, 'abs2');
 
@@ -966,7 +919,6 @@ describe('NumberingManager - clearAllState', () => {
     it('writes a start setting when none exists for (numId, level)', () => {
       const manager = createNumberingManager();
       manager.ensureStartSettings('num', 0, 2);
-      // First emitted paragraph at level 0 should now start at 2.
       const value = manager.calculateCounter('num', 0, 5, 'abs');
       expect(value).toBe(2);
     });
@@ -976,16 +928,13 @@ describe('NumberingManager - clearAllState', () => {
       manager.setStartSettings('num', 0, 9);
       manager.ensureStartSettings('num', 0, 2);
       const value = manager.calculateCounter('num', 0, 5, 'abs');
-      // setStartSettings(9) must win — ensure is register-if-absent only.
       expect(value).toBe(9);
     });
 
     it('primes ancestor fallback start so getAncestorsPath uses it when no counter exists', () => {
       const manager = createNumberingManager();
-      // Level 0 has only a primed start (no emitted paragraph / counter).
       manager.ensureStartSettings('num', 0, 2);
       manager.setStartSettings('num', 1, 1);
-      // First emitted paragraph is at level 1.
       const child = manager.calculateCounter('num', 1, 10, 'abs');
       manager.setCounter('num', 1, 10, child, 'abs');
       const path = manager.calculatePath('num', 1, 10);
@@ -997,13 +946,71 @@ describe('NumberingManager - clearAllState', () => {
       const manager = createNumberingManager();
       manager.ensureStartSettings('num', 0, 2);
       manager.setStartSettings('num', 1, 1);
-      // A real level 0 paragraph is emitted at pos 5 with counter 4.
       manager.setCounter('num', 0, 5, 4, 'abs');
       const child = manager.calculateCounter('num', 1, 10, 'abs');
       manager.setCounter('num', 1, 10, child, 'abs');
       const path = manager.calculatePath('num', 1, 10);
-      // Ancestor path segment comes from the real counter (4), not the start (2).
       expect(path).toEqual([4, 1]);
     });
   });
+});
+
+describe('NumberingManager reserved id keys', () => {
+  const reservedKeys = ['__proto__', 'constructor', 'prototype', 'toString', 'hasOwnProperty', 'valueOf'];
+  const modes = [
+    { name: 'map mode', create: () => createNumberingManager() },
+    {
+      name: 'compact mode',
+      create: () => {
+        const manager = createNumberingManager();
+        manager.enableCompactMode();
+        return manager;
+      },
+    },
+  ];
+
+  const expectPrototypesUntouched = () => {
+    expect(Reflect.get({}, 0)).toBeUndefined();
+    expect(Reflect.get(Object.prototype, 0)).toBeUndefined();
+    expect(Reflect.get(Object, 0)).toBeUndefined();
+    expect(Reflect.get(Function.prototype, 0)).toBeUndefined();
+  };
+
+  for (const { name, create } of modes) {
+    for (const reserved of reservedKeys) {
+      it(`rejects ${reserved} as a numId in ${name}`, () => {
+        const manager = create();
+        expect(() => manager.setStartSettings(reserved, 0, 1)).toThrow('Invalid numbering id');
+        expect(() => manager.ensureStartSettings(reserved, 0, 1)).toThrow('Invalid numbering id');
+        expect(() => manager.setCounter(reserved, 0, 0, 1, 'abs')).toThrow('Invalid numbering id');
+        expect(() => manager.getCounter(reserved, 0, 0)).toThrow('Invalid numbering id');
+        expect(() => manager.calculateCounter(reserved, 0, 0, 'abs')).toThrow('Invalid numbering id');
+        expect(() => manager.getAncestorsPath(reserved, 1, 0)).toThrow('Invalid numbering id');
+        expect(() => manager.calculatePath(reserved, 1, 0)).toThrow('Invalid numbering id');
+        expectPrototypesUntouched();
+      });
+
+      it(`rejects ${reserved} as an abstractId in ${name}`, () => {
+        const manager = create();
+        manager.setStartSettings('1', 0, 1);
+        expect(() => manager.setCounter('1', 0, 0, 1, reserved)).toThrow('Invalid numbering id');
+        expect(() => manager.calculateCounter('1', 0, 0, reserved)).toThrow('Invalid numbering id');
+        expectPrototypesUntouched();
+      });
+    }
+
+    it(`keeps numbering numeric ids in ${name}`, () => {
+      const manager = create();
+      manager.setStartSettings(3, 0, 1);
+      const first = manager.calculateCounter(3, 0, 5, 7);
+      manager.setCounter(3, 0, 5, first, 7);
+      const second = manager.calculateCounter('3', 0, 10, '7');
+      manager.setCounter('3', 0, 10, second, '7');
+
+      expect([first, second]).toEqual([1, 2]);
+      expect(manager.getCounter(3, 0, 10)).toBe(2);
+      expect(manager.calculatePath(3, 0, 10)).toEqual([2]);
+      expectPrototypesUntouched();
+    });
+  }
 });

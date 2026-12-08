@@ -1,6 +1,6 @@
 {
   "name": "@superdoc/fonts",
-  "version": "0.5.0",
+  "version": "0.9.0",
   "description": "Optional bundled metric-compatible font substitutes for SuperDoc, shipped as bundler-resolvable assets.",
   "type": "module",
   "license": "SEE LICENSE IN assets/LICENSES.md",
@@ -35,12 +35,12 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "sync": "node scripts/sync-assets.mjs",
-    "generate": "node scripts/generate-asset-urls.mjs && pnpm exec tsx scripts/generate-bundled-families.ts",
+    "sync": "node scripts/sync-assets.mts",
+    "generate": "node scripts/generate-asset-urls.mts && pnpm exec tsx scripts/generate-bundled-families.ts",
     "check:families": "pnpm exec tsx scripts/check-bundled-families.ts",
     "build:cdn": "vp build",
-    "build": "node scripts/sync-assets.mjs && node scripts/generate-asset-urls.mjs && tsc --project tsconfig.json && vp build",
-    "prepare": "node scripts/sync-assets.mjs && node scripts/generate-asset-urls.mjs && tsc --project tsconfig.json && vp build",
+    "build": "node scripts/sync-assets.mts && node scripts/generate-asset-urls.mts && tsc --project tsconfig.json && vp build",
+    "prepare": "node scripts/sync-assets.mts && node scripts/generate-asset-urls.mts && tsc --project tsconfig.json && vp build",
     "typecheck": "tsc --noEmit",
     "test": "vp test"
   },

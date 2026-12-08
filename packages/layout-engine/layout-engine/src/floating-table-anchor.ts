@@ -6,31 +6,14 @@ import type { LayoutWorkCheckpoint } from './execution.js';
 export type FloatingTableAnchorResolution = {
   paragraphIndex: number;
   offsetV: number;
-  /**
-   * True when w:tblpY applies directly on the anchor paragraph's first line (Word line-scoped).
-   * Tall wrap-none form fields vertically center on that line.
-   */
   lineScopedOnAnchor?: boolean;
 };
 
-/** Width ratio for inline (paginated) layout vs single float fragment. */
 export const ANCHORED_TABLE_FULL_WIDTH_RATIO = 0.99;
 
-/**
- * Word pins page-relative floating tables to the physical page instead of
- * allowing a negative tblpY to clip the table above the page canvas.
- */
 export function clampPageRelativeFloatingTableY(block: TableBlock, y: number): number {
   return block.anchor?.vRelativeFrom === 'page' ? Math.max(0, y) : y;
 }
-
-/**
- * Floating tables in FlowBlock order do not carry Word's anchor-paragraph pointer.
- * When {@link TableBlock.attrs.anchorParagraphId} is set at import time, that wins.
- * Otherwise a paragraph-relative table anchors to the next regular paragraph. Negative
- * text-relative offsets (vertAnchor="text" with negative tblpY) use the preceding
- * paragraph's text bottom as their vertical reference.
- */
 
 function runText(run: Run): string {
   if (run.kind != null && run.kind !== 'text') return '';
@@ -91,7 +74,6 @@ function* findNearestParagraphIndexSteps(
   return previous ?? (yield* findNextParagraphIndexSteps(blocks, fromIndex, len, checkpointEveryBlocks));
 }
 
-/** True when offsetV is line-scoped (w:tblpY in the first-line range). */
 function isLineScopedTblpY(measures: Measure[], paragraphIndex: number, offsetV: number): boolean {
   const measure = measures[paragraphIndex];
   if (measure?.kind !== 'paragraph') return false;
@@ -128,15 +110,10 @@ function horizontalWrapMargin(wrap?: TableWrap): number {
   return (wrap?.distLeft ?? 0) + (wrap?.distRight ?? 0);
 }
 
-/** Sub-pixel slack from column-width rescaling during measure. */
 function measureRoundingSlack(columnCount: number): number {
   return Math.max(1, columnCount) * 0.5;
 }
 
-/**
- * True when an anchored table should paginate inline instead of as one float fragment.
- * Uses tbl width, flow-affecting wrap distances from w:tblpPr, and table indent — not a fixed px fudge factor.
- */
 export function isAnchoredTableFullWidth(
   block: TableBlock,
   measure: TableMeasure,
@@ -164,9 +141,6 @@ export function isAnchoredTableFullWidth(
   return effectiveWidth + slack >= columnWidth * ANCHORED_TABLE_FULL_WIDTH_RATIO;
 }
 
-/**
- * Resolve anchor paragraph + vertical offset for a block-level floating table.
- */
 export function* resolveFloatingTableAnchorResolutionSteps(
   blocks: FlowBlock[],
   measures: Measure[],

@@ -6,11 +6,6 @@ import { AGENT_TASKS, type AgentTask } from '@/lib/agent-tasks';
 import { getMarkdownUrl } from '@/lib/markdown-url';
 import styles from './agent-prompts.module.css';
 
-/**
- * Absolute once the origin is known, so the prompt survives being pasted into
- * an agent that has no page context. The origin comes from the browser, so a
- * preview or local build hands out its own routes rather than production's.
- */
 function buildPrompt(task: AgentTask, origin: string) {
   const markdownPath = getMarkdownUrl(task.guideHref);
   const markdownUrl = origin ? new URL(markdownPath, origin).href : markdownPath;
@@ -28,8 +23,6 @@ export function AgentPrompts() {
   const activeTask = AGENT_TASKS.find((task) => task.id === activeId) ?? AGENT_TASKS[0];
   const prompt = buildPrompt(activeTask, origin);
 
-  // The static export has no serving origin at build time, so the markup ships
-  // the relative route and the browser upgrades it to an absolute URL.
   useEffect(() => setOrigin(window.location.origin), []);
 
   useEffect(
@@ -45,9 +38,6 @@ export function AgentPrompts() {
   }
 
   async function copyPrompt() {
-    // Resolve against the live origin rather than state, so a click landing
-    // before the mount effect still copies an absolute URL. A relative path is
-    // useless once pasted into an agent that has no page context.
     const absolutePrompt = buildPrompt(activeTask, window.location.origin);
 
     try {

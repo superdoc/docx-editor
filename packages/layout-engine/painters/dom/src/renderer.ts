@@ -105,7 +105,16 @@ import {
   fragmentStyles,
   type PageStyles,
 } from './styles.js';
-import { applyAlphaToSVG, applyGradientToSVG, createGradient, validateHexColor } from './svg-utils.js';
+import {
+  applyAlphaToSVG,
+  applyGradientToSVG,
+  createGradient,
+  escapeXmlAttribute,
+  finiteSvgNumber,
+  sanitizeSvgMarkupTree,
+  validateHexColor,
+  validateSvgPaint,
+} from './svg-utils.js';
 import {
   applyTableFragmentPatchWork,
   planTableFragmentPatch,
@@ -197,26 +206,11 @@ type ShapeTextDrawingWithEffects = (VectorShapeDrawing | TextboxDrawing) & {
   effectExtent?: EffectExtent;
 };
 
-/**
- * Layout mode for document rendering.
- *
- * `'vertical'` (page-by-page vertical layout) is the only paginated
- * arrangement — horizontal and book modes were deleted at painter plan P7
- * (product decision 2026-07-05). The real presentation axis is `FlowMode`
- * (`'paginated' | 'semantic'`); this type remains for API-shape compatibility.
- */
 export type LayoutMode = 'vertical';
-// FlowMode is re-exported from @superdoc/contracts
 export type { FlowMode } from '@superdoc/contracts';
 
-/**
- * Interface for position mapping from ProseMirror transactions.
- * Used to efficiently update DOM position attributes without full re-render.
- */
 export interface PositionMapping {
-  /** Transform a position from old to new document coordinates */
   map(pos: number, bias?: number): number;
-  /** Array of step maps - length indicates transaction complexity */
   readonly maps: readonly unknown[];
 }
 
@@ -226,56 +220,27 @@ export type RenderedLineInfo = {
   height: number;
 };
 
-/**
- * Input to `DomPainter.paint()`.
- *
- * The painter consumes only `resolvedLayout`. All fragment, geometry, and
- * page-level metadata it needs is reachable from `ResolvedPaintItem.fragment`
- * back-pointers and `ResolvedPage` fields.
- */
 export type DomPainterInput = {
   resolvedLayout: ResolvedLayout;
 };
 
 export type PageDecorationPayload = {
   fragments: Fragment[];
-  /** Resolved items aligned 1:1 with `fragments`. Same length, same order. */
   items: ResolvedPaintItem[];
-  /** Minimum Y coordinate from layout; negative when content extends above y=0. */
   minY?: number;
   height: number;
-  /** Optional measured content height to aid bottom alignment in footers. */
   contentHeight?: number;
-  /** Decoration band origin in page-local Y. Producer is the sole source of truth (SD-2957). */
   offset: number;
   marginLeft?: number;
-  // Optional explicit content width (px) for the decoration container
   contentWidth?: number;
   headerFooterRefId?: string;
   sectionType?: string;
-  /** True while this rendered header/footer story is the active editing surface. */
   isActiveHeaderFooter?: boolean;
-  /**
-   * When `false`, total-page-count fields (`NUMPAGES` / `SECTIONPAGES`) in this
-   * decoration render their pre-resolved provisional text (source-cached DOCX
-   * result, em dash when absent) instead of the current page totals — used
-   * while pagination is still partial. Absent/`true` = exact totals (existing
-   * caller behavior).
-   */
   pageCountFieldsExact?: boolean;
   box?: { x: number; y: number; width: number; height: number };
   hitRegion?: { x: number; y: number; width: number; height: number };
 };
 
-/**
- * Provider function for page decorations (headers and footers).
- * Called for each page to generate header or footer content.
- *
- * @param {number} pageNumber - The page number (1-indexed)
- * @param {PageMargins} [pageMargins] - Page margin configuration
- * @param {ResolvedPage} [page] - Resolved page from the layout
- * @returns {PageDecorationPayload | null} Decoration payload containing fragments and layout info, or null if no decoration
- */
 export type PageDecorationProvider = (
   pageNumber: number,
   pageMargins?: PageMargins,
@@ -286,38 +251,18 @@ type PainterOptions = {
   pageStyles?: PageStyles;
   layoutMode?: LayoutMode;
   flowMode?: FlowMode;
-  /** Gap between pages in pixels (default: 24px) */
   pageGap?: number;
   headerProvider?: PageDecorationProvider;
   footerProvider?: PageDecorationProvider;
-  /** Called with the paint snapshot after each paint cycle completes. */
   onPaintSnapshot?: (snapshot: PaintSnapshot) => void;
-  /** Render nonprinting formatting marks such as spaces, tabs, and paragraph marks. */
   showFormattingMarks?: boolean;
-  /** Built-in SDT chrome rendering mode. */
   contentControlsChrome?: 'default' | 'none';
-  /** Per-document logical->physical font resolver (face-aware); see DomPainterOptions.resolvePhysical. */
   resolvePhysical?: (cssFontFamily: string, face: { weight: '400' | '700'; style: 'normal' | 'italic' }) => string;
-  /** In-place table patching cell identity; see DomPainterOptions.tableCellSourceIdentity. */
   tableCellSourceIdentity?: TableCellSourceIdentity;
-  /** Populate PaintWorkSummary's per-page index arrays (P5 §4.6). Dark by default; see DomPainterOptions.paintWorkAttribution. */
   paintWorkAttribution?: boolean;
-  /** Story-aware position-coverage validation. Dark by default; see DomPainterOptions.positionValidation. */
   positionValidation?: PositionValidationOptions;
 };
 
-/**
- * Rendering context passed to fragment renderers containing page metadata.
- * Provides information about the current page position and section for dynamic content like page numbers.
- *
- * @typedef {Object} FragmentRenderContext
- * @property {number} pageNumber - Current page number (1-indexed)
- * @property {number} totalPages - Total number of pages in the document
- * @property {'body'|'header'|'footer'} section - Document section being rendered
- * @property {string} [pageNumberText] - Optional formatted page number text (e.g., "Page 1 of 10")
- * @property {number} [displayPageNumber] - Section-aware numeric page value before formatting
- * @property {number} [sectionPageCount] - Physical page count in the current section
- */
 export type FragmentRenderContext = {
   pageNumber: number;
   totalPages: number;
@@ -330,11 +275,6 @@ export type FragmentRenderContext = {
   pageNumberChapterSeparator?: PageNumberChapterSeparator;
   sectionPageCount?: number;
   pageIndex?: number;
-  /**
-   * When `false`, total-page-count tokens render their pre-resolved
-   * provisional run text (source-cached DOCX result / em dash) instead of
-   * `totalPages` / `sectionPageCount`. Absent/`true` = exact (default).
-   */
   pageCountFieldsExact?: boolean;
   derivedRunTextPlane?: DerivedRunTextPlane | null;
 };
@@ -666,10 +606,6 @@ const resolveSectionStory = (section?: 'body' | 'header' | 'footer'): LayoutStor
   return { kind: section };
 };
 
-// Footnote/endnote body fragments are laid out inside the body page's note
-// band, so they would otherwise inherit the body story. Give them their own
-// note story (`footnote:<id>` / `endnote:<id>`) so a click resolves a caret in
-// the note, not the body. Separators carry no note id and stay body.
 const resolveNoteStory = (fragment: Fragment): LayoutStoryLocator | undefined => {
   if (typeof fragment.blockId !== 'string') return undefined;
   const match = /^(footnote|endnote)-(.+)$/.exec(fragment.blockId);
@@ -679,10 +615,6 @@ const resolveNoteStory = (fragment: Fragment): LayoutStoryLocator | undefined =>
   return { kind: match[1] as 'footnote' | 'endnote', id: noteId };
 };
 
-// Note band fragments carry `data-sd-note-*` so render-conformance proofs can
-// read the painted note band and match it to the layout-product geometry
-// snapshot. The matching key is `bandId` (`${kind}-p${pageIndex}-c${columnIndex}`),
-// derived identically to buildV2NoteGeometrySnapshot so DOM and product agree.
 const noteFragmentColumnIndex = (fragment: Fragment): number | undefined =>
   'columnIndex' in fragment && typeof (fragment as { columnIndex?: unknown }).columnIndex === 'number'
     ? (fragment as { columnIndex: number }).columnIndex
@@ -1084,146 +1016,30 @@ function svgEffectColor(value: TextEffectColor): string | undefined {
   const alpha = Math.max(0, Math.min(1, value.alpha));
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
-// Comment highlight color tokens moved to CommentHighlightDecorator.
 
-/**
- * DOM-based document painter that renders layout fragments to HTML elements.
- * One paint entry per mode (painter plan P7): the persistent shell/content
- * reconcile owns paginated flow, while `paint()` owns semantic flow.
- *
- * @class DomPainter
- *
- * @remarks
- * The DomPainter is responsible for:
- * - Rendering layout fragments (paragraphs, lists, images, tables, drawings) to DOM elements
- * - Managing page-level DOM structure and styling
- * - Handling headers and footers via PageDecorationProvider
- * - Incremental re-rendering when only specific blocks change
- * - Hyperlink rendering with security sanitization and accessibility
- */
-/**
- * The column that owns a fragment spanning `[x, x + width)` in content-relative coordinates, or
- * `null` when it belongs to no column.
- *
- * Four rules after the width bound, in this order, because each is wrong for the case the next one
- * answers. Column balancing uses the same edge, containment, and overlap evidence when rebuilding
- * document order; it differs at the end because a sort key must name a column while this may answer
- * `null`.
- *
- * 0. WIDTH BOUND. Anything at least as wide as the area it would have to be content OF belongs to no
- *    column. That is what keeps page-anchored objects out of the gate: `page.items` carries them,
- *    and a full-width watermark overlaps every column without being content of any. It comes first,
- *    before every rule below: in a mirrored RTL strip the LAST column reaches furthest left, so a
- *    watermark at x = 0 sits on that column's leading edge and would be read as content of it.
- *
- *    The area has two bounds and the threshold is the smaller, because either alone leaks. The
- *    strip's own span, since explicit widths are not scaled to fill the page (see
- *    `normalizeColumnLayout`) and an underfilling strip is narrower than the content area. And the
- *    page content area, since those widths are not CAPPED either — nothing clamps their sum — so an
- *    authored `w:num="2"` with two over-wide `w:col/@w` produces a strip WIDER than the page, and
- *    against the strip bound alone a page-wide graphic measures as merely partial.
- *
- * 1. LEADING EDGE. A box that starts on a column's own edge is that column's, fit or no fit. That is
- *    ordinary content, and it is also content WIDER than its column, which overflows from that same
- *    edge. Asked before any overlap test, because an over-wide box can cover more of a wide
- *    neighbour than of the narrow column it came from: `widths: [100, 400]` puts a 500px box that
- *    starts at column 0's edge 100px into column 0 and 352px into column 1.
- *
- * 2. TRAILING EDGE — a different question, not a mirror of the first. An indent moves only the
- *    leading edge, so a paragraph outdented FURTHER than the gutter has its origin inside the
- *    PREVIOUS column while still ending exactly at its own column's trailing edge. And
- *    `resolveTableFrame` places an over-wide table justified to `end` at a negative offset from its
- *    own column, which likewise begins in an earlier column without ever having left its own.
- *
- * 3. THE ORIGIN, while the box still FITS the column it starts in. The fit is what makes the origin
- *    evidence: a smaller indent leaves the origin inside its own column and the box inside it too. A
- *    centred over-wide table also begins inside an earlier column, and there the origin is no
- *    evidence at all — which is what the fit test rejects.
- *
- * 4. OVERLAP, for a box whose origin sits in no column: hung into a gutter by a negative `w:ind` or
- *    a float offset. Ties go to the earliest column in fill order, which arises only for an overfull
- *    strip whose columns genuinely overlap.
- *
- * `null` at the end is the safe answer here, unlike in `ordinalOf`, which must clamp because a sort
- * key that is sometimes absent is not a total order. The question here is "does a LATER column hold
- * content", so `null` can only ever suppress a separator, never invent one.
- */
-/**
- * Sub-pixel slack for "this edge IS that column's edge". Column x values reach fragments through
- * `getColumnX`, so unindented content matches exactly and this only absorbs float drift — it stays
- * two orders of magnitude below the smallest indent a document can author (1 twip = 1/1440in).
- */
 const COLUMN_EDGE_EPSILON = 0.01;
 
 function columnOwningSpan(geometry: ColumnGeometry[], x: number, width: number, contentWidth: number): number | null {
   if (geometry.length === 0) return null;
 
   const span = Number.isFinite(width) && width > 0 ? width : 0;
-  // Folded rather than spread into `Math.min`/`Math.max`: `w:num` is bounded at 45 by the schema but
-  // nothing in the pipeline enforces it, and a host-built layout with a six-figure count overflows
-  // the argument stack — a paint-time crash, from a function whose whole job is to answer
-  // conservatively.
   let stripStart = Infinity;
   let stripEnd = -Infinity;
   for (const col of geometry) {
     if (col.x < stripStart) stripStart = col.x;
     if (col.x + col.width > stripEnd) stripEnd = col.x + col.width;
   }
-  // The page bound applies only when the page reports a usable content width. A malformed page can
-  // report zero or a negative one, and letting that become the threshold would reject every fragment
-  // and blank out separators that belong on the page.
   const pageSpan = Number.isFinite(contentWidth) && contentWidth > 0 ? contentWidth : Infinity;
   if (span >= Math.min(stripEnd - stripStart, pageSpan)) return null;
 
-  // A box on a column's LEADING edge is that column's, fit or no fit. That covers ordinary content,
-  // and it covers content WIDER than its column, which overflows rightward from that same edge in
-  // either direction. Asked before any overlap test, because an over-wide box can cover more of a
-  // wide neighbour than of the narrow column it came from: `widths: [100, 400]` puts a 500px box
-  // that starts at column 0's edge 100px into column 0 and 352px into column 1.
   for (const col of geometry) {
     if (Math.abs(x - col.x) <= COLUMN_EDGE_EPSILON) return col.index;
   }
 
-  // A box on a column's TRAILING edge is that column's too, and it is a different question rather
-  // than a mirror of the one above. An indent moves only the leading edge, so a paragraph outdented
-  // FURTHER than the gutter has its origin inside the previous column while still ending exactly at
-  // its own column's trailing edge — measured on equal 2-col geometry over 624px (col0 [0,288),
-  // col1 [336,624)): a column-1 paragraph outdented 72px is the box [264, 624]. And
-  // `resolveTableFrame` places an over-wide table justified to `end` at a NEGATIVE offset from its
-  // own column, which likewise begins inside an earlier column without ever having left its own.
   for (const col of geometry) {
     if (Math.abs(x + span - (col.x + col.width)) <= COLUMN_EDGE_EPSILON) return col.index;
   }
 
-  // Containment of the origin, gated on the box being no WIDER than the column it starts in — not on
-  // its right edge landing inside that column. The distinction is the whole content of this step.
-  //
-  // A box that fits its column was placed in that column wherever the origin ended up: ordinary
-  // content, a `w:ind` indent, and — the case that makes this step load-bearing — a paragraph
-  // carrying `attrs.floatAlignment` of `right` or `center`. `layout-paragraph.ts` re-points such a
-  // fragment at `columnX + (effectiveColumnWidth - maxLineWidth)` and never reduces
-  // `fragment.width`, so a 50px line in a 288px column is recorded as x = columnX + 238 with width
-  // still 288: origin inside its own column, right edge 238px past it. An edge gate rejects that,
-  // and the overlap vote below then sees 50px of column 0 against 190px of column 1 and moves it —
-  // so a page whose text never left column 0 drew a separator, with no anchored object involved at
-  // all. (Nothing in this repo's production code sets `floatAlignment`; it arrives from the
-  // adapter outside the layout engine, so the OOXML feature behind it is deliberately not named.)
-  //
-  // A box WIDER than its column may instead have been pulled OUT of it, and there the origin is no
-  // evidence at all. `resolveTableFrame` centres an over-wide table inside its column, placing it at
-  // `col.x + (col.width - width) / 2` — a NEGATIVE offset once the table is wider than the column —
-  // so it begins inside an EARLIER column without ever having left its own. Measured on equal 2-col
-  // geometry over 624px (col0 [0,288), col1 [336,624)): a 400px box centred in column 1 is
-  // [280, 680], whose origin is in column 0 and whose overlap correctly answers 1, 288px against
-  // 8px. Width is what separates the two shapes; the right edge overhangs in both.
-  //
-  // An outdented paragraph is NOT this case, though it looks like it and was written here as the
-  // justification once. A negative `w:ind` widens the fragment by exactly the outdent it shifts by,
-  // so `x + width` lands on its own column's trailing edge for EVERY outdent — the rule above has
-  // already answered and this step never sees it. That mistake is worth recording rather than just
-  // deleting: it was also the fixture guarding this gate, so the gate had no test at all. Replacing
-  // the width comparison with unconditional origin trust left all 39 tests in
-  // `renderer-column-separators.test.ts` passing.
   const byOrigin = findColumnContaining(geometry, x);
   if (byOrigin !== null) {
     const originColumn = geometry.find((col) => col.index === byOrigin);
@@ -1254,7 +1070,7 @@ export class DomPainter {
   private footerProvider?: PageDecorationProvider;
   private totalPages = 0;
   private sectionPageCounts = new Map<number, number>();
-  private linkIdCounter = 0; // Counter for generating unique link IDs
+  private linkIdCounter = 0;
   private retainedPaintRevision = 0;
   private preparedDecorations: Map<ResolvedPage, HTMLElement[]> | null = null;
   private preparedFragments: Map<ResolvedPaintItem, HTMLElement> | null = null;
@@ -1262,72 +1078,27 @@ export class DomPainter {
   private detachedFragmentFailures: PainterFragmentFailure[] = [];
   private shapeImageFillCounter = 0;
   private wordArtPathCounter = 0;
-  private sdtLabelsRendered = new Set<string>(); // Tracks SDT labels rendered across pages
+  private sdtLabelsRendered = new Set<string>();
 
-  /**
-   * WeakMap storing tooltip data for hyperlink elements before DOM insertion.
-   * Uses WeakMap to prevent memory leaks - entries are automatically garbage collected
-   * when the corresponding element is removed from memory.
-   * @private
-   */
   private pendingTooltips = new WeakMap<HTMLElement, string>();
-  // Gap between pages in px
   private pageGap = 24;
   private layoutVersion = 0;
   private layoutEpoch = 0;
   private processedLayoutVersion = -1;
-  /** Current transaction mapping for position updates (null if no mapping or complex transaction) */
   private currentMapping: PositionMapping | null = null;
-  /**
-   * Persistent paginated page surface (default persistent page geometry
-   * plan, Unit 1): the generation-owned shell registry plus the bounded
-   * content plane, retained across paints. Snapshot/restored by the private
-   * persistent-page transaction like every other retained plane.
-   */
   private persistentSurface: PersistentPageSurfaceState | null = null;
   private persistentSurfaceInvalidationHandler: () => void = () => undefined;
-  /**
-   * Provider identity may advance every render generation even when the body
-   * page remains reusable. Refresh header/footer DOM on the next content reconcile
-   * without discarding the retained page element or its body fragments.
-   */
   private persistentDecorationsDirty = false;
-  /**
-   * Page-window analog of `currentLayout.documentBackground`: the window path
-   * deliberately runs with `currentLayout = null`, so the document background
-   * scalar from `DomPainterPersistentPageInput` is retained here for
-   * `getEffectivePageStyles()`. Reset by dense `paint()`/`resetState()`/
-   * `dispose()` so a stale window value can never leak across modes/mounts.
-   */
   private persistentDocumentBackground: DocumentBackground | null = null;
   private persistentDerivedRunTextPlane: DerivedRunTextPlane | null = null;
-  // Painter plan P3a/§4.6: dark work counters for the persistent-page path,
-  // accumulated across paints until consumed.
   private paintWork: PaintWorkSummary = createEmptyPaintWorkSummary();
-  /**
-   * P5 §4.6 (review fix): per-page attribution arrays are opt-in. Counters
-   * are O(1) when never consumed; the arrays grow per paint, and product
-   * code never drains the summary — only the perf harness (which needs WHICH
-   * pages for its repaint oracle) turns this on.
-   */
   private readonly paintWorkAttribution: boolean;
-  /**
-   * Story-aware position-coverage collector, owned per painter instance so the
-   * live persistent surface and fresh-state oracle never mix counts.
-   * Dark unless enabled via options; when dark, `record()` is a single branch.
-   */
   private positionValidation: PositionValidationCollector;
   private paintSnapshotBuilder: PaintSnapshotBuilder | null = null;
   private lastPaintSnapshot: PaintSnapshot | null = null;
   private onPaintSnapshotCallback: ((snapshot: PaintSnapshot) => void) | null = null;
-  /**
-   * Private persistent-page transaction state. The package handle exposes this
-   * only through a non-enumerable Symbol.for seam; it is deliberately absent
-   * from the public DomPainterHandle contract.
-   */
   private activePersistentPageTransaction: ActivePersistentPagePainterTransaction | null = null;
   private persistentPageCount = 0;
-  /** Resolved layout for the next-gen paint pipeline. */
   private resolvedLayout: ResolvedLayout | null = null;
   private showFormattingMarks = false;
   private contentControlsChrome: 'default' | 'none' = 'default';
@@ -1342,7 +1113,6 @@ export class DomPainter {
     this.paintWorkAttribution = options.paintWorkAttribution === true;
     this.positionValidation = createPositionValidationCollector(options.positionValidation);
 
-    // Initialize page gap (default: 24px between vertical pages)
     this.pageGap =
       typeof options.pageGap === 'number' && Number.isFinite(options.pageGap) ? Math.max(0, options.pageGap) : 24;
 
@@ -1363,12 +1133,6 @@ export class DomPainter {
     this.retainedPaintRevision += 1;
     this.headerProvider = header;
     this.footerProvider = footer;
-    // Provider output is rendered into page DOM but is NOT a term in
-    // Mark decorations dirty so the next persistent content reconcile
-    // refreshes them from the new providers. Do not discard the retained page
-    // element/body-fragment state: generation-scoped provider closures may
-    // legitimately change identity on every edit, and a decoration refresh
-    // does not require freshly mounting the body page.
     this.persistentDecorationsDirty = true;
   }
 
@@ -1382,57 +1146,26 @@ export class DomPainter {
     this.currentLayout = null;
     this.processedLayoutVersion = -1;
     this.layoutVersion += 1;
-    // Rendered content is invalid everywhere: the persistent-page reuse cache
-    // must not serve pages rendered under the old settings (e.g. formatting
-    // marks are real spans baked in at render time, not CSS-only).
     this.invalidateWindowSurface();
   }
 
-  /**
-   * Forget the persistent surface so its next reconcile rebuilds content
-   * under the current render settings. Provider swaps use a
-   * decoration-only refresh.
-   */
   private invalidateWindowSurface(): void {
-    // The persistent surface's content was rendered under the old settings
-    // too; forgetting it makes the next persistent paint rebuild shells and
-    // rehydrate the desired content window from scratch.
     disposePersistentPageSurfaceState(this.persistentSurface);
     this.persistentSurface = null;
   }
 
-  /** Returns the resolved page for a given index, or null if resolved data is unavailable. */
   private getResolvedPage(pageIndex: number): ResolvedPage | null {
     return this.resolvedLayout?.pages[pageIndex] ?? null;
   }
 
-  /**
-   * Returns the latest painter snapshot captured during the last paint cycle.
-   */
   public getPaintSnapshot(): PaintSnapshot | null {
     return this.lastPaintSnapshot;
   }
 
-  /**
-   * Returns the stable page-root indices owned by the current surface.
-   */
   public getPersistentPageIndices(): number[] {
     return Array.from({ length: this.persistentPageCount }, (_, index) => index);
   }
 
-  /**
-   * Begin a rollbackable transaction around a content paint. Named for the
-   * paginated persistent-page path it was minted for; the captured snapshot is
-   * the painter's COMPLETE retained/index state, so the same journal serves
-   * the semantic flow's dense `paint()` entry (the v2 host's canonical
-   * atomic visible commit wraps both paint kinds in one transaction).
-   *
-   * This method is not part of DomPainterHandle. The package factory installs
-   * a non-enumerable Symbol.for hook that the v2 routed wrapper alone reads.
-   * The caller owns the matching DOM mutation journal; rollback here restores
-   * every painter-owned retained/index plane to references for those restored
-   * last-good nodes.
-   */
   public beginPersistentPageTransaction(): PersistentPagePainterTransaction {
     if (this.detachedPreparationActive || this.activePersistentPageTransaction) {
       throw new Error('persistent-page painter transaction already active');
@@ -1445,9 +1178,6 @@ export class DomPainter {
       fragmentFailures: [],
       changedRoots: new Set(),
     };
-    // Tooltip staging is ephemeral but mutable during fragment rendering.
-    // Isolate candidate keys so a mid-render throw cannot leave any candidate
-    // metadata in the last-good plane restored on rollback.
     this.pendingTooltips = new WeakMap<HTMLElement, string>();
     this.activePersistentPageTransaction = active;
     let settled = false;
@@ -1492,9 +1222,6 @@ export class DomPainter {
           if (!claim()) return;
           this.activePersistentPageTransaction = null;
         } catch (error) {
-          // The routed wrapper still owns a live DOM journal at this point.
-          // Restore painter state before propagating so it can roll the DOM
-          // back too and leave the whole visible commit at last-good.
           settled = true;
           this.restorePersistentPagePainterState(active.snapshot);
           this.activePersistentPageTransaction = null;
@@ -1739,7 +1466,6 @@ export class DomPainter {
     };
   }
 
-  /** Semantic continuous paint. Paginated flow has only `paintPersistentPages()`. */
   public paint(input: DomPainterInput, mount: HTMLElement, mapping?: PositionMapping): void {
     if (this.detachedPreparationActive) throw new Error('persistent-page painter is busy');
     this.retainedPaintRevision += 1;
@@ -1762,13 +1488,10 @@ export class DomPainter {
       throw new Error('DomPainter.paint requires a DOM-like document');
     }
     this.doc = doc;
-    this.sdtLabelsRendered.clear(); // Reset SDT label tracking for new render cycle
+    this.sdtLabelsRendered.clear();
 
-    // Simple transaction gate: only use position mapping optimization for single-step transactions.
-    // Complex transactions (paste, multi-step replace, etc.) fall back to full rebuild.
     const isSimpleTransaction = mapping && mapping.maps.length === 1;
     if (mapping && !isSimpleTransaction) {
-      // Complex transaction, force all body fragments to rebuild (safe fallback).
       for (const page of input.resolvedLayout.pages) {
         for (const item of page.items) {
           if ('blockId' in item) this.changedBlocks.add(item.blockId);
@@ -1779,11 +1502,7 @@ export class DomPainter {
       this.currentMapping = mapping ?? null;
     }
 
-    // Document-scoped style preflight: ONE shared manifest across dense and
-    // persistent painting so tracked-change decoration cannot silently diverge.
     ensureSurfaceStylePreflight(doc);
-    // Mode switch: dense ownership means page styles derive from
-    // currentLayout, never from a stale persistent-page input.
     this.persistentDocumentBackground = null;
     this.persistentDerivedRunTextPlane = null;
     mount.classList.add(CLASS_NAMES.container);
@@ -1816,7 +1535,6 @@ export class DomPainter {
     this.currentMapping = null;
   }
 
-  /** Prepare detached content before the host opens its atomic visible transaction. */
   public async preparePersistentPages(
     input: DomPainterPersistentPageInput,
     options: {
@@ -1987,15 +1705,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * The persistent paginated reconcile (default persistent page geometry
-   * plan, Unit 1): one generation-scoped scaffold owns every page root for
-   * the whole layout generation, and only content descendants are
-   * virtualized. Same-scaffold calls skip shell work in O(1); a new scaffold
-   * identity reconciles page roots by index. There is no viewport-owned shell
-   * set and no spacer node — the scroll extent derives
-   * from the persistent shells plus the container gap alone.
-   */
   public paintPersistentPages(input: DomPainterPersistentPageInput, mount: HTMLElement): void {
     if (this.detachedPreparationActive) throw new Error('persistent-page painter is busy');
     if (this.isSemanticFlow) {
@@ -2046,15 +1755,10 @@ export class DomPainter {
     this.currentMapping = null;
     this.changedBlocks.clear();
     this.pageStates = [];
-    // The persistent surface owns no ResolvedLayout; the document background
-    // scalar rides the input exactly like the persistent-page path.
     this.persistentDocumentBackground = input.documentBackground ?? null;
     this.persistentDerivedRunTextPlane = input.derivedRunTextPlane ?? null;
     this.totalPages = input.scaffold.pageCount;
     this.layoutEpoch = input.scaffold.generation;
-    // Window-scoped fallback (mounted parity): only the desired content
-    // pages' packets inform section counts when the caller supplies none —
-    // the persistent surface never materializes the whole resolved layout.
     this.sectionPageCounts = input.sectionPageCounts
       ? readSectionPageCounts(input.sectionPageCounts)
       : buildSectionPageCounts(
@@ -2068,8 +1772,6 @@ export class DomPainter {
     this.applyFormattingMarksClass(mount);
     applyStyles(mount, containerStyles);
 
-    // A fresh surface (or a surface invalidated by a render-settings change)
-    // starts from an empty mount; the retained reconcile path never wipes.
     if (this.persistentSurface == null || this.persistentSurface.mount !== mount) {
       disposePersistentPageSurfaceState(this.persistentSurface);
       this.persistentSurface = null;
@@ -2087,8 +1789,6 @@ export class DomPainter {
             this.persistentDecorationsDirty = false;
             return dirty;
           },
-          // The only per-document dynamic input to shell styles is the
-          // document background; instance-static pageStyles need no signature.
           shellStyleSignature: `bg:${this.persistentDocumentBackground?.color ?? ''}`,
           onIntegrityInvalidated: this.persistentSurfaceInvalidationHandler,
         },
@@ -2107,61 +1807,33 @@ export class DomPainter {
     }
   }
 
-  /** True only while the retained document-wide page-shell plane matches the live DOM. */
   public isPersistentPageSurfaceIntact(): boolean {
     return isPersistentPageSurfaceIntact(this.persistentSurface);
   }
 
-  /** Register the host wake-up used when foreign DOM work removes/replaces page shells. */
   public setPersistentSurfaceInvalidationHandler(handler?: () => void): void {
     const effectiveHandler = handler ?? (() => undefined);
     this.persistentSurfaceInvalidationHandler = effectiveHandler;
-    // A host may attach its canonical scheduler after the first scaffold was
-    // painted. The integrity observer reads the handler retained by that live
-    // surface, so update it as well as the factory default; otherwise the
-    // observer marks the surface dirty but calls the original no-op and the
-    // shell is repaired only after an unrelated scroll or repaint.
     if (this.persistentSurface) {
       this.persistentSurface.integrity.onInvalidated = effectiveHandler;
     }
   }
 
-  /**
-   * Hydrated content page indices of the persistent surface, ascending.
-   * Page roots cover the whole scaffold; this is the bounded content set.
-   */
   public getHydratedContentPageIndices(): number[] {
     if (!this.persistentSurface) return [];
     return [...this.persistentSurface.content.keys()].sort((left, right) => left - right);
   }
 
-  /**
-   * Painter plan §4.6 (dark observability): persistent-page paint work since the
-   * last consume. Never invents values — fields the path cannot attribute yet
-   * stay 0/null.
-   */
   public consumePaintWorkSummary(): PaintWorkSummary {
     const summary = this.paintWork;
     this.paintWork = createEmptyPaintWorkSummary();
     return summary;
   }
 
-  /**
-   * Story-aware position-coverage since the last consume, drained and reset at
-   * this documented pass boundary. Content-free and bounded; safe to serialize
-   * into a performance report. When the collector is dark (the product
-   * default), the summary is empty (`checked: 0`).
-   */
   public consumePositionValidationSummary(): PositionValidationSummary {
     return this.positionValidation.consume();
   }
 
-  /**
-   * Per-page work attribution (P5 §4.6), opt-in via `paintWorkAttribution`:
-   * the arrays are only drained by `consumePaintWorkSummary()`, so an
-   * always-on push would grow unboundedly on the product path where nothing
-   * ever consumes the summary. Counters stay always-on and O(1).
-   */
   private recordPageWork(kind: PersistentPageWorkKind, pageIndex: number): void {
     if (!this.paintWorkAttribution) return;
     this.paintWork[kind].push(pageIndex);
@@ -2180,10 +1852,6 @@ export class DomPainter {
     const bottomMargin = pageMargins.bottom ?? 0;
     const contentWidth = pageWidth - leftMargin - rightMargin;
 
-    // Prefer columnRegions (per-region configs for pages with continuous
-    // section breaks that change column layout mid-page). Fall back to a
-    // single region derived from page.columns so pages without mid-page
-    // changes keep working unchanged.
     const regions =
       page.columnRegions ??
       (page.columns
@@ -2207,55 +1875,15 @@ export class DomPainter {
       const geometry = this.resolveSeparatorColumnGeometry(columns, contentWidth);
       if (!geometry) continue;
 
-      // Word only renders the column separator between columns that both have
-      // content. For a 2-col page where col 1 is empty (e.g. the last page of
-      // a multi-column section that fits in col 0, or a `nextPage` section
-      // where Word fills col 0 first without balancing), Word draws no line
-      // even when the section's `w:cols` declared `w:sep="1"`. Gate each
-      // separator on whether any LATER column in fill order holds content.
       const fragmentsInRegion = page.items.filter((item) => item.y >= yStart - 0.5 && item.y < yEnd + 0.5);
 
-      // Ask which column OWNS each fragment rather than comparing an edge against the separator.
-      // An edge test has to pick which edge trails in the fill direction, and no choice is right:
-      // content wider than its column does not sit inside it. `resolveTableFrame` places a
-      // right-aligned or centred over-wide table at a NEGATIVE offset from its column — and `end`
-      // is the default justification for any bidiVisual table — so in an RTL section such a table
-      // starts left of its own column and ends past the separator, while never having left the
-      // later column at all.
-      //
-      // `fragment.columnIndex` is the engine's own record of the owning flow column and is the
-      // first thing consulted. The geometry fallback keeps older or hand-built fragments working.
       const lastColumnIndex = geometry.length - 1;
       const occupiedColumns = new Set<number>();
       for (const item of fragmentsInRegion) {
-        // `page.items` are paint items; the engine`s record of the owning column lives on the
-        // source fragment they point back to.
         const source = (item as { fragment?: { columnIndex?: number; isAnchored?: boolean } }).fragment;
 
-        // A FLOAT is not column content, and the width threshold below cannot recognise one. That
-        // threshold catches a full-width watermark, which is the case it was written for, but
-        // `page.items` is `page.fragments.map(...)` with no anchor filtering, and an anchored object
-        // carries its own `measure.width` — so a narrow one is the ordinary case, not the exception.
-        // A 200px logo placed at page x 500 on a 2-column page whose text never leaves column 0 has
-        // its origin inside column 1 and lit this gate, drawing a rule Word does not draw. The same
-        // logo 84px further left lands in the gutter and wins column 1 on overlap instead.
-        //
-        // Every float is excluded, not only the page-relative ones. `hRelativeFrom` is consumed at
-        // layout time and never reaches the fragment, so telling a page-anchored float from a
-        // column-anchored one here means reaching back through `item.block`, and I have no evidence
-        // about the case that would distinguish them: whether Word draws a rule beside a column
-        // holding a floating object and no text. Word's rule tracks text, and the gate is
-        // deliberately asymmetric — excluding an item can only ever suppress a rule, never invent
-        // one — so the conservative reading is also the simpler one. If a document turns up where
-        // Word draws that rule, the fix is to admit column-anchored floats specifically.
         if (source?.isAnchored === true) continue;
 
-        // An out-of-range record is REJECTED, not clamped. Clamping turned any stale or corrupt value
-        // into a real column index — `columnIndex: 5` on a two-column page became 1 — which is
-        // exactly the "a later column holds content" this gate asks about, invented out of a number
-        // that describes no column on this page. Falling through to geometry answers from the
-        // fragment's actual position instead. Flooring first, so ordinary float drift on a valid
-        // index still resolves rather than being thrown away as out of range.
         const owned = source?.columnIndex;
         const recorded = typeof owned === 'number' && Number.isFinite(owned) ? Math.floor(owned) : null;
         const columnIndex =
@@ -2265,8 +1893,6 @@ export class DomPainter {
         if (columnIndex !== null) occupiedColumns.add(columnIndex);
       }
 
-      // Iterating the geometry (rather than a positions array) keeps each separator paired with the
-      // column it follows, which is what "a later column" is measured against.
       for (const column of geometry) {
         if (column.separatorX === undefined) continue;
         const hasContentPastSeparator = [...occupiedColumns].some((index) => index > column.index);
@@ -2288,21 +1914,8 @@ export class DomPainter {
     }
   }
 
-  /**
-   * The resolved column geometry this region's separators are drawn from, or null when the region
-   * draws none. Returns the geometry rather than bare x positions because the gate needs to know
-   * WHICH column each separator follows, not only where it sits.
-   */
   private resolveSeparatorColumnGeometry(columns: ColumnLayout, contentWidth: number): ColumnGeometry[] | null {
-    // SD-2629: separator positions come from the one resolved column geometry (the same source as
-    // fill count and column widths), not a re-derivation here. The caller has already gated on
-    // withSeparator and count > 1.
     const normalized = normalizeColumnLayout(columns, contentWidth);
-    // Equal mode: skip when the evenly-divided column is too narrow for a 1px line. This must be
-    // checked PRE-geometry because normalize floors fabricated widths at 1 (and falls back to the
-    // full content width when the gap overflows the content area), so the geometry width alone would
-    // not reveal the overflow. Keyed on resolveColumnMode (not the presence of a widths array) so a
-    // raw equalWidth:true config carrying stray widths still takes the equal-mode guard. Legacy guard.
     if (resolveColumnMode(columns) === 'equal') {
       const equalWidth = (contentWidth - columns.gap * (normalized.count - 1)) / normalized.count;
       if (equalWidth <= 1) return null;
@@ -2369,10 +1982,6 @@ export class DomPainter {
     const className = kind === 'header' ? CLASS_NAMES.pageHeader : CLASS_NAMES.pageFooter;
     const existing = pageEl.querySelector(`.${className}`);
     const data = provider ? provider(page.number, page.margins, page) : null;
-    // Behind-document decoration fragments are direct page children, not
-    // descendants of the normal header/footer container. Clear them before
-    // the empty-provider return so removing or emptying a provider cannot
-    // leave a stale watermark on an otherwise retained page.
     const behindDocSelector = `[data-behind-doc-section="${kind}"]`;
     pageEl.querySelectorAll(behindDocSelector).forEach((el) => el.remove());
 
@@ -2384,11 +1993,6 @@ export class DomPainter {
     const container = (existing as HTMLElement) ?? this.doc.createElement('div');
     container.className = className;
     container.innerHTML = '';
-    // Stamp a stable header/footer STORY REF ID
-    // (and resolved variant) on the decoration container so host-visible DOM
-    // readback can associate the painted region with its header/footer story.
-    // The payload already carries `headerFooterRefId` — no upstream import is
-    // introduced and the painter boundary is preserved.
     if (typeof data.headerFooterRefId === 'string' && data.headerFooterRefId.length > 0) {
       container.setAttribute('data-sd-headerfooter-ref-id', data.headerFooterRefId);
     } else {
@@ -2414,17 +2018,10 @@ export class DomPainter {
     } else {
       container.style.width = `calc(100% - ${marginLeft + marginRight}px)`;
     }
-    // Header/footer stories are directly hit-tested by the v2 editable bridge.
-    // Keep the container targetable so `elementsFromPoint()` can reach the
-    // stamped fragment node instead of falling through to the page background.
     container.style.pointerEvents = 'auto';
     container.style.height = `${effectiveHeight}px`;
     container.style.top = `${Math.max(0, effectiveOffset)}px`;
-    // Body fragments must win where normal header/footer stories overflow into the main story.
     container.style.zIndex = '0';
-    // Allow header/footer content to overflow its container bounds.
-    // In OOXML, headers and footers can extend past their allocated margin space
-    // into the body region, similar to how body content can have negative indents.
     container.style.overflow = 'visible';
 
     const context: FragmentRenderContext = {
@@ -2442,14 +2039,9 @@ export class DomPainter {
       ...(data.pageCountFieldsExact === false ? { pageCountFieldsExact: false } : {}),
     };
 
-    // Compute between-border flags for header/footer paragraph fragments
     const decorationItems = data.items ?? [];
     const betweenBorderFlags = computeBetweenBorderFlags(decorationItems);
 
-    // Separate behindDoc fragments from normal fragments.
-    // Prefer explicit fragment.behindDoc when present. Keep zIndex===0 as a
-    // compatibility fallback for older layouts that predate explicit metadata.
-    // Track original index for between-border flag lookup.
     const behindDocFragments: { fragment: (typeof data.fragments)[number]; originalIndex: number }[] = [];
     const normalFragments: { fragment: (typeof data.fragments)[number]; originalIndex: number }[] = [];
 
@@ -2478,14 +2070,6 @@ export class DomPainter {
       }
     }
 
-    // Remove any previously rendered behindDoc fragments for this section before re-rendering.
-    // Unlike the header/footer container (which uses innerHTML = '' to clear), behindDoc
-    // fragments are placed directly on the page element and must be explicitly removed.
-    // Render behindDoc fragments directly on the page with z-index: 0
-    // and insert them at the beginning of the page so they render behind body content.
-    // We can't use z-index: -1 because that goes behind the page's white background.
-    // By inserting at the beginning and using z-index: 0, they render below body content
-    // which also has z-index values but comes later in DOM order.
     for (const { fragment, originalIndex } of behindDocFragments) {
       yield;
       const resolvedItem = data.items?.[originalIndex];
@@ -2500,15 +2084,13 @@ export class DomPainter {
       const position = resolveDecorationFragmentPosition(page, kind, data, fragment, resolvedItem, band, true);
       fragEl.style.top = `${position.y}px`;
       fragEl.style.left = `${position.x}px`;
-      fragEl.style.zIndex = '0'; // Same level as page, but inserted first so renders behind
+      fragEl.style.zIndex = '0';
       fragEl.dataset.behindDoc = 'true';
-      fragEl.dataset.behindDocSection = kind; // Track for cleanup on re-render
-      // Insert at beginning of page so it renders behind body content due to DOM order
+      fragEl.dataset.behindDocSection = kind;
       pageEl.insertBefore(fragEl, pageEl.firstChild);
       this.activePersistentPageTransaction?.changedRoots.add(fragEl);
     }
 
-    // Render normal fragments in the header/footer container
     for (const { fragment, originalIndex } of normalFragments) {
       yield;
       const resolvedItem = data.items?.[originalIndex];
@@ -2524,9 +2106,6 @@ export class DomPainter {
       fragEl.style.top = `${position.y - Math.max(0, effectiveOffset)}px`;
       fragEl.style.left = `${position.x - marginLeft}px`;
 
-      // Project the local shading state while building this story. Relational
-      // :has selectors in V2HeaderFooterOverlay invalidate the whole document
-      // style tree when a retained header/footer replaces its children.
       if (fragEl.querySelector('.superdoc-inline-run-background')) {
         container.classList.add('superdoc-has-inline-run-background');
       }
@@ -2636,24 +2215,9 @@ export class DomPainter {
     return patchPageContent(this.pageContentContext(), state, page, pageIndex);
   }
 
-  /**
-   * Updates data-pm-start/data-pm-end attributes on all elements within a fragment
-   * using the transaction's mapping. Skips header/footer content (separate PM coordinate space).
-   * Also skips fragments that end before the edit point (their positions don't change).
-   */
-  /**
-   * Refreshes data-pm-start/data-pm-end on a REUSED story fragment from the
-   * fresh resolved item. Story positions are local to their story document,
-   * so the body transaction mapping cannot update them; instead the uniform
-   * shift between the fresh first position and the painted one is applied.
-   * Exact for unchanged blocks (positions inside one block shift uniformly).
-   */
   private updateStoryPositionAttributes(fragmentEl: HTMLElement, resolvedItem: ResolvedPaintItem | undefined): void {
     if (!resolvedItem || resolvedItem.kind !== 'fragment') return;
 
-    // Fragment-scoped fresh landmark: the pm start of THIS fragment's first
-    // line (matches what render-line stamps as the first painted attribute,
-    // including continuation fragments that start mid-block).
     let freshStart: number | undefined;
     const block = 'block' in resolvedItem ? resolvedItem.block : undefined;
     const firstLine = 'content' in resolvedItem ? resolvedItem.content?.lines?.[0]?.line : undefined;
@@ -2703,29 +2267,22 @@ export class DomPainter {
   }
 
   private updatePositionAttributes(fragmentEl: HTMLElement, mapping: PositionMapping): void {
-    // Skip header/footer elements (they use a separate PM coordinate space)
     if (fragmentEl.closest('.superdoc-page-header, .superdoc-page-footer')) {
       return;
     }
-    // Notes use local story positions, so body mappings must not rewrite them.
     if (isNonBodyStoryBlockId(fragmentEl.dataset.blockId)) {
       return;
     }
 
-    // Wrap mapping logic in try-catch to prevent corrupted mappings from crashing paint cycle
     try {
-      // Quick check: if the fragment's end position doesn't change, nothing inside needs updating.
-      // This happens for all content BEFORE the edit point.
       const fragEnd = fragmentEl.dataset.pmEnd;
       if (fragEnd !== undefined && fragEnd !== '') {
         const endNum = Number(fragEnd);
         if (Number.isFinite(endNum) && mapping.map(endNum, -1) === endNum) {
-          // Fragment ends before edit point - no position changes needed
           return;
         }
       }
 
-      // Get all elements with position attributes (including the fragment element itself)
       const elements = fragmentEl.querySelectorAll('[data-pm-start], [data-pm-end]');
       const allElements = [fragmentEl, ...Array.from(elements)] as HTMLElement[];
 
@@ -2743,13 +2300,11 @@ export class DomPainter {
         if (oldEnd !== undefined && oldEnd !== '') {
           const num = Number(oldEnd);
           if (Number.isFinite(num)) {
-            // Use bias -1 for end positions to handle edge cases correctly
             el.dataset.pmEnd = String(mapping.map(num, -1));
           }
         }
       }
     } catch (error) {
-      // Log the error but don't crash the paint cycle - corrupted mappings shouldn't break rendering
       console.error('Error updating position attributes with mapping:', error);
     }
   }
@@ -2761,13 +2316,6 @@ export class DomPainter {
     return renderPageContent(this.pageContentContext(), page, pageIndex);
   }
 
-  /**
-   * Explicit page-content context (painter plan P3a, §4.2): the class state
-   * `renderPage`/`patchPage` consume, rebuilt per call because totalPages,
-   * layoutEpoch, and the transaction mapping change between paints. The deep
-   * fragment-rendering call graph stays on the class, reached through these
-   * bound members.
-   */
   private pageContentContext(): PageContentContext {
     if (!this.doc) {
       throw new Error('DomPainter.pageContentContext requires a document');
@@ -2801,12 +2349,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * In-place table patching (painter table locality): plan, and optionally
-   * apply, a cell-level patch of an already painted table fragment. Any
-   * failure during application leaves the element to the caller's ordinary
-   * rebuild, which replaces it wholesale.
-   */
   private tableFragmentPatch(
     current: FragmentDomState,
     fragment: TableFragment,
@@ -2842,10 +2384,6 @@ export class DomPainter {
   }
 
   private getEffectivePageStyles(): PageStyles | undefined {
-    // Dense/semantic paints own a ResolvedLayout; persistent-page paints run with
-    // currentLayout = null and carry the same scalar via their input
-    // (persistentDocumentBackground). One mode's source is never consulted in the
-    // other mode.
     const documentBackground = this.currentLayout
       ? this.currentLayout.documentBackground
       : this.persistentDocumentBackground;
@@ -2888,10 +2426,6 @@ export class DomPainter {
     betweenInfo?: BetweenBorderInfo,
     resolvedItem?: ResolvedPaintItem,
   ): RenderWork<HTMLElement> {
-    // Note fragments share the body page's geometry but not its editor story.
-    // Use the same canonical block-id-derived story that wrapper identity uses
-    // so run rendering (including nested table content) validates and resolves
-    // coordinates in the note rather than in the body.
     const noteStory = resolveNoteStory(fragment);
     const effectiveContext = noteStory ? { ...context, story: noteStory } : context;
     let el: HTMLElement;
@@ -2929,24 +2463,12 @@ export class DomPainter {
       this.applyRenderDiagnosticFragmentFrame(el, fragment, resolvedItem);
       return el;
     }
-    // Stamp note-band identity here (single dispatch with the page index in
-    // scope); a no-op for non-note fragments. Note fragments always carry a
-    // page index (set by renderPage); guard satisfies the optional type.
     if (typeof effectiveContext.pageIndex === 'number') {
       applyNoteFragmentDataset(el, fragment, effectiveContext.pageIndex);
     }
     return el;
   }
 
-  /**
-   * Renders a paragraph fragment with defensive error handling.
-   * Falls back to error placeholder on rendering errors to prevent full paint failure.
-   *
-   * @param fragment - The paragraph fragment to render
-   * @param context - Rendering context with page and column information
-   * @param sdtBoundary - Optional SDT boundary overrides for multi-fragment containers
-   * @returns HTMLElement containing the rendered fragment or error placeholder
-   */
   private renderParagraphFragment(
     fragment: ParaFragment,
     context: FragmentRenderContext,
@@ -2979,8 +2501,6 @@ export class DomPainter {
         this.applyFragmentFrame(el, paraFragment, context.section, context.story),
       applySdtDataset,
       applyContainerSdtDataset,
-      // Per-document font resolver so list markers and drop caps paint the same physical family
-      // they were measured in (undefined => the renderers fall back to the global default).
       resolvePhysical: this.options.resolvePhysical,
       renderLine: ({
         block,
@@ -3074,22 +2594,6 @@ export class DomPainter {
     return fragmentEl;
   }
 
-  /**
-   * Optionally wrap an image element in an anchor for DrawingML hyperlinks (a:hlinkClick).
-   *
-   * When `hyperlink` is present and its URL passes sanitization, returns an
-   * `<a class="superdoc-link">` wrapping `imageEl`. The existing EditorInputManager
-   * click-delegation on `a.superdoc-link` handles both viewing-mode navigation and
-   * editing-mode event dispatch automatically, with no extra wiring needed here.
-   *
-   * When `hyperlink` is absent or the URL fails sanitization the original element
-   * is returned unchanged.
-   *
-   * @param imageEl   - The image element (img or span wrapper) to potentially wrap.
-   * @param hyperlink - Hyperlink metadata from the ImageBlock/ImageRun, or undefined.
-   * @param display   - CSS display value for the anchor: 'block' for fragment images,
-   *                    'inline-block' for inline runs.
-   */
   private buildImageHyperlinkAnchor(
     imageEl: HTMLElement,
     hyperlink: ImageHyperlink | undefined,
@@ -3099,15 +2603,6 @@ export class DomPainter {
     return buildSharedImageHyperlinkAnchor(this.doc, imageEl, hyperlink, display);
   }
 
-  /**
-   * SD-3521 — stamp canonical textbox interaction metadata (`data-sd-textbox-*`)
-   * onto a painted drawing fragment. The host reads these to drive object
-   * selection + move/resize gestures from canonical geometry (intrinsic
-   * unrotated extent, rotation, flips, per-axis layout scale) plus kernel
-   * capability + OCC revision, never from the rotated outer AABB. Repeated
-   * header/footer instances share the textbox id but get a distinct
-   * instance key (page-scoped). No-ops for non-textbox drawings.
-   */
   private applyTextboxInteractionDataset(
     interactionHost: HTMLElement,
     block: DrawingBlock,
@@ -3141,8 +2636,6 @@ export class DomPainter {
       (b.canMove !== true && typeof b.moveReason === 'string' ? (b.moveReason as string) : null) ??
       (b.canResize !== true && typeof b.resizeReason === 'string' ? (b.resizeReason as string) : null);
     if (unsupportedReason) ds.sdTextboxUnsupportedReason = unsupportedReason;
-    // Intrinsic (unrotated) geometry — distinct from the outer rotated paint
-    // bounds (fragment.width/height). Layout scale is distinct from host zoom.
     ds.sdTextboxWidth = String(geometry.width);
     ds.sdTextboxHeight = String(geometry.height);
     ds.sdTextboxRotation = String(geometry.rotation ?? 0);
@@ -3160,7 +2653,6 @@ export class DomPainter {
     resolvedItem?: ResolvedDrawingItem,
   ): HTMLElement {
     try {
-      // Pre-extracted block from the resolved item.
       if (resolvedItem?.block?.kind !== 'drawing') {
         throw new Error(`DomPainter: missing resolved drawing block for fragment ${fragment.blockId}`);
       }
@@ -3196,9 +2688,6 @@ export class DomPainter {
         if (!hasSyntheticWidth && !hasSyntheticHeight) {
           fragmentEl.style.backgroundColor = inlineBackgroundColor;
         } else {
-          // A degenerate DrawingML line is coerced to a 1px SVG viewport so the
-          // browser can paint it. That paint-only pixel is not part of the
-          // authored inline run bounds and must not enlarge `w:shd`.
           const scale = fragment.scale ?? 1;
           const syntheticWidth = hasSyntheticWidth ? scale : 0;
           const syntheticHeight = hasSyntheticHeight ? scale : 0;
@@ -3216,11 +2705,6 @@ export class DomPainter {
         }
       }
 
-      // SD-3521: project canonical textbox interaction metadata onto the
-      // painted fragment so the host object-interaction controller can bind by
-      // stable identity + capability WITHOUT measuring the rotated AABB. Only
-      // reads resolved data (block attrs + fragment geometry/scale + context),
-      // never paint-time DOM measurement.
       this.applyTextboxInteractionDataset(
         fragmentEl,
         block,
@@ -3245,8 +2729,6 @@ export class DomPainter {
         !fragment.geometry.flipV &&
         scale === 1
       ) {
-        // An unnecessary half-pixel transform clips thin SVG ink in Chromium.
-        // Numeric centering keeps the same frame without a transformed surface.
         innerWrapper.style.left = `${(resolvedItem.width - fragment.geometry.width) / 2}px`;
         innerWrapper.style.top = `${(resolvedItem.height - fragment.geometry.height) / 2}px`;
         innerWrapper.style.zIndex = '0';
@@ -3285,8 +2767,6 @@ export class DomPainter {
       return this.createVectorShapeElement(block, fragment.geometry, false, 1, 1, context, fragment);
     }
     if (block.drawingKind === 'shapeGroup') {
-      // SD-5244: per-child editable-textbox measures live on the fragment
-      // (already in scope here), not the block.
       return this.createShapeGroupElement(block, context, fragment.groupChildContentMeasures);
     }
     if (block.drawingKind === 'chart') {
@@ -3316,11 +2796,6 @@ export class DomPainter {
 
     const metrics = this.getEffectExtentMetrics(block, geometry);
     const isLineShape = block.shapeKind === 'line' || block.shapeKind === 'straightConnector1';
-    // ECMA-376 Part 4 §19.1.2.12 models a VML line by its two endpoints.
-    // A horizontal line therefore has zero authored height and a vertical line
-    // has zero authored width. SVG cannot paint through a zero-sized viewport,
-    // so reserve one physical paint pixel on the degenerate axis while keeping
-    // the authored endpoints and wrapper position unchanged.
     const offsetX = metrics.offsetX;
     const offsetY = metrics.offsetY;
     const innerWidth = isLineShape ? Math.max(1, metrics.innerWidth) : metrics.innerWidth;
@@ -3335,8 +2810,6 @@ export class DomPainter {
       this.applyVectorShapeTransforms(contentContainer, geometry);
     }
 
-    // Custom geometry takes priority — shapeKind may carry a schema default ('rect')
-    // even when the source shape only had a:custGeom and no a:prstGeom.
     const customGeomSvg = block.customGeometry ? this.tryCreateCustomGeometrySvg(block, innerWidth, innerHeight) : null;
     const svgMarkup =
       !customGeomSvg && block.shapeKind ? this.tryCreatePresetSvg(block, innerWidth, innerHeight) : null;
@@ -3353,10 +2826,6 @@ export class DomPainter {
         svgElement.style.zIndex = '0';
         svgElement.style.pointerEvents = 'none';
         svgElement.style.display = 'block';
-        // A centered DrawingML stroke paints outside a zero-height/zero-width
-        // connector's authored box. Its wp:effectExtent provides the outer
-        // clipping budget, so let the SVG stroke reach that budget instead of
-        // clipping it to the coerced 1px content box.
         const hasEffectExtent =
           (block.effectExtent?.left ?? 0) > 0 ||
           (block.effectExtent?.top ?? 0) > 0 ||
@@ -3364,7 +2833,6 @@ export class DomPainter {
           (block.effectExtent?.bottom ?? 0) > 0;
         if (isLineShape || hasEffectExtent) svgElement.style.overflow = 'visible';
 
-        // Apply gradient fill if present
         if (block.fillColor && typeof block.fillColor === 'object') {
           if ('type' in block.fillColor && block.fillColor.type === 'gradient') {
             applyGradientToSVG(svgElement, block.fillColor as GradientFill);
@@ -3393,7 +2861,6 @@ export class DomPainter {
       }
     }
 
-    // Fallback rendering when no preset shape SVG is available
     this.applyFallbackShapeStyle(contentContainer, block);
 
     if (block.drawingKind === 'textboxShape' || this.hasShapeTextContent(block.textContent)) {
@@ -3408,9 +2875,6 @@ export class DomPainter {
     return container;
   }
 
-  /**
-   * Apply fill and stroke styles to a fallback shape container
-   */
   private applyFallbackShapeStyle(container: HTMLElement, block: ShapeTextDrawingWithEffects): void {
     const isTextboxShape = block.drawingKind === 'textboxShape';
     if (block.imageFill?.mode === 'stretch') {
@@ -3418,7 +2882,6 @@ export class DomPainter {
       container.style.backgroundRepeat = 'no-repeat';
       container.style.backgroundSize = '100% 100%';
     } else {
-      // Handle fill color
       if (block.fillColor === null || (isTextboxShape && block.fillColor === undefined)) {
         container.style.background = 'none';
       } else if (typeof block.fillColor === 'string') {
@@ -3430,8 +2893,6 @@ export class DomPainter {
           container.style.background = color;
           container.style.opacity = alpha.toString();
         } else if (block.fillColor.type === 'gradient') {
-          // For CSS gradients in fallback, we'd need to convert
-          // For now, use a placeholder color
           container.style.background = 'rgba(15, 23, 42, 0.1)';
         }
       } else {
@@ -3439,7 +2900,6 @@ export class DomPainter {
       }
     }
 
-    // Handle stroke color
     if (block.strokeColor === null || (isTextboxShape && block.strokeColor === undefined)) {
       container.style.border = 'none';
     } else if (typeof block.strokeColor === 'string') {
@@ -3450,16 +2910,10 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Shape stroke widths reach the painter in physical CSS pixels. Preset SVGs
-   * use a normalized 100 × 100 viewBox while VML custom geometry often uses a
-   * coordsize in the thousands. In both cases allowing the viewBox transform to
-   * scale the stroke changes the authored line weight, sometimes by orders of
-   * magnitude. Keep geometry scalable and paint the resolved width verbatim.
-   */
   private applyPhysicalStrokeSemantics(svgElement: SVGElement, block: ShapeTextDrawingWithEffects): void {
     if (typeof block.strokeColor !== 'string' || !(Number(block.strokeWidth) > 0)) return;
-    svgElement.style.setProperty('--superdoc-authored-stroke-color', block.strokeColor);
+    const authoredStrokeColor = validateSvgPaint(block.strokeColor);
+    if (authoredStrokeColor) svgElement.style.setProperty('--superdoc-authored-stroke-color', authoredStrokeColor);
     const inactiveStrokeColor = this.mixResolvedHexColorWithWhite(block.strokeColor, 0.5);
     if (inactiveStrokeColor) {
       svgElement.style.setProperty('--superdoc-inactive-stroke-color', inactiveStrokeColor);
@@ -3473,12 +2927,6 @@ export class DomPainter {
     });
   }
 
-  /**
-   * Produce a stable 8-bit preview color for inactive header/footer graphics.
-   * CSS color-mix() retains fractional sRGB channels and Chromium floors some
-   * half-channel values during rasterization; Word rounds those channels. Keep
-   * the authored color separate and expose the rounded blend as a paint hint.
-   */
   private mixResolvedHexColorWithWhite(color: string, whiteRatio: number): string | null {
     const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
     if (!match) return null;
@@ -3494,7 +2942,6 @@ export class DomPainter {
     return `#${channel(0)}${channel(2)}${channel(4)}`;
   }
 
-  /** Paint a DrawingML picture fill through the existing SVG geometry. */
   private applyShapeImageFill(svgElement: SVGElement, block: ShapeTextDrawingWithEffects): void {
     const fill = block.imageFill;
     if (!fill) return;
@@ -3744,8 +3191,6 @@ export class DomPainter {
               sourceAnchor: contentBlock.sourceAnchor,
             }),
           );
-          // The paragraph frame can span several neutral line fragments.
-          // Only the rendered lines below are addressable paint carriers.
           delete paragraphHost.dataset[DATASET_KEYS.LAYOUT_FRAGMENT_ID];
         }
         applySourceAnchorDataset(paragraphHost, contentBlock.sourceAnchor);
@@ -3902,10 +3347,6 @@ export class DomPainter {
     const bodyWarpGeometry = textWarp
       ? resolveWordArtWarpGeometry(textWarp, availableWidth, availableHeight, insets.top)
       : null;
-    // A one-path preset is a baseline transform, so Word composes its text as
-    // one continuous run along that path. Textbox measurement may wrap the
-    // same source text for a rectangular fallback, but carrying those visual
-    // line breaks into a baseline warp creates multiple independent arches.
     const lines = this.buildWordArtLines(
       textContent,
       context,
@@ -3971,13 +3412,6 @@ export class DomPainter {
       const textEl = this.doc!.createElementNS(SVG_NS, 'text');
       textEl.setAttribute('xml:space', 'preserve');
       textEl.setAttribute('text-anchor', textAnchor);
-      // `a:prstTxWarp` changes glyph geometry; it does not replace the
-      // authored `w:sz` typography with the shape's measured line height.
-      // Using the line box here made every non-flat preset balloon to the
-      // auto-fit frame height (often >2x Word's glyph size). Preserve the
-      // largest authored size as the line strut and let per-run tspans retain
-      // their own sizes below. The proportional fallback is only for malformed
-      // or legacy payloads that genuinely carry no run size.
       const authoredLineFontSize = parts.reduce(
         (largest, part) => Math.max(largest, part.formatting?.fontSize ?? 0),
         0,
@@ -3987,20 +3421,9 @@ export class DomPainter {
       const lineMetrics = this.measureWordArtLineMetrics(parts, lineFontSize);
       textEl.setAttribute('font-size', String(lineFontSize));
       const lineTop = insets.top + lineIndex * lineHeight;
-      // A one-path preset bends the laid-out text baseline. Its coordinate
-      // system is the line box, not the entire shape frame. Using the frame's
-      // empty vertical area exaggerates every arch/ring whenever a one-line
-      // WordArt object lives in a tall shape (a common `a:spAutoFit` pattern).
       const warpLineHeight =
         bodyWarpGeometry?.kind === 'baseline'
-          ? Math.min(
-              lineHeight,
-              // Closed text paths rotate ink through a full circuit. Word maps
-              // their tight text rectangle from the em square; using browser
-              // font bounds adds platform-specific ascent/descent twice around
-              // the ring and inflates its diameter.
-              hasClosedBaseline ? lineFontSize : lineMetrics.fontAscent + lineMetrics.fontDescent,
-            )
+          ? Math.min(lineHeight, hasClosedBaseline ? lineFontSize : lineMetrics.fontAscent + lineMetrics.fontDescent)
           : lineHeight;
       const baselineSideInset = 0;
       const warpLineWidth = Math.max(1, availableWidth - baselineSideInset * 2);
@@ -4074,12 +3497,6 @@ export class DomPainter {
           firstPoint != null &&
           lastPoint != null &&
           Math.hypot(lastPoint.x - firstPoint.x, lastPoint.y - firstPoint.y) <= 1;
-        // DrawingML maps the tight, laid-out text rectangle onto the authored
-        // warp boundary. Preserve natural advance while it fits. On an open
-        // path, terminal glyphs rotate around the boundary normals, so reserve
-        // their painted ascent plus half-descender at both ends; otherwise the
-        // browser places their ink outside the same tight rectangle Word uses.
-        // Closed paths have no terminal edge and may consume their full circuit.
         const terminalInkReserve = isClosedPath ? 0 : 2 * (lineMetrics.actualAscent + lineMetrics.actualDescent / 2);
         const availablePathLength = Math.max(1, resolvedWarp.length - terminalInkReserve);
         baselineTextWidth = Math.min(baselineTextWidth, availablePathLength);
@@ -4197,9 +3614,6 @@ export class DomPainter {
         y: (bottomCenter.y - topCenter.y) / sourceHeight,
       };
 
-      // Spaces contribute their authored advance to the envelope but need no
-      // paint node. This preserves Word's stretch without creating empty SVG
-      // text boxes that distort reflection/filter bounds.
       if (/^\s+$/u.test(entry.text)) return;
       const glyph = this.doc!.createElementNS(SVG_NS, 'text');
       glyph.setAttribute('xml:space', 'preserve');
@@ -4218,13 +3632,6 @@ export class DomPainter {
     return group;
   }
 
-  /**
-   * Approximates DrawingML's point-wise text-envelope transform with narrow
-   * vector strips. Each strip maps a slice of the unwarped text block between
-   * the authored upper and lower guide paths. Unlike a per-glyph affine
-   * transform, this bends the glyph outlines themselves while preserving SVG
-   * text paint (fills, outlines, glow and shadow) and browser font shaping.
-   */
   private createWordArtEnvelopeMesh(
     lines: Array<Array<{ text: string; formatting?: ShapeTextContent['parts'][number]['formatting'] }>>,
     geometry: WordArtWarpGeometry,
@@ -4277,10 +3684,6 @@ export class DomPainter {
       let nextPartIndex = partIndexOffset;
       let ink: WordArtInkBounds | null = null;
       for (let renderedIndex = 0; renderedIndex < renderedPairCount; renderedIndex += 1) {
-        // Multi-band presets order their boundary pairs from top to bottom.
-        // Assign successive laid-out lines to successive bands; jumping from
-        // the first to the last pair bends a two-line ButtonPour subtitle on
-        // the lower arc instead of placing it on the authored center shelf.
         const pairIndex = renderedIndex;
         const pairLines =
           renderedIndex === renderedPairCount - 1 ? lines.slice(lineIndex) : lines.slice(lineIndex, lineIndex + 1);
@@ -4292,11 +3695,6 @@ export class DomPainter {
         const hasParallelHorizontalGuides = pairPaths.every(
           (path) => Math.max(...path.map((point) => point.y)) - Math.min(...path.map((point) => point.y)) < 0.001,
         );
-        // ButtonPour's middle pair is a horizontal guide shelf inside the
-        // shared shape coordinate system, not a horizontal clipping window.
-        // Word preserves the unwarped text body's natural horizontal scale on
-        // that shelf. Give the shelf the common source width and center it in
-        // the shape; curved pairs keep their authored endpoint geometry.
         const shelfLeft = geometryLeft + (geometryWidth - commonSourceWidth) / 2;
         const normalizedPairPaths = hasParallelHorizontalGuides
           ? pairPaths.map((path) =>
@@ -4365,10 +3763,6 @@ export class DomPainter {
           inkLeft = Math.min(inkLeft, cursor - metric.actualLeft);
           inkRight = Math.max(inkRight, cursor + metric.actualRight);
         }
-        // ECMA-376 §20.1.9.19 defines the source as the tightest text
-        // rectangle with no whitespace except authored space characters.
-        // Canvas ink bounds intentionally omit those characters, so retain
-        // their advance only when they occur at a run edge or form the run.
         if (/^\s/u.test(metric.text)) inkLeft = Math.min(inkLeft, cursor);
         if (/\s$/u.test(metric.text)) inkRight = Math.max(inkRight, cursor + metric.advance);
         cursor += metric.advance;
@@ -4389,11 +3783,6 @@ export class DomPainter {
       };
     });
     const sourceWidth = Math.max(1, sharedSourceWidth ?? 0, ...measuredLines.map((line) => line.width));
-    // DrawingML first lays out each line on its font line box, then §20.1.9.19
-    // maps the tight rectangle around that laid-out block. Advancing directly
-    // by visible glyph ink makes consecutive lines overlap before the warp
-    // whenever the font has leading (the normal case), which pushes both lines
-    // through the wrong vertical portion of an envelope.
     const firstLine = measuredLines[0];
     const sourceTightTop = firstLine.fontAscent - firstLine.actualAscent;
     let sourceBoxTop = 0;
@@ -4417,9 +3806,6 @@ export class DomPainter {
         textAlign === 'right' || textAlign === 'r' ? unusedWidth : textAlign === 'center' ? unusedWidth / 2 : 0;
       const text = this.doc!.createElementNS(SVG_NS, 'text');
       text.setAttribute('xml:space', 'preserve');
-      // Normalize the authored glyph ink to the source rectangle origin.
-      // Bearings and overhangs therefore participate in the warp instead of
-      // surviving as browser-specific padding on either side.
       text.setAttribute('x', String(lineInkX - line.inkLeft));
       text.setAttribute('y', String(sourceBaselines[lineIndex]));
       text.setAttribute('text-anchor', 'start');
@@ -4447,12 +3833,7 @@ export class DomPainter {
     );
     mesh.dataset.superdocWordartReflectable = 'true';
     const topPath = geometry.paths[0];
-    // ECMA-376 §20.1.9.19 defines successive paths as the top and bottom
-    // boundaries of a warp band. Multi-band presets are split above before
-    // reaching this primitive, so one mesh always consumes one adjacent pair.
     const bottomPath = geometry.paths[1];
-    // Four source pixels per strip keeps curvature within a fraction of a
-    // glyph while bounding DOM cost for very wide decorative text.
     const stripCount = Math.max(24, Math.min(96, Math.ceil(sourceWidth / 4)));
     for (let index = 0; index < stripCount; index += 1) {
       const sourceX0 = (sourceWidth * index) / stripCount;
@@ -4518,15 +3899,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * DrawingML composes glow and shadow after the text outline has been
-   * deformed by the warp. The envelope renderer repeats a clipped source
-   * through many transformed `<use>` elements; leaving a CSS filter on that
-   * source clips and transforms the effect independently in every mesh strip.
-   * Promote a shared run filter to the completed mesh so the browser paints
-   * one effect around the final warped silhouette. Mixed run effects remain on
-   * their source runs because collapsing them would change authored styling.
-   */
   private promoteUniformWordArtEnvelopeFilter(source: SVGGElement, mesh: SVGGElement): void {
     const paintedParts = Array.from(
       source.querySelectorAll<SVGTextContentElement>('[data-superdoc-wordart-part-index]'),
@@ -4667,11 +4039,6 @@ export class DomPainter {
     mask.setAttribute('id', maskId);
     mask.setAttribute('maskUnits', 'userSpaceOnUse');
     mask.setAttribute('maskContentUnits', 'userSpaceOnUse');
-    // SVG masks have a default region of x/y=-10%, width/height=120%.
-    // With user-space content near the bottom of a WordArt viewBox that
-    // default clips almost the entire reflected clone even when the mask
-    // rectangle itself covers the reflected ink. Own the region explicitly,
-    // and include enough padding for the authored Gaussian blur.
     const maskPadding = Math.max(0, authoredReflection.blurRadius * 3);
     mask.setAttribute('x', String(reflected.left - maskPadding));
     mask.setAttribute('y', String(reflected.top - maskPadding));
@@ -4889,21 +4256,10 @@ export class DomPainter {
     if (filters.length > 0) element.style.filter = filters.join(' ');
 
     if (effects.reflection) {
-      // The line-level compositor mirrors only the authored runs and applies
-      // their shared DrawingML fade mask after all tspans have been assembled.
       element.dataset.superdocWordartReflection = 'source';
     }
   }
 
-  /**
-   * Create a fallback text element for shapes without SVG
-   * @param textContent - Text content with formatting
-   * @param textAlign - Horizontal text alignment
-   * @param textVerticalAlign - Vertical text alignment (top, center, bottom)
-   * @param textInsets - Text insets in pixels (top, right, bottom, left)
-   * @param _groupScaleX - Reserved parent-group scale factor
-   * @param _groupScaleY - Reserved parent-group scale factor
-   */
   private createFallbackTextElement(
     textContent: ShapeTextContent,
     textAlign: string,
@@ -4925,8 +4281,6 @@ export class DomPainter {
     textDiv.style.flexDirection = 'column';
     this.applyShapeTextFlow(textDiv, textFlow);
 
-    // Use extracted vertical alignment or default to top per OOXML spec
-    // In flex-direction: column, justifyContent controls vertical (main axis)
     const verticalAlign = textVerticalAlign ?? 'top';
     if (verticalAlign === 'top') {
       textDiv.style.justifyContent = 'flex-start';
@@ -4936,7 +4290,6 @@ export class DomPainter {
       textDiv.style.justifyContent = 'center';
     }
 
-    // Use extracted text insets or default to 10px all around
     if (textInsets) {
       textDiv.style.padding = `${textInsets.top}px ${textInsets.right}px ${textInsets.bottom}px ${textInsets.left}px`;
     } else {
@@ -4951,22 +4304,12 @@ export class DomPainter {
       textLayout?.horizontalOverflow === 'overflow' || textLayout?.verticalOverflow === 'overflow'
         ? 'visible'
         : 'hidden';
-    // min-width: 0 allows flex container to shrink below content size for text wrapping
     textDiv.style.minWidth = '0';
-    // Match the line-box strut to authored text. A fixed 12px strut can push
-    // smaller runs below short Word table cells even when the span itself fits.
     const authoredBaseFontSize = textContent.parts.find((part) => part.formatting?.fontSize != null)?.formatting
       ?.fontSize;
     textDiv.style.fontSize = `${authoredBaseFontSize ?? 12}px`;
-    // An absent w:spacing/@w:line means single spacing, whose used height is
-    // derived from the active font metrics. A synthetic 1.2 multiplier makes
-    // small VML grid labels accumulate several extra pixels and overflow their
-    // authored coordinate boxes. Let the resolved physical font establish the
-    // default strut; explicit paragraph line spacing still overrides it below.
     textDiv.style.lineHeight = 'normal';
 
-    // Horizontal text alignment uses CSS text-align property
-    // Note: justifyContent is already set above for vertical alignment
     if (textAlign === 'center') {
       textDiv.style.textAlign = 'center';
     } else if (textAlign === 'right' || textAlign === 'r') {
@@ -4975,13 +4318,9 @@ export class DomPainter {
       textDiv.style.textAlign = 'left';
     }
 
-    // Create paragraphs by splitting on line breaks
     let currentParagraph = this.doc!.createElement('div');
-    // Set width to 100% to enable text wrapping within the shape bounds
     currentParagraph.style.width = '100%';
-    // min-width: 0 prevents flex item from overflowing (flexbox default is min-width: auto)
     currentParagraph.style.minWidth = '0';
-    // Override inherited white-space: pre from parent fragment to allow text wrapping
     currentParagraph.style.whiteSpace = textLayout?.wrap === 'none' ? 'nowrap' : 'normal';
 
     const applyParagraphProperties = (
@@ -5015,13 +4354,11 @@ export class DomPainter {
 
     textContent.parts.forEach((part) => {
       if (part.isLineBreak) {
-        // Finish current paragraph and start a new one
         textDiv.appendChild(currentParagraph);
         currentParagraph = this.doc!.createElement('div');
         currentParagraph.style.width = '100%';
         currentParagraph.style.minWidth = '0';
         currentParagraph.style.whiteSpace = textLayout?.wrap === 'none' ? 'nowrap' : 'normal';
-        // Empty paragraphs create extra spacing (blank line)
         if (part.isEmptyParagraph) {
           currentParagraph.style.minHeight = '1em';
         }
@@ -5049,7 +4386,6 @@ export class DomPainter {
               : resolvePhysicalFamily(part.formatting.fontFamily);
           }
           if (part.formatting.color) {
-            // Validate and normalize color format (handles both with and without # prefix)
             const validatedColor = validateHexColor(part.formatting.color);
             if (validatedColor) {
               span.style.color = validatedColor;
@@ -5067,7 +4403,6 @@ export class DomPainter {
       }
     });
 
-    // Add the final paragraph
     textDiv.appendChild(currentParagraph);
 
     return textDiv;
@@ -5098,45 +4433,32 @@ export class DomPainter {
     heightOverride?: number,
   ): string | null {
     try {
-      // For preset shapes, we need to pass string colors only
-      // Gradients and alpha will be applied after SVG is created
-      // null means explicitly "no fill" (from <a:noFill/> or fillRef idx="0"), so use 'none'.
       let fillColor: string | undefined;
       const isTextboxShape = block.drawingKind === 'textboxShape';
       if (block.fillColor === null || (block.fillColor === undefined && !block.imageFill)) {
         fillColor = 'none';
       } else if (typeof block.fillColor === 'string') {
-        fillColor = block.fillColor;
+        fillColor = validateSvgPaint(block.fillColor);
       }
       const strokeColor =
         block.strokeColor === null || (isTextboxShape && block.strokeColor === undefined)
           ? 'none'
-          : typeof block.strokeColor === 'string'
-            ? block.strokeColor
-            : undefined;
+          : validateSvgPaint(block.strokeColor);
 
-      // Special case: handle line-like shapes directly since getPresetShapeSvg doesn't support them well
       if (block.shapeKind === 'line' || block.shapeKind === 'straightConnector1') {
-        const width = widthOverride ?? block.geometry.width;
-        const height = heightOverride ?? block.geometry.height;
+        const width = finiteSvgNumber(widthOverride ?? block.geometry.width) ?? 0;
+        const height = finiteSvgNumber(heightOverride ?? block.geometry.height) ?? 0;
         const stroke = strokeColor ?? '#000000';
         const isHorizontal = height <= 1 && width > 1;
         const isVertical = width <= 1 && height > 1;
-        // Word promotes axis-aligned vector hairlines to one physical screen
-        // pixel. Preserve authored weights above that threshold and leave
-        // diagonal connectors untouched.
-        const strokeWidth = isHorizontal || isVertical ? Math.max(block.strokeWidth ?? 1, 1) : (block.strokeWidth ?? 1);
+        const baseStrokeWidth = finiteSvgNumber(block.strokeWidth) ?? 1;
+        const strokeWidth = isHorizontal || isVertical ? Math.max(baseStrokeWidth, 1) : baseStrokeWidth;
         const x1 = isVertical ? width / 2 : 0;
         const y1 = isHorizontal ? height / 2 : 0;
         const x2 = isVertical ? width / 2 : width;
         const y2 = isHorizontal ? height / 2 : height;
         const axisPaint = isHorizontal || isVertical ? ' shape-rendering="crispEdges"' : '';
 
-        // DrawingML maps line endpoints independently onto the authored xfrm
-        // extents. Do not let SVG's default meet behavior letterbox the line
-        // when responsive page scaling produces a fractional CSS dimension.
-        // Stroke width remains physical because applyPhysicalStrokeSemantics
-        // adds vector-effect="non-scaling-stroke" below.
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
   <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${strokeWidth}"${axisPaint} />
 </svg>`;
@@ -5154,8 +4476,8 @@ export class DomPainter {
           stroke: strokeColor,
           strokeWidth: block.strokeWidth ?? undefined,
         }),
-        width: widthOverride ?? block.geometry.width,
-        height: heightOverride ?? block.geometry.height,
+        width: finiteSvgNumber(widthOverride ?? block.geometry.width),
+        height: finiteSvgNumber(heightOverride ?? block.geometry.height),
       });
     } catch (error) {
       console.warn(`[DomPainter] Unable to render preset shape "${block.shapeKind}":`, error);
@@ -5163,11 +4485,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Creates an SVG string from custom geometry path data (a:custGeom).
-   * Each path in the custom geometry has its own coordinate space (w × h) which is
-   * mapped to the shape's actual dimensions via the SVG viewBox.
-   */
   private tryCreateCustomGeometrySvg(block: ShapeTextDrawingWithEffects, width: number, height: number): string | null {
     const custGeom = block.customGeometry;
     if (!custGeom?.paths?.length) return null;
@@ -5175,35 +4492,23 @@ export class DomPainter {
     let fillColor: string;
     if (block.fillColor === null || (block.fillColor === undefined && !block.imageFill)) {
       fillColor = 'none';
-    } else if (typeof block.fillColor === 'string') {
-      fillColor = block.fillColor;
     } else {
-      // Gradient / solidWithAlpha: use a placeholder fill so that downstream
-      // applyGradientToSVG / applyAlphaToSVG (which skip fill="none") can
-      // target these elements and replace the fill.
-      fillColor = '#000000';
+      fillColor = validateSvgPaint(block.fillColor) ?? '#000000';
     }
     const strokeColor =
       block.strokeColor === null || (block.drawingKind === 'textboxShape' && block.strokeColor === undefined)
         ? 'none'
-        : typeof block.strokeColor === 'string'
-          ? block.strokeColor
-          : 'none';
-    const strokeWidth = strokeColor === 'none' ? 0 : (block.strokeWidth ?? 0);
+        : (validateSvgPaint(block.strokeColor) ?? 'none');
+    const strokeWidth = strokeColor === 'none' ? 0 : (finiteSvgNumber(block.strokeWidth) ?? 0);
+    const svgWidth = finiteSvgNumber(width) ?? 0;
+    const svgHeight = finiteSvgNumber(height) ?? 0;
 
-    // Build SVG paths. Each path has its own coordinate space (w × h).
-    // Use the first path's coordinate space for the viewBox, and scale subsequent paths if needed.
     const firstPath = custGeom.paths[0];
-    const viewW = firstPath.w || width;
-    const viewH = firstPath.h || height;
+    const viewW = finiteSvgNumber(firstPath.w) || svgWidth;
+    const viewH = finiteSvgNumber(firstPath.h) || svgHeight;
 
-    // Degenerate: zero-dimension viewBox is invalid SVG — skip rendering.
     if (viewW === 0 || viewH === 0) return null;
 
-    // When the SVG viewBox maps to a non-uniform aspect ratio (common with group transforms),
-    // thin opaque fill borders can become sub-pixel on one axis. Add a hairline stroke only when
-    // it can exactly match that fill. Object fills use a temporary black placeholder that is
-    // replaced after parsing, so stroking it would fabricate a persistent black outline.
     const needsEdgeStroke = typeof block.fillColor === 'string' && fillColor !== 'none' && strokeColor === 'none';
     const edgeStroke = needsEdgeStroke
       ? ` stroke="${fillColor}" stroke-width="0.5" vector-effect="non-scaling-stroke"`
@@ -5211,28 +4516,21 @@ export class DomPainter {
 
     const pathElements = custGeom.paths
       .map((p) => {
-        // If this path has a different coordinate space, apply a transform to map it
-        const pathW = p.w || viewW;
-        const pathH = p.h || viewH;
+        const pathW = finiteSvgNumber(p.w) || viewW;
+        const pathH = finiteSvgNumber(p.h) || viewH;
         const needsTransform = pathW !== viewW || pathH !== viewH;
         const scaleX = viewW / pathW;
         const scaleY = viewH / pathH;
         const transform = needsTransform ? ` transform="scale(${scaleX}, ${scaleY})"` : '';
-        // `strokeWidth` is already resolved to physical CSS pixels by the
-        // adapter. Custom VML paths commonly retain a large coordsize-backed
-        // viewBox (for example 7200 × 3600). Without a non-scaling stroke the
-        // browser scales the physical width through that viewBox a second
-        // time, turning a valid Word hairline into a near-transparent 0.03px
-        // mark. Geometry scales with the viewBox; line weight does not.
         const strokeAttr =
           strokeColor !== 'none'
             ? ` stroke="${strokeColor}" stroke-width="${strokeWidth}" vector-effect="non-scaling-stroke"`
             : edgeStroke;
-        return `<path d="${p.d}" fill="${fillColor}" fill-rule="evenodd"${strokeAttr}${transform} />`;
+        return `<path d="${escapeXmlAttribute(p.d)}" fill="${fillColor}" fill-rule="evenodd"${strokeAttr}${transform} />`;
       })
       .join('\n  ');
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${viewW} ${viewH}" preserveAspectRatio="none">
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${viewW} ${viewH}" preserveAspectRatio="none">
   ${pathElements}
 </svg>`;
   }
@@ -5247,28 +4545,10 @@ export class DomPainter {
     if (!parsed || parsed.getElementsByTagName('parsererror').length > 0) {
       return null;
     }
-    // documentElement might be HTMLElement or Element, use type guard via unknown
     const svgElement = parsed.documentElement as unknown as SVGElement | null;
-    if (!svgElement) return null;
-    this.stripUnsafeSvgContent(svgElement);
-    // Safe cast: importNode preserves the element type, and we've verified it's an SVGElement
+    if (!svgElement || !sanitizeSvgMarkupTree(svgElement)) return null;
     const imported = this.doc?.importNode(svgElement, true);
     return imported ? (imported as unknown as SVGElement) : null;
-  }
-
-  private stripUnsafeSvgContent(element: Element): void {
-    element.querySelectorAll('script').forEach((script) => script.remove());
-    const sanitize = (node: Element) => {
-      Array.from(node.attributes).forEach((attr) => {
-        if (attr.name.toLowerCase().startsWith('on')) {
-          node.removeAttribute(attr.name);
-        }
-      });
-      Array.from(node.children).forEach((child) => {
-        sanitize(child as Element);
-      });
-    };
-    sanitize(element);
   }
 
   private getEffectExtentMetrics(
@@ -5296,7 +4576,7 @@ export class DomPainter {
     const lineEnds = block.lineEnds;
     if (!lineEnds) return;
     if (block.strokeColor === null) return;
-    const strokeColor = typeof block.strokeColor === 'string' ? block.strokeColor : '#000000';
+    const strokeColor = validateSvgPaint(block.strokeColor) ?? '#000000';
     const strokeWidth = block.strokeWidth ?? 1;
     if (strokeWidth <= 0) return;
 
@@ -5463,7 +4743,6 @@ export class DomPainter {
       inner.style.position = 'absolute';
       inner.style.left = '0';
       inner.style.top = '0';
-      // Container at visible dimensions. Children use pre-scaled positions/sizes.
       inner.style.width = `${Math.max(1, visibleWidth)}px`;
       inner.style.height = `${Math.max(1, visibleHeight)}px`;
       groupEl.appendChild(inner);
@@ -5479,21 +4758,6 @@ export class DomPainter {
       wrapper.style.position = 'absolute';
       wrapper.style.boxSizing = 'border-box';
 
-      // SD-5244: stamp textbox interaction metadata for both in-scope
-      // (editable, `textboxId` set) and out-of-scope (`textboxStaticReason`
-      // set) children. `applyTextboxInteractionDataset` already handles both
-      // cases correctly on its own — it stamps `data-sd-textbox-static-reason`
-      // unconditionally when present, and only continues into full
-      // binding-based dataset stamping when a `textboxId`+binding pair also
-      // exists — so no separate branch is needed here. This is what lets
-      // `edit-position.ts`'s hit-test resolve an in-scope child and cleanly
-      // reject an out-of-scope one via `static-textbox:...`, instead of the
-      // click silently falling through to `editable-input.ts`'s
-      // nearest-fragment snap.
-      // `attrs` spans the whole `ShapeGroupChild` union (image/unknown
-      // children have no `textboxId`/`textboxStaticReason` at all) — read it
-      // loosely here, same rationale as `createGroupChildContent`'s own
-      // `shapeType` narrowing note above.
       const textboxAttrs = attrs as Record<string, unknown>;
       if (
         child.shapeType === 'vectorShape' &&
@@ -5519,7 +4783,6 @@ export class DomPainter {
         );
       }
 
-      // Children use pre-scaled (visual-space) positions/sizes from import.
       wrapper.style.left = `${Number(attrs.x ?? 0)}px`;
       wrapper.style.top = `${Number(attrs.y ?? 0)}px`;
 
@@ -5561,17 +4824,6 @@ export class DomPainter {
     context?: FragmentRenderContext,
     groupChildContentMeasures?: Record<string, TextboxContentMeasure[]>,
   ): HTMLElement | null {
-    // SD-5244: `shapeType` is the union's sole discriminant
-    // (`ShapeGroupUnknownChild.shapeType` is a plain `string`, so it cannot
-    // narrow the union away statically — read `attrs` loosely below, same as
-    // elsewhere in this method). The previous `'fillColor' in child.attrs`
-    // check was not a narrowing requirement — `shapeType` alone already
-    // narrows — it was an unintended behavior gate: `attrs` only carries a
-    // `fillColor` key when the shape has an explicit fill/`noFill`
-    // (`project-blocks.ts`'s conditional spread), so a plain, unstyled
-    // textbox with no `<a:spPr>` fill at all (exactly the Exhibit A/B shape)
-    // silently fell through to the placeholder below, regardless of whether
-    // it carried a bound textbox story.
     if (child.shapeType === 'vectorShape') {
       const attrs = child.attrs as PositionedDrawingGeometry &
         VectorShapeStyle & {
@@ -5592,13 +4844,6 @@ export class DomPainter {
         flipH: attrs.flipH ?? false,
         flipV: attrs.flipV ?? false,
       };
-      // SD-5244: an in-scope child bound to a canonical textbox story
-      // (`project-blocks.ts` step 4) renders through the real editable path
-      // (`drawingKind: 'textboxShape'` -> `createVectorShapeElement`'s
-      // `textboxShape` branch -> `createTextboxContentElement`), not the
-      // static `createShapeTextElement` every group child used before.
-      // Out-of-scope children (no `textboxId`, or `textboxStaticReason` set)
-      // stay `vectorShape` — today's static rendering is correct for them.
       const isEditableTextbox =
         typeof attrs.textboxId === 'string' && Array.isArray(attrs.contentBlocks) && attrs.contentBlocks.length > 0;
       const vectorChild = {
@@ -5631,11 +4876,6 @@ export class DomPainter {
         textInsets: attrs.textInsets,
         ...(isEditableTextbox ? { contentBlocks: attrs.contentBlocks } : {}),
       } as ShapeTextDrawingWithEffects;
-      // For the editable case, build a synthetic per-child `DrawingFragment`
-      // carrying its own `contentMeasures`/`textboxId`, mirroring
-      // `renderDrawingContentForTable`'s pattern — `createVectorShapeElement`'s
-      // `textboxShape` branch reads `fragment?.contentMeasures ?? block.contentMeasures`,
-      // and without a real measure it silently degrades back to static text.
       const fragment: DrawingFragment | undefined = isEditableTextbox
         ? ({
             kind: 'drawing',
@@ -5653,7 +4893,6 @@ export class DomPainter {
               : {}),
           } as DrawingFragment)
         : undefined;
-      // Pass geometry and scale factors to ensure text overlay has correct dimensions
       return this.createVectorShapeElement(
         vectorChild,
         childGeometry,
@@ -5681,14 +4920,6 @@ export class DomPainter {
     return placeholder;
   }
 
-  // ============================================================================
-  // Chart Rendering
-  // ============================================================================
-
-  /**
-   * Create an SVG chart element from a ChartDrawing block.
-   * Delegates to the chart-renderer module for clean separation.
-   */
   private createChartElement(block: ChartDrawing): HTMLElement {
     return renderChartToElement(this.doc!, block.chartData, block.geometry, block.placeholder);
   }
@@ -5742,7 +4973,6 @@ export class DomPainter {
     };
   }
 
-  /** Render drawing content nested in any canonical table, including a textbox-owned table. */
   private renderDrawingContentForTable(
     block: DrawingBlock,
     interactionHost: HTMLElement,
@@ -5761,9 +4991,6 @@ export class DomPainter {
     if (block.drawingKind === 'image') {
       return createDrawingImageElement(this.doc!, block, this.buildImageHyperlinkAnchor.bind(this));
     }
-    // SD-5244: this call previously dropped `measure` entirely for a nested
-    // shape group (pre-existing gap); now threads per-child editable-textbox
-    // measures through like the anchored/in-flow path does.
     if (block.drawingKind === 'shapeGroup') {
       return this.createShapeGroupElement(block, context, measure.groupChildContentMeasures);
     }
@@ -5795,7 +5022,6 @@ export class DomPainter {
     return completeRenderWork(this.renderTableFragmentWork(fragment, context, sdtBoundary, resolvedItem));
   }
 
-  /** The table renderer inputs shared by a full fragment render and an in-place patch. */
   private tableRenderDependencies(
     fragment: TableFragment,
     context: FragmentRenderContext,
@@ -5805,8 +5031,6 @@ export class DomPainter {
     if (!this.doc) {
       throw new Error('DomPainter: document is not available');
     }
-    // Wrap applyFragmentFrame to capture section from context.
-    // Table cell inner fragments always stay on the legacy frame path for now.
     const applyFragmentFrameWithSection = (el: HTMLElement, frag: Fragment): void => {
       this.applyFragmentFrame(el, frag, context.section, context.story);
     };
@@ -5839,8 +5063,6 @@ export class DomPainter {
       applySdtDataset,
       applyContainerSdtDataset,
       applyStyles,
-      // Per-document font resolver so in-cell list markers and drop caps paint the same physical
-      // family they were measured in (undefined => the renderers fall back to the global default).
       resolvePhysical: this.options.resolvePhysical,
     };
   }
@@ -5862,12 +5084,8 @@ export class DomPainter {
         this.tableRenderDependencies(fragment, context, sdtBoundary, tableRenderData),
       );
 
-      // Override outer wrapper positioning with resolved data when available.
-      // Inner cell fragments still use legacy applyFragmentFrame via deps closure.
       if (resolvedItem) {
         this.applyResolvedFragmentFrame(el, resolvedItem, fragment, context.section, context.story);
-        // Re-apply the SDT group width override after the resolved frame, so block-SDT
-        // containers can stretch table fragments to match sibling paragraph widths.
         if (sdtBoundary?.widthOverride != null) {
           el.style.width = `${sdtBoundary.widthOverride}px`;
         }
@@ -5973,7 +5191,6 @@ export class DomPainter {
       layoutEpoch: this.layoutEpoch,
       showFormattingMarks: this.showFormattingMarks,
       contentControlsChrome: this.contentControlsChrome,
-      // Per-document font resolver (undefined => applyRunStyles falls back to the global default).
       resolvePhysical: this.options.resolvePhysical,
       pendingTooltips: this.pendingTooltips,
       getNextLinkId: () => `superdoc-link-${++this.linkIdCounter}`,
@@ -6000,15 +5217,6 @@ export class DomPainter {
     };
   }
 
-  /**
-   * Updates an existing fragment element's position and dimensions in place.
-   * Used during incremental updates to efficiently reposition fragments without full re-render.
-   *
-   * @param el - The HTMLElement representing the fragment to update
-   * @param fragment - The fragment data containing updated position and dimensions
-   * @param section - The document section ('body', 'header', 'footer') containing this fragment.
-   *                  Selects the wrapper's section-scoped identity and legacy PM attributes.
-   */
   private updateFragmentElement(
     el: HTMLElement,
     fragment: Fragment,
@@ -6019,7 +5227,6 @@ export class DomPainter {
       this.applyRenderDiagnosticFragmentFrame(el, fragment, resolvedItem);
       return;
     }
-    // Narrow to fragment-kind resolved items (excludes ResolvedGroupItem)
     const fragmentItem = resolvedItem?.kind === 'fragment' ? resolvedItem : undefined;
     const story = resolveSectionStory(section);
 
@@ -6058,14 +5265,6 @@ export class DomPainter {
     this.applyFragmentWrapperZIndex(el, fragment, item?.zIndex);
   }
 
-  /**
-   * Applies fragment positioning, dimensions, and metadata to an HTML element.
-   *
-   * @param el - The HTMLElement to apply fragment properties to
-   * @param fragment - The fragment data containing position, dimensions, and PM position information
-   * @param section - The document section ('body', 'header', 'footer') containing this fragment.
-   *                  Selects the wrapper's section-scoped identity and legacy PM attributes.
-   */
   private applyFragmentFrame(
     el: HTMLElement,
     fragment: Fragment,
@@ -6085,7 +5284,6 @@ export class DomPainter {
     );
     this.applyFragmentFlowClass(el, fragment);
 
-    // Reassigning native editability on connected footnotes is expensive even when the value is unchanged.
     if (
       typeof fragment.blockId === 'string' &&
       fragment.blockId.startsWith('footnote-') &&
@@ -6099,11 +5297,6 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Applies PM position data attributes from a legacy Fragment.
-   * Extracted from applyFragmentFrame for use in the resolved wrapper path.
-   * When a resolvedItem is provided, its fields take precedence over fragment fields.
-   */
   private applyFragmentPmAttributes(
     el: HTMLElement,
     fragment: Fragment,
@@ -6123,19 +5316,10 @@ export class DomPainter {
     }
   }
 
-  /**
-   * Applies fragment wrapper positioning from a ResolvedFragmentItem.
-   * Uses resolved data for spatial properties and delegates PM attributes to the legacy path.
-   */
   private isAnchoredMediaFragment(fragment: Fragment): fragment is ImageFragment | DrawingFragment {
     return (fragment.kind === 'image' || fragment.kind === 'drawing') && fragment.isAnchored === true;
   }
 
-  /**
-   * Marks fragments whose paint coordinates are independent from body flow.
-   * DOM consumers such as header/footer hit-testing must not infer page margins
-   * from floating objects that happen to paint above the first flow block.
-   */
   private applyFragmentFlowClass(
     el: HTMLElement,
     fragment: Fragment,
@@ -6208,10 +5392,6 @@ export class DomPainter {
       : INACTIVE_HEADER_FOOTER_WATERMARK_PREVIEW_OPACITY;
   }
 
-  /**
-   * Only anchored images and drawings participate in explicit wrapper stacking.
-   * Inline media intentionally rely on DOM order to preserve legacy paint order.
-   */
   private resolveFragmentWrapperZIndex(fragment: Fragment, resolvedZIndex?: number): string {
     if (!this.isAnchoredMediaFragment(fragment)) {
       return '';

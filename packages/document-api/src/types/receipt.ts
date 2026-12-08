@@ -43,7 +43,6 @@ export type ReceiptFailureCode =
   | 'UNSUPPORTED_ENVIRONMENT'
   | 'INTERNAL_ERROR'
   | 'PAGE_NUMBERS_NOT_MATERIALIZED'
-  // Lists-specific failure codes (SD-1272)
   | 'INCOMPATIBLE_DEFINITIONS'
   | 'NO_COMPATIBLE_PREVIOUS'
   | 'ALREADY_CONTINUOUS'
@@ -51,14 +50,11 @@ export type ReceiptFailureCode =
   | 'NO_ADJACENT_SEQUENCE'
   | 'ALREADY_SAME_SEQUENCE'
   | 'LEVEL_OUT_OF_RANGE'
-  // SD-1973 formatting failure codes
   | 'LEVEL_NOT_FOUND'
-  // Structural content failure codes
   | 'INVALID_NESTING'
   | 'INVALID_PLACEMENT'
   | 'EMPTY_FRAGMENT'
   | 'INVALID_FRAGMENT'
-  // SDM/1 structural failure codes
   | 'INVALID_PAYLOAD'
   | 'CAPABILITY_UNSUPPORTED'
   | 'ADDRESS_STALE'
@@ -66,10 +62,8 @@ export type ReceiptFailureCode =
   | 'INVALID_CONTEXT'
   | 'RAW_MODE_REQUIRED'
   | 'PRESERVE_ONLY_VIOLATION'
-  // SD-2070 content controls failure codes
   | 'LOCK_VIOLATION'
   | 'TYPE_MISMATCH'
-  // SD-3247 templates.apply receipt failure codes
   | 'UNSUPPORTED_SOURCE'
   | 'INVALID_PACKAGE'
   | 'UNSUPPORTED_TEMPLATE_CONTENT';
@@ -179,18 +173,6 @@ export interface TrackedTextRangeShift {
   atCharInBlock: number;
   delta: number;
 }
-
-// ---------------------------------------------------------------------------
-// Created-content effects
-//
-// `resolution.target` is the resolved mutation target / insertion point. It is
-// NOT the newly created visible content — for a collapsed insert it stays a
-// collapsed point at the insertion site. Callers that need the span of content
-// a mutation CREATED (e.g. to anchor a citation / comment to inserted text)
-// read it from `effects` instead. This keeps `resolution.target` semantics
-// stable across insert / replace / delete / format while still exposing the
-// post-mutation created spans.
-// ---------------------------------------------------------------------------
 
 /** A visible text span created by a mutation (e.g. `doc.insert`). */
 export interface TextMutationEffect {

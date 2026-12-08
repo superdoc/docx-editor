@@ -635,15 +635,9 @@ describe('DomPainter shape regressions', () => {
             width: 80,
             height: 30,
             textboxId: 'tb-exhibit-a',
-            // Deliberately no `fillColor`/`strokeColor` key at all — regression
-            // guard for the `createGroupChildContent` entry-gate fix: a plain,
-            // unstyled textbox must still render, not silently fall through to
-            // the placeholder.
             contentBlocks: [{ kind: 'paragraph', id: 'exhibit-a-p0', runs: [{ text: 'Exhibit A' }] }],
           },
         },
-        // A second, out-of-scope child (no textboxId at all) alongside it must
-        // stay a plain, static vector shape.
         {
           shapeType: 'vectorShape',
           attrs: { x: 0, y: 40, width: 80, height: 20, fillColor: '#E2E8F0' },
@@ -691,9 +685,6 @@ describe('DomPainter shape regressions', () => {
               geometry,
               scale: 1,
               isAnchored: false,
-              // In the real pipeline, layout-engine copies this from the
-              // measure onto the fragment (SD-5244 step 5b) — this test
-              // bypasses layout-engine, so set it directly to simulate that.
               groupChildContentMeasures,
             },
           ],
@@ -710,7 +701,6 @@ describe('DomPainter shape regressions', () => {
 
     const children = mount.querySelectorAll('.superdoc-shape-group__child');
     expect(children).toHaveLength(2);
-    // The second, out-of-scope child never gained the textboxShape class.
     expect(children[1]?.querySelector('.superdoc-textbox-shape')).toBeNull();
   });
 
@@ -1303,9 +1293,6 @@ describe('DomPainter shape regressions', () => {
     const wordArtSvg = mount.querySelector('.superdoc-wordart-text') as SVGSVGElement | null;
     const sourceText = wordArtSvg?.querySelector('defs g[id^="superdoc-wordart-mesh-source-"] text');
     expect(wordArtSvg?.dataset.superdocWordartWarpFidelity).toBe('spec-envelope-mesh');
-    // The left overhang begins the tight source rectangle at -2, so the SVG
-    // baseline origin moves right by 2. The trailing space still extends the
-    // source width to its full 50px advance, as required by ECMA-376.
     expect(sourceText?.getAttribute('x')).toBe('2');
     expect(sourceText?.getAttribute('y')).toBe('12');
   });
@@ -1354,8 +1341,6 @@ describe('DomPainter shape regressions', () => {
     );
     expect(sourceTexts).toHaveLength(2);
     expect(sourceTexts[0]?.getAttribute('y')).toBe('12');
-    // The second baseline advances by the 20px ascent + 5px descent font
-    // line box. Advancing by the 12px + 3px visible ink would yield 27.
     expect(sourceTexts[1]?.getAttribute('y')).toBe('37');
   });
 
@@ -1473,5 +1458,56 @@ describe('DomPainter shape regressions', () => {
     expect(mesh?.dataset.superdocWordartEffectComposition).toBeUndefined();
     expect(sourceParts[0]?.style.filter).toContain('drop-shadow');
     expect(sourceParts[1]?.style.filter).toBe('');
+  });
+
+  describe('generated shape SVG', () => {
+    const BREAKOUT_COLOR =
+      '#f00"/><foreignObject width="10" height="10"><iframe xmlns="http://www.w3.org/1999/xhtml" ' +
+      'src="javascript:parent.__sdShapeProbe=1"></iframe></foreignObject>' +
+      '<a href="javascript:parent.__sdShapeProbe=2"><path d="M0 0"/></a><style>*{display:none}</style><path a="';
+
+    function paintShape(shape: Partial<DrawingFlowBlock>): HTMLElement {
+      const block = {
+        kind: 'drawing',
+        id: 'generated-shape',
+        drawingKind: 'vectorShape',
+        geometry: { width: 100, height: 100 },
+        strokeWidth: 1,
+        ...shape,
+      } as DrawingFlowBlock;
+      const { blocks, measures, layout } = createDrawingFixtures(block);
+      createDomPainter({ blocks, measures }).paint(layout, mount);
+      return mount.querySelector('.superdoc-drawing-inner') as HTMLElement;
+    }
+
+    it.each([
+      { name: 'preset fill', shape: { shapeKind: 'star5', fillColor: BREAKOUT_COLOR, strokeColor: '#000000' } },
+      { name: 'line stroke', shape: { shapeKind: 'line', strokeColor: BREAKOUT_COLOR } },
+      {
+        name: 'custom geometry stroke',
+        shape: {
+          shapeKind: 'rect',
+          fillColor: '#00ff00',
+          strokeColor: BREAKOUT_COLOR,
+          customGeometry: { paths: [{ d: 'M 0 0 L 100 0 L 100 100 Z', w: 100, h: 100 }] },
+        },
+      },
+    ])('keeps no embedded, linked, or styling content added through a $name', ({ shape }) => {
+      const inner = paintShape(shape as Partial<DrawingFlowBlock>);
+      const svg = inner.querySelector('svg');
+      expect(svg).not.toBeNull();
+      expect(inner.querySelector('foreignObject, iframe, a, style')).toBeNull();
+      expect(svg?.innerHTML).not.toContain('javascript:');
+    });
+
+    it('still renders an ordinary preset shape', () => {
+      const inner = paintShape({ shapeKind: 'star5', fillColor: '#00ff00', strokeColor: '#000000' });
+      expect(inner.querySelector('svg path')?.getAttribute('fill')).toBe('#00ff00');
+    });
+
+    it('keeps crisp edges on an ordinary axis-aligned line', () => {
+      const inner = paintShape({ shapeKind: 'line', strokeColor: '#000000', geometry: { width: 100, height: 1 } });
+      expect(inner.querySelector('svg line')?.getAttribute('shape-rendering')).toBe('crispEdges');
+    });
   });
 });

@@ -50,6 +50,14 @@ The registration defines the shared contract:
 - `observe()` keeps the button synchronized as the Editor state changes.
 - `executeAsync()` returns the settled result for either trigger.
 
+The example enables the command only on a collapsed caret. A `ready` selection status means the selection read settled,
+not that a caret exists: before the reader places one, both targets are `null` and `insertText()` has no insertion point.
+Inserting over a non-collapsed range replaces it, which would delete the reader's selection.
+
+The keyboard listener matches `event.key` against the advertised character with Alt excluded, so it never matches an
+AltGr composition. `event.code` would match a US physical key position instead. It ignores keydowns that arrive during
+an IME composition.
+
 `getState()` describes availability; it does not block custom-command execution. Check `handle.getState().enabled` in
 every trigger before calling `executeAsync()`. Scope global keyboard listeners to the Editor experience so they do not
 take over the rest of your application.

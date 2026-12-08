@@ -1,5 +1,6 @@
 import generatedLoadingConfig from '@/generated/loading-config-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample } from './config-explorer';
+import { requirePresentation } from './config-presentation';
 import type { UIConfig } from 'superdoc';
 
 type LoadingField = Extract<keyof UIConfig, 'loading'>;
@@ -19,8 +20,6 @@ const presentation = {
   },
 } satisfies Record<LoadingField, LoadingPresentation>;
 
-const generated = generatedLoadingConfig as ConfigExplorerData;
-
 export const loadingConfigExplorer: ConfigExplorerData = {
   id: 'loading-config',
   name: 'UIConfig',
@@ -29,11 +28,9 @@ export const loadingConfigExplorer: ConfigExplorerData = {
   path: ['ui'],
   copyMode: 'selected-field',
   groups: [{ id: 'overlay', label: 'Overlay' }],
-  fields: generated.fields.map(presentField),
+  fields: generatedLoadingConfig.fields.map(presentField),
 };
 
 function presentField(field: ConfigField): ConfigField {
-  const fieldPresentation = presentation[field.name as LoadingField];
-  if (!fieldPresentation) throw new Error(`${field.name} is missing its Loading reference presentation.`);
-  return { ...field, ...fieldPresentation };
+  return { ...field, ...requirePresentation(presentation, field, 'Loading') };
 }

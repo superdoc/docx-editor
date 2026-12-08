@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { makeDefaultItems } from './default-items.js';
 import { toolbarIcons } from './toolbarIcons.js';
 import { toolbarTexts } from './toolbarTexts.js';
+import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 const superToolbar = { config: { mode: 'docx' }, ui: {} };
 
@@ -29,6 +30,8 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
       excludedItemNames: new Set(['fontFamily', 'fontSize']),
     });
@@ -43,8 +46,9 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
-      // `color` is the color button's item name -- its local variable is `colorButton`.
       excludedItemNames: new Set(['bold', 'italic', 'underline', 'strikethrough', 'color', 'highlight']),
     });
 
@@ -54,16 +58,12 @@ describe('built-in toolbar separator normalization', () => {
   });
 
   it('drops a leading separator that only looked flanked because a different-group neighbor sat next to it in the raw sequence', () => {
-    // `zoom` and `fontFamily` are both `center`; the item right before them in
-    // the raw array, `search`, is `right`. A flat (group-unaware) adjacency
-    // check would see `search` as a valid neighbor for the separator that
-    // used to sit after `fontFamily`, and wrongly keep it -- even though,
-    // once `center` is rendered on its own, that separator is the very first
-    // item in the group.
     const { defaultItems } = makeDefaultItems({
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
       excludedItemNames: new Set(['zoom', 'fontFamily']),
     });
@@ -78,6 +78,8 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: true,
       availableWidth: 1300,
     });
@@ -95,6 +97,8 @@ describe('built-in toolbar separator normalization', () => {
       superToolbar,
       toolbarIcons,
       toolbarTexts,
+      t: ENGLISH_I18N.t,
+      formatNumber: ENGLISH_I18N.formatNumber,
       hideButtons: false,
     });
 

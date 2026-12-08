@@ -73,7 +73,7 @@
   "scripts": {
     "compile": "pnpm run compile:ext && pnpm run compile:webview && pnpm run copy-assets",
     "compile:ext": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
-    "compile:webview": "esbuild webview/main.js --bundle --outfile=dist/webview/main.js --format=esm --platform=browser --target=es2020 --loader:.css=text",
+    "compile:webview": "esbuild webview/main.ts --bundle --outfile=dist/webview/main.js --format=esm --platform=browser --target=es2020 --loader:.css=text",
     "copy-assets": "cp webview/style.css dist/webview/",
     "build": "pnpm run compile",
     "watch": "pnpm run compile:ext -- --watch",
@@ -83,7 +83,7 @@
     "lint:fix": "pnpm -w exec vp lint --fix apps/vscode-ext",
     "format": "pnpm -w exec vp fmt apps/vscode-ext",
     "test": "vp test run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p webview",
     "release": "pnpx semantic-release",
     "release:dry-run": "pnpx semantic-release --dry-run",
     "vscode:prepublish": "pnpm run build"

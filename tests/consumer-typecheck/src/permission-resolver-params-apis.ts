@@ -1,4 +1,3 @@
-/** Consumer typecheck for the permission-resolver callback and both config spellings. */
 import type { Config, Modules, PermissionResolver, PermissionResolverParams } from 'superdoc';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

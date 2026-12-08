@@ -1,0 +1,15 @@
+input:
+{
+  "name": "own-danger",
+  "vars": {
+    "--sd-ui-danger": "#be123c"
+  }
+}
+
+className: sd-theme-own-danger
+
+css:
+.sd-theme-own-danger {
+  --sd-ui-danger: #be123c;
+  --_sd-own-danger: var(--sd-ui-danger);
+}

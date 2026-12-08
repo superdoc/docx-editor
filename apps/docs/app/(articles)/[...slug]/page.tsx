@@ -1,12 +1,28 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page';
 import { ArticleActions } from '@/components/article-actions';
 import { getMDXComponents } from '@/mdx-components';
 import { getMarkdownUrl } from '@/lib/llm-text';
+import { descriptionParts, plainDescription } from '@/lib/page-description';
 import { canonicalPath } from '@/lib/site-url';
 import { source } from '@/lib/source';
 import styles from './article.module.css';
+
+function DescriptionPart({ part }: { part: ReturnType<typeof descriptionParts>[number] }) {
+  if (part.kind === 'text') return part.text;
+  if (part.url.startsWith('/')) return <Link href={part.url}>{part.text}</Link>;
+  return (
+    <a href={part.url} rel='noreferrer' target='_blank'>
+      {part.text}
+    </a>
+  );
+}
+
+function PageDescription({ description }: { description: string }) {
+  return descriptionParts(description).map((part, index) => <DescriptionPart key={index} part={part} />);
+}
 
 type PageProps = {
   params: Promise<{ slug: string[] }>;
@@ -24,7 +40,9 @@ export default async function DocumentationPage({ params }: PageProps) {
       <header className={styles.header}>
         <div className={styles.headerCopy}>
           <DocsTitle className={styles.title}>{page.data.title}</DocsTitle>
-          <DocsDescription className={styles.description}>{page.data.description}</DocsDescription>
+          <DocsDescription className={styles.description}>
+            {page.data.description ? <PageDescription description={page.data.description} /> : null}
+          </DocsDescription>
         </div>
         <ArticleActions markdownUrl={markdownUrl} />
       </header>
@@ -43,8 +61,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   return {
     title: page.data.title,
-    description: page.data.description,
-    alternates: { canonical: canonicalPath(page.url) },
+    description: plainDescription(page.data.description),
+    alternates: { canonical: canonicalPath(page.url), types: { 'text/markdown': getMarkdownUrl(page.url) } },
   };
 }
 

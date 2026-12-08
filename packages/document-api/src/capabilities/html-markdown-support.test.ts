@@ -39,6 +39,27 @@ describe('capabilities.check public boundary', () => {
     expect(check).not.toHaveBeenCalled();
   });
 
+  it('validates the combined textbox option for support checks', async () => {
+    const check = mock(async () => {
+      throw new Error('delegated');
+    });
+    const adapter = {
+      get: () => {
+        throw new Error('unused');
+      },
+      check,
+    } satisfies CapabilitiesAdapter;
+    const input = { operation: 'projectMarkdown', input: { includeTextboxes: true } } as const;
+    await expect(executeCapabilitiesCheck(adapter, input)).rejects.toThrow('delegated');
+    expect(check).toHaveBeenCalledWith(input);
+    expect(() =>
+      Reflect.apply(executeCapabilitiesCheck, undefined, [
+        adapter,
+        { operation: 'projectHtml', input: { includeTextboxes: 'yes' } },
+      ]),
+    ).toThrow(/boolean/);
+  });
+
   it('rejects an explicit null projection input instead of treating it as the whole document', () => {
     const check = mock(async () => null as never);
     const adapter = { get: () => null as never, check } satisfies CapabilitiesAdapter;

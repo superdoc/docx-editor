@@ -207,6 +207,11 @@ const GROUP_METADATA: Record<ReferenceGroupKey, { title: string; description: st
     description: 'Modeful DOCX export (review-preserving / final / original) with a structured degradation report.',
     pagePath: 'export/index.mdx',
   },
+  documentProperties: {
+    title: 'Document Properties',
+    description: 'Read and update core document properties.',
+    pagePath: 'document-properties/index.mdx',
+  },
   protection: {
     title: 'Protection',
     description: 'Document-level protection state and editing restriction operations.',

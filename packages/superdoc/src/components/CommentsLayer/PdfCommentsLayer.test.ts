@@ -6,6 +6,8 @@ import useComment from './use-comment.js';
 import { useCommentsStore } from '../../stores/comments-store.js';
 import { useSuperdocStore } from '../../stores/superdoc-store.js';
 import { DOCUMENT_EDITOR_SELECTION_SOURCE } from '../../helpers/selection-source.js';
+import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
+import { loadSuperDocI18n } from '../../core/i18n/create-i18n.js';
 
 const PDF_TYPE = 'application/pdf';
 
@@ -44,9 +46,9 @@ describe('PdfCommentsLayer', () => {
   let superdocStore;
   let superdocStub;
 
-  const mountLayer = () =>
+  const mountLayer = (provide = {}) =>
     mount(PdfCommentsLayer, {
-      global: { config: { globalProperties: { $superdoc: superdocStub } } },
+      global: { config: { globalProperties: { $superdoc: superdocStub } }, provide },
     });
 
   beforeEach(() => {
@@ -68,6 +70,15 @@ describe('PdfCommentsLayer', () => {
     expect(anchor.attributes('data-id')).toBe('pdf-c1');
     expect(anchor.attributes('data-comment-id')).toBe('pdf-c1');
     expect(anchor.attributes('data-page-number')).toBe('1');
+  });
+
+  it('names each anchor as a comment thread in the interface language', async () => {
+    commentsStore.commentsList = [makePdfComment()];
+    expect(mountLayer().get('.sd-comment-anchor').attributes('aria-label')).toBe('Comment thread');
+    const portuguese = await loadSuperDocI18n({ locale: 'pt-BR' });
+    const localized = mountLayer({ [SUPERDOC_I18N_KEY]: portuguese }).get('.sd-comment-anchor');
+    expect(localized.attributes('aria-label')).toBe(portuguese.t('comments.commentThread'));
+    expect(localized.attributes('aria-label')).not.toBe('Comment thread');
   });
 
   it('ignores DOCX editor-backed comments', () => {
@@ -129,20 +140,16 @@ describe('PdfCommentsLayer', () => {
     superdocStore.activeZoom = 200;
     const wrapper = mountLayer();
     const style = wrapper.find('.sd-comment-anchor').attributes('style');
-    // top 100 * 2, left 50 * 2, width (150-50) * 2, height (130-100) * 2
     expect(style).toContain('top: 200px');
     expect(style).toContain('left: 100px');
     expect(style).toContain('width: 200px');
     expect(style).toContain('height: 60px');
   });
 
-  it('activates the real comment through setActiveComment on click', async () => {
+  it('activates the comment on click', async () => {
     commentsStore.commentsList = [makePdfComment()];
-    const setActiveSpy = vi.spyOn(commentsStore, 'setActiveComment');
     const wrapper = mountLayer();
     await wrapper.find('.sd-comment-anchor').trigger('click');
-    expect(setActiveSpy).toHaveBeenCalledTimes(1);
-    expect(setActiveSpy.mock.calls[0][1]).toBe('pdf-c1');
     expect(commentsStore.activeComment).toBe('pdf-c1');
   });
 

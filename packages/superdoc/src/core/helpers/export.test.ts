@@ -12,7 +12,6 @@ describe('createDownload', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     clickMock = vi.fn();
-    // Stub DOM APIs so createDownload can run without touching the real browser environment.
     URL.createObjectURL = vi.fn(() => 'blob:mock');
     URL.revokeObjectURL = vi.fn();
     document.createElement = vi.fn(() => ({ href: '', download: '', click: clickMock }));
@@ -33,7 +32,6 @@ describe('createDownload', () => {
   it('converts ArrayBuffer-like inputs into a Blob before downloading', () => {
     const buffer = new Uint8Array([1, 2, 3]).buffer;
 
-    // ArrayBuffer should become a DOCX Blob so we can pipe the download through URL APIs.
     const blob = createDownload(buffer, 'Document', 'docx');
 
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);

@@ -1,5 +1,6 @@
 import generatedToolbarConfig from '@/generated/toolbar-config-reference.json';
 import type { ConfigExplorerData, ConfigField, ConfigFieldExample } from './config-explorer';
+import { requirePresentation } from './config-presentation';
 import type { ToolbarConfig } from 'superdoc';
 
 type DeprecatedToolbarField =
@@ -55,10 +56,12 @@ const presentation = {
     'Replace built-in toolbar icons with trusted inline SVG markup.',
     `{ bold: '<svg viewBox="0 0 24 24"><path d="M7 5h6v14H7z"/></svg>' }`,
   ),
-  strings: option('appearance', 'Replace built-in toolbar labels and tooltips.', "{ bold: 'Strong' }"),
+  strings: option(
+    'appearance',
+    'Replace toolbar labels and tooltips. Wins over translations, which covers every surface.',
+    "{ bold: 'Strong' }",
+  ),
 } satisfies Record<ToolbarField, ToolbarPresentation>;
-
-const generated = generatedToolbarConfig as ConfigExplorerData;
 
 export const toolbarConfigExplorer: ConfigExplorerData = {
   id: 'toolbar-config',
@@ -72,7 +75,7 @@ export const toolbarConfigExplorer: ConfigExplorerData = {
     { id: 'layout', label: 'Layout' },
     { id: 'appearance', label: 'Appearance' },
   ],
-  fields: generated.fields.map(presentField),
+  fields: generatedToolbarConfig.fields.map(presentField),
 };
 
 function option(group: ToolbarGroupId, summary: string, value: string, defaultValue?: string): ToolbarPresentation {
@@ -85,8 +88,7 @@ function option(group: ToolbarGroupId, summary: string, value: string, defaultVa
 }
 
 function presentField(field: ConfigField): ConfigField {
-  const fieldPresentation = presentation[field.name as ToolbarField];
-  if (!fieldPresentation) throw new Error(`${field.name} is missing its Toolbar reference presentation.`);
+  const fieldPresentation = requirePresentation(presentation, field, 'Toolbar');
   return {
     ...field,
     group: fieldPresentation.group,

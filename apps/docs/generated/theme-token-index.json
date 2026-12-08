@@ -3063,7 +3063,7 @@
     "name": "--sd-ui-comments-insert-text",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-comment-tc-insert-color, #1f6feb)",
+    "default": "var(--sd-comment-tc-insert-color, #1d69df)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3233,7 +3233,7 @@
     "name": "--sd-ui-comments-move-from-text",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-comment-tc-move-from-color, var(--sd-color-green-500))",
+    "default": "var(--sd-comment-tc-move-from-color, #00803b)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3243,7 +3243,7 @@
     "name": "--sd-ui-comments-move-to-text",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-comment-tc-move-to-color, var(--sd-color-green-500))",
+    "default": "var(--sd-comment-tc-move-to-color, #00803b)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3351,7 +3351,7 @@
     "name": "--sd-ui-comments-reply-pill-text",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-color-gray-500)",
+    "default": "var(--sd-color-gray-700)",
     "deprecated": null,
     "readBy": [
       "package"
@@ -3371,7 +3371,7 @@
     "name": "--sd-ui-comments-resolved-text",
     "family": "ui",
     "status": "declared",
-    "default": "var(--sd-color-green-500)",
+    "default": "#00803b",
     "deprecated": null,
     "readBy": [
       "package"
@@ -5995,7 +5995,7 @@
     "name": "--sd-ui-menu-text-muted",
     "family": "ui",
     "status": "declared",
-    "default": "#9a9aa2",
+    "default": "#68686d",
     "deprecated": null,
     "readBy": [
       "shared"
@@ -7040,6 +7040,26 @@
     "family": "ui",
     "status": "declared",
     "default": "var(--sd-ui-hover-bg)",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-button-pressed-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "#949494",
+    "deprecated": null,
+    "readBy": [
+      "package"
+    ]
+  },
+  {
+    "name": "--sd-ui-toolbar-button-pressed-text",
+    "family": "ui",
+    "status": "declared",
+    "default": "#000",
     "deprecated": null,
     "readBy": [
       "package"

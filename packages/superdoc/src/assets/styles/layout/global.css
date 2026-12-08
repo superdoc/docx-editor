@@ -30,6 +30,11 @@
   background-color: #dbdbdb;
 }
 
+.sd-button:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 0;
+}
+
 .sd-button.primary {
   background-color: #1355ff;
   border: none;

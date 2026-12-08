@@ -65,7 +65,7 @@ function onKeydown(event: KeyboardEvent): void {
   --sd-ui-input-focus-border: var(--sd-ui-menu-input-focus-border, var(--sd-ui-action, #1355ff));
   --sd-ui-input-bg: var(--sd-ui-menu-bg, #fff);
   --sd-ui-input-text: var(--sd-ui-menu-text, #1a1a1f);
-  --sd-ui-input-icon-color: var(--sd-ui-menu-text-muted, #9a9aa2);
+  --sd-ui-input-icon-color: var(--sd-ui-menu-text-muted, #68686d);
   --sd-ui-button-secondary-border: transparent;
   --sd-ui-button-secondary-bg: var(--sd-ui-menu-button-bg, #f0f0f2);
   --sd-ui-button-secondary-text: var(--sd-ui-menu-button-text, #36363d);

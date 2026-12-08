@@ -142,7 +142,7 @@ onMounted(() => focusCell(1, 1));
 
   .toolbar-table-grid__item:focus-visible {
     outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
-    outline-offset: 1px;
+    outline-offset: 0;
   }
 
   .toolbar-table-grid__item.sd-selected {

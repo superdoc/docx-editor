@@ -1664,7 +1664,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
   font-family: inherit;
   font-size: var(--sd-ui-comments-reply-pill-size, 14px);
   text-align: left;
-  color: var(--sd-ui-comments-reply-pill-text, var(--sd-color-gray-500, #ababab));
+  color: var(--sd-ui-comments-reply-pill-text, var(--sd-color-gray-700, #666666));
   background: var(--sd-ui-comments-reply-pill-bg, var(--sd-color-gray-100, #f5f5f5));
   margin-top: 10px;
   cursor: text;

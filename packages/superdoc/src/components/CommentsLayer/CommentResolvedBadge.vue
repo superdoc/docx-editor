@@ -63,7 +63,7 @@ const resolutionTime = computed(() => {
   gap: 4px;
   font-size: var(--sd-ui-comments-resolved-size, 11px);
   font-weight: 500;
-  color: var(--sd-ui-comments-resolved-text, #00853d);
+  color: var(--sd-ui-comments-resolved-text, #00803b);
   margin-bottom: 4px;
 }
 .resolved-badge__icon {

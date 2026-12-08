@@ -234,6 +234,8 @@ onMounted(() => {
 .sd-menu .sd-menu__item--highlighted {
   background: var(--sd-ui-menu-item-hover-bg, #e1ebff);
   color: var(--sd-ui-menu-item-hover-text, #0b1f44);
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 0;
 }
 
 @media (forced-colors: active) {
@@ -281,7 +283,7 @@ onMounted(() => {
 .sd-menu__shortcut {
   flex: none;
   margin-inline-start: var(--sd-ui-menu-shortcut-gap, 26px);
-  color: var(--sd-ui-menu-shortcut-text, var(--sd-ui-menu-text-muted, #9a9aa2));
+  color: var(--sd-ui-menu-shortcut-text, var(--sd-ui-menu-text-muted, #68686d));
   font-size: var(--sd-ui-menu-shortcut-font-size, 12px);
 }
 

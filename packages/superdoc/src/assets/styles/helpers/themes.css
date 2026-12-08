@@ -22,9 +22,11 @@
   --sd-ui-ruler-handle-active-bg: #2563eb66;
   --sd-ui-ruler-guide: #aaaaaa;
   --sd-ui-tools-item-bg: rgba(219, 219, 219, 0.6);
+  --sd-ui-toolbar-button-pressed-bg: #949494;
+  --sd-ui-toolbar-button-pressed-text: #000;
   --sd-ui-menu-bg: #ffffff;
   --sd-ui-menu-text: #1a1a1f;
-  --sd-ui-menu-text-muted: #9a9aa2;
+  --sd-ui-menu-text-muted: #68686d;
   --sd-ui-menu-text-secondary: #5a5a63;
   --sd-ui-menu-text-disabled: #b4b4ba;
   --sd-ui-menu-border: #ececef;
@@ -42,11 +44,11 @@
   --sd-ui-comments-card-bg: var(--sd-comment-bg, #f3f6fd);
   --sd-ui-comments-card-shadow: var(--sd-comment-shadow, 0px 4px 12px 0px rgba(50, 50, 50, 0.15));
   --sd-ui-comments-tag-bg: var(--sd-color-gray-200);
-  --sd-ui-comments-resolved-text: var(--sd-color-green-500);
-  --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, #1f6feb);
+  --sd-ui-comments-resolved-text: #00803b;
+  --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, #1d69df);
   --sd-ui-comments-delete-text: var(--sd-comment-tc-delete-color, var(--sd-color-rose-500));
-  --sd-ui-comments-move-to-text: var(--sd-comment-tc-move-to-color, var(--sd-color-green-500));
-  --sd-ui-comments-move-from-text: var(--sd-comment-tc-move-from-color, var(--sd-color-green-500));
+  --sd-ui-comments-move-to-text: var(--sd-comment-tc-move-to-color, #00803b);
+  --sd-ui-comments-move-from-text: var(--sd-comment-tc-move-from-color, #00803b);
   --sd-ui-comments-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   --sd-ui-comments-mention-bg: #ffffff;
   --sd-ui-comments-mention-border: #d7d7d7;
@@ -63,7 +65,7 @@
   --sd-ui-comments-button-disabled-text: var(--sd-color-gray-600);
   --sd-ui-comments-reply-pill-bg: var(--sd-color-gray-100);
   --sd-ui-comments-reply-pill-hover-bg: var(--sd-color-gray-200);
-  --sd-ui-comments-reply-pill-text: var(--sd-color-gray-500);
+  --sd-ui-comments-reply-pill-text: var(--sd-color-gray-700);
   --sd-ui-comments-bg: #ffffff;
   --sd-ui-comments-border: #dadce0;
   --sd-ui-comments-alert-bg: #fdf3f3;
@@ -140,6 +142,8 @@
   --sd-ui-toolbar-button-text: #3c4043;
   --sd-ui-toolbar-button-hover-bg: #e8eaed;
   --sd-ui-toolbar-button-active-bg: #d2e3fc;
+  --sd-ui-toolbar-button-pressed-bg: var(--sd-ui-toolbar-button-active-bg);
+  --sd-ui-toolbar-button-pressed-text: var(--sd-ui-toolbar-button-text);
   --sd-ui-toolbar-item-padding: 4px;
 
   --sd-ui-dropdown-border: #dadce0;
@@ -208,6 +212,8 @@
   --sd-ui-toolbar-padding-x: 8px;
   --sd-ui-toolbar-item-padding: 4px;
   --sd-ui-toolbar-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.14);
+  --sd-ui-toolbar-button-pressed-bg: var(--sd-ui-active-bg);
+  --sd-ui-toolbar-button-pressed-text: var(--sd-ui-toolbar-button-text);
 
   --sd-ui-dropdown-option-radius: 0;
   --sd-ui-dropdown-shadow: 0 0 2px rgba(0, 0, 0, 0.12), 0 4px 8px rgba(0, 0, 0, 0.14);
@@ -370,6 +376,8 @@
   --sd-ui-toolbar-button-text: #0f172a;
   --sd-ui-toolbar-button-hover-bg: #c9dced;
   --sd-ui-toolbar-button-active-bg: #b7cee3;
+  --sd-ui-toolbar-button-pressed-bg: var(--sd-ui-toolbar-button-active-bg);
+  --sd-ui-toolbar-button-pressed-text: var(--sd-ui-toolbar-button-text);
   --sd-ui-dropdown-bg: #ffffff;
   --sd-ui-dropdown-border: #8ea5b8;
   --sd-ui-dropdown-hover-bg: #e7f0f8;
@@ -445,6 +453,8 @@
   --sd-ui-ruler-guide: #8a8a8a;
   --sd-ui-color-picker-swatch-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
   --sd-ui-tools-item-bg: rgba(80, 80, 80, 0.6);
+  --sd-ui-toolbar-button-pressed-bg: var(--sd-ui-active-bg);
+  --sd-ui-toolbar-button-pressed-text: #fff;
 
   /* UI: context menu */
   --sd-ui-menu-bg: #292929;

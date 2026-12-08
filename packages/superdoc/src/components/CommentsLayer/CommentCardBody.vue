@@ -182,14 +182,14 @@ const detailLineLabelFor = (line: TrackedChangeDetailLine) =>
   color: var(--sd-ui-comments-delete-text, #cb0e47);
 }
 .tracked-change-text.is-inserted {
-  color: var(--sd-ui-comments-insert-text, #1f6feb);
+  color: var(--sd-ui-comments-insert-text, #1d69df);
   font-weight: 500;
 }
 .tracked-change[data-track-change-semantic-color-key='move-from'] .tracked-change-text.is-deleted {
-  color: var(--sd-ui-comments-move-from-text, #00853d);
+  color: var(--sd-ui-comments-move-from-text, #00803b);
 }
 .tracked-change[data-track-change-semantic-color-key='move-to'] .tracked-change-text.is-inserted {
-  color: var(--sd-ui-comments-move-to-text, #00853d);
+  color: var(--sd-ui-comments-move-to-text, #00803b);
 }
 .tracked-change-detail-lines {
   margin-top: 4px;

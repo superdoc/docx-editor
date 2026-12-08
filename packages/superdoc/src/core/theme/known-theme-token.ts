@@ -633,6 +633,8 @@ export type KnownThemeToken =
   | '--sd-ui-toolbar-bg'
   | '--sd-ui-toolbar-button-active-bg'
   | '--sd-ui-toolbar-button-hover-bg'
+  | '--sd-ui-toolbar-button-pressed-bg'
+  | '--sd-ui-toolbar-button-pressed-text'
   | '--sd-ui-toolbar-button-text'
   | '--sd-ui-toolbar-color-bar-radius'
   | '--sd-ui-toolbar-control-radius'

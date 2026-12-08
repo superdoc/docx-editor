@@ -171,7 +171,7 @@
       "variables": [
         "--sd-color-gray-100",
         "--sd-color-gray-200",
-        "--sd-color-gray-500",
+        "--sd-color-gray-700",
         "--sd-ui-comments-alert-bg",
         "--sd-ui-comments-alert-border",
         "--sd-ui-comments-alert-radius",
@@ -1103,6 +1103,8 @@
         ".sd-menu__shortcut"
       ],
       "variables": [
+        "--sd-ui-action",
+        "--sd-ui-focus-ring",
         "--sd-ui-menu-bg",
         "--sd-ui-menu-border",
         "--sd-ui-menu-chevron-size",
@@ -1770,14 +1772,18 @@
         ".sd-visually-hidden"
       ],
       "variables": [
+        "--sd-ui-action",
         "--sd-ui-active-bg",
         "--sd-ui-border",
+        "--sd-ui-focus-ring",
         "--sd-ui-font-size-400",
         "--sd-ui-font-size-500",
         "--sd-ui-hover-bg",
         "--sd-ui-radius",
         "--sd-ui-toolbar-button-active-bg",
         "--sd-ui-toolbar-button-hover-bg",
+        "--sd-ui-toolbar-button-pressed-bg",
+        "--sd-ui-toolbar-button-pressed-text",
         "--sd-ui-toolbar-button-text",
         "--sd-ui-toolbar-control-radius",
         "--sd-ui-toolbar-height",
@@ -1827,6 +1833,7 @@
         "[data-sd-part=\"dropdown-menu\"]"
       ],
       "variables": [
+        "--sd-ui-action",
         "--sd-ui-active-bg",
         "--sd-ui-dropdown-active-bg",
         "--sd-ui-dropdown-bg",
@@ -1837,6 +1844,7 @@
         "--sd-ui-dropdown-selected-text",
         "--sd-ui-dropdown-shadow",
         "--sd-ui-dropdown-text",
+        "--sd-ui-focus-ring",
         "--sd-ui-font-size-400",
         "--sd-ui-font-size-500",
         "--sd-ui-radius",
@@ -1861,6 +1869,7 @@
         "[data-sd-part=\"dropdown-trigger\"]"
       ],
       "variables": [
+        "--sd-ui-action",
         "--sd-ui-dropdown-active-bg",
         "--sd-ui-dropdown-bg",
         "--sd-ui-dropdown-border",
@@ -1870,6 +1879,7 @@
         "--sd-ui-dropdown-selected-text",
         "--sd-ui-dropdown-shadow",
         "--sd-ui-dropdown-text",
+        "--sd-ui-focus-ring",
         "--sd-ui-font-size-200",
         "--sd-ui-font-size-400",
         "--sd-ui-radius",

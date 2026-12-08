@@ -1405,11 +1405,11 @@ describe('CommentDialog', () => {
     expect(COMMENT_CARD_BODY_SOURCE).toContain(
       ".tracked-change[data-track-change-semantic-color-key='move-from'] .tracked-change-text.is-deleted",
     );
-    expect(COMMENT_CARD_BODY_SOURCE).toContain('var(--sd-ui-comments-move-from-text, #00853d)');
+    expect(COMMENT_CARD_BODY_SOURCE).toContain('var(--sd-ui-comments-move-from-text, #00803b)');
     expect(COMMENT_CARD_BODY_SOURCE).toContain(
       ".tracked-change[data-track-change-semantic-color-key='move-to'] .tracked-change-text.is-inserted",
     );
-    expect(COMMENT_CARD_BODY_SOURCE).toContain('var(--sd-ui-comments-move-to-text, #00853d)');
+    expect(COMMENT_CARD_BODY_SOURCE).toContain('var(--sd-ui-comments-move-to-text, #00803b)');
   });
 
   it('renders paragraph split tracked changes as added new line rows', () => {

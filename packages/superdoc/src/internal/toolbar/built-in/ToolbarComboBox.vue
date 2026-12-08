@@ -625,6 +625,9 @@ watch(
 
 .sd-font-combobox:focus-within {
   background-color: var(--sd-ui-toolbar-button-active-bg, var(--sd-ui-active-bg, #c8d0d8));
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 0;
+  z-index: 3;
 }
 
 .sd-font-combobox.high-contrast:focus-within {
@@ -722,6 +725,11 @@ watch(
 .sd-font-combobox__option:hover {
   background: var(--sd-ui-dropdown-hover-bg, #d8dee5);
   color: var(--sd-ui-dropdown-hover-text, #47484a);
+}
+
+.sd-font-combobox__option.sd-active {
+  outline: 1px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: -1px;
 }
 
 .sd-font-combobox__option.sd-selected {

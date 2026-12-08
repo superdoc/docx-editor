@@ -116,6 +116,8 @@
   --sd-ui-toolbar-button-text: var(--sd-ui-text);
   --sd-ui-toolbar-button-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-toolbar-button-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-toolbar-button-pressed-bg: #949494;
+  --sd-ui-toolbar-button-pressed-text: #000;
   --sd-ui-toolbar-shadow: none;
   --sd-ui-toolbar-z-index: 10;
   --sd-ui-toolbar-control-radius: 4px;
@@ -143,7 +145,7 @@
   /* UI: context menu */
   --sd-ui-menu-bg: #ffffff;
   --sd-ui-menu-text: #1a1a1f;
-  --sd-ui-menu-text-muted: #9a9aa2;
+  --sd-ui-menu-text-muted: #68686d;
   --sd-ui-menu-font-size: var(--sd-font-size-200);
   --sd-ui-menu-radius: 0;
   --sd-ui-menu-shadow: 0 6px 6px rgba(0, 0, 0, 0.16);
@@ -212,11 +214,11 @@
   --sd-ui-comments-timestamp-size: var(--sd-comment-time-size, var(--sd-font-size-200));
   --sd-ui-comments-body-text: var(--sd-ui-text);
   --sd-ui-comments-body-size: var(--sd-comment-body-size, var(--sd-font-size-400));
-  --sd-ui-comments-resolved-text: var(--sd-color-green-500);
-  --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, #1f6feb);
+  --sd-ui-comments-resolved-text: #00803b;
+  --sd-ui-comments-insert-text: var(--sd-comment-tc-insert-color, #1d69df);
   --sd-ui-comments-delete-text: var(--sd-comment-tc-delete-color, var(--sd-color-rose-500));
-  --sd-ui-comments-move-to-text: var(--sd-comment-tc-move-to-color, var(--sd-color-green-500));
-  --sd-ui-comments-move-from-text: var(--sd-comment-tc-move-from-color, var(--sd-color-green-500));
+  --sd-ui-comments-move-to-text: var(--sd-comment-tc-move-to-color, #00803b);
+  --sd-ui-comments-move-from-text: var(--sd-comment-tc-move-from-color, #00803b);
   --sd-ui-comments-dropdown-border: var(--sd-ui-border);
   --sd-ui-comments-dropdown-bg: var(--sd-ui-bg);
   --sd-ui-comments-dropdown-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -244,7 +246,7 @@
   --sd-ui-comments-button-disabled-text: var(--sd-color-gray-600);
   --sd-ui-comments-reply-pill-bg: var(--sd-color-gray-100);
   --sd-ui-comments-reply-pill-hover-bg: var(--sd-color-gray-200);
-  --sd-ui-comments-reply-pill-text: var(--sd-color-gray-500);
+  --sd-ui-comments-reply-pill-text: var(--sd-color-gray-700);
   --sd-ui-comments-bg: #ffffff;
   --sd-ui-comments-border: #dadce0;
   --sd-ui-comments-alert-bg: #fdf3f3;

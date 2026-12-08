@@ -41,6 +41,8 @@
   --sd-ui-comments-timestamp-text: var(--sd-comment-time-color, var(--sd-ui-text-muted));
   --sd-ui-comments-option-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-toolbar-button-active-bg: var(--sd-ui-active-bg);
+  --sd-ui-toolbar-button-pressed-bg: var(--sd-ui-active-bg);
+  --sd-ui-toolbar-button-pressed-text: var(--sd-ui-toolbar-button-text);
   --sd-ui-dropdown-active-bg: var(--sd-ui-active-bg);
   --sd-ui-color-picker-none-slash: var(--sd-ui-danger);
   --sd-ui-tooltip-bg: var(--sd-ui-text);

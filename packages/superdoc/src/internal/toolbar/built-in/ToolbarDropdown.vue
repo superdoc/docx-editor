@@ -637,6 +637,11 @@ onBeforeUnmount(() => {
   color: var(--sd-ui-dropdown-hover-text, #47484a);
 }
 
+.toolbar-dropdown-option:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 0;
+}
+
 .toolbar-dropdown-option.sd-selected {
   background: var(--sd-ui-dropdown-active-bg, #d8dee5);
   color: var(--sd-ui-dropdown-selected-text, #47484a);

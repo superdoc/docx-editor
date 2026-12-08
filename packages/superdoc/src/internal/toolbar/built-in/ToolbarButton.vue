@@ -459,8 +459,7 @@ const caretIcon = computed(() => {
   }
 }
 
-.sd-toolbar-button:active,
-.sd-active {
+.sd-toolbar-button:active {
   background-color: var(--sd-ui-toolbar-button-active-bg, var(--sd-ui-active-bg, #c8d0d8));
 }
 
@@ -538,6 +537,32 @@ const caretIcon = computed(() => {
   background-color: var(--sd-ui-border, rgba(71, 72, 74, 0.2));
 }
 
+.sd-active,
+.sd-active:not(.sd-disabled):hover {
+  background-color: var(--sd-ui-toolbar-button-pressed-bg, #949494);
+  color: var(--sd-ui-toolbar-button-pressed-text, #000);
+}
+
+.sd-toolbar-button.sd-active.split > :hover {
+  background-color: transparent;
+}
+
+.sd-toolbar-item:focus-visible {
+  outline: none;
+  z-index: 3;
+}
+
+.sd-toolbar-item:has(:focus-visible) {
+  z-index: 3;
+}
+
+.sd-toolbar-item:focus-visible > .sd-toolbar-button,
+.sd-toolbar-button__main:focus-visible,
+.sd-toolbar-button__caret:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 0;
+}
+
 .sd-toolbar-button.split.sd-disabled,
 .sd-toolbar-button.split.sd-disabled:hover {
   background-color: initial;
@@ -592,6 +617,11 @@ const caretIcon = computed(() => {
   &.high-contrast {
     background-color: var(--sd-ui-toolbar-high-contrast-bg, #fff);
   }
+}
+
+.button-text-input:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: -1px;
 }
 
 .button-text-input--font-size {

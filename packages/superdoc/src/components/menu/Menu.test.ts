@@ -239,6 +239,7 @@ describe('Menu theming', () => {
           'text-align',
           'cursor',
           'outline',
+          'outline-offset',
           'user-select',
           'line-height',
           'fill',

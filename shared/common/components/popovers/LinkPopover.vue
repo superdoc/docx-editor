@@ -25,8 +25,11 @@ const props = withDefaults(
     autofocus?: 'text' | 'url' | 'none';
     density?: 'default' | 'compact';
     trapKeys?: boolean;
+    wrapBody?: boolean;
+    showRemoveIcon?: boolean;
     classes?: {
       title?: string;
+      body?: string;
       row?: string;
       textRow?: string;
       urlRow?: string;
@@ -38,6 +41,7 @@ const props = withDefaults(
       openDisabled?: string;
       actions?: string;
       remove?: string;
+      removeIcon?: string;
       apply?: string;
       applyDisabled?: string;
       message?: string;
@@ -92,6 +96,8 @@ onMounted(() => {
     class="sd-link-popover link-input-ctn"
     :title="title"
     :title-class="titleClass"
+    :wrap-body="wrapBody && mode !== 'anchor'"
+    :body-class="classes.body"
     :actions-class="classes.actions"
     :density="density"
     :trap-keys="trapKeys"
@@ -182,6 +188,9 @@ onMounted(() => {
         data-sd-link-remove
         @click.stop.prevent="emit('remove')"
       >
+        <span v-if="showRemoveIcon" class="sd-link-popover__remove-icon" :class="classes.removeIcon">
+          <Icon id="close" />
+        </span>
         {{ translate('remove') }}
       </FormButton>
       <FormButton
@@ -210,6 +219,11 @@ onMounted(() => {
 .sd-link-popover__link-icon {
   width: 13px;
   height: 13px;
+}
+
+.sd-link-popover__remove-icon {
+  display: inline-flex;
+  flex: none;
 }
 
 .sd-link-popover__open svg {

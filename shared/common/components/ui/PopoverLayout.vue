@@ -6,6 +6,8 @@ const props = withDefaults(
     as?: 'div' | 'form';
     title?: string;
     titleClass?: string;
+    wrapBody?: boolean;
+    bodyClass?: string;
     actionsClass?: string;
     ariaLabel?: string;
     density?: 'default' | 'compact';
@@ -40,8 +42,14 @@ function onKeydown(event: KeyboardEvent): void {
     @contextmenu.stop
   >
     <div v-if="title" class="sd-popover-title" :class="titleClass">{{ title }}</div>
-    <slot />
-    <div v-if="$slots.actions" class="sd-popover-actions" :class="actionsClass"><slot name="actions" /></div>
+    <div v-if="wrapBody" class="sd-popover-body" :class="bodyClass">
+      <slot />
+      <div v-if="$slots.actions" class="sd-popover-actions" :class="actionsClass"><slot name="actions" /></div>
+    </div>
+    <template v-else>
+      <slot />
+      <div v-if="$slots.actions" class="sd-popover-actions" :class="actionsClass"><slot name="actions" /></div>
+    </template>
   </component>
 </template>
 
@@ -88,6 +96,12 @@ function onKeydown(event: KeyboardEvent): void {
 .sd-popover-content--compact .sd-popover-title {
   color: var(--sd-ui-menu-text, #1a1a1f);
   font-size: var(--sd-ui-popover-compact-title-font-size, 13px);
+}
+
+.sd-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
 }
 
 .sd-popover-actions {

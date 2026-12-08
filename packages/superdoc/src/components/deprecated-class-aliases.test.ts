@@ -364,6 +364,10 @@ describe('deprecated class aliases', () => {
     const add = track(mount(ToolbarLinkPopover, { props: { ui } }));
     await add.vm.$nextTick();
     expect(expectRenderedAliases(add.element, file)).toBeGreaterThan(8);
+    const addFields = add.get('.link-input-wrapper');
+    expect(addFields.find('input[name="text"]').exists()).toBe(true);
+    expect(addFields.find('input[name="link"]').exists()).toBe(true);
+    expect(addFields.find('.remove-btn__icon').exists()).toBe(false);
     expect(add.find('.disable-btn').exists()).toBe(true);
     await add.get('input[name="link"]').setValue('not a url');
     expectRenderedAliases(add.element, file);
@@ -374,13 +378,34 @@ describe('deprecated class aliases', () => {
     );
     await edit.vm.$nextTick();
     expectRenderedAliases(edit.element, file);
-    expect(edit.find('.remove-btn').exists()).toBe(true);
+    expect(edit.find('.link-input-wrapper .remove-btn .remove-btn__icon svg').exists()).toBe(true);
     expect(edit.find('.sd-submit-btn').exists()).toBe(true);
     const anchor = track(
       mount(ToolbarLinkPopover, { props: { ui, href: '#section', clickedElement: link('#section') } }),
     );
     await anchor.vm.$nextTick();
     expect(expectRenderedAliases(anchor.element, file)).toBeGreaterThan(0);
+    expect(anchor.find('.link-input-wrapper').exists()).toBe(false);
+    expect(anchor.find('.remove-btn__icon').exists()).toBe(false);
+  });
+  it('keeps the toolbar link replacement hooks without the deprecated classes', () => {
+    const popover = track(
+      mount(LinkPopover, {
+        props: {
+          mode: 'edit',
+          translate: (key: string) => key,
+          canApply: true,
+          openDisabled: false,
+          wrapBody: true,
+          showRemoveIcon: true,
+        },
+      }),
+    );
+    const body = popover.get('.sd-link-popover > .sd-popover-body');
+    expect(body.find(':scope > .sd-form-field').exists()).toBe(true);
+    expect(body.find('[data-item="btn-link-remove"] .sd-link-popover__remove-icon svg').exists()).toBe(true);
+    expect(body.find('.remove-btn__icon').exists()).toBe(false);
+    expect(body.classes()).not.toContain('link-input-wrapper');
   });
   it('keeps the cell background swatch hooks', () => {
     const picker = track(mount(ShadingPicker));

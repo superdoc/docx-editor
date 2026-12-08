@@ -222,11 +222,12 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['sd-password-prompt__input', '.sd-password-prompt .sd-form-field__input'],
   ],
   'packages/superdoc/src/internal/toolbar/built-in/ToolbarLinkPopover.vue': [
+    ['link-input-wrapper', '.sd-link-popover > .sd-popover-body'],
     [
       'input-row',
-      '.sd-link-popover > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .sd-link-popover__anchor',
+      '.sd-link-popover > .sd-popover-body > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .sd-link-popover__anchor',
     ],
-    ['text-input-row', '.sd-link-popover > .sd-form-field'],
+    ['text-input-row', '.sd-link-popover > .sd-popover-body > .sd-form-field'],
     ['url-input-row', '.sd-link-popover__url-row'],
     ['input-icon', '.sd-link-popover__text-icon, .sd-link-popover__link-icon'],
     ['text-input-icon', '.sd-link-popover__text-icon'],
@@ -235,6 +236,7 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['sd-disabled', '.sd-link-popover__open:disabled'],
     ['link-buttons', '.sd-link-popover .sd-popover-actions'],
     ['remove-btn', '[data-item="btn-link-remove"]'],
+    ['remove-btn__icon', '.sd-link-popover__remove-icon'],
     ['sd-submit-btn', '[data-item="btn-link-apply"]'],
     ['disable-btn', '[data-item="btn-link-apply"]:disabled'],
     ['clickable', '.sd-link-popover__anchor'],

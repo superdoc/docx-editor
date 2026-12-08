@@ -80,6 +80,7 @@ const props = defineProps({
   },
 });
 const LEGACY_LINK_INPUT_CLASSES = {
+  body: 'link-input-wrapper',
   row: 'input-row',
   textRow: 'text-input-row',
   urlRow: 'url-input-row',
@@ -90,6 +91,7 @@ const LEGACY_LINK_INPUT_CLASSES = {
   openDisabled: 'sd-disabled',
   actions: 'input-row link-buttons',
   remove: 'remove-btn',
+  removeIcon: 'remove-btn__icon',
   apply: 'sd-submit-btn',
   applyDisabled: 'disable-btn',
   message: 'sd-error',
@@ -251,6 +253,8 @@ const navigateToAnchor = async () => {
     :url-invalid="urlError"
     :error="commandError"
     :status="navigationError"
+    wrap-body
+    show-remove-icon
     @apply="handleSubmit"
     @remove="handleRemove"
     @open="openLink"

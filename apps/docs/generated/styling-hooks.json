@@ -1069,6 +1069,7 @@
         ".sd-link-popover__message",
         ".sd-link-popover__message--error",
         ".sd-link-popover__open",
+        ".sd-link-popover__remove-icon",
         ".sd-link-popover__text-icon",
         ".sd-link-popover__url-row"
       ],
@@ -1327,6 +1328,7 @@
       ],
       "parts": [
         ".sd-popover-actions",
+        ".sd-popover-body",
         ".sd-popover-title"
       ],
       "variables": [
@@ -2156,7 +2158,7 @@
     },
     {
       "name": ".input-row",
-      "replacement": ".sd-link-popover > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .sd-link-popover__anchor",
+      "replacement": ".sd-link-popover > .sd-popover-body > .sd-form-field, .sd-link-popover__url-row, .sd-popover-actions, .sd-link-popover__anchor",
       "area": "toolbar"
     },
     {
@@ -2195,6 +2197,11 @@
       "area": "popovers"
     },
     {
+      "name": ".link-input-wrapper",
+      "replacement": ".sd-link-popover > .sd-popover-body",
+      "area": "toolbar"
+    },
+    {
       "name": ".none-icon",
       "replacement": ".sd-color-picker__none-icon > span",
       "area": "toolbar"
@@ -2227,6 +2234,11 @@
     {
       "name": ".remove-btn",
       "replacement": "[data-item=\"btn-link-remove\"]",
+      "area": "toolbar"
+    },
+    {
+      "name": ".remove-btn__icon",
+      "replacement": ".sd-link-popover__remove-icon",
       "area": "toolbar"
     },
     {
@@ -2476,7 +2488,7 @@
     },
     {
       "name": ".text-input-row",
-      "replacement": ".sd-link-popover > .sd-form-field",
+      "replacement": ".sd-link-popover > .sd-popover-body > .sd-form-field",
       "area": "toolbar"
     },
     {

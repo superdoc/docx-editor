@@ -11,9 +11,12 @@
       "mutates": true,
       "possibleFailureCodes": [
         "INVALID_TARGET",
+        "TARGET_NOT_FOUND",
+        "INVALID_CONTEXT",
+        "CAPABILITY_UNAVAILABLE",
         "NO_COMPATIBLE_PREVIOUS",
         "ALREADY_CONTINUOUS",
-        "CAPABILITY_UNAVAILABLE"
+        "PERMISSION_DENIED"
       ],
       "returnsReceipt": true,
       "supportsDryRun": true,
@@ -42,9 +45,12 @@
             "code": {
               "enum": [
                 "INVALID_TARGET",
+                "TARGET_NOT_FOUND",
+                "INVALID_CONTEXT",
+                "CAPABILITY_UNAVAILABLE",
                 "NO_COMPATIBLE_PREVIOUS",
                 "ALREADY_CONTINUOUS",
-                "CAPABILITY_UNAVAILABLE"
+                "PERMISSION_DENIED"
               ]
             },
             "details": {},
@@ -232,9 +238,12 @@
                 "code": {
                   "enum": [
                     "INVALID_TARGET",
+                    "TARGET_NOT_FOUND",
+                    "INVALID_CONTEXT",
+                    "CAPABILITY_UNAVAILABLE",
                     "NO_COMPATIBLE_PREVIOUS",
                     "ALREADY_CONTINUOUS",
-                    "CAPABILITY_UNAVAILABLE"
+                    "PERMISSION_DENIED"
                   ]
                 },
                 "details": {},

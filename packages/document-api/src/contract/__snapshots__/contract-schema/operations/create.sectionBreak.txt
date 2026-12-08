@@ -10,7 +10,10 @@
       "possibleFailureCodes": [
         "INVALID_TARGET",
         "INVALID_INPUT",
-        "CAPABILITY_UNAVAILABLE"
+        "CAPABILITY_UNAVAILABLE",
+        "PERMISSION_DENIED",
+        "PRECONDITION_FAILED",
+        "INTERNAL_ERROR"
       ],
       "supportsDryRun": true,
       "supportsTrackedMode": true,
@@ -42,7 +45,10 @@
               "enum": [
                 "INVALID_TARGET",
                 "INVALID_INPUT",
-                "CAPABILITY_UNAVAILABLE"
+                "CAPABILITY_UNAVAILABLE",
+                "PERMISSION_DENIED",
+                "PRECONDITION_FAILED",
+                "INTERNAL_ERROR"
               ]
             },
             "details": {},
@@ -229,7 +235,10 @@
                   "enum": [
                     "INVALID_TARGET",
                     "INVALID_INPUT",
-                    "CAPABILITY_UNAVAILABLE"
+                    "CAPABILITY_UNAVAILABLE",
+                    "PERMISSION_DENIED",
+                    "PRECONDITION_FAILED",
+                    "INTERNAL_ERROR"
                   ]
                 },
                 "details": {},

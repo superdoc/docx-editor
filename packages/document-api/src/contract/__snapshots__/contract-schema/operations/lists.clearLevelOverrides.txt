@@ -10,7 +10,10 @@
       "possibleFailureCodes": [
         "NO_OP",
         "INVALID_TARGET",
+        "TARGET_NOT_FOUND",
         "LEVEL_OUT_OF_RANGE",
+        "PRECONDITION_FAILED",
+        "PERMISSION_DENIED",
         "CAPABILITY_UNAVAILABLE"
       ],
       "supportsDryRun": true,
@@ -40,7 +43,10 @@
               "enum": [
                 "NO_OP",
                 "INVALID_TARGET",
+                "TARGET_NOT_FOUND",
                 "LEVEL_OUT_OF_RANGE",
+                "PRECONDITION_FAILED",
+                "PERMISSION_DENIED",
                 "CAPABILITY_UNAVAILABLE"
               ]
             },
@@ -236,7 +242,10 @@
                   "enum": [
                     "NO_OP",
                     "INVALID_TARGET",
+                    "TARGET_NOT_FOUND",
                     "LEVEL_OUT_OF_RANGE",
+                    "PRECONDITION_FAILED",
+                    "PERMISSION_DENIED",
                     "CAPABILITY_UNAVAILABLE"
                   ]
                 },

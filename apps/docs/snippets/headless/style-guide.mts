@@ -8,6 +8,7 @@ type CatalogStyle = Awaited<ReturnType<SuperDocDocument['styles']['getCatalog']>
 type CatalogPreview = NonNullable<CatalogStyle['preview']>;
 type MatchItem = Awaited<ReturnType<SuperDocDocument['query']['match']>>['items'][number];
 type TextRun = Extract<MatchItem, { matchKind: 'text' }>['blocks'][number]['runs'][number];
+type TemplateApplyResult = Awaited<ReturnType<SuperDocDocument['templates']['apply']>>;
 type StyleInput = Parameters<SuperDocDocument['styles']['create']>[0];
 type RunPatch = NonNullable<StyleInput['run']>;
 type ParagraphPatch = NonNullable<StyleInput['paragraph']>;
@@ -97,12 +98,9 @@ try {
   await client.dispose();
 }
 
-function requireTemplateSuccess<Receipt>(receipt: Receipt): Receipt {
-  if (field(receipt, 'success') === true) return receipt;
-  const failure = field(receipt, 'failure');
-  const code = readString(field(failure, 'code'), 'failure.code');
-  const message = readString(field(failure, 'message'), 'failure.message');
-  throw new Error(`templates.apply failed with ${code}: ${message}`);
+function requireTemplateSuccess(receipt: TemplateApplyResult): Extract<TemplateApplyResult, { success: true }> {
+  if (receipt.success) return receipt;
+  throw new Error(`templates.apply failed with ${receipt.failure.code}: ${receipt.failure.message}`);
 }
 
 async function extractGuide(doc: SuperDocDocument): Promise<Guide> {

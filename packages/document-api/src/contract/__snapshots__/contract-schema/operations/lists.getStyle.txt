@@ -9,8 +9,11 @@
       "mutates": false,
       "possibleFailureCodes": [
         "INVALID_TARGET",
+        "TARGET_NOT_FOUND",
         "INVALID_INPUT",
-        "LEVEL_OUT_OF_RANGE"
+        "LEVEL_OUT_OF_RANGE",
+        "CAPABILITY_UNAVAILABLE",
+        "PRECONDITION_FAILED"
       ],
       "supportsDryRun": false,
       "supportsTrackedMode": false,
@@ -38,8 +41,11 @@
             "code": {
               "enum": [
                 "INVALID_TARGET",
+                "TARGET_NOT_FOUND",
                 "INVALID_INPUT",
-                "LEVEL_OUT_OF_RANGE"
+                "LEVEL_OUT_OF_RANGE",
+                "CAPABILITY_UNAVAILABLE",
+                "PRECONDITION_FAILED"
               ]
             },
             "details": {},
@@ -200,8 +206,11 @@
                 "code": {
                   "enum": [
                     "INVALID_TARGET",
+                    "TARGET_NOT_FOUND",
                     "INVALID_INPUT",
-                    "LEVEL_OUT_OF_RANGE"
+                    "LEVEL_OUT_OF_RANGE",
+                    "CAPABILITY_UNAVAILABLE",
+                    "PRECONDITION_FAILED"
                   ]
                 },
                 "details": {},

@@ -376,12 +376,11 @@ const getCurrentUser = computed(() => {
         @select="handleSelect"
         :content-style="{ fontFamily: uiFontFamily }"
       >
-        <template #default="{ open }">
+        <template #default="{ trigger }">
           <FormButton
+            v-bind="trigger"
             variant="icon"
             class="overflow-menu__icon"
-            aria-haspopup="menu"
-            :aria-expanded="open ? 'true' : 'false'"
             :aria-label="t('comments.moreActions')"
             :title="t('comments.moreActions')"
           >

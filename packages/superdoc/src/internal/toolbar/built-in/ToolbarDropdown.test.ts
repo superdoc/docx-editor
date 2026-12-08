@@ -47,6 +47,28 @@ it.each([
   },
 );
 
+it('opens only from the control the trigger slot binds the toggle to, not from the wrapper around it', async () => {
+  const shown: boolean[] = [];
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: false,
+      options: [{ key: 'red', label: 'Red' }],
+      'onUpdate:show': (open: boolean) => shown.push(open),
+    },
+    slots: {
+      trigger: ({ toggle }: { toggle: () => void }) => h('button', { type: 'button', onClick: toggle }, 'Color'),
+    },
+    attachTo: document.body,
+  });
+  const triggerWrapper = wrapper.get('[data-sd-part="dropdown-trigger"]');
+
+  triggerWrapper.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(shown).toEqual([]);
+
+  await triggerWrapper.get('button').trigger('click');
+  expect(shown).toEqual([true]);
+});
+
 const focusedLabelOnOpen = async (options: ToolbarItemOption[]) => {
   wrapper = mount(ToolbarDropdown, { props: { show: true, options }, attachTo: document.body });
   await flushPromises();
@@ -156,6 +178,27 @@ it('closes on Tab from a rendered menu that keeps focus on itself', async () => 
   expect(document.activeElement).toBe(trigger);
   expect(state.open).toBe(false);
 });
+
+it.each([false, true])(
+  'closes on Tab (shift: %s) after a click on the padding around a picker that renders its own menu',
+  async (shiftKey) => {
+    const { default: AlignmentButtons } = await import('./AlignmentButtons.vue');
+    const { state, trigger } = await mountOpenMenu([
+      { key: 'align', type: 'render', rendersMenu: true, render: () => h(AlignmentButtons, { label: 'Text align' }) },
+    ]);
+    const optionWrapper = document.querySelector<HTMLElement>('.toolbar-dropdown-option')!;
+    expect(optionWrapper.hasAttribute('role')).toBe(false);
+    optionWrapper.focus();
+    expect(document.activeElement).toBe(optionWrapper);
+
+    const tab = press(optionWrapper, 'Tab', { shiftKey });
+    await flushPromises();
+
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(state.open).toBe(false);
+  },
+);
 
 it('leaves focus in the document when table actions open from the pointer', async () => {
   const { default: TableActions } = await import('./TableActions.vue');

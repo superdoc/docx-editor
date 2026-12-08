@@ -105,6 +105,13 @@ const handleTriggerClick = (event: MouseEvent) => {
   toggle();
 };
 
+const trigger = computed(() => ({
+  class: 'comments-dropdown__trigger',
+  'aria-haspopup': 'menu' as const,
+  'aria-expanded': isOpen.value ? ('true' as const) : ('false' as const),
+  onClick: handleTriggerClick,
+}));
+
 const sections = computed<MenuSection[]>(() => [
   {
     id: 'options',
@@ -202,10 +209,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="comments-dropdown sd-comments-dropdown">
-    <div ref="triggerRef" class="comments-dropdown__trigger" @click="handleTriggerClick">
-      <slot :open="isOpen" />
-    </div>
+  <div ref="triggerRef" class="comments-dropdown sd-comments-dropdown">
+    <slot :trigger="trigger" />
 
     <Teleport :to="portalTarget">
       <Menu
@@ -235,10 +240,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .comments-dropdown {
-  display: inline-flex;
-}
-
-.comments-dropdown__trigger {
   display: inline-flex;
 }
 

@@ -422,7 +422,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
   }
 };
 
-const MENU_FOCUS_SELECTOR = '[role^="menuitem"], [role="option"], [role="menu"]';
+const MENU_FOCUS_SELECTOR = '[role^="menuitem"], [role="option"], [role="menu"], .toolbar-dropdown-option';
 const closeAndReturnToTriggerOnTab = (event: KeyboardEvent) => {
   if (!isOpen.value || event.key !== 'Tab' || event.defaultPrevented) return;
   const target = event.target;
@@ -492,8 +492,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="toolbar-dropdown sd-toolbar-dropdown">
-    <div ref="triggerRef" class="toolbar-dropdown-trigger" data-sd-part="dropdown-trigger" @click="onTriggerClick">
-      <slot name="trigger" />
+    <div ref="triggerRef" class="toolbar-dropdown-trigger" data-sd-part="dropdown-trigger">
+      <slot name="trigger" :toggle="onTriggerClick" />
     </div>
 
     <Teleport :to="teleportTarget">

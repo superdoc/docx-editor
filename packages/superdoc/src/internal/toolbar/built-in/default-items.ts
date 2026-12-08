@@ -920,6 +920,7 @@ export const makeDefaultItems = ({
     options: [
       {
         type: 'render',
+        rendersMenu: true,
         render: () => {
           const handleSelect = (e: string) => {
             closeDropdown(alignment);
@@ -932,6 +933,7 @@ export const makeDefaultItems = ({
 
           return h('div', {}, [
             h(AlignmentButtons as Component, {
+              label: t('toolbar.textAlignAriaLabel'),
               onSelect: handleSelect,
             }),
           ]);
@@ -977,6 +979,7 @@ export const makeDefaultItems = ({
       {
         type: 'render',
         key: 'bullet-style-buttons',
+        rendersMenu: true,
         render: () => {
           const handleSelect = (style: string) => {
             closeDropdown(bulletedList);
@@ -984,6 +987,7 @@ export const makeDefaultItems = ({
             superToolbar.emitCommand({ item, argument: style });
           };
           return h(StyleButtonsList as Component, {
+            label: t('toolbar.bulletList'),
             buttons: localizedBulletStyleButtons(t),
             iconSize: 25,
             selectedStyle: bulletedList.selectedValue.value,
@@ -1011,6 +1015,7 @@ export const makeDefaultItems = ({
       {
         type: 'render',
         key: 'numbered-style-buttons',
+        rendersMenu: true,
         render: () => {
           const handleSelect = (style: string) => {
             closeDropdown(numberedList);
@@ -1018,6 +1023,7 @@ export const makeDefaultItems = ({
             superToolbar.emitCommand({ item, argument: style });
           };
           return h(StyleButtonsList as Component, {
+            label: t('toolbar.numberedList'),
             buttons: numberedStyleButtons,
             iconSize: 30,
             selectedStyle: numberedList.selectedValue.value,

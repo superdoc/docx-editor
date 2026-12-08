@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, nextTick } from 'vue';
+import { h, mergeProps, nextTick } from 'vue';
 import CommentsDropdown from './CommentsDropdown.vue';
 
 const OPTIONS = [
@@ -15,8 +15,8 @@ function mountDropdown() {
     attachTo: document.body,
     props: { options: OPTIONS },
     slots: {
-      default: ({ open }: { open: boolean }) =>
-        h('button', { type: 'button', class: 'trigger', 'aria-expanded': String(open) }, 'More'),
+      default: ({ trigger }: { trigger: Record<string, unknown> }) =>
+        h('button', mergeProps({ type: 'button', class: 'trigger' }, trigger), 'More'),
     },
   });
   return wrapper;
@@ -109,6 +109,22 @@ describe('CommentsDropdown keyboard access', () => {
     expect(menu()).toBeNull();
     expect(document.activeElement).toBe(reply);
     reply.remove();
+  });
+
+  it('makes the slotted button the only trigger, a menu button that reports whether the menu is open', async () => {
+    const dropdown = mountDropdown();
+    const button = trigger();
+    expect(button.classList.contains('comments-dropdown__trigger')).toBe(true);
+    expect([button.getAttribute('aria-haspopup'), button.getAttribute('aria-expanded')]).toEqual(['menu', 'false']);
+
+    dropdown.element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await nextTick();
+    expect(menu()).toBeNull();
+
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await nextTick();
+    expect(menu()).not.toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('keeps focus where it was when opened with the pointer', async () => {

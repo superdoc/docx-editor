@@ -95,8 +95,8 @@ const handleCommand = ({ item, argument, option }: ToolbarGroupCommand) => {
       })
     "
   >
-    <template #trigger>
-      <ToolbarButton :toolbar-item="overflowToolbarItem" has-popup :allow-enter-propagation="true" />
+    <template #trigger="{ toggle }">
+      <ToolbarButton :toolbar-item="overflowToolbarItem" has-popup :allow-enter-propagation="true" @click="toggle" />
     </template>
     <template #menu>
       <ButtonGroup

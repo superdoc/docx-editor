@@ -87,12 +87,11 @@ onMounted(() => {
       :disabled="isDisabled"
       :content-style="{ fontFamily: uiFontFamily }"
     >
-      <template #default="{ open }">
+      <template #default="{ trigger }">
         <FormButton
+          v-bind="trigger"
           variant="text"
           class="sd-comment-option"
-          aria-haspopup="menu"
-          :aria-expanded="open ? 'true' : 'false'"
           :aria-disabled="isDisabled ? 'true' : undefined"
           :aria-label="t('comments.visibilityMenu', { visibility: getState ?? '' })"
         >

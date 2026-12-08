@@ -72,9 +72,17 @@ const MENU_FOCUS_MOVES: Record<string, ToolbarFocusMove> = {
   Home: 'first',
   End: 'last',
 };
+const HORIZONTAL_MENU_FOCUS_MOVES: Record<string, ToolbarFocusMove> = {
+  ...MENU_FOCUS_MOVES,
+  ArrowRight: 'next',
+  ArrowLeft: 'previous',
+};
 
-export const moveMenuFocusFromKey = (event: KeyboardEvent): boolean => {
-  const move = MENU_FOCUS_MOVES[event.key];
+export const moveMenuFocusFromKey = (
+  event: KeyboardEvent,
+  orientation: 'vertical' | 'horizontal' = 'vertical',
+): boolean => {
+  const move = (orientation === 'horizontal' ? HORIZONTAL_MENU_FOCUS_MOVES : MENU_FOCUS_MOVES)[event.key];
   if (!move || !(event.target instanceof Element)) return false;
   event.preventDefault();
   moveToolbarFocus(event.target, move);

@@ -10,10 +10,12 @@
         ".sd-button-icon"
       ],
       "variables": [
+        "--sd-ui-action",
         "--sd-ui-dropdown-hover-bg",
         "--sd-ui-dropdown-hover-text",
         "--sd-ui-dropdown-option-radius",
         "--sd-ui-dropdown-text",
+        "--sd-ui-focus-ring",
         "--sd-ui-font-size-600",
         "--sd-ui-toolbar-high-contrast-active-bg",
         "--sd-ui-toolbar-high-contrast-active-text"
@@ -1434,12 +1436,14 @@
         ".sd-selected"
       ],
       "variables": [
+        "--sd-ui-action",
         "--sd-ui-dropdown-active-bg",
         "--sd-ui-dropdown-hover-bg",
         "--sd-ui-dropdown-hover-text",
         "--sd-ui-dropdown-option-radius",
         "--sd-ui-dropdown-selected-text",
         "--sd-ui-dropdown-text",
+        "--sd-ui-focus-ring",
         "--sd-ui-font-size-600",
         "--sd-ui-toolbar-high-contrast-active-bg",
         "--sd-ui-toolbar-high-contrast-active-text"

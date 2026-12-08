@@ -201,6 +201,11 @@ onMounted(() => {
   outline: none;
 }
 
+.sd-menu:focus-visible:not([aria-activedescendant]) {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 0;
+}
+
 .sd-menu__section {
   display: flex;
   flex-direction: column;

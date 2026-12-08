@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
         "
         :node-props="(option) => getDropdownAttributes(option, item)"
       >
-        <template #trigger>
+        <template #trigger="{ toggle }">
           <ToolbarTooltip
             trigger="hover"
             :disabled="!item.tooltip?.value"
@@ -584,6 +584,7 @@ onBeforeUnmount(() => {
                 :is-overflow-item="fromOverflow"
                 has-popup
                 :allow-enter-propagation="true"
+                @click="toggle"
                 @textSubmit="handleToolbarButtonTextSubmit(item, $event)"
                 @mainClick="handleSplitButtonMainClick(item)"
               />

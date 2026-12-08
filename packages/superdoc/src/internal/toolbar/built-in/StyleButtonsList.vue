@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
+import FormButton from '@superdoc/common/components/ui/FormButton.vue';
+import { focusMenuControl, moveMenuFocusFromKey } from './toolbar-roving-focus.js';
 
 const { isHighContrastMode } = useHighContrastMode();
 const emit = defineEmits(['select']);
@@ -25,9 +27,13 @@ const props = defineProps({
     type: Number,
     default: 25,
   },
+  label: {
+    type: String,
+    default: undefined,
+  },
 });
 
-const buttonRefs = ref<HTMLElement[]>([]);
+const menu = ref<HTMLElement | null>(null);
 
 const iconStyle = computed(() => ({
   width: `${props.iconSize}px`,
@@ -38,66 +44,36 @@ const select = (key: string) => {
   emit('select', key);
 };
 
-const moveToNextButton = (index: number) => {
-  if (index === buttonRefs.value.length - 1) return;
-  const next = buttonRefs.value[index + 1];
-  if (next) {
-    next.setAttribute('tabindex', '0');
-    next.focus();
-  }
-};
-
-const moveToPreviousButton = (index: number) => {
-  if (index === 0) return;
-  const prev = buttonRefs.value[index - 1];
-  if (prev) {
-    prev.setAttribute('tabindex', '0');
-    prev.focus();
-  }
-};
-
-const handleKeyDown = (e: KeyboardEvent, index: number) => {
-  if (e.key === 'Tab') return;
-  e.preventDefault();
-  switch (e.key) {
-    case 'ArrowLeft':
-      moveToPreviousButton(index);
-      break;
-    case 'ArrowRight':
-      moveToNextButton(index);
-      break;
-    case 'Enter':
-      select(props.buttons[index].key);
-      break;
-    default:
-      break;
-  }
-};
-
 onMounted(() => {
-  const first = buttonRefs.value[0];
-  if (first) {
-    first.setAttribute('tabindex', '0');
-    first.focus();
-  }
+  focusMenuControl(menu.value?.querySelector<HTMLElement>('[role="menuitem"]'));
 });
 </script>
 
 <template>
-  <div class="style-buttons-list sd-style-buttons-list" :class="{ 'high-contrast': isHighContrastMode }">
-    <div
-      v-for="(button, index) in props.buttons"
+  <div
+    ref="menu"
+    class="style-buttons-list sd-style-buttons-list"
+    :class="{ 'high-contrast': isHighContrastMode }"
+    role="menu"
+    aria-orientation="horizontal"
+    :aria-label="props.label"
+  >
+    <FormButton
+      v-for="button in props.buttons"
       :key="button.key"
+      variant="icon"
       class="sd-button-icon"
       :class="{ 'sd-selected': props.selectedStyle === button.key }"
       :style="iconStyle"
-      @click="select(button.key)"
-      v-html="button.icon"
       role="menuitem"
+      tabindex="-1"
+      data-sd-focus-stop
       :aria-label="button.ariaLabel"
-      ref="buttonRefs"
-      @keydown="(event) => handleKeyDown(event, index)"
-    ></div>
+      @click="select(button.key)"
+      @keydown="(event: KeyboardEvent) => moveMenuFocusFromKey(event, 'horizontal')"
+    >
+      <span aria-hidden="true" v-html="button.icon"></span>
+    </FormButton>
   </div>
 </template>
 
@@ -111,6 +87,7 @@ onMounted(() => {
 
   .sd-button-icon {
     cursor: pointer;
+    margin: 0;
     padding: 5px;
     font-size: var(--sd-ui-font-size-600, 16px);
     color: var(--sd-ui-dropdown-text, #47484a);
@@ -123,6 +100,15 @@ onMounted(() => {
     &:hover {
       background-color: var(--sd-ui-dropdown-hover-bg, #d8dee5);
       color: var(--sd-ui-dropdown-hover-text, #47484a);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+      outline-offset: 0;
+    }
+
+    > span {
+      display: contents;
     }
 
     :deep(svg) {

@@ -19,6 +19,7 @@ describe('DOCX Engine CDN loader', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     document.head.querySelectorAll('link[rel~="stylesheet"]').forEach((link) => link.remove());
   });
 
@@ -27,6 +28,55 @@ describe('DOCX Engine CDN loader', () => {
       'https://cdn.example.test/engine',
     );
     expect(resolveDocxEngineCdnBaseUrl({}, '0.1.0', './docx-engine/')).toBe('./docx-engine');
+  });
+
+  it.each([
+    ['./vendor/docx-engine/', 'http://127.0.0.1:6912/vendor/docx-engine'],
+    ['/assets/engine', 'http://127.0.0.1:6912/assets/engine'],
+  ])('resolves the relative override %s against the page, not the SuperDoc script', (override, expected) => {
+    const page = {
+      SUPERDOC_ENGINE_CDN_BASE_URL: override,
+      document: { baseURI: 'http://127.0.0.1:6912/index.html' },
+    };
+
+    expect(resolveDocxEngineCdnBaseUrl(page, '0.1.0')).toBe(expected);
+  });
+
+  it('keeps an absolute override unchanged when a page is present', () => {
+    const page = {
+      SUPERDOC_ENGINE_CDN_BASE_URL: 'https://cdn.example.test/engine/',
+      document: { baseURI: 'http://127.0.0.1:6912/index.html' },
+    };
+
+    expect(resolveDocxEngineCdnBaseUrl(page, '0.1.0')).toBe('https://cdn.example.test/engine');
+  });
+
+  it('rejects an unsupported scheme even when a page is present', () => {
+    const page = {
+      SUPERDOC_ENGINE_CDN_BASE_URL: 'javascript:alert(1)',
+      document: { baseURI: 'http://127.0.0.1:6912/index.html' },
+    };
+
+    expect(() => resolveDocxEngineCdnBaseUrl(page, '0.1.0')).toThrow(/unsupported DOCX Engine CDN URL scheme/u);
+  });
+
+  it('requests the engine module and stylesheet of a relative override from the same page-relative URL', async () => {
+    const pageBaseUrl = new URL('./vendor/docx-engine', document.baseURI).href;
+    let stylesheet: HTMLLinkElement | undefined;
+    vi.spyOn(linkHead, 'appendChild').mockImplementation((node) => {
+      stylesheet = node;
+      queueMicrotask(() => node.dispatchEvent(new Event('error')));
+      return node;
+    });
+    vi.stubGlobal('SUPERDOC_ENGINE_CDN_BASE_URL', './vendor/docx-engine/');
+    configureCdnEngineLoader({ engineVersion: '0.1.0', buildBaseUrl: null });
+    const loader = configureDefaultV2IntegrationLoader.mock.calls[0][0];
+
+    const result = loader();
+
+    expect([...(loaderGlobal[loadStateKey] as Map<string, Promise<unknown>>).keys()]).toEqual([pageBaseUrl]);
+    expect(stylesheet!.href).toBe(`${pageBaseUrl}/dist-cdn/style.css`);
+    await expect(result).rejects.toThrow();
   });
 
   it.each(['data:text/javascript,export default 1', 'javascript:alert(1)', 'file:///tmp/engine'])(

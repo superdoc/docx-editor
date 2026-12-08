@@ -11,18 +11,28 @@ export function resolveDocxEngineCdnBaseUrl(
 ): string {
   const runtimeOverride: unknown = Reflect.get(globalObject, ENGINE_CDN_OVERRIDE);
   const override = typeof runtimeOverride === 'string' && runtimeOverride.trim() ? runtimeOverride : buildOverride;
-  if (typeof override === 'string' && override.trim()) return normalizeCdnBaseUrl(override);
+  if (typeof override === 'string' && override.trim()) {
+    return resolveCdnBaseUrlAgainstPage(override, readPageBaseUrl(globalObject));
+  }
   if (!engineVersion) throw new Error('SuperDoc: the CDN build is missing its exact DOCX Engine version');
   return `https://cdn.jsdelivr.net/npm/@superdoc/docx-engine@${engineVersion}`;
 }
 
-function normalizeCdnBaseUrl(value: string): string {
-  const normalized = value.trim().replace(/\/+$/, '');
-  const scheme = normalized.match(/^([a-z][a-z\d+.-]*):/iu)?.[1]?.toLowerCase();
+function readPageBaseUrl(globalObject: object): string | null {
+  const pageDocument: unknown = Reflect.get(globalObject, 'document');
+  if (!pageDocument || typeof pageDocument !== 'object') return null;
+  const baseUrl: unknown = Reflect.get(pageDocument, 'baseURI');
+  return typeof baseUrl === 'string' && baseUrl ? baseUrl : null;
+}
+
+function resolveCdnBaseUrlAgainstPage(value: string, pageBaseUrl: string | null): string {
+  const trimmed = value.trim();
+  const scheme = trimmed.match(/^([a-z][a-z\d+.-]*):/iu)?.[1]?.toLowerCase();
   if (scheme && scheme !== 'http' && scheme !== 'https') {
     throw new TypeError(`SuperDoc: unsupported DOCX Engine CDN URL scheme ${scheme}:`);
   }
-  return normalized;
+  const resolved = scheme || !pageBaseUrl ? trimmed : new URL(trimmed, pageBaseUrl).href;
+  return resolved.replace(/\/+$/, '');
 }
 
 export function configureCdnEngineLoader({

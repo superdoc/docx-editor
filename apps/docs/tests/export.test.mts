@@ -1502,7 +1502,11 @@ test('exports the machine-readable documentation files', async () => {
   );
   const agentsOverviewMarkdown = await readFile(new URL('../out/md/agents/overview.md', import.meta.url), 'utf8');
 
-  assert.match(llmsIndex, /^# SuperDoc/m);
+  assert.match(llmsIndex, /^# SuperDoc/);
+  assert.ok(llmsIndex.indexOf('> Install one package') > llmsIndex.indexOf('# SuperDoc'));
+  assert.ok(llmsIndex.includes('`@superdoc/vue superdoc@2 vue@^3.5.46`'));
+  assert.ok(fullCorpus.includes('`@superdoc/vue superdoc@2 vue@^3.5.46`'));
+  assert.ok(fullCorpus.startsWith('> Install one package'));
   assert.match(llmsIndex, /\[Guide corpus\]\(\/llms-full\.txt\)/);
   assert.match(llmsIndex, /\[Document API reference corpus\]\(\/llms-reference\.txt\)/);
   assert.match(llmsIndex, /Prefer focused reference pages/);

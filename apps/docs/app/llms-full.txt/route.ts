@@ -1,4 +1,4 @@
-import { getLLMText } from '@/lib/llm-text';
+import { getLLMText, llmInstallNote } from '@/lib/llm-text';
 import { source } from '@/lib/source';
 
 export const dynamic = 'force-static';
@@ -10,7 +10,7 @@ export async function GET() {
   });
   const pages = await Promise.all(articles.map(getLLMText));
 
-  return new Response(pages.join('\n\n---\n\n'), {
+  return new Response([llmInstallNote, ...pages].join('\n\n---\n\n'), {
     headers: {
       'Content-Type': 'text/plain; charset=utf-8',
     },

@@ -1,10 +1,12 @@
 import { llms } from 'fumadocs-core/source';
+import { llmInstallNote } from '@/lib/llm-text';
 import { source } from '@/lib/source';
 
 export const dynamic = 'force-static';
 
 export function GET() {
-  const pageIndex = llms(source).index().trimEnd();
+  const [heading, ...entries] = llms(source).index().trimEnd().split('\n');
+  const pageIndex = [heading, '', llmInstallNote, ...entries].join('\n');
   const machineReadableExports = [
     '## Machine-readable exports',
     '',

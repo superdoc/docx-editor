@@ -486,11 +486,10 @@ onMounted(() => {
   transform: rotate(90deg);
 }
 
-/* Query-scoped toggles inside the field (match case / diacritics / regex).
-   Kept compact so they never crowd the query text. */
+/* Query-scoped toggles inside the field (match case / diacritics / regex). */
 .sd-find-replace__btn--toggle {
-  height: 20px;
-  min-width: 20px;
+  height: 24px;
+  min-width: 24px;
   padding: var(--sd-ui-find-replace-btn-toggle-padding, 0 3px);
   font-size: var(--sd-ui-find-replace-btn-toggle-font-size, 11px);
   letter-spacing: 0.01em;

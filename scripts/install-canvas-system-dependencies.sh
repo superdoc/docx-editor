@@ -92,6 +92,7 @@ stabilize_github_apt_mirrors() {
     {
       uri = $1
       if (uri ~ /^https?:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/$/) next
+      if (canonical == "true" && uri ~ /^https?:\/\/([[:alnum:]-]+\.)?ec2\.archive\.ubuntu\.com\/ubuntu\/?$/) next
       line = $0
       if (uri ~ /^https?:\/\/((archive|security)\.ubuntu\.com|mirrors\.edge\.kernel\.org)\/ubuntu\/$/) {
         sub(/http:\/\//, "https://", line)

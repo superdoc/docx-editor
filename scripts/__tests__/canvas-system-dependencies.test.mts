@@ -325,6 +325,25 @@ for (const azure of [true, false]) {
   });
 }
 
+test('canvas dependency installer avoids a stalled EC2 mirror when Ubuntu fallbacks are available', async (t) => {
+  const result = await runMirrorSelection(t, {
+    mirrors: [
+      'http://us-east-1.ec2.archive.ubuntu.com/ubuntu/\tpriority:0',
+      'http://archive.ubuntu.com/ubuntu/\tpriority:3',
+      'http://mirrors.edge.kernel.org/ubuntu/\tpriority:4',
+      '',
+    ].join('\n'),
+    stalled: ['us-east-1.ec2.archive.ubuntu.com'],
+  });
+  assert.equal(result.code, 0, result.stdout);
+  assert.deepEqual(
+    parseAptCalls(result.invocations).map(({ uri }) => uri),
+    ['https://archive.ubuntu.com/ubuntu/', 'https://archive.ubuntu.com/ubuntu/'],
+  );
+  assert.doesNotMatch(result.mirrors, /ec2\.archive\.ubuntu\.com/);
+  assert.match(result.mirrors, /https:\/\/mirrors\.edge\.kernel\.org/);
+});
+
 test('canvas dependency installer retains kernel fallback when the canonical archive fails', async (t) => {
   const result = await runMirrorSelection(t, {
     mirrors: 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n',

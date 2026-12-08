@@ -359,13 +359,22 @@ export const useCommentsStore = defineStore('comments', () => {
   const hasInitializedLocations = ref(false);
   const activeComment = ref<string | null>(null);
   const caretActivatedCommentId = ref<string | null>(null);
+  const isCommentsListVisible = ref(false);
+  const commentsListActivatedCommentId = ref<string | null>(null);
   const commentActivationRevision = ref(0);
   const replyingCommentId = ref<string | null>(null);
   const isActiveCommentFromCaret = computed(
     () => activeComment.value !== null && activeComment.value === caretActivatedCommentId.value,
   );
-  const beginExplicitCommentActivation = () => {
+  const isActiveCommentFromCommentsList = computed(
+    () =>
+      isCommentsListVisible.value &&
+      activeComment.value !== null &&
+      activeComment.value === commentsListActivatedCommentId.value,
+  );
+  const beginExplicitCommentActivation = (commentsListThreadId: string | null = null) => {
     caretActivatedCommentId.value = null;
+    commentsListActivatedCommentId.value = commentsListThreadId;
     commentActivationRevision.value += 1;
   };
   const activeFloatingCommentInstanceId = ref<string | null>(null);
@@ -394,7 +403,6 @@ export const useCommentsStore = defineStore('comments', () => {
     priorTrackedChangeDecisionLinkIndex = next;
     return next;
   });
-  const isCommentsListVisible = ref(false);
   const isReviewDirectoryActive = ref(false);
   const isReviewDirectoryLoading = ref(false);
   const reviewAnalysisProgress = ref<{ done: number; total: number; stage: string | null } | null>(null);
@@ -3723,6 +3731,7 @@ export const useCommentsStore = defineStore('comments', () => {
     }
     if (comment.commentId === activeComment.value && !isActiveCommentFromCaret.value) return;
     caretActivatedCommentId.value = comment.commentId;
+    commentsListActivatedCommentId.value = null;
     activeComment.value = comment.commentId;
     syncActiveFloatingInstanceWithComment(comment.commentId);
   };
@@ -3774,6 +3783,7 @@ export const useCommentsStore = defineStore('comments', () => {
     editingCommentId,
     activeComment,
     isActiveCommentFromCaret,
+    isActiveCommentFromCommentsList,
     commentActivationRevision,
     replyingCommentId,
     hasCommentDraft,

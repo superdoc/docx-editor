@@ -783,6 +783,7 @@
       "packages/superdoc/src/assets/styles/layout/global.css .sd-button:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .show-more-toggle:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/CommentCollapsedReplies.vue .collapsed-replies:focus-visible { outline }: #1355ff",
+      "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .comments-dialog:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/InternalDropdown.vue .sd-comment-option:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close:focus-visible) { outline }: #1355ff",
       "packages/superdoc/src/internal/toolbar/built-in/AlignmentButtons.vue .alignment-buttons .sd-button-icon &:focus-visible { outline }: #1355ff",

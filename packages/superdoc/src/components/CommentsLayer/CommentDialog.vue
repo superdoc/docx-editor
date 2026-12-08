@@ -28,6 +28,7 @@ import { useUiLang } from '../../composables/use-ui-lang.js';
 import { trackedChangeLabelText } from './tracked-change-review-text.js';
 import { renderCommentHtml } from './comment-urls.js';
 import { commentBodyAsHtml, commentBodyExcerpt } from './comment-text-html.js';
+import { FOCUSABLE_SELECTOR } from '../surfaces/focusable-selector.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import {
   commentEditSessions,
@@ -97,6 +98,10 @@ const props = defineProps({
   isFloatingInstanceActive: {
     type: Boolean as PropType<boolean | undefined>,
     default: undefined,
+  },
+  inCommentsList: {
+    type: Boolean,
+    default: false,
   },
   threadComments: {
     type: Array as PropType<CommentModel[] | null>,
@@ -215,6 +220,9 @@ const isDialogActive = computed(() => {
   return activeFloatingCommentInstanceId.value === props.floatingInstanceId;
 });
 
+const beginActivation = () =>
+  commentsStore.beginExplicitCommentActivation(props.inCommentsList ? (props.comment.commentId ?? null) : null);
+
 const isPendingNewComment = computed(() => {
   return pendingComment.value && pendingComment.value.commentId === props.comment.commentId;
 });
@@ -332,7 +340,7 @@ const startReply = () => {
   if (isV2WriteDisabled.value) {
     return { ok: false, reason: v2WriteCapability.value?.reason ?? 'v2-write-unavailable' };
   }
-  commentsStore.beginExplicitCommentActivation();
+  beginActivation();
   const editorOwner = isV2Mode.value && v2CommentsAdapter.value ? captureCommentEditorOwner() : null;
   const documentId = editorOwner?.adapter.documentId;
   const pendingDraft = pendingComment.value;
@@ -421,6 +429,55 @@ const handleDialogClick = (event: MouseEvent) => {
   if (event.target instanceof Element && event.target.closest('.comment a[href]')) return;
   event.preventDefault();
   return setFocus();
+};
+
+let isPointerPressed = false;
+const releasePointerPress = () => {
+  isPointerPressed = false;
+};
+const notePointerPress = () => {
+  isPointerPressed = true;
+  document.addEventListener('pointerup', releasePointerPress, { capture: true, once: true });
+  document.addEventListener('pointercancel', releasePointerPress, { capture: true, once: true });
+};
+
+const handleDialogFocusIn = (event: FocusEvent) => {
+  if (isPointerPressed || commentsStore.hasCommentDraft) return;
+  const cameFrom = event.relatedTarget;
+  if (cameFrom instanceof Node && commentDialogElement.value?.contains(cameFrom)) return;
+  if (isDialogActive.value && !isActiveCommentFromCaret.value) return;
+  void setFocus();
+};
+
+const handleDialogKeydown = (event: KeyboardEvent) => {
+  if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  if (!commentsStore.hasCommentDraft) void setFocus();
+};
+
+const isSidebarCard = computed(() => props.floatingInstanceId != null && !props.inCommentsList);
+const hasOwnKeyboardControl = ref(true);
+const isReplyControl = (element: Element) => element.closest('.reply-pill, .sd-comment-composer') !== null;
+const measureOwnKeyboardControls = () => {
+  const card = commentDialogElement.value;
+  if (!card || document.activeElement === card) return;
+  hasOwnKeyboardControl.value = [...card.querySelectorAll(FOCUSABLE_SELECTOR)].some(
+    (element) => !isReplyControl(element),
+  );
+};
+const cardTabIndex = computed(() => (isSidebarCard.value && !hasOwnKeyboardControl.value ? 0 : undefined));
+let keyboardControlObserver: MutationObserver | null = null;
+const observeOwnKeyboardControls = () => {
+  const card = commentDialogElement.value;
+  if (!card) return;
+  measureOwnKeyboardControls();
+  keyboardControlObserver = new MutationObserver(measureOwnKeyboardControls);
+  keyboardControlObserver.observe(card, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['disabled', 'href', 'tabindex'],
+  });
 };
 
 const dialogAccessibleLabel = computed(() => {
@@ -586,7 +643,7 @@ const hasTextContent = computed(() => {
 });
 
 const setFocus = async () => {
-  commentsStore.beginExplicitCommentActivation();
+  beginActivation();
   const editor = proxy.$superdoc.activeEditor;
   const v2Adapter = editor?.editorVersion === 2 ? readV2CommentsAdapter() : null;
   const isTrackedChange = Boolean(props.comment?.trackedChange);
@@ -623,7 +680,7 @@ const setFocus = async () => {
       clearInstantSidebarAlignment();
       return result;
     }
-    commentsStore.beginExplicitCommentActivation();
+    beginActivation();
     if (!isCommentResolved(props.comment)) {
       activeComment.value = props.comment.commentId;
       if (props.floatingInstanceId) {
@@ -698,6 +755,8 @@ const setFocus = async () => {
   }
 };
 
+defineExpose({ activate: setFocus });
+
 const handleClickOutside = (e: ClickOutsideEvent) => {
   const targetElement = e.target instanceof Element ? e.target : e.target?.parentElement;
   const elementAtPoint = document.elementFromPoint(e.clientX, e.clientY);
@@ -748,6 +807,12 @@ const captureCommentEditorOwner = () => {
   };
 };
 
+const focusReplyAfterPosting = () => {
+  const focused = document.activeElement;
+  if (focused && focused !== document.body && focused.isConnected) return;
+  commentDialogElement.value?.querySelector<HTMLElement>('.reply-pill')?.focus({ preventScroll: true });
+};
+
 const handleAddComment = async () => {
   if (commentsAreReadOnly()) return readOnlyMutationOutcome();
   if (isV2WriteDisabled.value) {
@@ -760,6 +825,7 @@ const handleAddComment = async () => {
     }
 
     const session = commentReplySessions.get(commentsStore);
+    const focusWasInThread = commentDialogElement.value?.contains(document.activeElement) === true;
     isSubmittingReply.value = true;
     commentSaveFailure.value = '';
     if (session?.owner === replySessionOwner) {
@@ -823,7 +889,10 @@ const handleAddComment = async () => {
       isReplying.value = false;
       currentCommentText.value = '';
       currentCommentMentions.value = [];
-      nextTick(() => emit('resize'));
+      nextTick(() => {
+        emit('resize');
+        if (focusWasInThread) focusReplyAfterPosting();
+      });
       return outcome;
     } finally {
       const currentSession = commentReplySessions.get(commentsStore);
@@ -1297,6 +1366,7 @@ onMounted(() => {
     replySession.publish(replySession);
   }
   proxy.$superdoc?.on?.('active-editor-change', refreshActiveEditor);
+  observeOwnKeyboardControls();
   if (props.autoFocus) {
     nextTick(() => setFocus());
   }
@@ -1317,6 +1387,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  keyboardControlObserver?.disconnect();
+  keyboardControlObserver = null;
   const session = commentEditSessions.get(commentsStore);
   if (session?.owner === editSessionOwner && session.canResume()) {
     session.owner = null;
@@ -1396,6 +1468,11 @@ watch(isV2WriteDisabled, (isDisabled) => {
     :class="{ 'is-active': isDialogActive || isPendingNewComment, 'is-resolved': isCommentResolved(props.comment) }"
     v-click-outside="handleClickOutside"
     @click.stop="handleDialogClick"
+    @pointerdown="notePointerPress"
+    @focusin="handleDialogFocusIn"
+    @blur="measureOwnKeyboardControls"
+    @keydown="handleDialogKeydown"
+    :tabindex="cardTabIndex"
     :style="getSidebarCommentStyle"
     ref="commentDialogElement"
     role="article"
@@ -1586,6 +1663,10 @@ watch(isV2WriteDisabled, (isDisabled) => {
 }
 .comments-dialog.is-resolved {
   background-color: var(--sd-ui-comments-card-resolved-bg, #f0f0f0);
+}
+.comments-dialog:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
 }
 
 .comment-separator {

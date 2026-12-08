@@ -576,6 +576,7 @@ const {
   skipSelectionUpdate,
   commentsByDocument,
   isCommentsListVisible,
+  isActiveCommentFromCommentsList,
   isFloatingCommentsReady,
   generalCommentIds,
   hasSyncedCollaborationComments,
@@ -2910,7 +2911,7 @@ const activeCompactComment = computed(() => {
   if (requestedCommentsSidebar.value && !compactCommentPopover.value && !floatingCommentsLoadFailed.value) return null;
   if (!isCommentsEnabled.value) return null;
   if (pendingComment.value) return pendingComment.value;
-  if (!activeComment.value) return null;
+  if (!activeComment.value || isActiveCommentFromCommentsList.value) return null;
   const comment = getComment(activeComment.value) ?? null;
   if (isV2Mode.value && shouldUseSidebarComments.value && comment?.trackedChange && !hasPdfFloatingComments.value) {
     return null;

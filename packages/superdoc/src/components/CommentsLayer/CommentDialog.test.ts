@@ -2129,6 +2129,296 @@ describe('CommentDialog', () => {
     }
   });
 
+  describe('keyboard activation (SD-10089)', () => {
+    const HeaderWithControl = { render: () => h('button', { type: 'button', 'data-card-control': '' }) };
+
+    const installFocusAdapter = () => {
+      const focusComment = vi.fn().mockResolvedValue({ ok: true });
+      superdocStub.activeEditor.editorVersion = 2;
+      superdocStub.activeEditor.v2Comments = { focusComment };
+      superdocStub.activeEditor.v2TrackedChanges = { focusTrackedChange: vi.fn().mockResolvedValue({ ok: true }) };
+      const comment = useComment({ commentId: 'keyboard-thread', fileId: 'doc-1', commentText: 'Keyboard thread' });
+      commentsStore.commentsList = [comment];
+      return { focusComment, comment };
+    };
+
+    const focusFromOutside = (target: HTMLElement) => {
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+      target.focus();
+      outside.remove();
+    };
+
+    it('activates the thread when focus enters its card and leaves focus on the control', async () => {
+      const { focusComment, comment } = installFocusAdapter();
+      const wrapper = mountDialog(comment, { CommentHeader: HeaderWithControl });
+      try {
+        const control = wrapper.find<HTMLButtonElement>('[data-card-control]').element;
+        expect(wrapper.find('.reply-pill').exists()).toBe(false);
+
+        focusFromOutside(control);
+        await flushPromises();
+
+        expect(focusComment).toHaveBeenCalledWith(comment);
+        expect(commentsStore.activeComment).toBe('keyboard-thread');
+        expect(wrapper.find('.comments-dialog').classes()).toContain('is-active');
+        expect(wrapper.find('.reply-pill').exists()).toBe(true);
+        expect(document.activeElement).toBe(control);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('shows the reply box when focus enters a card the caret activated', async () => {
+      const { focusComment, comment } = installFocusAdapter();
+      commentsStore.setActiveCommentFromCaret('doc-1', ['keyboard-thread']);
+      const wrapper = mountDialog(comment, { CommentHeader: HeaderWithControl });
+      try {
+        await flushPromises();
+        expect(commentsStore.isActiveCommentFromCaret).toBe(true);
+        expect(wrapper.find('.reply-pill').exists()).toBe(false);
+
+        focusFromOutside(wrapper.find<HTMLButtonElement>('[data-card-control]').element);
+        await flushPromises();
+
+        expect(focusComment).toHaveBeenCalledTimes(1);
+        expect(commentsStore.isActiveCommentFromCaret).toBe(false);
+        expect(wrapper.find('.reply-pill').exists()).toBe(true);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('keeps an unsent reply when focus moves into another card or Enter or Space is pressed on it', async () => {
+      const { focusComment, comment } = installFocusAdapter();
+      const other = useComment({ commentId: 'other-thread', fileId: 'doc-1', commentText: 'Other thread' });
+      const plain = useComment({ commentId: 'plain-thread', fileId: 'doc-1', commentText: 'Plain thread' });
+      commentsStore.commentsList = [comment, other, plain];
+      const first = mountDialog(comment, { CommentHeader: HeaderWithControl });
+      const second = mountDialog(other, { CommentHeader: HeaderWithControl });
+      const third = mountSidebarCard(plain);
+      try {
+        await first.find('.comments-dialog').trigger('click');
+        await flushPromises();
+        await first.find('.reply-pill').trigger('click');
+        await flushPromises();
+        commentsStore.currentCommentText = '<p>Unsent reply</p>';
+        focusComment.mockClear();
+
+        focusFromOutside(second.find<HTMLButtonElement>('[data-card-control]').element);
+        await flushPromises();
+
+        expect(focusComment).not.toHaveBeenCalled();
+        expect(commentsStore.activeComment).toBe('keyboard-thread');
+        expect(commentsStore.currentCommentText).toBe('<p>Unsent reply</p>');
+        expect(document.activeElement).toBe(second.find('[data-card-control]').element);
+
+        const plainCard = third.find<HTMLElement>('.comments-dialog').element;
+        expect(plainCard.getAttribute('tabindex')).toBe('0');
+        plainCard.focus();
+        for (const key of ['Enter', ' ']) {
+          plainCard.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+          await flushPromises();
+
+          expect(focusComment).not.toHaveBeenCalled();
+          expect(commentsStore.activeComment).toBe('keyboard-thread');
+          expect(commentsStore.currentCommentText).toBe('<p>Unsent reply</p>');
+        }
+      } finally {
+        first.unmount();
+        second.unmount();
+        third.unmount();
+      }
+    });
+
+    it('leaves pointer presses to the click handler', async () => {
+      const { focusComment, comment } = installFocusAdapter();
+      const wrapper = mountDialog(comment, { CommentHeader: HeaderWithControl });
+      try {
+        const control = wrapper.find<HTMLButtonElement>('[data-card-control]').element;
+        control.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        focusFromOutside(control);
+        document.dispatchEvent(new Event('pointerup'));
+        await flushPromises();
+
+        expect(focusComment).not.toHaveBeenCalled();
+        expect(commentsStore.activeComment).toBe(null);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('activates a comments list item on Enter and Space without moving focus', async () => {
+      const { focusComment, comment } = installFocusAdapter();
+      const wrapper = mountComments(CommentsList);
+      try {
+        await flushPromises();
+        const item = wrapper.find<HTMLElement>('[role="listitem"]').element;
+        item.focus();
+        await flushPromises();
+        expect(wrapper.find('[role="listitem"] [role="article"]').exists()).toBe(true);
+
+        for (const key of ['Enter', ' ']) {
+          commentsStore.activeComment = null;
+          focusComment.mockClear();
+          const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+          item.dispatchEvent(event);
+          await flushPromises();
+
+          expect(event.defaultPrevented).toBe(true);
+          expect(focusComment).toHaveBeenCalledWith(comment);
+          expect(commentsStore.activeComment).toBe('keyboard-thread');
+          expect(commentsStore.isActiveCommentFromCommentsList).toBe(true);
+          expect(document.activeElement).toBe(item);
+        }
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('marks activation from the comments list so the document popover stays closed', async () => {
+      const { comment } = installFocusAdapter();
+      const wrapper = mountComments(CommentsList);
+      try {
+        await flushPromises();
+        const item = wrapper.find<HTMLElement>('[role="listitem"]').element;
+        item.focus();
+        await flushPromises();
+        await wrapper.find('[role="listitem"] [role="article"]').trigger('click');
+        await flushPromises();
+        expect(commentsStore.activeComment).toBe('keyboard-thread');
+        expect(commentsStore.isActiveCommentFromCommentsList).toBe(true);
+
+        commentsStore.setActiveCommentFromCaret('doc-1', ['keyboard-thread']);
+        expect(commentsStore.isActiveCommentFromCommentsList).toBe(true);
+        commentsStore.activeComment = null;
+        commentsStore.setActiveCommentFromCaret('doc-1', ['keyboard-thread']);
+        expect(commentsStore.activeComment).toBe('keyboard-thread');
+        expect(commentsStore.isActiveCommentFromCommentsList).toBe(false);
+
+        commentsStore.beginExplicitCommentActivation();
+        expect(commentsStore.isActiveCommentFromCommentsList).toBe(false);
+
+        await wrapper.find('[role="listitem"] [role="article"]').trigger('click');
+        await flushPromises();
+        expect(commentsStore.isActiveCommentFromCommentsList).toBe(true);
+      } finally {
+        wrapper.unmount();
+      }
+      expect(commentsStore.activeComment).toBe('keyboard-thread');
+      expect(commentsStore.isActiveCommentFromCommentsList).toBe(false);
+      const floating = mountDialog(comment);
+      try {
+        await floating.find('.comments-dialog').trigger('click');
+        await flushPromises();
+        expect(commentsStore.activeComment).toBe('keyboard-thread');
+        expect(commentsStore.isActiveCommentFromCommentsList).toBe(false);
+      } finally {
+        floating.unmount();
+      }
+    });
+
+    const mountSidebarCard = (comment, stubs = {}, props = {}) =>
+      mountComments(CommentDialog, { comment, floatingInstanceId: `floating-${comment.commentId}`, ...props }, stubs);
+
+    it('gives a sidebar card a named tab stop only when it has no keyboard control of its own', async () => {
+      const { comment } = installFocusAdapter();
+      comment.creatorName = 'Ben';
+      const bare = mountSidebarCard(comment);
+      const withControl = mountSidebarCard(comment, { CommentHeader: HeaderWithControl });
+      const inList = mountSidebarCard(comment, {}, { inCommentsList: true });
+      const compact = mountDialog(comment);
+      try {
+        await flushPromises();
+        const card = bare.find('.comments-dialog');
+        expect(card.attributes('tabindex')).toBe('0');
+        expect(card.attributes('role')).toBe('article');
+        expect(card.attributes('aria-label')).toBe('Comment by Ben: Keyboard thread');
+        expect(withControl.find('.comments-dialog').attributes('tabindex')).toBeUndefined();
+        expect(inList.find('.comments-dialog').attributes('tabindex')).toBeUndefined();
+        expect(compact.find('.comments-dialog').attributes('tabindex')).toBeUndefined();
+      } finally {
+        bare.unmount();
+        withControl.unmount();
+        inList.unmount();
+        compact.unmount();
+      }
+    });
+
+    it('updates the card tab stop when a control appears or goes away', async () => {
+      const { comment } = installFocusAdapter();
+      const canResolve = ref(false);
+      const HeaderWithPermission = {
+        render: () => (canResolve.value ? h('button', { type: 'button', 'data-card-control': '' }) : h('div')),
+      };
+      const wrapper = mountSidebarCard(comment, { CommentHeader: HeaderWithPermission });
+      const tabIndex = () => wrapper.find('.comments-dialog').attributes('tabindex');
+      try {
+        await flushPromises();
+        expect(tabIndex()).toBe('0');
+
+        canResolve.value = true;
+        await flushPromises();
+        expect(tabIndex()).toBeUndefined();
+
+        canResolve.value = false;
+        await flushPromises();
+        expect(tabIndex()).toBe('0');
+
+        commentsStore.commentsList.push(
+          useComment({
+            commentId: 'reply-with-link',
+            parentCommentId: comment.commentId,
+            fileId: 'doc-1',
+            commentText: 'See https://example.com/terms',
+            createdTime: Date.now() + 1,
+          }),
+        );
+        await flushPromises();
+        expect(wrapper.find('.comment a[href]').exists()).toBe(true);
+        expect(tabIndex()).toBeUndefined();
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('activates a card that has no controls when Tab reaches it, then on Enter and Space', async () => {
+      const { focusComment, comment } = installFocusAdapter();
+      const wrapper = mountSidebarCard(comment);
+      try {
+        await flushPromises();
+        const card = wrapper.find<HTMLElement>('.comments-dialog').element;
+        expect(wrapper.find('.reply-pill').exists()).toBe(false);
+
+        focusFromOutside(card);
+        await flushPromises();
+
+        expect(focusComment).toHaveBeenCalledTimes(1);
+        expect(commentsStore.activeComment).toBe('keyboard-thread');
+        expect(card.classList).toContain('is-active');
+        expect(wrapper.find('.reply-pill').exists()).toBe(true);
+        expect(card.getAttribute('tabindex')).toBe('0');
+        expect(document.activeElement).toBe(card);
+
+        for (const key of ['Enter', ' ']) {
+          commentsStore.activeComment = null;
+          await flushPromises();
+          const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+          card.dispatchEvent(event);
+          await flushPromises();
+
+          expect(event.defaultPrevented).toBe(true);
+          expect(commentsStore.activeComment).toBe('keyboard-thread');
+          expect(document.activeElement).toBe(card);
+        }
+        expect(focusComment).toHaveBeenCalledTimes(3);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+  });
+
   describe('v2 comment write permissions (SD-6050)', () => {
     const ownerInput = () => ({
       commentId: 'comment-owner',
@@ -2205,6 +2495,51 @@ describe('CommentDialog', () => {
           `reply-to-thread-${mode}`,
         );
       } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('moves focus to the Reply control after posting a reply from the keyboard (SD-10089)', async () => {
+      const { comment } = prepare('editing');
+      const wrapper = mountDialog(comment, { CommentHeader: false });
+      try {
+        await wrapper.find('.reply-pill').trigger('click');
+        commentsStore.currentCommentText = '<p>Keyboard reply</p>';
+        await flushPromises();
+        const post = wrapper.find<HTMLButtonElement>('button.reply-btn-primary').element;
+        post.focus();
+        expect(document.activeElement).toBe(post);
+
+        post.click();
+        await flushPromises();
+
+        expect(commentsStore.commentsList.map((row) => row.parentCommentId)).toContain(comment.commentId);
+        expect(wrapper.find('.reply-expanded').exists()).toBe(false);
+        expect(document.activeElement).toBe(wrapper.find('.reply-pill').element);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('leaves focus alone after posting when the user moved it out of the thread (SD-10089)', async () => {
+      const { comment } = prepare('editing');
+      const wrapper = mountDialog(comment, { CommentHeader: false });
+      const elsewhere = document.createElement('button');
+      document.body.append(elsewhere);
+      try {
+        await wrapper.find('.reply-pill').trigger('click');
+        commentsStore.currentCommentText = '<p>Mouse reply</p>';
+        await flushPromises();
+        const post = wrapper.find<HTMLButtonElement>('button.reply-btn-primary').element;
+        post.focus();
+        post.click();
+        elsewhere.focus();
+        await flushPromises();
+
+        expect(wrapper.find('.reply-expanded').exists()).toBe(false);
+        expect(document.activeElement).toBe(elsewhere);
+      } finally {
+        elsewhere.remove();
         wrapper.unmount();
       }
     });

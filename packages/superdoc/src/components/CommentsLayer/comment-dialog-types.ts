@@ -101,8 +101,9 @@ export type DialogCommentsStore = {
   getTrackedChangeThread(parentComment: CommentModel): readonly CommentModel[];
   getComment(id: string): Record<string, unknown> | null | undefined;
   setActiveComment(superdoc: DialogSuperDoc, id: string | null | undefined): void;
-  beginExplicitCommentActivation(): void;
+  beginExplicitCommentActivation(commentsListThreadId?: string | null): void;
   replyingCommentId: string | null;
+  readonly hasCommentDraft: boolean;
   getPendingComment(params: {
     documentId?: string | null;
     isInternal?: boolean;

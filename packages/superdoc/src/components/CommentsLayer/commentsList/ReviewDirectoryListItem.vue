@@ -45,6 +45,7 @@ const { t } = i18n;
 const uiLang = useUiLang();
 const { activeComment, editingCommentId, pendingComment }: ReviewDirectoryItemStoreRefs = storeToRefs(commentsStore);
 const shell = ref<HTMLElement | null>(null);
+const dialog = ref<{ activate: () => unknown } | null>(null);
 const measuredHeight = ref(112);
 const intersects = ref(typeof IntersectionObserver === 'undefined');
 const containsFocus = ref(false);
@@ -104,7 +105,15 @@ const onFocusOut = (event: FocusEvent) => {
   containsFocus.value = event.relatedTarget instanceof Node && shell.value?.contains(event.relatedTarget) === true;
 };
 
+const activatesItem = (event: KeyboardEvent) =>
+  (event.key === 'Enter' || event.key === ' ') && event.target === shell.value;
+
 const onKeydown = (event: KeyboardEvent) => {
+  if (activatesItem(event)) {
+    event.preventDefault();
+    void dialog.value?.activate();
+    return;
+  }
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
   if (
     event.target instanceof Element &&
@@ -165,6 +174,8 @@ onBeforeUnmount(() => {
   >
     <CommentDialog
       v-if="materialized"
+      ref="dialog"
+      in-comments-list
       :comment="item.comment"
       :thread-comments="item.threadComments"
       :floating-instance-id="item.floatingInstanceId"

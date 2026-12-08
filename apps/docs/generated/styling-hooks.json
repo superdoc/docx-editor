@@ -1792,6 +1792,7 @@
         "--sd-ui-toolbar-high-contrast-active-bg",
         "--sd-ui-toolbar-high-contrast-active-text",
         "--sd-ui-toolbar-high-contrast-bg",
+        "--sd-ui-toolbar-high-contrast-border",
         "--sd-ui-toolbar-item-gap",
         "--sd-ui-toolbar-item-padding"
       ]

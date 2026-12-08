@@ -520,6 +520,17 @@ const caretIcon = computed(() => {
   background-color: var(--sd-ui-toolbar-button-active-bg, var(--sd-ui-active-bg, #c8d0d8));
 }
 
+.sd-toolbar-button.split.high-contrast:not(.sd-active, .sd-disabled):hover {
+  background-color: transparent;
+  color: var(--sd-ui-toolbar-button-text, #47484a);
+  box-shadow: inset 0 0 0 1px var(--sd-ui-toolbar-high-contrast-border, #000);
+}
+
+.sd-toolbar-button.split.high-contrast:not(.sd-active, .sd-disabled) > :hover {
+  background-color: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
+  color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
+}
+
 /* Subtle divider only appears on hover, hinting at the two affordances
    without making them look like separate buttons at rest. */
 .sd-toolbar-button.split .sd-toolbar-button__caret::before {

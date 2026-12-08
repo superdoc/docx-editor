@@ -215,17 +215,65 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
 
   return room.serializeWrites(async () => {
     const accepted = room.acceptedDoc;
-    const decision = classifyUpdate({ accepted, roomName: room.name, update });
+    const writer = room.authenticatedWriter(connection);
+    const decision = classifyUpdate({
+      accepted,
+      roomName: room.name,
+      update,
+      includeOperations: true,
+      ...(writer
+        ? {
+            reviewAdmission: {
+              subject: writer.subject,
+              clientId: writer.clientId,
+              suggestionOwner: ({ blockId, id }) => room.lookupSuggestionOwner(blockId, id),
+              commentOwner: ({ id }) => room.lookupCommentOwner(id),
+              undoneSuggestion: ({ blockId, id }) => room.lookupCommittedSuggestionUndo(blockId, id),
+              suggestionHistory: ({ blockId, id }) => room.lookupCommittedSuggestionHistory(blockId, id),
+              allowClaimRotation: writer.canRotateClaim,
+              unsignedContinuationSessionId: writer.verifiedUnsignedSessionId,
+              canDecideSuggestions: permissions.canDecideSuggestions,
+              canResolveComments: permissions.canResolveComments,
+            },
+          }
+        : {}),
+    });
     if (decision.kind === 'noop') return decision;
 
+    const operations = decision.operations ?? [];
     const allowed =
-      (decision.kind === 'comment' && permissions.canComment) ||
-      (decision.kind === 'suggestion' && permissions.canSuggest) ||
-      (decision.kind === 'edit' && permissions.canEdit) ||
-      (decision.kind === 'attribution' && permissions.canWriteRoom);
+      decision.kind === 'attribution'
+        ? !!writer && permissions.canWriteRoom && room.admitsWriterMaintenance(writer, decision.reason, update)
+        : decision.kind === 'identity'
+          ? !!writer && writer.canRotateClaim && room.verifyOperationActor(writer, decision.binding.actor)
+          : !!writer &&
+            operations.length > 0 &&
+            operations.every((operation) => {
+              if (!room.verifyOperationActor(writer, operation.actor)) return false;
+              if (operation.kind === 'edit') return permissions.canEdit;
+              if (operation.kind === 'comment') {
+                if (operation.action === 'create') return permissions.canComment;
+                const owner = room.lookupCommentOwner(operation.target.threadId);
+                if (!owner || owner !== operation.target.ownerId) return false;
+                if (operation.action === 'reply') return permissions.canComment;
+                if (operation.action === 'resolve' || operation.action === 'reopen')
+                  return permissions.canResolveComments && operation.target.id === operation.target.threadId;
+                return permissions.canComment && owner === writer.subject;
+              }
+              if (operation.action === 'create') return permissions.canSuggest;
+              const owner = room.lookupSuggestionOwner(operation.blockId, operation.target.id);
+              if (operation.action === 'accept' || operation.action === 'reject')
+                return (
+                  permissions.canDecideSuggestions && decision.kind === 'review' && operation.target.ownerId === owner
+                );
+              if (owner !== writer.subject || !permissions.canSuggest) return false;
+              return operation.action === 'extend'
+                ? operation.target.previousOwner.id === owner
+                : decision.kind === 'review' && operation.target.ownerId === owner;
+            });
     if (!allowed) return denyAndResync(connection, decision);
 
-    await room.persistAcceptedUpdate(update);
+    await room.persistAcceptedUpdate(update, { writer, operations });
     Y.applyUpdate(accepted, update);
     const outbound = encoding.createEncoder();
     encoding.writeVarUint(outbound, 0);
@@ -240,6 +288,78 @@ Use a single writer per room or a storage revision fence that covers deletions. 
 you authorized against that accepted state. The room name comes from trusted routing and must exactly match
 `sd2/v2.1/<documentId>`. Your application owns connection identity, permissions, size and execution limits,
 persistence, and peer recovery. Author names, emails, and CRDT writer IDs are descriptive data.
+
+Hosts that check declaration and ownership can pass `includeOperations: true`. A recognized text or review mutation then
+includes one JSON-serializable entry per operation, even when `kind` is `edit` with reason `mixed-operations`.
+Each entry includes the affected paragraph and the client's declared actor, session and optional claim.
+A review creation includes its room-local carrier ID and recorded author, with `previousOwner: null` because
+there is no accepted entity yet. A tracked insertion extension uses the same carrier ID and identifies the
+available owner declaration from the accepted room. Use the ID with the room and entity kind. It is not a public
+Document API identifier or an identifier for an exported DOCX. A single native tracked insertion also exposes
+its `target.reviewId` when the canonical Document API review identifier can be derived. The result does not
+authenticate these fields. Continuing a standalone tracked insertion requires `includeOperations: true` so the host can verify
+the actor and original target owner. Kind-only callers can still classify supported continuations of a grouped replacement.
+Verify the claim as described in
+[Verify claims](/editor/collaboration/verify-claims), also requiring the claimed subject, room and client to match
+the authenticated connection. Verify the authorization of each operation before applying the packet.
+Treat absent operation details or an unproven actor as insufficient for a policy that requires them.
+The `room` methods are application-owned. Bind `authenticatedWriter` to the current connection independently
+of the update. The `verifyOperationActor` method must check each operation against that binding and any claim
+your policy requires. Do not let edit permission substitute for the actor check, including in a mixed packet.
+Handle the two narrow attribution maintenance decisions separately with `admitsWriterMaintenance`.
+
+When you admit a review creation, preserve the verified owner with the accepted update. Key that record by room,
+entity kind, and carrier ID. Compare an existing target against it before authorizing later changes. Do not treat
+the available owner declaration as a replacement for an immutable host record, or test the original owner's
+claim against the current time as if it were the new actor's claim. Establish the optional claim before the
+first protected edit where possible. With `allowClaimRotation`, the classifier can recognize one standalone
+signed claim renewal for the same bound client and session. A result of `identity/client-claim-rotated` is
+declaration evidence only. Verify the new claim against the active room, client and subject, including its expiry,
+before applying it. Do not expose claim values in logs or accept the result just because a socket can write.
+
+For own withdrawal, pass `reviewAdmission` only from the authenticated connection and while holding the same
+room write fence. `suggestionOwner` reads the immutable accepted creation owner, not the document's latest author
+label. A matching `review/own-suggestion-withdrawn` includes an operation with `action: 'withdraw'`, the same
+room-local `target.id` used by creation, the `target.reviewId` used by the Document API for this native insertion,
+and `target.ownerId` from the host's owner record. This path validates a simple whole tracked text insertion reject
+with its paired carriers and action audit in one update. The `isSuggestion` helper does not authorize a withdrawal.
+The same context can optionally read an immutable accepted `commentOwner`. A matching
+`review/own-comment-edited` changes the text of an active anchored root comment without changing its author or
+creation date. `review/own-comment-deleted` removes a supported active root with no replies. An admitted reply
+has a new `target.id` and the accepted `target.threadId`. Record the reply's creation owner as its authenticated
+writer, not the root's `target.ownerId`. `isComment` remains a create check.
+
+Grant `canResolveComments` only to a bound writer whose role allows status changes. An admitted Editor resolve
+or reopen identifies the existing root and its original owner, keeps its creation attribution, and returns
+previous and proposed status and resolver facts in `statusChange`. The document's optional display resolver ID
+is not the authenticated actor. A Reviewer does not gain permission to resolve or reopen their own thread by
+ownership alone. Editor accept and reject of a supported insertion also identify the original creation owner
+and the distinct deciding actor. Treat the reported decision time as a declared authoring time, not a server timestamp.
+
+`review/own-suggestion-undone` applies to a supported own tracked insertion. A successful Undo can supply a
+private `inverse` receipt with the exact accepted text, attribution and carrier references. Store that receipt
+with the accepted Undo, serve it only from the authoritative history record for that owner, and remove it when
+the matching `review/own-suggestion-redone` commits or history changes. Do not pass an inverse supplied by a
+client. Redo requires the same authenticated writer, preserved target and exactly covered restoration effects.
+A signed suggestion creation, extension or Redo can return a private `historyEvidence` receipt. Store it with
+the authorized update and serve it through `suggestionHistory` for that room and target. It identifies the
+committed actor, session, revision and story write. When one reviewer displaces another reviewer’s recorded
+edit, the receipt preserves the previous actor value that Yjs may later garbage-collect. Undo can then restore
+the correct attribution, including across a claim renewal. Replace the receipt when a new one is emitted.
+Clear the target’s receipt on Undo, withdrawal, acceptance, rejection or a history reset.
+
+To recover a missing receipt, replay the authoritative journal starting before the relevant write, with the
+authenticated writer and ownership decisions recorded at commit. To replay a Redo, also restore its Undo inverse.
+Retain these records alongside snapshots because a compacted document can omit the earlier attribution value.
+
+Hosts that allow unsigned writers to continue their own suggestion after history can pass
+`unsignedContinuationSessionId` from their immutable connection record for the same room, subject and client.
+Record the session when that host first admits the unsigned writer. Supply it only while the host permits
+unsigned actions on that connection, and omit it in signed-only rooms. The classifier verifies the accepted
+binding, proposed actor and original suggestion owner. Yjs can garbage-collect older binding payloads,
+so the host must keep this session independently of incoming frames.
+Re-establish the connection-bound writer after reconnect using current claims and keep all historic creation
+owners in the same room ledger.
 
 For each update it inspects, `classifyUpdate` encodes the full accepted Yjs room state and loads it into a fresh
 scratch document. The example does this inside the room's write queue, so even a small update incurs a cost that
@@ -262,16 +382,19 @@ active or already released by another peer's settlement, each replaced by its re
 Admit, persist, and relay it like the attribution refresh.
 
 The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2, and package unit schema 1.0. It
-targets the canonical `/word/document.xml` main story with no table records. A supported target is an ordinary native
-paragraph with unformatted text, empty paragraph properties, no source-run boundaries, and no existing inline or
-revision carriers. The supported operations are a fresh root comment on one nonempty range with both endpoints on
-Unicode scalar boundaries, a contiguous single-line plain-text tracked insertion, and the equivalent direct insertion.
-Tracked plain-text deletion preserves the exact removed accepted text in its pending review. A grouped replacement
-accounts for its deletion and insertion together. The same CRDT writer can append plain text to that replacement's
-insertion while preserving the rest of the group. Other continuation and formatted-text cases remain outside this
-scope. Cut and paste send separate deletion and insertion updates; admit and apply the cut before classifying the
-paste. Comment bodies are limited to 65,536 UTF-16 code units and inserted or deleted text to 1,048,576 code units. Comments use plain text
-with no account linkage, parent, or imported review metadata. The helper checks the actual
+targets the canonical `/word/document.xml` main story. A supported target is an ordinary native paragraph
+with unformatted text, empty paragraph properties, and no source-run boundaries. A tracked insertion may
+leave unrelated tables and disjoint existing insertion carriers intact. Comments and direct edits still require
+the original empty-carrier and no-table conditions. The supported operations are a fresh root comment on one
+nonempty range with both endpoints on Unicode scalar boundaries, a contiguous single-line plain-text tracked
+insertion or verified own extension, and the equivalent direct insertion. Comment
+bodies are limited to 65,536 UTF-16 code units and inserted text to 1,048,576 code units. Tracked plain-text deletion preserves the exact removed accepted text in its pending review. A grouped replacement
+accounts for its deletion and insertion together; its operation evidence identifies both new carrier IDs. The same
+CRDT writer can append plain text to the replacement's insertion while preserving the group. Cut and paste send
+separate deletion and insertion updates; admit and apply the cut before classifying the paste. Root comments use plain
+text without parent or imported review metadata. A named root comment needs `includeOperations` and a
+connection-bound `reviewAdmission` with the exact declared subject, name and email. The legacy anonymous
+record shape needs no additional context. The helper checks the actual
 record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A fully covered
 combination of distinct operations in separate paragraphs requires edit permission.
 
@@ -284,9 +407,9 @@ and other unaccounted changes still cause a denial. Use the same resync procedur
 For a supported comment, suggestion, or direct edit, the validator recognizes a new `user` or `api` stamp from a
 `human` or `code` actor with a canonical UTC timestamp including milliseconds. An incoming stamp with `changeTag`,
 `fromClock`, or `toClock`, or an incoming `undo`, `redo`, or `maintenance` stamp, falls outside this policy.
-Attribution checks require a writer-owned client binding without the optional `claim` produced by `setClaim`.
-The validator denies packets that write a binding with a `claim`. During a burst, the client can reuse an accepted
-stamp and omit a stamp write from the packet.
+Attribution checks require a writer-owned client binding. The optional `claim` is an opaque string of at most
+16,384 characters. It is not verified by the validator. During a burst, the client can reuse an accepted stamp
+and omit a stamp write from the packet.
 
 A supported operation can replace the same writer's canonical stamp in accepted history when its new timestamp is
 strictly later. A previous `human` or `code` stamp can have cause `user` or `api` with an optional nonempty `changeTag`,
@@ -302,8 +425,10 @@ updates only the matching story actor entry.
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `comment`      | `anchored-comment-created`                                                                                                                                                        |
 | `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, or `tracked-text-replaced`                                                                                                       |
+| `review`       | A supported existing comment, tracked decision, or own history operation. Requires host-bound `reviewAdmission` and the matching per-operation permission.                        |
 | `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                      |
 | `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                          |
+| `identity`     | `client-claim-rotated`. Verify the renewal against the current authenticated connection before applying it.                                                                       |
 | `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                 |
 | `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                |
 | `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state. |
@@ -316,8 +441,8 @@ If the peer has rejected local changes, reopen it with a fresh local `Y.Doc`, sy
 retry permitted operations.
 
 `isComment`, `isSuggestion`, and `isEdit` take the same input and match only their corresponding decision.
-Point or cross-paragraph comments, comment replies and changes to existing comments, tracked deletions and
-replacement, revision decisions, formatting, changes to complex or non-main story content, settings changes, and
+Other comment shapes, unsupported multi-target and mixed review actions, tracked deletions and replacement,
+other revision decisions, formatting, changes to complex or non-main story content, settings changes, and
 unknown extra effects fall outside this policy. A compound update in one paragraph can include retargeting and
 transient writes that this policy denies. Route administrative changes explicitly through a trusted service.
 

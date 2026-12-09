@@ -1064,7 +1064,9 @@ export interface SuperDocFontsApi {
  */
 export interface AwarenessUser extends User {
   /**
-   * Awareness color for collaborative cursors. Auto-assigned from the
+   * Awareness color for collaborative cursors. Accepts short and six-digit hex,
+   * opaque `rgb()`, and CSS variables that resolve to an opaque RGB color in
+   * the sending editor when presence starts. Auto-assigned from the
    * configured palette (or a default palette) by `#assignUserColor`,
    * derived from a hash of the user's identity so the assignment is
    * stable across reloads.
@@ -4711,7 +4713,7 @@ export interface Config {
   user?: AwarenessUser;
   /** All users of this SuperDoc (can be used for "@"-mentions). */
   users?: User[];
-  /** Colors to use for user awareness. */
+  /** Palette used when `user.color` is omitted. Entries use the same color formats as `user.color`. */
   colors?: string[];
   /**
    * Which built-in interface SuperDoc renders.

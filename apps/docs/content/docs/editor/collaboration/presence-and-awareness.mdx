@@ -34,7 +34,9 @@ SuperDoc assigns cursor colors from a palette. To use your application's colors,
 const colors = ['#1355ff', '#00853d', '#9333ea'];
 ```
 
-Pass the array as `colors` in the editor configuration. A palette is not a guarantee of a unique color for every person. Keep names visible so color is not the only way to identify a collaborator.
+Pass the array as `colors` in the editor configuration, or set `user.color` for an individual collaborator. Both options accept short and six-digit hex, opaque `rgb()`, and CSS variables such as `var(--brand-color)`. SuperDoc resolves variables in the sending editor when presence starts and publishes a concrete hex color. Invalid, unresolved, or unsupported values use a fallback color.
+
+Palette assignment can give the same color to more than one person. Keep names visible so collaborators can tell each other apart.
 
 ## Show a participant list
 

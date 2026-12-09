@@ -132,7 +132,7 @@
       "name": "colors",
       "type": "string[]",
       "required": false,
-      "description": "Colors to use for user awareness.",
+      "description": "Palette used when `user.color` is omitted. Entries use the same color formats as `user.color`.",
       "group": "other"
     },
     {

@@ -8,6 +8,10 @@ export const loading = {
   progressLabel: 'Document loading progress',
   progressComplete: '{title}. {message}. {percent}% complete.',
   failureTitle: "Couldn't open document",
+  confirmMetadataRecovery:
+    'This document contains unreadable metadata. Some values may be removed from the recovered copy. Recover and open the document?',
+  failureMetadataRecoveryRequired: 'This document requires approval before its unreadable metadata can be recovered.',
+  failureMetadataRecoveryDeclined: 'The document was not opened because recovery was declined.',
   failureLabel: '{title}. {message}',
   failureCollaborationAccessDenied: 'The collaboration server rejected access to this room.',
   failureWriterUpdateRequired: 'Update SuperDoc to {version} before editing this room.',

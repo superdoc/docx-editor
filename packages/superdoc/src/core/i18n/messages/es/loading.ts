@@ -10,6 +10,11 @@ export const loading = {
   progressLabel: 'Progreso de carga del documento',
   progressComplete: '{title}. {message}. {percent} % completado.',
   failureTitle: 'No se pudo abrir el documento',
+  confirmMetadataRecovery:
+    'Este documento contiene metadatos que no se pueden leer. Es posible que se eliminen algunos valores de la copia recuperada. ¿Quieres recuperar y abrir el documento?',
+  failureMetadataRecoveryRequired:
+    'Debes aprobar la recuperación de los metadatos que no se pueden leer antes de abrir este documento.',
+  failureMetadataRecoveryDeclined: 'El documento no se abrió porque se rechazó la recuperación.',
   failureLabel: '{title}. {message}',
   failureCollaborationAccessDenied: 'El servidor de colaboración denegó el acceso a esta sala.',
   failureWriterUpdateRequired: 'Actualiza SuperDoc a la versión {version} antes de editar esta sala.',

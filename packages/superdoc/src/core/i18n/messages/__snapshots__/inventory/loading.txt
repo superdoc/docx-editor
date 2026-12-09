@@ -34,6 +34,18 @@ loading.failureTitle
   en:    Couldn't open document
   pt-BR: Não foi possível abrir o documento
   es:    No se pudo abrir el documento
+loading.confirmMetadataRecovery
+  en:    This document contains unreadable metadata. Some values may be removed from the recovered copy. Recover and open the document?
+  pt-BR: Este documento contém metadados que não podem ser lidos. Alguns valores podem ser removidos da cópia recuperada. Deseja recuperar e abrir o documento?
+  es:    Este documento contiene metadatos que no se pueden leer. Es posible que se eliminen algunos valores de la copia recuperada. ¿Quieres recuperar y abrir el documento?
+loading.failureMetadataRecoveryRequired
+  en:    This document requires approval before its unreadable metadata can be recovered.
+  pt-BR: É preciso aprovar a recuperação dos metadados que não podem ser lidos antes de abrir este documento.
+  es:    Debes aprobar la recuperación de los metadatos que no se pueden leer antes de abrir este documento.
+loading.failureMetadataRecoveryDeclined
+  en:    The document was not opened because recovery was declined.
+  pt-BR: O documento não foi aberto porque a recuperação foi recusada.
+  es:    El documento no se abrió porque se rechazó la recuperación.
 loading.failureLabel
   en:    {title}. {message}
   pt-BR: {title}. {message}

@@ -364,6 +364,9 @@
 | `loading.progressLabel` | Document loading progress |  |  |
 | `loading.progressComplete` | {title}. {message}. {percent}% complete. | `{title}`, `{message}`, `{percent}` |  |
 | `loading.failureTitle` | Couldn't open document |  |  |
+| `loading.confirmMetadataRecovery` | This document contains unreadable metadata. Some values may be removed from the recovered copy. Recover and open the document? |  |  |
+| `loading.failureMetadataRecoveryRequired` | This document requires approval before its unreadable metadata can be recovered. |  |  |
+| `loading.failureMetadataRecoveryDeclined` | The document was not opened because recovery was declined. |  |  |
 | `loading.failureLabel` | {title}. {message} | `{title}`, `{message}` |  |
 | `loading.failureCollaborationAccessDenied` | The collaboration server rejected access to this room. |  |  |
 | `loading.failureWriterUpdateRequired` | Update SuperDoc to {version} before editing this room. | `{version}` |  |

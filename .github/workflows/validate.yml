@@ -99,6 +99,9 @@ jobs:
           VITEST_MAX_WORKERS: '1'
           VITEST_MIN_WORKERS: '1'
         run: pnpm exec vp test run
+      - name: Test public layout contracts from source
+        run: pnpm run test:layout-contracts
+
       - name: Test Bun packages
         run: |
           pnpm -r --parallel \

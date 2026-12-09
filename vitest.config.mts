@@ -6,11 +6,9 @@ const maxWorkers = process.env.VITEST_MAX_WORKERS ?? '75%';
 
 export const publicTestProjectDirectories = [
   './packages/superdoc',
-  './packages/layout-engine/contracts',
   './packages/layout-engine/layout-bridge',
   './packages/layout-engine/layout-resolved',
   './packages/layout-engine/measuring/dom',
-  './packages/layout-engine/painters/dom',
   './packages/layout-engine/tests',
   './apps/vscode-ext',
 ];

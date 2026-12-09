@@ -67,14 +67,14 @@ stabilize_github_apt_mirrors() {
     return 0
   fi
   local has_canonical=false
-  if grep -Eq '^[[:space:]]*https?://(archive|security)\.ubuntu\.com/ubuntu/([[:space:]]|$)' "${apt_mirror_file}"; then
+  if grep -Eq '^[[:space:]]*https?://(archive|security)\.ubuntu\.com/ubuntu/?([[:space:]]|$)' "${apt_mirror_file}"; then
     has_canonical=true
   fi
-  if ! grep -qF 'azure.archive.ubuntu.com' "${apt_mirror_file}" && [ "${has_canonical}" != true ]; then
+  if ! grep -Eq '(azure\.archive|[[:alnum:]-]+\.ec2\.archive)\.ubuntu\.com' "${apt_mirror_file}" && [ "${has_canonical}" != true ]; then
     return 0
   fi
-  if ! grep -Eq '^[[:space:]]*https?://((archive|security)\.ubuntu\.com|mirrors\.edge\.kernel\.org)/ubuntu/([[:space:]]|$)' "${apt_mirror_file}"; then
-    echo "::warning::Azure apt mirror is configured without a known Ubuntu fallback; leaving it unchanged."
+  if ! grep -Eq '^[[:space:]]*https?://((archive|security)\.ubuntu\.com|mirrors\.edge\.kernel\.org)/ubuntu/?([[:space:]]|$)' "${apt_mirror_file}"; then
+    echo "::warning::Cloud apt mirrors are configured without a known Ubuntu fallback; leaving them unchanged."
     return 0
   fi
 
@@ -91,14 +91,14 @@ stabilize_github_apt_mirrors() {
     }
     {
       uri = $1
-      if (uri ~ /^https?:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/$/) next
+      if (uri ~ /^https?:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/?$/) next
       if (canonical == "true" && uri ~ /^https?:\/\/([[:alnum:]-]+\.)?ec2\.archive\.ubuntu\.com\/ubuntu\/?$/) next
       line = $0
-      if (uri ~ /^https?:\/\/((archive|security)\.ubuntu\.com|mirrors\.edge\.kernel\.org)\/ubuntu\/$/) {
+      if (uri ~ /^https?:\/\/((archive|security)\.ubuntu\.com|mirrors\.edge\.kernel\.org)\/ubuntu\/?$/) {
         sub(/http:\/\//, "https://", line)
-        if (canonical == "true") {
-          line = with_priority(line, uri ~ /\/\/(archive|security)\.ubuntu\.com\// ? 1 : 2)
-        }
+        line = with_priority(line, canonical == "true" && uri ~ /\/\/mirrors\.edge\.kernel\.org\// ? 2 : 1)
+      } else if (uri ~ /^https?:\/\/[[:alnum:]-]+\.ec2\.archive\.ubuntu\.com\/ubuntu\/?$/) {
+        line = with_priority(line, 3)
       }
       print line
     }

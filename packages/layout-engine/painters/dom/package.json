@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json --noEmit",
-    "test": "vp test run"
+    "test": "node ../../../../scripts/test-layout-contracts.mts --suite dom-painters"
   },
   "dependencies": {
     "@superdoc/common": "workspace:*",

@@ -18,6 +18,11 @@ function run(command: string, commandArgs: string[]): number {
   return result.status ?? 1;
 }
 
+if (args.length === 0) {
+  const layoutContractsExitCode = run(pnpmCommand, ['run', 'test:layout-contracts']);
+  if (layoutContractsExitCode !== 0) process.exit(layoutContractsExitCode);
+}
+
 const vitestExitCode = run(pnpmCommand, ['exec', 'vp', 'test', 'run', ...args]);
 
 const bunTestExitCode = run(pnpmCommand, [

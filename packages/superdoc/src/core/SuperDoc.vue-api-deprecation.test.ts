@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createPinia, getActivePinia } from 'pinia';
 import { h, reactive } from 'vue';
 import type { Config } from './types/index.js';
+import type { ToolbarItem } from '../internal/toolbar/built-in/use-toolbar-item.js';
 
 vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./v2-integration/v2-integration.js')>()),
@@ -173,8 +174,8 @@ describe('custom toolbar dropdown Vue rows', () => {
     expect(warningsContaining(OPTION_ICON)).toEqual([
       `[SuperDoc] A custom toolbar dropdown option \`icon\` that is a Vue VNode or a function is deprecated and will be removed in v3. Use \`ui.toolbar.customItems\` and pass SVG markup as each option \`icon\` instead. ${GUIDE}`,
     ]);
-    const stamp = superdoc.toolbar?.getToolbarItemByName?.('stamp');
-    expect(stamp?.nestedOptions.value.map((option: { key: string }) => option.key)).toEqual(['approved', 'draft']);
+    const stamp = superdoc.toolbar?.getToolbarItemByName?.('stamp') as ToolbarItem | undefined;
+    expect(stamp?.nestedOptions.value.map((option) => option.key)).toEqual(['approved', 'draft']);
   });
 
   it('warns once for a render row', async () => {

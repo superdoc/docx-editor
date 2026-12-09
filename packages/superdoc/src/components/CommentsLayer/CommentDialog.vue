@@ -461,7 +461,7 @@ const isReplyControl = (element: Element) => element.closest('.reply-pill, .sd-c
 const measureOwnKeyboardControls = () => {
   const card = commentDialogElement.value;
   if (!card || document.activeElement === card) return;
-  hasOwnKeyboardControl.value = [...card.querySelectorAll(FOCUSABLE_SELECTOR)].some(
+  hasOwnKeyboardControl.value = Array.from(card.querySelectorAll(FOCUSABLE_SELECTOR)).some(
     (element) => !isReplyControl(element),
   );
 };

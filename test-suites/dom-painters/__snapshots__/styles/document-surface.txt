@@ -1,0 +1,62 @@
+
+/* A native base-font strut keeps script-only regions on the ordinary baseline.
+ * Generated content adds no DOM text, source carrier, or editable character.
+ */
+.superdoc-layout .superdoc-inline-text-group::before {
+  content: "\200b";
+  font-size: var(--sd-inline-text-base-size, 0px);
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: normal;
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Inline struts preserve WebKit's base-font baseline without editable DOM text.
+ * Block boxes suppress the strut's leading to match ordinary text box extents. */
+.superdoc-layout .superdoc-inline-script-baseline::before {
+  content: "\200b";
+  line-height: var(--sd-inline-script-strut-line-height, normal);
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Document paint isolation.
+ *
+ * The rendered page is document content, not host chrome. Establish a page
+ * foreground and force painter-owned wrappers/text runs to inherit from that
+ * page so common host CSS such as :root/body/span/body * color rules cannot
+ * recolor unresolved/auto document text. This deliberately avoids priority flags:
+ * real run colors applied as inline styles and painter feature states still win.
+ */
+.superdoc-layout {
+  color: var(--sd-layout-page-color, #000000);
+}
+
+.superdoc-layout .superdoc-page,
+.superdoc-layout .superdoc-page-header,
+.superdoc-layout .superdoc-page-footer,
+.superdoc-layout .superdoc-fragment,
+.superdoc-layout .superdoc-line,
+.superdoc-layout .superdoc-inline-text-group,
+.superdoc-layout .superdoc-inline-script-baseline,
+.superdoc-layout .superdoc-tracked-change-band,
+.superdoc-layout .superdoc-scaled-inline-advance,
+.superdoc-layout .superdoc-list-content,
+.superdoc-layout .superdoc-list-marker {
+  color: inherit;
+}
+
+.superdoc-layout .superdoc-page .superdoc-text-run:not([data-bookmark-marker]) {
+  color: inherit;
+}
+
+/* OOXML w:sz is the complete double-border band: stroke + equal gap + stroke.
+ * CSS cannot visibly separate that pattern below 3px, so keep the authored
+ * width for box geometry and make the native border transparent. The visible
+ * strokes live in an unclipped sibling SVG with a Word-like screen-pixel floor. */
+.superdoc-layout .superdoc-thin-double-border {
+  background-image: none;
+}

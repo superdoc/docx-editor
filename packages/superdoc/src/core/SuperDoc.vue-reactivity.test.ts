@@ -60,7 +60,7 @@ describe('SuperDoc kept in Vue reactive state reaches its private fields', { tim
     const state = ref<SuperDoc | null>(null);
     state.value = instance;
 
-    await expect(state.value.export({ exportedName: 'x', triggerDownload: true })).resolves.toBeInstanceOf(Blob);
+    await expect(state.value!.export({ exportedName: 'x', triggerDownload: true })).resolves.toBeInstanceOf(Blob);
     expect(editor.exportDocx).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalledTimes(1);
   });

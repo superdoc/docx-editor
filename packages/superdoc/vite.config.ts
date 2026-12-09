@@ -244,8 +244,8 @@ export default defineConfig(({ mode, command }): UserConfig => {
   ].filter(Boolean);
   if (mode !== 'test') plugins.push(nodePolyfills());
   const isDev = command === 'serve';
-  const v2FsAllow =
-    v2Resolution.mode === 'source' ? [V2_ROOT, path.resolve(V2_ROOT, '../tests/public-shell')] : [engineDistRoot];
+  const privateShell = path.resolve(__dirname, 'private-shell');
+  const v2FsAllow = v2Resolution.mode === 'source' ? [V2_ROOT, privateShell] : [engineDistRoot];
 
   const projectLabel = '🦋 @superdoc';
 
@@ -268,7 +268,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
       hookTimeout: 10000,
       include: [
         ...configDefaults.include,
-        ...(v2Resolution.mode === 'source' ? [path.resolve(V2_ROOT, '../tests/public-shell/**/*.test.js')] : []),
+        ...(v2Resolution.mode === 'source' ? [path.join(privateShell, '**/*.internal-test.ts')] : []),
       ],
       exclude: [...configDefaults.exclude, '**/*.spec.js', 'tests/cdn-smoke/**'],
       coverage: {

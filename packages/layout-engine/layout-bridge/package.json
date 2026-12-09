@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean --tsconfig tsconfig.build.json",
-    "test": "vp test run",
+    "test": "node ../../../scripts/test-layout-bridge.mts",
     "lint": "pnpm -w exec vp lint packages/layout-engine/layout-bridge/src",
     "dev": "tsup src/index.ts --format esm --watch"
   },

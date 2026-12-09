@@ -396,3 +396,28 @@ test('canvas dependency mirror preparation preserves independent entries and sel
   const outside = await runMirrorSelection(t, { mirrors, github: 'false', prepare: true });
   assert.equal(outside.mirrors, mirrors);
 });
+
+test('EC2 remains a fallback when kernel.org is the only other Ubuntu mirror', async (t) => {
+  const mirrors = [
+    'http://us-east-1.ec2.archive.ubuntu.com/ubuntu\tpriority:0',
+    'http://azure.archive.ubuntu.com/ubuntu\tpriority:1',
+    'http://mirrors.edge.kernel.org/ubuntu\tpriority:4',
+    '',
+  ].join('\n');
+  const result = await runMirrorSelection(t, {
+    mirrors,
+    unavailable: ['mirrors.edge.kernel.org'],
+  });
+  assert.equal(result.code, 0, result.stdout);
+  assert.deepEqual(
+    parseAptCalls(result.invocations).map(({ uri }) => uri.split('/')[2]),
+    [
+      'mirrors.edge.kernel.org',
+      'us-east-1.ec2.archive.ubuntu.com',
+      'mirrors.edge.kernel.org',
+      'us-east-1.ec2.archive.ubuntu.com',
+    ],
+  );
+  assert.doesNotMatch(result.mirrors, /azure\.archive\.ubuntu\.com/);
+  assert.equal(result.budgets, '10m\n10m\n');
+});

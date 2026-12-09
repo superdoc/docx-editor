@@ -7,9 +7,8 @@ import { useToolbarItem, type ToolbarItem } from './use-toolbar-item.js';
 import { TOOLBAR_FONTS, TOOLBAR_FONT_SIZES } from './constants.js';
 import { TOOLBAR_FOCUS_STOP_SELECTOR } from './toolbar-roving-focus.js';
 import { globalPropertiesWith } from '../../../test-support/global-properties.js';
-import { makeDefaultItems } from './default-items.js';
-import { toolbarIcons } from './toolbarIcons.js';
-import { toolbarTexts } from './toolbarTexts.js';
+import { BuiltInToolbar } from '../built-in-toolbar.js';
+import { createHighContrastMode } from '../../../composables/use-high-contrast-mode.js';
 import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
 
 let wrapper: VueWrapper | null;
@@ -690,24 +689,26 @@ describe('ButtonGroup toolbar keyboard model', () => {
   it.each(['textAlign', 'list', 'numberedlist'])(
     'opens the built-in %s options as one menu named after its control, with no menu item inside another',
     async (name) => {
-      const { defaultItems } = makeDefaultItems({
-        superToolbar: { config: {}, ui: {} },
-        toolbarIcons,
-        toolbarTexts,
-        t: ENGLISH_I18N.t,
-        formatNumber: ENGLISH_I18N.formatNumber,
+      const toolbar = new BuiltInToolbar({
+        highContrastMode: createHighContrastMode(),
+        i18n: ENGLISH_I18N,
+        hideButtons: false,
       });
-      const item = defaultItems.find((candidate: ToolbarItem) => candidate.name?.value === name)!;
-      mountGroup([item]);
-      item.expand.value = true;
-      await flushPromises();
+      try {
+        const item = toolbar.toolbarItems.find((candidate) => candidate.name.value === name)!;
+        mountGroup([item]);
+        item.expand.value = true;
+        await flushPromises();
 
-      const surface = document.body.querySelector<HTMLElement>('[data-sd-part="dropdown-menu"]')!;
-      const menus = Array.from(surface.querySelectorAll('[role="menu"]'));
-      expect(surface.hasAttribute('role')).toBe(false);
-      expect(menus.map((menu) => menu.getAttribute('aria-label'))).toEqual([item.attributes.value.ariaLabel]);
-      expect(surface.querySelector('[role^="menuitem"] [role^="menuitem"]')).toBeNull();
-      expect(menus[0].querySelectorAll('[role^="menuitem"]').length).toBeGreaterThan(1);
+        const surface = document.body.querySelector<HTMLElement>('[data-sd-part="dropdown-menu"]')!;
+        const menus = Array.from(surface.querySelectorAll('[role="menu"]'));
+        expect(surface.hasAttribute('role')).toBe(false);
+        expect(menus.map((menu) => menu.getAttribute('aria-label'))).toEqual([item.attributes.value.ariaLabel]);
+        expect(surface.querySelector('[role^="menuitem"] [role^="menuitem"]')).toBeNull();
+        expect(menus[0].querySelectorAll('[role^="menuitem"]').length).toBeGreaterThan(1);
+      } finally {
+        toolbar.destroy();
+      }
     },
   );
 

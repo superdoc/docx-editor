@@ -5,7 +5,7 @@ import ToolbarDropdown from './ToolbarDropdown.vue';
 import ToolbarInsertTableGrid from './ToolbarInsertTableGrid.vue';
 import { PORTAL_TARGET_KEY, createThemeScope } from '../../../core/theme/theme-scope.js';
 import type { ToolbarItemOption } from './use-toolbar-item.js';
-let wrapper: VueWrapper | null;
+let wrapper: VueWrapper<InstanceType<typeof ToolbarDropdown>> | null;
 afterEach(() => {
   wrapper?.unmount();
   document.body.replaceChildren();

@@ -1,0 +1,26 @@
+{
+  "name": "superdoc",
+  "description": "SuperDoc plugins for coding agents.",
+  "owner": {
+    "name": "SuperDoc",
+    "url": "https://www.superdoc.dev"
+  },
+  "plugins": [
+    {
+      "name": "superdoc",
+      "displayName": "SuperDoc",
+      "description": "Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs.",
+      "author": {
+        "name": "SuperDoc",
+        "url": "https://www.superdoc.dev"
+      },
+      "homepage": "https://docs.superdoc.dev",
+      "repository": "https://github.com/superdoc/docx-editor",
+      "license": "AGPL-3.0",
+      "keywords": ["docx", "word", "document-editor", "superdoc"],
+      "category": "development",
+      "source": "./skills",
+      "skills": ["./superdoc"]
+    }
+  ]
+}

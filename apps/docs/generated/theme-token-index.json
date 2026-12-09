@@ -1225,6 +1225,7 @@
     "default": "#3182ce",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },
@@ -1235,6 +1236,7 @@
     "default": "#e53e3e",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },
@@ -1245,6 +1247,7 @@
     "default": "#805ad5",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },
@@ -1255,6 +1258,7 @@
     "default": "2px",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },
@@ -1265,6 +1269,7 @@
     "default": "1.5px",
     "deprecated": null,
     "readBy": [
+      "engine",
       "package"
     ]
   },

@@ -65,14 +65,6 @@
   background: var(--sd-ui-search-match-active-bg) !important;
 }
 
-::highlight(superdoc-search-match) {
-  background: var(--sd-ui-search-match-bg);
-}
-
-::highlight(superdoc-search-active-match) {
-  background: var(--sd-ui-search-match-active-bg);
-}
-
 /* Proofing underlines are render-only v1/v2 UI state. They must not alter DOCX
  * bytes or layout identity; the runtime owns adding/removing these classes. */
 .superdoc .sd-proofing-spelling,
@@ -93,29 +85,6 @@
 }
 
 .superdoc .sd-proofing-style {
-  text-decoration-color: var(--sd-proofing-style-color, #805ad5);
-}
-
-/* CSS Custom Highlight variant: the v2 runtime paints per-word squiggles over
- * exact text ranges (no DOM mutation). Highlight names match the class names. */
-::highlight(sd-proofing-spelling),
-::highlight(sd-proofing-grammar),
-::highlight(sd-proofing-style) {
-  text-decoration-line: underline;
-  text-decoration-style: wavy;
-  text-decoration-thickness: var(--sd-proofing-underline-thickness, 1.5px);
-  text-underline-offset: var(--sd-proofing-underline-offset, 2px);
-}
-
-::highlight(sd-proofing-spelling) {
-  text-decoration-color: var(--sd-proofing-spelling-color, #e53e3e);
-}
-
-::highlight(sd-proofing-grammar) {
-  text-decoration-color: var(--sd-proofing-grammar-color, #3182ce);
-}
-
-::highlight(sd-proofing-style) {
   text-decoration-color: var(--sd-proofing-style-color, #805ad5);
 }
 

@@ -14,6 +14,7 @@ const vueDevtoolsKitFingerprint = '__VUE_DEVTOOLS_KIT_';
 const bundledKonvaFingerprint = /Several Konva instances detected|node_modules\/(?:\.pnpm\/)?konva[@/]/;
 const esKonvaImport = /\bfrom\s*["']konva["']/;
 const cjsKonvaRequire = /\brequire\(\s*["']konva(?:\/[^"']*)?["']\s*\)/;
+const customHighlightPseudoElement = /::highlight\s*\(/i;
 const failures: string[] = [];
 let cjsBundlesKonva = false;
 
@@ -41,6 +42,9 @@ for (const file of walkFiles(distRoot)) {
   const relative = path.relative(distRoot, file).split(path.sep).join('/');
   if (/^(?:browser|collaboration|dom)-worker-entry-/.test(path.basename(file))) {
     failures.push(`${relative} is a DOCX Engine worker asset`);
+  }
+  if (file.endsWith('.css') && customHighlightPseudoElement.test(fs.readFileSync(file, 'utf8'))) {
+    failures.push(`${relative} contains ::highlight(), which Next.js Turbopack before 16.2 rejects`);
   }
   if (!/\.[cm]?js$/.test(file)) continue;
   const source = fs.readFileSync(file, 'utf8');

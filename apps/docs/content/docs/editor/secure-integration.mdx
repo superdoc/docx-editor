@@ -84,7 +84,7 @@ collaboration worker from `workerUrls.collaboration`. Serve it from your page's 
 
 ## Pass a nonce to runtime styles
 
-Leave `cspNonce` unset unless the page's CSP requires a nonce for `<style>` elements. SuperDoc creates layout and caret styles at runtime. The browser blocks those styles when their nonce does not match the page's policy.
+Leave `cspNonce` unset unless the page's CSP requires a nonce for `<style>` elements. SuperDoc creates layout, caret, search highlight, and proofing underline styles at runtime. The browser blocks those styles when their nonce does not match the page's policy.
 
 Generate a nonce for each HTML response. Include it in the response policy and pass the same value to every SuperDoc Editor mounted in that browser document, including remounts. The relevant policy directives look like this:
 

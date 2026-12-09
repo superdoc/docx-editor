@@ -14,17 +14,6 @@ const inlineImports = (path: string): string =>
 
 const superdocStyles = inlineImports(join(stylesRoot, 'main.css'));
 
-const superdocCss = readFileSync(join(__dirname, 'superdoc.css'), 'utf8');
-
-const extractRuleBody = (css: string, selector: string) => {
-  const idx = css.indexOf(selector);
-  if (idx === -1) return null;
-  const open = css.indexOf('{', idx);
-  const close = css.indexOf('}', open);
-  if (open === -1 || close === -1) return null;
-  return css.slice(open + 1, close);
-};
-
 const INLINE_RUN_HIGHLIGHT = 'rgb(255, 255, 255)';
 
 const renderRun = (classes: string[], attributes: Record<string, string> = {}): HTMLElement => {
@@ -73,15 +62,6 @@ describe('search-match CSS precedence (SD-3045)', () => {
       const active = renderRun(['ProseMirror-active-search-match'], exact);
       expect(getComputedStyle(match).backgroundColor).toBe(INLINE_RUN_HIGHLIGHT);
       expect(getComputedStyle(active).backgroundColor).toBe(INLINE_RUN_HIGHLIGHT);
-    });
-
-    it('uses the existing search variables for exact custom-highlight colors', () => {
-      expect(extractRuleBody(superdocCss, '::highlight(superdoc-search-match)')).toMatch(
-        /background\s*:\s*var\(--sd-ui-search-match-bg\)/,
-      );
-      expect(extractRuleBody(superdocCss, '::highlight(superdoc-search-active-match)')).toMatch(
-        /background\s*:\s*var\(--sd-ui-search-match-active-bg\)/,
-      );
     });
   });
 

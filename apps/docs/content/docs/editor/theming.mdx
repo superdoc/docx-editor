@@ -407,9 +407,14 @@ utilities override SuperDoc and SuperDoc overrides Preflight:
 @import 'superdoc/style.layered.css';
 ```
 
-The layered stylesheet covers SuperDoc's package styles and the DOCX engine stylesheet. Styles SuperDoc injects at
-runtime are not layered: theme CSS from `createTheme()`, document rendering styles, and per-instance values set
-inline. On **2.37.0 and 2.38.0**, generate the theme with `buildTheme(config)` and wrap the returned CSS yourself:
+The layered stylesheet covers SuperDoc's package styles and the DOCX engine stylesheet. Search and proofing
+highlight styles are injected at mount in the `superdoc` layer, after existing layer-order declarations, in the
+editor's document or shadow root. Roots using adopted stylesheets receive the defaults as an additional adopted
+stylesheet after the existing sheets, preserving their layer order. Other roots receive a nonce-aware `<style>`
+element. Override them in a later layer such as `utilities`, with unlayered
+`::highlight()` rules, or through the `--sd-ui-search-match-*` and `--sd-proofing-*` variables. Other runtime styles
+remain unlayered: theme CSS from `createTheme()`, document rendering styles, and per-instance values set inline.
+On **2.37.0 and 2.38.0**, generate the theme with `buildTheme(config)` and wrap the returned CSS yourself:
 
 ```ts
 import { buildTheme } from 'superdoc';

@@ -2,6 +2,7 @@ import {
   buildV2CollaborationUpgradeArtifactFromBundle as buildPrivateV2CollaborationUpgradeArtifactFromBundle,
   getCollaborationUpgradeEngineInfo as getPrivateCollaborationUpgradeEngineInfo,
   preserveReleasedControlGroupInputs as preservePrivateReleasedControlGroupInputs,
+  repairCollaborationRoom as repairPrivateCollaborationRoom,
   validateV2CollaborationUpgradeTarget as validatePrivateV2CollaborationUpgradeTarget,
   watchReleasedControlGroupIngress as watchPrivateReleasedControlGroupIngress,
 } from '@superdoc/docx-engine/collaboration-upgrade-engine';
@@ -168,6 +169,73 @@ export async function validateV2CollaborationUpgradeTarget(
   assertSupportedNodeRuntime();
   return validatePrivateV2CollaborationUpgradeTarget(input);
 }
+
+/** Whether `repairCollaborationRoom` only reports damage or also writes the repair. */
+export type CollaborationRoomRepairMode = 'report' | 'apply';
+
+/** Outcome of one `repairCollaborationRoom` call. */
+export type CollaborationRoomRepairStatus =
+  | 'not-applicable'
+  | 'healthy'
+  | 'repairable'
+  | 'repaired'
+  | 'refused'
+  | 'failed';
+
+/** Why a story was left unchanged. */
+export type CollaborationRoomRepairRefusalReason =
+  | 'ambiguous'
+  | 'unbalanced'
+  | 'grouped'
+  | 'read-only'
+  | 'id-unavailable'
+  | 'changed';
+
+/** Content-control closing tags left in a story by a table deletion in releases before 2.39.0. */
+export interface CollaborationRoomRepairFinding {
+  readonly storyId: string;
+  readonly blockId: string | null;
+  readonly shape: 'emptied-control' | 'placeholder' | 'stray-closers';
+  readonly strayPairs: number;
+  readonly controlId: string | null;
+  readonly carrierBlockId: string | null;
+}
+
+/** A story the repair found damaged but did not change. */
+export interface CollaborationRoomRepairRefusal {
+  readonly storyId: string;
+  readonly reason: CollaborationRoomRepairRefusalReason;
+  readonly blockId: string | null;
+}
+
+export interface CollaborationRoomRepairOptions {
+  /** Defaults to `'report'`, which never writes. */
+  readonly mode?: CollaborationRoomRepairMode;
+  /** Receives the full room state before the repair writes. The repair does not run if it throws. */
+  readonly onBeforeRepair?: (snapshot: Uint8Array) => void | Promise<void>;
+  /** Receives the full repaired room state before the repair reaches the live document. The repair is not applied if it throws. */
+  readonly onRepair?: (state: Uint8Array) => void | Promise<void>;
+}
+
+export interface CollaborationRoomRepairReport {
+  readonly status: CollaborationRoomRepairStatus;
+  readonly findings: readonly CollaborationRoomRepairFinding[];
+  readonly refused: readonly CollaborationRoomRepairRefusal[];
+  /** The Yjs update the repair wrote, present when `status` is `'repaired'`. */
+  readonly update?: Uint8Array;
+  readonly error?: string;
+}
+
+/**
+ * Find and repair content-control closing tags that table deletion left in a
+ * collaboration room before 2.39.0. Call it with the server's document from a
+ * Hocuspocus `afterLoadDocument` hook, before clients sync. It never throws:
+ * failures return `status: 'failed'` and leave the room usable.
+ */
+export const repairCollaborationRoom: (
+  doc: YDoc,
+  options?: CollaborationRoomRepairOptions,
+) => Promise<CollaborationRoomRepairReport> = repairPrivateCollaborationRoom;
 
 function assertSupportedNodeRuntime(): void {
   const processValue = (

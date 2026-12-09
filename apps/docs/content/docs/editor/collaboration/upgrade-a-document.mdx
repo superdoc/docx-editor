@@ -39,4 +39,4 @@ The operation supports one DOCX and a new v2 room. It does not join an existing 
 
 Moving a final v1 recovery bundle into a v2 room is a server-side migration, not a live browser upgrade. The Node-only `superdoc/collaboration-upgrade-engine` subpath builds and validates provider-free upgrade artifacts without connecting to a room. It requires Node.js 20 or newer and should be paired with provider-specific read, write, and fresh-client validation.
 
-Start with [Migrate from v1](/editor/migrate-from-v1/overview) before planning that operation. For ordinary browser connections, use [Connect two editors](/editor/collaboration/connect-two-editors).
+Start with [Migrate from v1](/editor/migrate-from-v1/overview) before planning that operation. To repair v2 rooms damaged by table deletion before 2.39.0, see [Repair rooms damaged by table deletion](/editor/collaboration/deploy-a-server#repair-rooms-damaged-by-table-deletion). For ordinary browser connections, use [Connect two editors](/editor/collaboration/connect-two-editors).

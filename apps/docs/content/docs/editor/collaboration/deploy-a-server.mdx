@@ -482,6 +482,60 @@ When two offline editors change the same content control, a Yjs provider can dis
 
 For a custom provider using `@superdoc/v2-collaboration-upgrade/binary-store`, await `loadReleasedControlGroupIngress()` at startup. Bind the returned function to the provider's `Y.Doc` before applying client updates. In Hocuspocus, bind in `onLoadDocument` after restoring the room. In y-websocket, bind synchronously in persistence `bindState` before accepting sync frames. Pass a `canRetain` callback that permits capture only for an authenticated writable connection. Enforce the provider's normal write authorization before applying updates. Use the returned cleanup function when detaching the document.
 
+### Repair rooms damaged by table deletion
+
+Before 2.39.0, deleting a table whose last cell ended in a content control could leave that control's closing tags in the room. Every export of such a room then fails to parse, and the surrounding control can't be targeted. Releases from 2.39.0 (SDK 2.36.0) no longer write this damage, but rooms that already hold it stay damaged until they are repaired.
+
+Upgrade every editor and SDK client to 2.39.0 or later first. An older client can damage a repaired room again.
+
+`repairCollaborationRoom` from the Node-only `superdoc/collaboration-upgrade-engine` subpath finds the damage in a room's `Y.Doc` and repairs it in one step. It removes the extra tags and, when the control was left with no paragraph, adds an empty one inside it, so the control can be listed and filled again. A control with no content directly before the extra tags is taken as the control the deleted table emptied. When it can't tell where the extra tags belong in any other way, it refuses and leaves the room unchanged. It never throws, and it reads only rooms with SuperDoc v2 content, so other documents on the same server stay untouched.
+
+Call it from a Hocuspocus `afterLoadDocument` hook. Hocuspocus runs that hook after your `onLoadDocument` hooks and before any client of the room syncs, so clients receive the repaired room.
+
+```ts
+import { Server } from '@hocuspocus/server';
+import * as engine from 'superdoc/collaboration-upgrade-engine';
+
+const server = new Server({
+  async afterLoadDocument({ documentName, document }) {
+    if (typeof engine.repairCollaborationRoom !== 'function') return;
+    const report = await engine.repairCollaborationRoom(document, {
+      mode: 'report',
+      onBeforeRepair: (snapshot) => saveBackup(documentName, snapshot),
+      onRepair: (state) => saveRoom(documentName, state),
+    });
+    if (report.status !== 'healthy' && report.status !== 'not-applicable') {
+      console.warn('room repair', documentName, report.status, report.findings, report.refused, report.error);
+    }
+  },
+});
+```
+
+`saveBackup` and `saveRoom` stand for your own storage. On Hocuspocus 2, import `Hocuspocus` and use `new Hocuspocus({ ... })` with the same hook.
+
+- `onBeforeRepair` receives the room's full state before anything changes. Keep it as the backup.
+- `onRepair` receives the full repaired state before the repair reaches the live room. Store it as the room. Hocuspocus 2 does not pass changes made in `afterLoadDocument` to `onStoreDocument`, so without this the repair would be stored only after the room's next edit.
+
+If either callback throws, or the room changes while `onBeforeRepair` runs, the live room is not repaired and the next load tries again.
+
+1. Deploy the hook with `mode: 'report'`. It writes nothing and logs each damaged room as `repairable`.
+2. Check the log. A room reported as `refused` needs investigation before it can be repaired. Contact support with its report.
+3. Switch to `mode: 'apply'`. Each damaged room is repaired the next time it loads.
+4. After the damaged rooms have loaded once, remove the hook or keep it in `report` mode.
+
+Run `apply` with one writer per room. Two servers that each load the damaged room would both repair it, and the room could no longer be opened. If more than one Hocuspocus instance can load a room, for example with the Redis extension, either run a single instance until the damaged rooms are repaired, or take a lock on the room name before the room is read from storage and release it after `onRepair` has stored the result, so the second server loads the repaired room. You can also repair stored rooms with all servers stopped: load each one into a `Y.Doc`, call the function with `mode: 'apply'`, and store the state `onRepair` receives.
+
+| Status           | Meaning                                                                                                                                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-applicable` | The document is not a v2 room. Nothing was written.                                                                                                                                                                                                                                                                              |
+| `healthy`        | No damage found.                                                                                                                                                                                                                                                                                                                 |
+| `repairable`     | Damage found in `report` mode. Nothing was written.                                                                                                                                                                                                                                                                              |
+| `repaired`       | The damage was repaired. `update` holds the change; `refused` lists stories it left unchanged. An `error` means a room observer failed after the repair landed.                                                                                                                                                                  |
+| `refused`        | Damage found that the function cannot place safely, or the room changed during the backup. Nothing was written.                                                                                                                                                                                                                  |
+| `failed`         | An error stopped the repair, for example in a callback, or a second copy of `yjs` when the server loads Hocuspocus with `require` and SuperDoc with `import`. The live room was not changed. When `update` is present, it holds the staged repair; if `onRepair` returned without error, storage already has the repaired state. |
+
+To undo a repair, close every session of the room and have users reload their tabs, then restore the saved snapshot to storage with the servers stopped. A tab that reconnects with the repaired room brings the repair back. Applying the snapshot to a running room as an update does not undo the repair.
+
 ### Upgrade an existing room store
 
 Schedule a maintenance window and stop every server sharing the store. Back up the complete storage directory,

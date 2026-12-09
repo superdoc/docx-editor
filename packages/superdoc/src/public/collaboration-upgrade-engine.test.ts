@@ -6,6 +6,7 @@ const privateEngine = vi.hoisted(() => ({
   validate: vi.fn(),
   preserveInputs: vi.fn(),
   watchIngress: vi.fn(),
+  repairRoom: vi.fn(),
   getInfo: vi.fn(() =>
     Object.freeze({
       engine: 'superdoc-v2-collaboration-upgrade' as const,
@@ -24,6 +25,7 @@ vi.mock('@superdoc/docx-engine/collaboration-upgrade-engine', () => ({
   buildV2CollaborationUpgradeArtifactFromBundle: privateEngine.build,
   getCollaborationUpgradeEngineInfo: privateEngine.getInfo,
   preserveReleasedControlGroupInputs: privateEngine.preserveInputs,
+  repairCollaborationRoom: privateEngine.repairRoom,
   watchReleasedControlGroupIngress: privateEngine.watchIngress,
   validateV2CollaborationUpgradeTarget: privateEngine.validate,
 }));
@@ -35,6 +37,7 @@ import {
   getCollaborationUpgradeEngineInfo,
   validateV2CollaborationUpgradeTarget,
   preserveReleasedControlGroupInputs,
+  repairCollaborationRoom,
   watchReleasedControlGroupIngress,
   type CompleteV2CollaborationUpgradeArtifact,
   type V2CollaborationUpgradeTargetValidation,
@@ -84,6 +87,10 @@ describe('collaboration-upgrade engine public facade', () => {
   it('exposes both installed engine callbacks for retaining edits from released clients', () => {
     expect(preserveReleasedControlGroupInputs).toBe(privateEngine.preserveInputs);
     expect(watchReleasedControlGroupIngress).toBe(privateEngine.watchIngress);
+  });
+
+  it('exposes the installed engine room repair unchanged', () => {
+    expect(repairCollaborationRoom).toBe(privateEngine.repairRoom);
   });
 
   it('delegates provider-free target construction without changing its bytes', async () => {

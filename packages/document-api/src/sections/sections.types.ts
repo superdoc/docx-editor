@@ -176,11 +176,18 @@ export interface CreateSectionBreakSuccessResult {
   success: true;
   appliedChangeMode?: 'direct' | 'tracked';
   trackedChangeRefs?: TrackedChangeAddress[];
+  /**
+   * For `before` and `after` placements, the section the new break closes
+   * (the content before the break). For `documentEnd`, the new final section
+   * after the break.
+   */
   section: SectionAddress;
   /**
-   * Present only when the break is represented as a dedicated paragraph.
+   * The dedicated break paragraph created by the `asNewParagraph`
+   * representation, with the same `nodeId` that `blocks.list` reports.
    * Attached breaks omit this field because the boundary is carried by the
-   * preceding paragraph's sectPr rather than a new blank block.
+   * preceding paragraph's sectPr rather than a new blank block. Dry runs omit
+   * it because no paragraph is created.
    */
   breakParagraph?: BlockNodeAddress;
 }

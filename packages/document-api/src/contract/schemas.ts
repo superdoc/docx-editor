@@ -2267,8 +2267,16 @@ const createSectionBreakSuccessSchema = objectSchema(
     success: { const: true },
     appliedChangeMode: { enum: ['direct', 'tracked'] },
     trackedChangeRefs: arraySchema(trackChangeRefSchema),
-    section: sectionAddressSchema,
-    breakParagraph: blockNodeAddressSchema,
+    section: {
+      ...sectionAddressSchema,
+      description:
+        'For before and after placements, the section the new break closes (the content before the break). For documentEnd, the new final section after the break.',
+    },
+    breakParagraph: {
+      ...blockNodeAddressSchema,
+      description:
+        'The empty paragraph created by the asNewParagraph representation, with the same nodeId that blocks.list reports. Omitted for attachToPreviousParagraph and for dry runs.',
+    },
   },
   ['success', 'section'],
 );

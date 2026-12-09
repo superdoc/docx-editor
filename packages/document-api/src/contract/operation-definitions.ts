@@ -1372,7 +1372,8 @@ export const OPERATION_DEFINITIONS = {
     memberPath: 'create.sectionBreak',
     description:
       'Create a section break at the target location with optional initial section properties. Page margins are in inches. In V2 the resulting sections must have positive usable width and height.',
-    expectedResult: 'Returns a CreateSectionBreakResult with the new section break position and section address.',
+    expectedResult:
+      'Returns a CreateSectionBreakResult with the section address and, for a dedicated break paragraph, its block address. For before and after placements, section identifies the section the new break closes (the content before the break). For documentEnd, section identifies the new final section after the break. breakParagraph identifies the empty paragraph created by the asNewParagraph representation and uses the same nodeId that blocks.list reports for it; it is omitted for attachToPreviousParagraph and for dry runs.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',

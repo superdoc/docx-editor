@@ -151,6 +151,7 @@ export interface SectionMutationSuccessResult {
   section: SectionAddress;
   /** Committed review-aware content mode; omitted for dry runs, no-ops and non-reviewable settings. */
   appliedChangeMode?: ChangeMode;
+  trackedChangeRefs?: TrackedChangeAddress[];
 }
 
 export interface SectionMutationFailureResult {

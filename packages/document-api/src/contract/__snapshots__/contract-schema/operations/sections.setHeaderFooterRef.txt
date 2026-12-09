@@ -117,6 +117,12 @@
             },
             "success": {
               "const": true
+            },
+            "trackedChangeRefs": {
+              "items": {
+                "$ref": "#/$defs/TrackedChangeAddress"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -178,6 +184,12 @@
         },
         "success": {
           "const": true
+        },
+        "trackedChangeRefs": {
+          "items": {
+            "$ref": "#/$defs/TrackedChangeAddress"
+          },
+          "type": "array"
         }
       },
       "required": [

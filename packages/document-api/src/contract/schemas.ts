@@ -2197,6 +2197,7 @@ const sectionMutationSuccessSchema = objectSchema(
     dryRun: { type: 'boolean' },
     section: sectionAddressSchema,
     appliedChangeMode: { enum: ['direct', 'tracked'] },
+    trackedChangeRefs: arraySchema(trackChangeRefSchema),
   },
   ['success', 'section'],
 );

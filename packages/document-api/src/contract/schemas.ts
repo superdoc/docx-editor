@@ -2838,6 +2838,12 @@ const trackChangeReviewGroupSchema: JsonSchema = {
     trackChangeSectionTopologyReviewGroupSchema,
   ],
 };
+const trackChangeAliasIdsSchema: JsonSchema = {
+  ...arraySchema({ type: 'string' }),
+  description:
+    'Other public ids recorded for this change in this session that still resolve to it through trackChanges.get and trackChanges.decide, sorted; omitted when there are none.',
+};
+
 const trackChangeInfoSchema = objectSchema(
   {
     address: trackedChangeAddressSchema,
@@ -2853,6 +2859,7 @@ const trackChangeInfoSchema = objectSchema(
     sourceIds: trackChangeSourceIdsSchema,
     wordRevisionIds: trackChangeWordRevisionIdsSchema,
     revisionGroupId: { type: 'string' },
+    aliasIds: trackChangeAliasIdsSchema,
     reviewGroup: trackChangeReviewGroupSchema,
     splitFromId: { oneOf: [{ type: 'string' }, { type: 'null' }] },
     replacement: trackChangeReplacementSchema,
@@ -2914,6 +2921,7 @@ const trackChangeDomainItemSchema = discoveryItemSchema(
     sourceIds: trackChangeSourceIdsSchema,
     wordRevisionIds: trackChangeWordRevisionIdsSchema,
     revisionGroupId: { type: 'string' },
+    aliasIds: trackChangeAliasIdsSchema,
     reviewGroup: trackChangeReviewGroupSchema,
     author: { type: 'string' },
     authorEmail: { type: 'string' },

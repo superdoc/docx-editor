@@ -629,6 +629,8 @@ export interface TrackChangeInfo {
   wordRevisionIds?: TrackChangeWordRevisionIds;
   /** Stable revision-group id (spec §3, fragment lineage). */
   revisionGroupId?: string;
+  /** Other public ids recorded for this change in this session that still resolve to it through `trackChanges.get` and `trackChanges.decide`, sorted; omitted when there are none. */
+  aliasIds?: string[];
   reviewGroup?: TrackChangeReviewGroup;
   /** Set to the retired source id when this change is a partial-split fragment; otherwise `null`. */
   splitFromId?: string | null;
@@ -771,6 +773,8 @@ export interface TrackChangeDomain {
   structuralDescriptor?: TrackChangeStructuralDescriptor;
   /** Stable revision-group id. */
   revisionGroupId?: string;
+  /** Other public ids recorded for this change in this session that still resolve to it through `trackChanges.get` and `trackChanges.decide`, sorted; omitted when there are none. */
+  aliasIds?: string[];
   reviewGroup?: TrackChangeReviewGroup;
   /** Set to the retired source id when this list item is a partial-split fragment; otherwise `null`. */
   splitFromId?: string | null;

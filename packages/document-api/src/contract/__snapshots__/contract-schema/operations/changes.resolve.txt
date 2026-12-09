@@ -502,6 +502,13 @@
                               },
                               "type": "object"
                             },
+                            "aliasIds": {
+                              "description": "Other public ids recorded for this change in this session that still resolve to it through trackChanges.get and trackChanges.decide, sorted; omitted when there are none.",
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
                             "author": {
                               "type": "string"
                             },
@@ -3273,6 +3280,13 @@
                                 }
                               },
                               "type": "object"
+                            },
+                            "aliasIds": {
+                              "description": "Other public ids recorded for this change in this session that still resolve to it through trackChanges.get and trackChanges.decide, sorted; omitted when there are none.",
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
                             },
                             "author": {
                               "type": "string"

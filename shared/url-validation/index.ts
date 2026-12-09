@@ -289,14 +289,20 @@ function hostnameAsTyped(trimmed: string): string {
   return trimmed.slice(hostStartIndex, hostEndIndex).toLowerCase();
 }
 
+function homographWarningEnabled(): boolean {
+  try {
+    return process.env.NODE_ENV === 'development' || process.env.DEBUG_HYPERLINKS === 'true';
+  } catch {
+    return false;
+  }
+}
+
 function warnIfHostnameMayBeHomograph(trimmed: string): void {
   const hostname = hostnameAsTyped(trimmed);
-  if (!hostname || !NON_ASCII_CHARACTER_PATTERN.test(hostname)) return;
-  if (process.env.NODE_ENV === 'development' || process.env.DEBUG_HYPERLINKS === 'true') {
-    console.warn(
-      `[URL Validation] Potential homograph attack detected in hostname: ${hostname.slice(0, HOMOGRAPH_WARNING_HOSTNAME_LENGTH)}`,
-    );
-  }
+  if (!hostname || !NON_ASCII_CHARACTER_PATTERN.test(hostname) || !homographWarningEnabled()) return;
+  console.warn(
+    `[URL Validation] Potential homograph attack detected in hostname: ${hostname.slice(0, HOMOGRAPH_WARNING_HOSTNAME_LENGTH)}`,
+  );
 }
 
 function queryHasAttributeBreakingCharacter(trimmed: string): boolean {

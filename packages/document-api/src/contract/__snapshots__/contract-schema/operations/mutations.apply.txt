@@ -421,6 +421,13 @@
                               }
                             ]
                           },
+                          "skip": {
+                            "description": "Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require \"all\"; the step reports excluded matches as data.skippedCount.",
+                            "enum": [
+                              "non-editable"
+                            ],
+                            "type": "string"
+                          },
                           "within": {
                             "$ref": "#/$defs/BlockNodeAddress"
                           }
@@ -924,6 +931,13 @@
                                 "type": "object"
                               }
                             ]
+                          },
+                          "skip": {
+                            "description": "Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require \"all\"; the step reports excluded matches as data.skippedCount.",
+                            "enum": [
+                              "non-editable"
+                            ],
+                            "type": "string"
                           },
                           "within": {
                             "$ref": "#/$defs/BlockNodeAddress"
@@ -1963,6 +1977,13 @@
                               }
                             ]
                           },
+                          "skip": {
+                            "description": "Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require \"all\"; the step reports excluded matches as data.skippedCount.",
+                            "enum": [
+                              "non-editable"
+                            ],
+                            "type": "string"
+                          },
                           "within": {
                             "$ref": "#/$defs/BlockNodeAddress"
                           }
@@ -2201,6 +2222,13 @@
                                 "type": "object"
                               }
                             ]
+                          },
+                          "skip": {
+                            "description": "Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require \"all\"; the step reports excluded matches as data.skippedCount.",
+                            "enum": [
+                              "non-editable"
+                            ],
+                            "type": "string"
                           },
                           "within": {
                             "$ref": "#/$defs/BlockNodeAddress"

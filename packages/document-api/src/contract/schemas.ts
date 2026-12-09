@@ -8700,6 +8700,12 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         select: { oneOf: [planTextSelectorSchema, nodeSelectorSchema] },
         within: blockNodeAddressSchema,
         require: { enum: ['first', 'exactlyOne', 'all'] },
+        skip: {
+          enum: ['non-editable'],
+          type: 'string',
+          description:
+            'Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require "all"; the step reports excluded matches as data.skippedCount.',
+        },
       },
       ['by', 'select', 'require'],
     );

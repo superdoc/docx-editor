@@ -13,6 +13,12 @@ export type SelectWhere = {
   select: TextSelector | NodeSelector;
   within?: BlockNodeAddress;
   require: 'first' | 'exactlyOne' | 'all';
+  /**
+   * Exclude matches whose content cannot be edited, such as text inside a
+   * content-locked or non-text content control, instead of failing the plan.
+   * Supported only by `text.rewrite` and `text.delete` with `require: 'all'`.
+   */
+  skip?: 'non-editable';
 };
 
 export type RefWhere = {
@@ -265,6 +271,8 @@ export type TextStepData = {
   noopCount: number;
   /** Exact number of tracked-change identities authored by this step. */
   trackedChangeCount: number;
+  /** Number of matches excluded by `where.skip`. Present only when the step sets `skip`. */
+  skippedCount?: number;
 };
 
 export type AssertStepData = {
@@ -354,6 +362,8 @@ export type StepPreview = {
   op: string;
   /** Exact number of targets resolved for this step. */
   matchCount?: number;
+  /** Number of matches excluded by `where.skip`. Present only when the step sets `skip`. */
+  skippedCount?: number;
   resolutions?: TextStepResolution[];
   detailPage?: { offset: number; limit: number; returned: number };
   spanResolutions?: SpanStepResolution[];

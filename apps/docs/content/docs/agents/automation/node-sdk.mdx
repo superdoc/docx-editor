@@ -150,6 +150,28 @@ The limit counts everything the host holds, not one document. With two large doc
   steps that run past the limit.
 </Callout>
 
+### Agent action deadlines
+
+Core `superdoc_perform_action` dispatches also accept `{ timeoutMs }` as one
+whole-action budget, including revision fencing, planning, writes and evidence
+reads. It must be a positive finite number; omission preserves the existing
+request budgets. Expiry throws `SuperDocCliError` with code `ACTION_TIMEOUT`.
+Its frozen `details` contain `toolName`, `action`, `timeoutMs`, `executionState`,
+`retrySafe`, `completedMutatingOperations`, `uncertainMutatingOperations` and
+`recovery: 'reinspect'`. Counts describe document operations with confirmed
+revision changes or uncertain outcomes, not formatted ranges or logical revisions.
+
+An action timeout reports `not-started` / `retrySafe: true` only when no issued
+mutation can still apply. `partial` / `false` means confirmed mutations exist
+but the action has not finished verification; `unknown` / `false` means an
+issued mutation may still apply or its outcome could not be confirmed. The SDK
+stops issuing further operations from that action; an active host operation may
+finish after the response. This neither cancels nor rolls back host work. The
+response is delivered at the next event-loop opportunity; synchronous work cannot
+be preempted. Keep the same live document, inspect its text, formatting and tracked
+changes with fresh sufficient request budgets, then save/reopen and build a fresh
+action for inspected missing changes. Do not blindly replay replacements or inserts.
+
 ### Batch many operations into one request
 
 Two document-level batches collapse several operations into one request:

@@ -10,8 +10,8 @@ Don't open a public GitHub issue. Report the vulnerability privately:
 
 We acknowledge reports within **2 business days** and send a status update
 within **7 days**. Our [disclosure policy](https://docs.superdoc.dev/resources/security/#vulnerability-disclosure-policy)
-covers what to include, which packages it covers, how we handle reports, and how
-fixes are announced.
+covers what we treat as a vulnerability, what to include, which packages it
+covers, how we handle reports, and how fixes are announced.
 
 ## Supported Versions
 

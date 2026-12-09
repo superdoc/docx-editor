@@ -68,11 +68,34 @@ These packages, released by SuperDoc:
 
 - On npm: `superdoc`, `@superdoc/docx-engine`, `@superdoc/react`, `@superdoc/vue`, `@superdoc/sdk`, `@superdoc/cli`, `@superdoc/mcp`, and `@superdoc/fonts`.
 - On PyPI: `superdoc-sdk`.
+- On crates.io: `superdoc-sdk`.
 - On the VS Code Marketplace: SuperDoc - Word Document Editor (`superdoc-dev.superdoc-vscode-ext`).
 
 The policy also covers a vulnerability in a third-party dependency that these packages bundle or install, when it affects SuperDoc users. Report vulnerabilities in our hosted services, such as `api.superdoc.dev`, through the same channels.
 
 [SECURITY.md](https://github.com/superdoc/docx-editor/blob/main/SECURITY.md) lists the supported versions. Security fixes land in the latest patch release of the 2.x and 1.x lines of `superdoc`, and in the latest release of the other packages.
+
+### What we treat as a vulnerability
+
+A vulnerability is a flaw in a released SuperDoc package that someone can exploit to harm confidentiality, integrity, or availability. The attacker controls the input, such as a document's author, a collaborator, a model steered by document text, or the network, and gets something they shouldn't: they run code, read or change data that isn't theirs, or take a service down for others. Fixing it needs you to upgrade or change a setting.
+
+In scope, for example:
+
+- Script execution, including XSS, from document content or a collaborator's edits.
+- Code execution or file writes driven by a document or by model input.
+- One user reading or changing another user's data.
+- Denial of service from a crafted file, on a server that processes untrusted documents.
+
+Out of scope:
+
+- Input only the integrator controls, such as their own trusted code or SuperDoc configuration.
+- Documented behavior that works as designed.
+- A mistake that affects only the user's own work.
+- A dependency vulnerability that can't be reached through SuperDoc.
+- Code that no released version contains.
+- Hardening and defense-in-depth suggestions.
+
+We handle out-of-scope reports as ordinary issues, without an advisory. A problem in a hosted service, such as `api.superdoc.dev`, isn't in a package you install: we fix it and notify affected customers directly.
 
 ### What happens after you report
 

@@ -105,12 +105,22 @@ original names.
 The supported scope is non-default paragraph and character styles used in the main
 body, including inherited styles and outline-based TOCs. TOCs that select an affected
 style by identity (`\o`) or name (`\t`) are refused. Changes to defaults, table styles, affected styles
-used in other stories, simultaneous table topology changes, and inputs with pending
-revisions are refused. Adding a definition for an already-used unresolved style is
+used in other stories, and inputs with pending revisions are refused. Adding a definition for an already-used unresolved style is
 also refused. Decide pending revisions before making another style comparison.
 Numbering and settings keep their existing restrictions. Check eligibility for the
 actual pair. The versioned suggest-only review-store surface retains its separate
 policy and does not accept this option.
+
+A single supported table-row insertion or deletion can accompany a style-definition
+change when both calls explicitly select `styleChangeMode: 'tracked'` or `'direct'`.
+The row uses a native insertion or deletion revision, preserving the linked content
+controls. With tracked styles, affected retained paragraphs have separate formatting
+revisions; inserted content carries its proposed styling and deleted content retains
+its original styling. Accepting or rejecting all revisions reaches the corresponding
+rows and effective styles. With direct styles, rejecting the row revision keeps the
+adopted style definitions. An unused added style does not create a visible formatting
+revision. Other simultaneous table topology changes and unrelated body edits remain
+subject to the comparison's eligibility and live replay checks.
 
 ## Definitions and replay limits
 

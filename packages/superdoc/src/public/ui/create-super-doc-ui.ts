@@ -3371,6 +3371,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     decisionSettled: Promise<void>;
     repeatIntent: {
       acceptsRepeats: boolean;
+      committed: boolean;
+      landedAfter: number;
+      commandId: string;
+      views: Set<string>;
       sourceResult: (() => Promise<CommandExecutionResult>) | null;
       state: Promise<unknown> | null;
     };
@@ -3402,6 +3406,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       ? { tableId: table.tableId, story: { kind: 'story', storyType: 'body' }, cellIds }
       : null;
   };
+  const notePublishedListViews = (): void => {
+    if (!pendingListRequests.size) return;
+    const scope = safeCall(() => listSelectionScope(state.selection), null);
+    for (const { repeatIntent } of pendingListRequests)
+      repeatIntent.views.add(`${state.toolbar.commands[repeatIntent.commandId]?.active === true}${scope}`);
+  };
+
   const listSelectionScope = (selection: SelectionSlice): string | null => {
     if (selection.tableSelection?.selectionMode === 'cells') {
       const table = listTableSelection(selection);
@@ -5132,6 +5143,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const nextState = computeState(reason);
     syncOptimisticInlineSelection(nextState.selection);
     state = nextState;
+    notePublishedListViews();
     let listenerTotalMs = 0;
     let listenerMaxMs = 0;
     for (const listener of [...listeners]) {
@@ -7968,6 +7980,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     },
   ): Promise<CommandExecutionResult> => {
     const { editor, doc, mode, host } = invocation;
+    const observedScope = listSelectionScope(state.selection);
+    const observedActive = state.toolbar.commands[id]?.active === true;
     const lifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
     const capture = hostMethod(host, 'captureListCommand');
     const captured = safeCall<unknown>(() => capture?.(lifetime), null);
@@ -8014,6 +8028,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         null,
       ) ?? `invalid:${++nextListRequest}`;
     const earlier = [...pendingListRequests];
+    const committedBeforeInvocation = earlier.filter(
+      ({ repeatIntent }) => repeatIntent.committed || documentMutationRevision > repeatIntent.landedAfter,
+    );
     let settleDecision!: () => void;
     const decisionSettled = new Promise<void>((settle) => {
       settleDecision = settle;
@@ -8039,6 +8056,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       decisionSettled,
       repeatIntent: {
         acceptsRepeats: true,
+        committed: false,
+        landedAfter: Infinity,
+        commandId: id,
+        views: new Set([`${observedActive}${observedScope}`]),
         sourceResult: sourceResult
           ? () =>
               Promise.resolve(safeCall(() => sourceResult(), false)).then(commandResultFromOperationResult, () => false)
@@ -8085,17 +8106,16 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     });
     if (!request.cancelled) pendingListRequests.add(request);
     recompute();
+    const stale = () =>
+      disposed ||
+      request.cancelled ||
+      getEditor() !== editor ||
+      getEditor()?.doc !== doc ||
+      readDocumentMode() !== mode;
     void selectionPromise
       .then(async (selection) => {
         try {
-          if (
-            disposed ||
-            request.cancelled ||
-            getEditor() !== editor ||
-            getEditor()?.doc !== doc ||
-            readDocumentMode() !== mode
-          )
-            return false;
+          if (stale()) return false;
           const scope = await request.scopePromise;
           if (!scope) return false;
           for (const previous of earlier.reverse()) {
@@ -8108,15 +8128,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             )
               continue;
             await previous.decisionSettled;
-            if (
-              disposed ||
-              request.cancelled ||
-              getEditor() !== editor ||
-              getEditor()?.doc !== doc ||
-              readDocumentMode() !== mode
-            )
-              return false;
+            if (stale()) return false;
             if (previous.cancelled) continue;
+            const blockIds = selectionBlockIds(selection);
+            if (
+              committedBeforeInvocation.includes(previous) &&
+              observedScope === scope &&
+              (previous.repeatIntent.views.has(`${!observedActive}${scope}`) ||
+                (observedActive && blockIds.length === 1 && selection.tableSelection?.selectionMode !== 'cells'))
+            ) {
+              const applied = await resolveListStateForBlock(doc, blockIds[0], selectionStory(selection));
+              if (applied.isListItem != null && (applied.seed === kind) === observedActive) {
+                previous.repeatIntent.acceptsRepeats = false;
+                break;
+              }
+            }
             let repeat =
               previous.repeatIntent.acceptsRepeats && previous.kind === kind && previous.optionsKey === optionsKey;
             if (repeat && previous.repeatIntent.state) {
@@ -8131,14 +8157,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
                 repeat = false;
               }
             }
-            if (
-              disposed ||
-              request.cancelled ||
-              getEditor() !== editor ||
-              getEditor()?.doc !== doc ||
-              readDocumentMode() !== mode
-            )
-              return false;
+            if (stale()) return false;
             if (previous.cancelled) continue;
             if (repeat && previous.repeatIntent.acceptsRepeats) {
               request.repeatIntent = previous.repeatIntent;
@@ -8149,15 +8168,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             break;
           }
           const execute = (signal?: AbortSignal) => {
-            if (
-              disposed ||
-              request.cancelled ||
-              signal?.aborted ||
-              getEditor() !== editor ||
-              getEditor()?.doc !== doc ||
-              readDocumentMode() !== mode
-            )
-              return false;
+            if (stale() || signal?.aborted) return false;
             if (requireEnabled) {
               const command = computeCommandState(id, doc, selection, projectSelectionInlineValues(selection));
               if (!command.supported || !command.enabled) return false;
@@ -8172,7 +8183,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
               capturedListApplications.delete(selection);
             }
             const source = listCommandSourceSettlements.get(selection) ?? Promise.resolve(false);
-            request.repeatIntent.sourceResult ??= () => source;
+            const intent = request.repeatIntent;
+            // SD-8779: list edits land synchronously in dispatch, so a later document change follows this edit.
+            intent.landedAfter = documentMutationRevision;
+            void (intent.sourceResult ??= () => source)().then((value) => {
+              intent.committed = commandResultSucceeded(value);
+            });
             signal?.addEventListener('abort', request.cancel, { once: true });
             return Promise.race([lastCommandSettlement, cancelled]).finally(() =>
               signal?.removeEventListener('abort', request.cancel),

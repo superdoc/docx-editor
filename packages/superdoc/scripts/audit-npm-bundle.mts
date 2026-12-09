@@ -82,7 +82,7 @@ for (const budget of [
 }
 
 const staticClosureGzip = auditEntryGzipBudgets(distRoot, [
-  { entry: 'superdoc.es.js', limitBytes: 484_500 },
+  { entry: 'superdoc.es.js', limitBytes: 485_000 },
   { entry: 'public/ui.es.js', limitBytes: 142_000 },
   { entry: 'public/ui-react.es.js', limitBytes: 144_500 },
   { entry: 'public/ui-vue.es.js', limitBytes: 145_500 },

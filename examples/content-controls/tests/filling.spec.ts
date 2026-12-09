@@ -99,7 +99,7 @@ test('populates, exports, and reopens the service agreement', async ({ page }) =
   await expect(page.locator('#filling-status')).toHaveText('Updated 3 locations.', { timeout: 120_000 });
   await expect(page.locator('#editor')).toContainText(clientName);
 
-  await page.getByLabel('Auto-renew').check();
+  await page.getByRole('form', { name: 'Template fields' }).getByLabel('Auto-renew').check();
   await expect(page.locator('#filling-status')).toHaveText('Updated 1 location.', { timeout: 120_000 });
   await expect(page.locator('#editor')).toContainText('☒');
 
@@ -144,7 +144,7 @@ test('populates, exports, and reopens the service agreement', async ({ page }) =
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Client legal name' })).toBeEnabled({ timeout: 120_000 });
   await expect(page.getByRole('textbox', { name: 'Client legal name' })).toHaveValue(clientName);
-  await expect(page.getByLabel('Auto-renew')).toBeChecked();
+  await expect(page.getByRole('form', { name: 'Template fields' }).getByLabel('Auto-renew')).toBeChecked();
   expect(errors).toEqual([]);
 });
 
@@ -209,7 +209,7 @@ test('exports the latest form values without waiting for debounced updates', asy
   await expect(nameInput).toBeEnabled({ timeout: 120_000 });
 
   await nameInput.fill(clientName);
-  await page.getByLabel('Auto-renew').check();
+  await page.getByRole('form', { name: 'Template fields' }).getByLabel('Auto-renew').check();
   const download = page.waitForEvent('download', { timeout: 120_000 });
   await page.getByRole('button', { name: 'Export DOCX' }).click();
   const downloadPath = await (await download).path();
@@ -298,7 +298,7 @@ test('keeps export disabled when a template field has an incompatible type', asy
 
   await page.goto('/?workflow=fill');
   await expect(page.getByRole('textbox', { name: 'Client legal name' })).toBeEnabled({ timeout: 120_000 });
-  await expect(page.getByLabel('Auto-renew')).toBeDisabled();
+  await expect(page.getByRole('form', { name: 'Template fields' }).getByLabel('Auto-renew')).toBeDisabled();
   await expect(page.locator('#filling-status')).toHaveText('Template fields are missing or incompatible.');
   await expect(page.getByRole('button', { name: 'Export DOCX' })).toBeDisabled();
 });

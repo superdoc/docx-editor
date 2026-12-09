@@ -8963,7 +8963,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         getComment ? () => getComment({ commentId }) as CommentInfo | null : undefined,
         null,
       );
-      return isPromiseLike(result) ? null : result;
+      if (isPromiseLike(result)) {
+        Promise.resolve(result).then(undefined, () => undefined);
+        return null;
+      }
+      return result;
     },
     createFromCapture: (capture, input): WorkflowReceipt => {
       const refusal = commentWriteRefusal();

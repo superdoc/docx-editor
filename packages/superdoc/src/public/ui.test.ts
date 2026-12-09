@@ -24883,6 +24883,101 @@ describe('public ui — async browser reads (read coordinator)', () => {
     expect(typeof ui.toolbar.executeAsync).toBe('function');
     expect(typeof ui.commands.get('bold').executeAsync).toBe('function');
   });
+
+  describe('SD-9683 comments.getById fallback', () => {
+    const unhandled: unknown[] = [];
+    const recordUnhandled = (reason: unknown) => unhandled.push(reason);
+
+    afterEach(() => {
+      process.off('unhandledRejection', recordUnhandled);
+      unhandled.splice(0);
+    });
+
+    const targetNotFound = () => Object.assign(new Error('Comment not found.'), { code: 'TARGET_NOT_FOUND' });
+
+    const settle = async () => {
+      await flush();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    };
+
+    async function setup(items: Array<{ id: string; text: string }> = [{ id: 'c-1', text: 'hi' }]) {
+      const hostEvents: Array<(event: Record<string, unknown>) => void> = [];
+      const state = { items };
+      const { superdoc } = makeAsyncSuperdoc({ hostEvents, comments: () => Promise.resolve({ items: state.items }) });
+      const comments = superdoc.activeEditor.doc.comments as Record<string, unknown>;
+      const calls: Array<{ commentId: string }> = [];
+      const replies: Array<() => unknown> = [];
+      const get = (input: { commentId: string }): unknown => {
+        calls.push(input);
+        const reply = replies.shift();
+        return reply ? reply() : Promise.reject(targetNotFound());
+      };
+      comments.get = get;
+      const ui = createSuperDocUI({ superdoc });
+      await flush();
+      process.on('unhandledRejection', recordUnhandled);
+      return { ui, get, calls, replies, comments, state, hostEvents };
+    }
+
+    it('returns null for missing comments without unhandled rejections', async () => {
+      const { ui, calls } = await setup();
+
+      const results = [
+        ui.comments.getById('no-such-comment'),
+        ui.comments.getById('no-such-comment'),
+        ui.comments.getById('no-such-comment'),
+      ];
+      await settle();
+
+      expect(results).toEqual([null, null, null]);
+      expect(calls).toEqual(Array.from({ length: 3 }, () => ({ commentId: 'no-such-comment' })));
+      expect(unhandled).toEqual([]);
+    });
+
+    it('returns loaded comments from the snapshot and null once they are gone', async () => {
+      const { ui, calls, state, hostEvents } = await setup();
+
+      expect(ui.comments.getById('c-1')).toMatchObject({ id: 'c-1', text: 'hi' });
+      expect(calls).toEqual([]);
+
+      state.items = [];
+      for (const listener of hostEvents) listener({ type: 'collaboration:remote-comments-changed' });
+      await settle();
+
+      expect(ui.comments.list()).toEqual([]);
+      expect(ui.comments.getById('c-1')).toBeNull();
+      expect(calls).toEqual([{ commentId: 'c-1' }]);
+      await settle();
+      expect(unhandled).toEqual([]);
+    });
+
+    it('leaves the Document API get contract unchanged', async () => {
+      const { ui, get, replies, comments } = await setup();
+
+      ui.comments.getById('no-such-comment');
+      expect(comments.get).toBe(get);
+      await expect((comments.get as typeof get)({ commentId: 'no-such-comment' })).rejects.toMatchObject({
+        code: 'TARGET_NOT_FOUND',
+      });
+
+      const shared = Promise.reject(targetNotFound());
+      replies.push(() => shared);
+      expect(ui.comments.getById('shared-miss')).toBeNull();
+      await expect(shared).rejects.toMatchObject({ code: 'TARGET_NOT_FOUND' });
+
+      const syncComment = { id: 'sync-1', text: 'sync' };
+      replies.push(() => syncComment);
+      expect(ui.comments.getById('sync-1')).toBe(syncComment);
+
+      replies.push(() => {
+        throw targetNotFound();
+      });
+      expect(ui.comments.getById('sync-throw')).toBeNull();
+
+      await settle();
+      expect(unhandled).toEqual([]);
+    });
+  });
 });
 
 describe('SD-6351 paragraph capture conversions', () => {

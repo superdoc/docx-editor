@@ -36,6 +36,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { ListHelpers } from '../list-numbering-helpers.js';
 import { generateDocxRandomId } from '../generateDocxRandomId.js';
 import { readImageDimensionsFromDataUri } from '../../super-converter/image-dimensions.js';
+import {
+  canImportImageSource,
+  normalizeImportedImageSource,
+  skippedImageSourceReason,
+} from '../../../extensions/image/imageHelpers/importedImageSource.js';
 import type { MdastConversionContext, MarkdownDiagnostic } from './types.js';
 
 // ---------------------------------------------------------------------------
@@ -369,6 +374,10 @@ function convertImageBlock(node: MdastImage, ctx: MdastConversionContext): JsonN
     addDiagnostic(ctx, 'warning', 'image', 'Image with empty URL — skipped.', node);
     return makeParagraph([]);
   }
+  if (!canImportImageSource(node.url)) {
+    addDiagnostic(ctx, 'warning', 'image', skippedImageSourceReason(node.url), node);
+    return makeParagraph([]);
+  }
 
   const imageNode: JsonNode = { type: 'image', attrs: buildImageAttrs(node, ctx) };
 
@@ -500,6 +509,10 @@ function convertInlineImage(node: MdastImage, ctx: MdastConversionContext): Json
     addDiagnostic(ctx, 'warning', 'image', 'Inline image with empty URL — skipped.', node);
     return [];
   }
+  if (!canImportImageSource(node.url)) {
+    addDiagnostic(ctx, 'warning', 'image', skippedImageSourceReason(node.url), node);
+    return [];
+  }
   return [
     {
       type: 'image',
@@ -509,15 +522,16 @@ function convertInlineImage(node: MdastImage, ctx: MdastConversionContext): Json
 }
 
 function buildImageAttrs(node: MdastImage, ctx: MdastConversionContext): Record<string, unknown> {
+  const src = normalizeImportedImageSource(node.url);
   const attrs: Record<string, unknown> = {
-    src: node.url,
+    src,
     alt: node.alt ?? null,
     title: node.title ?? null,
     sdImageId: uuidv4(),
     id: generateUniqueImageDocPrId(ctx),
   };
 
-  const dimensions = readImageDimensionsFromDataUri(node.url);
+  const dimensions = readImageDimensionsFromDataUri(src);
   if (dimensions) {
     attrs.size = dimensions;
   }

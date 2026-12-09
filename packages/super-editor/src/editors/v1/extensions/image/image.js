@@ -4,6 +4,11 @@ import { Node } from '@core/Node.js';
 import { formatInsetClipPathTransform } from '@superdoc/contracts';
 import { ImageRegistrationPlugin } from './imageHelpers/imageRegistrationPlugin.js';
 import { ImagePositionPlugin } from './imageHelpers/imagePositionPlugin.js';
+import {
+  canImportImageSource,
+  normalizeImportedImageSource,
+  skippedImageSourceReason,
+} from './imageHelpers/importedImageSource.js';
 import { getNormalizedImageAttrs } from './imageHelpers/legacyAttributes.js';
 import { getRotationMargins } from './imageHelpers/rotation.js';
 import { inchesToPixels } from '@converter/helpers.js';
@@ -105,6 +110,7 @@ export const Image = Node.create({
 
       src: {
         default: null,
+        parseDOM: (element) => normalizeImportedImageSource(element.getAttribute('src')),
         renderDOM: ({ src }) => {
           return {
             src: this.storage.media[src] ?? src,
@@ -386,6 +392,17 @@ export const Image = Node.create({
 
   parseDOM() {
     return [
+      {
+        // Matching this rule ignores the image, so it runs first and matches only sources to drop.
+        tag: 'img[src]',
+        ignore: true,
+        getAttrs: (element) => {
+          const src = element.getAttribute('src');
+          if (canImportImageSource(src)) return false;
+          console.warn(`[super-editor] ${skippedImageSourceReason(src)}`);
+          return null;
+        },
+      },
       {
         tag: this.options.allowBase64 ? 'img[src]' : 'img[src]:not([src^="data:"])',
       },

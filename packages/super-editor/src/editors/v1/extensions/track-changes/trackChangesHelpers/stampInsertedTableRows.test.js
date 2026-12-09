@@ -151,7 +151,7 @@ describe('authoring: tracked whole-table insertion stamps row revisions', () => 
       return n;
     };
 
-    editor = setup({ track: true, content: '<p><img src="test.png" /></p>' });
+    editor = setup({ track: true, content: '<p><img src="word/media/test.png" /></p>' });
     expect(countImages(editor)).toBe(1);
 
     editor.commands.selectAll();

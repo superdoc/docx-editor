@@ -138,6 +138,10 @@ const editor = await Editor.open(file, {
   Initialize with Markdown (converts to document)
 </ParamField>
 
+<Note>
+  Outside the browser, for example in Node.js, images in imported HTML or Markdown are kept only when embedded as `data:` URIs. Other image sources are skipped and never fetched.
+</Note>
+
 <ParamField path="json" type="Object">
   Use ProseMirror JSON content instead of DOCX parsing
 </ParamField>

@@ -1,4 +1,5 @@
 import { parseSfntNaturalLineMetrics, type SfntNaturalLineMetrics } from './natural-line-metrics';
+import { parseUnicodeCoverage, type UnicodeCoverage } from './unicode-coverage';
 
 type MetricTables = Map<string, Uint8Array>;
 type Cursor = { offset: number };
@@ -13,6 +14,7 @@ const WOFF2_ARBITRARY_TAG_INDEX = 63;
 const WOFF2_NULL_GLYF_TRANSFORM = 3;
 const MAX_DECOMPRESSED_FONT_BYTES = 128 * 1024 * 1024;
 const METRIC_TABLE_TAGS: ReadonlySet<string> = new Set(['head', 'hhea', 'OS/2']);
+const READ_TABLE_TAGS: ReadonlySet<string> = new Set([...METRIC_TABLE_TAGS, 'cmap']);
 const VARIATION_TABLE_TAGS: ReadonlySet<string> = new Set(['fvar', 'MVAR']);
 
 const WOFF2_KNOWN_TAGS = [
@@ -134,7 +136,7 @@ function readUIntBase128(view: DataView, cursor: Cursor): number | null {
 
 export type BrotliDecompressor = (input: Uint8Array, outputLength: number) => Promise<Uint8Array | null>;
 
-export type FontFileReadOptions = { decompressBrotli?: BrotliDecompressor };
+export type FontFileReadOptions = { decompressBrotli?: BrotliDecompressor; includeUnicodeCoverage?: boolean };
 
 async function decompressBrotli(
   input: Uint8Array,
@@ -191,7 +193,7 @@ async function readWoff2MetricTables(
   if (!stream) return null;
   const tables: MetricTables = new Map();
   for (const entry of entries) {
-    if (METRIC_TABLE_TAGS.has(entry.tag)) {
+    if (READ_TABLE_TAGS.has(entry.tag)) {
       tables.set(entry.tag, stream.subarray(entry.streamOffset, entry.streamOffset + entry.length));
     }
   }
@@ -243,7 +245,7 @@ async function readWoffMetricTables(bytes: Uint8Array, view: DataView): Promise<
 
   const tables: MetricTables = new Map();
   for (const entry of entries) {
-    if (!METRIC_TABLE_TAGS.has(entry.tag)) continue;
+    if (!READ_TABLE_TAGS.has(entry.tag)) continue;
     if (entry.offset > bytes.byteLength || entry.compressedLength > bytes.byteLength - entry.offset) return null;
     const stored = bytes.subarray(entry.offset, entry.offset + entry.compressedLength);
     const table =
@@ -261,16 +263,23 @@ async function readWoffMetricTables(bytes: Uint8Array, view: DataView): Promise<
 export async function readFontFileNaturalLineMetrics(
   font: ArrayBuffer | ArrayBufferView,
   options: FontFileReadOptions = {},
-): Promise<SfntNaturalLineMetrics | null> {
+): Promise<(SfntNaturalLineMetrics & { unicodeCoverage?: UnicodeCoverage | null }) | null> {
   const bytes =
     font instanceof ArrayBuffer ? new Uint8Array(font) : new Uint8Array(font.buffer, font.byteOffset, font.byteLength);
   if (bytes.byteLength < 4) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const signature = view.getUint32(0);
-  if (signature !== WOFF_SIGNATURE && signature !== WOFF2_SIGNATURE) return parseSfntNaturalLineMetrics(bytes);
-  const tables =
-    signature === WOFF2_SIGNATURE
-      ? await readWoff2MetricTables(bytes, view, options.decompressBrotli)
-      : await readWoffMetricTables(bytes, view);
-  return tables ? parseSfntNaturalLineMetrics(sfntFromTables(tables)) : null;
+  let sfnt = bytes;
+  if (signature === WOFF_SIGNATURE || signature === WOFF2_SIGNATURE) {
+    const tables =
+      signature === WOFF2_SIGNATURE
+        ? await readWoff2MetricTables(bytes, view, options.decompressBrotli)
+        : await readWoffMetricTables(bytes, view);
+    if (!tables) return null;
+    sfnt = sfntFromTables(tables);
+  }
+  const metrics = parseSfntNaturalLineMetrics(sfnt);
+  return metrics && options.includeUnicodeCoverage
+    ? { ...metrics, unicodeCoverage: parseUnicodeCoverage(sfnt) }
+    : metrics;
 }

@@ -590,6 +590,7 @@ export type KnownThemeToken =
   | '--sd-ui-ruler-handle-active-bg'
   | '--sd-ui-ruler-handle-bg'
   | '--sd-ui-ruler-handle-radius'
+  | '--sd-ui-ruler-indent-bg'
   | '--sd-ui-ruler-text'
   | '--sd-ui-ruler-z-index'
   | '--sd-ui-search-match-active-bg'

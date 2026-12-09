@@ -11,6 +11,22 @@ export interface RulerPageBase {
   marginLeftPx: number;
 }
 
+export type RulerIndentMarker = 'first-line' | 'hanging' | 'left' | 'right';
+
+export interface RulerParagraph {
+  firstParagraphId: string;
+  lastParagraphId: string;
+  count: number;
+  leftPx: number;
+  rightPx: number;
+  firstLinePx: number;
+  hangingPx: number;
+  insetStartPx: number;
+  insetEndPx: number;
+  editable: boolean;
+  disabledReason?: string;
+}
+
 export interface RulerContext {
   sectionId: string | null;
   sectionIndex: number;
@@ -19,6 +35,7 @@ export interface RulerContext {
   zoom: { scale: number };
   editable: boolean;
   renderEpoch: number;
+  paragraph?: RulerParagraph | null;
 }
 
 export interface RulerViewedPage {
@@ -39,8 +56,20 @@ export type RulerSetMarginsResult =
   | { status: 'committed'; sectionId: string; sectionIndex: number; applied: PageMargins; renderEpoch: number }
   | { status: 'rejected'; reason: string; detail?: string };
 
+export interface RulerSetParagraphIndentInput {
+  firstParagraphId: string;
+  lastParagraphId: string;
+  marker: RulerIndentMarker;
+  positionTwips: number;
+}
+
+export type RulerSetParagraphIndentResult =
+  | { status: 'committed'; renderEpoch: number }
+  | { status: 'rejected'; reason: string; detail?: string };
+
 export interface RulerPageLayout {
   setMargins(input: RulerSetMarginsInput): Promise<RulerSetMarginsResult>;
+  setParagraphIndent?(input: RulerSetParagraphIndentInput): Promise<RulerSetParagraphIndentResult>;
   listSections(): ReadonlyArray<{ sectionId: string; margins?: PageMargins }>;
   getActiveRulerContext(): RulerContext | null;
   getViewedRulerPage?(): RulerViewedPage | null;

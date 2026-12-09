@@ -552,6 +552,7 @@ const {
 const { handlePageReady, modules, user, getDocument } = superdocStore;
 
 const i18n = useSuperDocI18n();
+const v2RulerI18n = computed(() => engineUiI18n(i18n));
 const surfaceManager = inject<SurfaceManager | null>('surfaceManager', null);
 const passwordPrompt = usePasswordPrompt({
   getSurfaceManager: () => surfaceManager,
@@ -4028,6 +4029,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
                   :page-layout="(proxy.$superdoc.activeEditor as V2ActiveEditorView).pageLayout"
                   :measurement-unit="measurementUnit"
                   :viewed-page="v2ViewedRulerPage"
+                  :i18n="v2RulerI18n"
                   @page-margins-change="(event: V2PageMarginsChangeEvent) => handleV2PageMarginsChange(doc, event)"
                 />
               </div>
@@ -4037,6 +4039,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
                 :page-layout="(proxy.$superdoc.activeEditor as V2ActiveEditorView).pageLayout"
                 :measurement-unit="measurementUnit"
                 :viewed-page="v2ViewedRulerPage"
+                :i18n="v2RulerI18n"
                 @page-margins-change="(event: V2PageMarginsChangeEvent) => handleV2PageMarginsChange(doc, event)"
               />
             </div>

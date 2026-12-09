@@ -141,6 +141,7 @@
   --sd-ui-ruler-handle-bg: #cccccc;
   --sd-ui-ruler-handle-active-bg: #2563eb66;
   --sd-ui-ruler-guide: #aaaaaa;
+  --sd-ui-ruler-indent-bg: var(--sd-ui-ruler-text);
   --sd-ui-ruler-handle-radius: 4px;
 
   /* UI: context menu */

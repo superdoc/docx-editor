@@ -1,21 +1,29 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, reactive, ref, watch, type CSSProperties } from 'vue';
+import { computed, onMounted, onBeforeUnmount, reactive, ref, shallowRef, toRaw, watch, type CSSProperties } from 'vue';
 import {
   generateRulerDefinitionFromPx,
   clampHandlePosition,
   calculateMarginFromHandle,
 } from '../../helpers/ruler-core';
 import type { RulerDefinition, RulerTick } from '../../helpers/ruler-core';
+import { createUiTranslator } from '../../helpers/ui-text';
+import type { V2UiI18n } from '../../helpers/ui-i18n';
+import { editor } from '../../ui-strings/editor';
 import type {
   PageMarginSide,
   PageMarginsChangePayload,
   RulerContext,
+  RulerIndentMarker,
   RulerPageLayout,
+  RulerParagraph,
   RulerViewedPage,
 } from './ruler-types';
 
 const PPI = 96;
 const MIN_CONTENT_SIZE_PX = 200;
+const TWIPS_PER_PX = 15;
+const MIN_INDENT_TEXT_WIDTH_PX = 820 / TWIPS_PER_PX;
+const INDENT_SNAP_PX = { in: PPI / 16, cm: PPI / 2.54 / 4 } as const;
 
 type HorizontalHandleSide = 'left' | 'right';
 type VerticalHandleSide = 'top' | 'bottom';
@@ -33,11 +41,38 @@ interface PendingCommittedHandle extends MarginHandle {
   viewedPage?: RulerViewedPage;
 }
 
+type IndentMarkerKind = RulerIndentMarker;
+
+interface IndentValues {
+  left: number;
+  right: number;
+  offset: number;
+}
+
+interface IndentDrag {
+  kind: IndentMarkerKind;
+  paragraph: RulerParagraph;
+  layout: RulerPageLayout;
+  start: IndentValues;
+  grabOffset: number;
+  startClientX: number;
+}
+
 const props = defineProps<{
   pageLayout: RulerPageLayout;
   measurementUnit?: 'in' | 'cm';
   viewedPage?: RulerViewedPage | null;
+  i18n?: V2UiI18n;
 }>();
+
+const editorStrings = computed(() => createUiTranslator('editor', editor, props.i18n));
+const INDENT_MARKER_LABELS = {
+  'first-line': 'rulerFirstLineIndent',
+  hanging: 'rulerHangingIndent',
+  left: 'rulerLeftIndent',
+  right: 'rulerRightIndent',
+} as const;
+const indentMarkerLabel = (kind: IndentMarkerKind) => editorStrings.value.string(INDENT_MARKER_LABELS[kind]);
 
 const emit = defineEmits<{
   'page-margins-change': [payload: PageMarginsChangePayload];
@@ -72,6 +107,202 @@ const baseWidthPx = computed(() => context.value?.base.widthPx ?? 8.5 * PPI);
 
 const isEditable = computed(() => Boolean(context.value?.editable));
 const isVerticalEditable = computed(() => Boolean(props.viewedPage?.context.editable));
+
+const indentDrag = shallowRef<IndentDrag | null>(null);
+const indentPreview = ref<{ firstParagraphId: string; values: IndentValues } | null>(null);
+const isCommittingIndent = ref(false);
+
+const activeParagraph = computed(() => context.value?.paragraph ?? null);
+const isIndentEditable = computed(() => Boolean(activeParagraph.value?.editable));
+const hoveredIndent = ref<IndentMarkerKind | null>(null);
+
+const indentMarkerGroup = (kind: IndentMarkerKind) => (kind === 'hanging' ? 'left' : kind);
+
+const isIndentHighlighted = (kind: IndentMarkerKind) => {
+  const highlighted = indentDrag.value?.kind ?? hoveredIndent.value;
+  return isIndentEditable.value && highlighted != null && indentMarkerGroup(highlighted) === indentMarkerGroup(kind);
+};
+
+const indentValuesOf = (paragraph: RulerParagraph): IndentValues => ({
+  left: paragraph.leftPx,
+  right: paragraph.rightPx,
+  offset: paragraph.firstLinePx - paragraph.hangingPx,
+});
+
+const displayedIndentValues = computed<IndentValues | null>(() => {
+  const paragraph = activeParagraph.value;
+  if (!paragraph) return null;
+  const preview = indentPreview.value;
+  return preview && preview.firstParagraphId === paragraph.firstParagraphId
+    ? preview.values
+    : indentValuesOf(paragraph);
+});
+
+const contentEdges = (base: RulerContext['base'], paragraph: RulerParagraph) => ({
+  contentLeft: (base.marginLeftPx ?? 0) + paragraph.insetStartPx,
+  contentRight: base.widthPx - (base.marginRightPx ?? 0) - paragraph.insetEndPx,
+});
+
+const markerX = (kind: IndentMarkerKind, positions: { left: number; firstLine: number; right: number }) =>
+  kind === 'first-line' ? positions.firstLine : kind === 'right' ? positions.right : positions.left;
+
+const indentMarkerPositions = computed(() => {
+  const paragraph = activeParagraph.value;
+  const values = displayedIndentValues.value;
+  const base = context.value?.base;
+  if (!paragraph || !values || !base) return null;
+  const { contentLeft, contentRight } = contentEdges(base, paragraph);
+  const left = contentLeft + values.left;
+  return { left, hanging: left, firstLine: left + values.offset, right: contentRight - values.right };
+});
+
+const indentMarkerStyle = (kind: IndentMarkerKind): CSSProperties => {
+  const positions = indentMarkerPositions.value;
+  if (!positions) return { display: 'none' };
+  const x = markerX(kind, positions);
+  return { left: `${x * zoomScale.value}px` };
+};
+
+const indentDragIndicatorStyle = computed<CSSProperties>(() => {
+  const drag = indentDrag.value;
+  const positions = indentMarkerPositions.value;
+  if (!drag || !positions) return { display: 'none' };
+  const x = markerX(drag.kind, positions);
+  const stage = ruler.value?.ownerDocument?.querySelector('[data-editor-mount="v2"]') ?? null;
+  const stageHeight = stage?.getBoundingClientRect().height ?? null;
+  return { left: `${x * zoomScale.value}px`, minHeight: stageHeight ? `${stageHeight}px` : '100%' };
+});
+
+const snapIndent = (px: number) => {
+  const step = INDENT_SNAP_PX[props.measurementUnit ?? 'in'];
+  return Math.round(px / step) * step;
+};
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+
+const proposeIndentValues = (drag: IndentDrag, clientX: number, unsnapped: boolean): IndentValues | null => {
+  const base = context.value?.base;
+  if (!base) return null;
+  const snap = (px: number) => (unsnapped ? px : snapIndent(px));
+  const { paragraph, start } = drag;
+  const { contentLeft, contentRight } = contentEdges(base, paragraph);
+  const pageRight = base.widthPx;
+  const x = horizontalBasePosition(clientX) - drag.grabOffset;
+  const rightX = contentRight - start.right;
+  const leftX = contentLeft + start.left;
+  const firstX = leftX + start.offset;
+  switch (drag.kind) {
+    case 'first-line': {
+      const next = contentLeft + snap(clamp(x, 0, rightX - MIN_INDENT_TEXT_WIDTH_PX) - contentLeft);
+      return { ...start, offset: clamp(next, 0, rightX - MIN_INDENT_TEXT_WIDTH_PX) - leftX };
+    }
+    case 'hanging': {
+      const next = contentLeft + snap(clamp(x, 0, rightX - MIN_INDENT_TEXT_WIDTH_PX) - contentLeft);
+      const left = clamp(next, 0, rightX - MIN_INDENT_TEXT_WIDTH_PX) - contentLeft;
+      return { ...start, left, offset: firstX - (contentLeft + left) };
+    }
+    case 'left': {
+      const min = Math.max(0, -start.offset);
+      const max = rightX - MIN_INDENT_TEXT_WIDTH_PX - Math.max(0, start.offset);
+      const next = contentLeft + snap(clamp(x, min, max) - contentLeft);
+      return { ...start, left: clamp(next, min, max) - contentLeft };
+    }
+    case 'right': {
+      const min = Math.max(leftX, firstX) + MIN_INDENT_TEXT_WIDTH_PX;
+      const next = contentRight - snap(contentRight - clamp(x, min, pageRight));
+      return { ...start, right: contentRight - clamp(next, min, pageRight) };
+    }
+  }
+};
+
+const toTwips = (px: number) => Math.round(px * TWIPS_PER_PX);
+
+const markerPosition = (kind: IndentMarkerKind, values: IndentValues) =>
+  kind === 'right' ? values.right : kind === 'first-line' ? values.left + values.offset : values.left;
+
+const sameIndentValues = (a: IndentValues, b: IndentValues) =>
+  Math.abs(a.left - b.left) < 0.5 && Math.abs(a.right - b.right) < 0.5 && Math.abs(a.offset - b.offset) < 0.5;
+
+const handleIndentMouseDown = (event: MouseEvent, kind: IndentMarkerKind) => {
+  const paragraph = activeParagraph.value;
+  if (!paragraph?.editable || isDragging.value || indentDrag.value || isCommittingIndent.value || isCommitting.value)
+    return;
+  const positions = indentMarkerPositions.value;
+  if (!positions || typeof props.pageLayout.setParagraphIndent !== 'function') return;
+  const grabbedX = markerX(kind, positions);
+  indentDrag.value = {
+    kind,
+    paragraph,
+    layout: toRaw(props.pageLayout),
+    start: indentValuesOf(paragraph),
+    grabOffset: horizontalBasePosition(event.clientX) - grabbedX,
+    startClientX: event.clientX,
+  };
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+const handleIndentMouseMove = (event: MouseEvent) => {
+  const drag = indentDrag.value;
+  if (!drag) return;
+  if (
+    drag.layout !== toRaw(props.pageLayout) ||
+    activeParagraph.value?.firstParagraphId !== drag.paragraph.firstParagraphId
+  ) {
+    cancelIndentDrag();
+    return;
+  }
+  if (Math.abs(event.clientX - drag.startClientX) < 1) {
+    indentPreview.value = null;
+    return;
+  }
+  const values = proposeIndentValues(drag, event.clientX, event.altKey);
+  if (values) indentPreview.value = { firstParagraphId: drag.paragraph.firstParagraphId, values };
+};
+
+const cancelIndentDrag = () => {
+  indentDrag.value = null;
+  indentPreview.value = null;
+};
+
+const handleIndentMouseUp = async (event: MouseEvent) => {
+  const drag = indentDrag.value;
+  if (!drag) return;
+  handleIndentMouseMove(event);
+  const preview = indentPreview.value;
+  indentDrag.value = null;
+  const layout = drag.layout;
+  if (
+    !preview ||
+    layout !== toRaw(props.pageLayout) ||
+    sameIndentValues(preview.values, drag.start) ||
+    !layout.setParagraphIndent
+  ) {
+    indentPreview.value = null;
+    return;
+  }
+  const { paragraph } = drag;
+  isCommittingIndent.value = true;
+  try {
+    const result = await layout.setParagraphIndent({
+      firstParagraphId: paragraph.firstParagraphId,
+      lastParagraphId: paragraph.lastParagraphId,
+      marker: drag.kind,
+      positionTwips: toTwips(markerPosition(drag.kind, preview.values)),
+    });
+    if (result?.status !== 'committed') console.warn('[SuperDoc][v2] ruler indent commit rejected', result);
+  } catch (err) {
+    console.warn('[SuperDoc][v2] ruler indent commit failed', err);
+  } finally {
+    isCommittingIndent.value = false;
+    indentPreview.value = null;
+    if (layout === toRaw(props.pageLayout)) {
+      try {
+        updateFromContext(layout.getActiveRulerContext?.() ?? null);
+      } catch {}
+    }
+  }
+};
 
 const contextTargetsPendingCommit = (next: RulerContext, pending: PendingCommittedHandle) =>
   pending.sectionId != null
@@ -293,6 +524,8 @@ const handleMouseDown = (event: MouseEvent, side: PageMarginSide) => {
     !ctx?.editable ||
     isDragging.value ||
     isCommitting.value ||
+    indentDrag.value ||
+    isCommittingIndent.value ||
     (pending && pending.side === side && pendingTargetsAxis(ctx, pending, axis))
   )
     return;
@@ -324,6 +557,10 @@ const updateVerticalDrag = (drag: NonNullable<typeof verticalDrag>, handle: Marg
 };
 
 const handleMouseMove = (event: MouseEvent) => {
+  if (indentDrag.value) {
+    handleIndentMouseMove(event);
+    return;
+  }
   const handle = currentHandle.value;
   if (!isDragging.value || !handle) return;
   const drag = verticalDrag;
@@ -349,6 +586,10 @@ const handleMouseMove = (event: MouseEvent) => {
 };
 
 const handleMouseUp = async (event: MouseEvent) => {
+  if (indentDrag.value) {
+    await handleIndentMouseUp(event);
+    return;
+  }
   if (!isDragging.value) return;
   const handle = currentHandle.value;
   const drag = verticalDrag;
@@ -475,6 +716,7 @@ watch(
   (next, prev) => {
     if (next === prev) return;
     if (verticalDrag) endDrag();
+    if (indentDrag.value) cancelIndentDrag();
     pendingCommittedHandle.value = null;
     reseatFromContext('vertical');
     try {
@@ -519,6 +761,33 @@ watch(
         data-superdoc-v2-ruler-handle="right"
         @mousedown="(event) => handleMouseDown(event, 'right')"
         :style="getHorizontalHandlePosition('right')"
+      ></div>
+
+      <template v-if="activeParagraph">
+        <div
+          v-for="kind in ['first-line', 'hanging', 'left', 'right'] as const"
+          :key="kind"
+          :class="[
+            'sd-ruler__indent',
+            `sd-ruler__indent--${kind}`,
+            {
+              'sd-ruler__indent--display-only': !isIndentEditable,
+              'sd-ruler__indent--active': isIndentHighlighted(kind),
+            },
+          ]"
+          aria-hidden="true"
+          :data-superdoc-v2-ruler-indent="kind"
+          :title="indentMarkerLabel(kind)"
+          :style="indentMarkerStyle(kind)"
+          @mousedown="(event) => handleIndentMouseDown(event, kind)"
+          @mouseenter="hoveredIndent = kind"
+          @mouseleave="hoveredIndent = null"
+        ></div>
+      </template>
+      <div
+        v-if="indentDrag"
+        class="sd-page-ruler__drag-indicator v2-ruler__drag-indicator"
+        :style="indentDragIndicatorStyle"
       ></div>
 
       <div
@@ -623,6 +892,70 @@ watch(
 
 .sd-page-ruler__margin-handle:not(.sd-page-ruler__margin-handle--display-only):hover {
   background-color: var(--ruler-handle-active-color);
+}
+
+.sd-ruler__indent {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin-left: -5px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  cursor: grab;
+  z-index: 11;
+  --ruler-indent-color: var(--sd-ui-ruler-indent-bg, #666);
+}
+
+.sd-ruler__indent--first-line {
+  top: 0;
+  border-top: 7px solid var(--ruler-indent-color);
+}
+
+.sd-ruler__indent--hanging {
+  bottom: 4px;
+  border-bottom: 6px solid var(--ruler-indent-color);
+}
+
+.sd-ruler__indent--hanging::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -3px;
+  width: 10px;
+  height: 3px;
+}
+
+.sd-ruler__indent--right {
+  bottom: 0;
+  border-bottom: 7px solid var(--ruler-indent-color);
+}
+
+.sd-ruler__indent--left {
+  bottom: 0;
+  width: 10px;
+  height: 4px;
+  border: 0;
+  box-sizing: border-box;
+  background-color: var(--ruler-indent-color);
+}
+
+.sd-ruler__indent--left::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 10px;
+  height: 3px;
+}
+
+.sd-ruler__indent--active {
+  --ruler-indent-color: var(--ruler-handle-active-color);
+}
+
+.sd-ruler__indent--display-only {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0.6;
 }
 
 .sd-page-ruler__vertical {

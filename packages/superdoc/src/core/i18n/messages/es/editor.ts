@@ -52,4 +52,8 @@ export const editor = {
   unitInches: 'pulg.',
   unitCentimeters: 'cm',
   moveTable: 'Mover tabla',
+  rulerFirstLineIndent: 'Sangría de primera línea',
+  rulerHangingIndent: 'Sangría francesa',
+  rulerLeftIndent: 'Sangría izquierda',
+  rulerRightIndent: 'Sangría derecha',
 } satisfies Partial<Record<keyof typeof english, string>>;

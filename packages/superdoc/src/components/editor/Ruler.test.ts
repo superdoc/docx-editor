@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vite-plus/test';
 import { flushPromises, mount } from '@vue/test-utils';
+import { defineComponent, h } from 'vue';
 import Ruler from '@superdoc/common/components/editor/Ruler.vue';
 import type {
   RulerContext,
@@ -679,6 +680,327 @@ describe('Ruler', () => {
     expect(wrapper.emitted('page-margins-change')).toBeUndefined();
     const left = wrapper.element.querySelector('[data-superdoc-v2-ruler-handle="left"]');
     expect(left.style.left).toBe('96px');
+    wrapper.unmount();
+  });
+});
+
+describe('Ruler paragraph indent markers', () => {
+  const paragraph = (overrides: Partial<NonNullable<RulerContext['paragraph']>> = {}) => ({
+    firstParagraphId: 'p-first',
+    lastParagraphId: 'p-first',
+    count: 1,
+    leftPx: 48,
+    rightPx: 0,
+    firstLinePx: 0,
+    hangingPx: 24,
+    insetStartPx: 0,
+    insetEndPx: 0,
+    editable: true,
+    ...overrides,
+  });
+
+  function mountWithIndents(
+    context: RulerContext = buildContext({ paragraph: paragraph() }),
+    result: Awaited<ReturnType<NonNullable<RulerPageLayout['setParagraphIndent']>>> = {
+      status: 'committed',
+      renderEpoch: 2,
+    },
+    measurementUnit: 'in' | 'cm' = 'in',
+  ) {
+    const pageLayout = Object.assign(makePageLayout({ initialContext: context }), {
+      setParagraphIndent: vi.fn<NonNullable<RulerPageLayout['setParagraphIndent']>>(async () => result),
+    });
+    const wrapper = mount(Ruler, { props: { pageLayout, measurementUnit } });
+    return { pageLayout, wrapper };
+  }
+
+  const marker = (wrapper: MountedRuler, kind: string) =>
+    htmlElement(wrapper.element.querySelector(`[data-superdoc-v2-ruler-indent="${kind}"]`));
+
+  function dragIndent(wrapper: MountedRuler, kind: string, fromX: number, toX: number, altKey = false) {
+    const ruler = htmlElement(wrapper.element.querySelector('.sd-page-ruler'));
+    ruler.getBoundingClientRect = () => new DOMRect(0, 0, 816, 25);
+    marker(wrapper, kind).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: fromX, clientY: 20 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: toX, clientY: 20, altKey }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: toX, clientY: 20, altKey }));
+  }
+
+  const write = (marker: string, positionTwips: number) => ({
+    firstParagraphId: 'p-first',
+    lastParagraphId: 'p-first',
+    marker,
+    positionTwips,
+  });
+
+  it('places Word markers from the paragraph indents relative to the page margins', async () => {
+    const { wrapper } = mountWithIndents();
+    await flushPromises();
+    expect(marker(wrapper, 'left').style.left).toBe('144px');
+    expect(marker(wrapper, 'hanging').style.left).toBe('144px');
+    expect(marker(wrapper, 'first-line').style.left).toBe('120px');
+    expect(marker(wrapper, 'right').style.left).toBe('720px');
+    wrapper.unmount();
+  });
+
+  it('scales markers with zoom and adds content-control frame insets', async () => {
+    const { wrapper } = mountWithIndents(
+      buildContext({ zoom: { scale: 0.5 }, paragraph: paragraph({ insetStartPx: 4, insetEndPx: 6 }) }),
+    );
+    await flushPromises();
+    expect(marker(wrapper, 'left').style.left).toBe('74px');
+    expect(marker(wrapper, 'right').style.left).toBe('357px');
+    wrapper.unmount();
+  });
+
+  it('hides markers when the context has no paragraph and moves them on a new context', async () => {
+    const { pageLayout, wrapper } = mountWithIndents(buildContext({ paragraph: null }));
+    await flushPromises();
+    expect(wrapper.element.querySelectorAll('[data-superdoc-v2-ruler-indent]')).toHaveLength(0);
+    pageLayout.__publish(buildContext({ paragraph: paragraph({ leftPx: 96, hangingPx: 0 }) }));
+    await flushPromises();
+    expect(marker(wrapper, 'left').style.left).toBe('192px');
+    expect(marker(wrapper, 'first-line').style.left).toBe('192px');
+    wrapper.unmount();
+  });
+
+  it('renders display-only markers that do not write when the paragraph is not editable', async () => {
+    const { pageLayout, wrapper } = mountWithIndents(
+      buildContext({ paragraph: paragraph({ editable: false, disabledReason: 'document-protected' }) }),
+    );
+    await flushPromises();
+    expect(marker(wrapper, 'left').classList.contains('sd-ruler__indent--display-only')).toBe(true);
+    dragIndent(wrapper, 'left', 144, 192);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('first-line marker changes only the first-line offset and switches to hanging when it crosses left', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'first-line', 120, 168);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenLastCalledWith(write('first-line', 1080));
+    dragIndent(wrapper, 'first-line', 120, 130);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenLastCalledWith(write('first-line', 540));
+    wrapper.unmount();
+  });
+
+  it('hanging marker moves the left indent while the first line stays in place', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'hanging', 144, 192);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('hanging', 1440));
+    wrapper.unmount();
+  });
+
+  it('left block moves the left indent and keeps the first-line offset', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'left', 144, 192);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('left', 1440));
+    expect(pageLayout.setMargins).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('right marker writes only the right indent and keeps the minimum text width', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'right', 720, 672);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenLastCalledWith(write('right', 720));
+    dragIndent(wrapper, 'right', 720, 100);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenLastCalledWith(write('right', (720 - 144) * 15 - 820));
+    wrapper.unmount();
+  });
+
+  it('keeps markers on the page when dragged past its edge', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'hanging', 144, -50);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('hanging', -1440));
+    wrapper.unmount();
+  });
+
+  it('snaps to quarter centimetres in cm units', async () => {
+    const { pageLayout, wrapper } = mountWithIndents(undefined, undefined, 'cm');
+    await flushPromises();
+    dragIndent(wrapper, 'first-line', 120, 168);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('first-line', 1134));
+    wrapper.unmount();
+  });
+
+  it('sends the selection span so the host writes every selected paragraph', async () => {
+    const { pageLayout, wrapper } = mountWithIndents(
+      buildContext({ paragraph: paragraph({ firstParagraphId: 'p-1', lastParagraphId: 'p-3', count: 3 }) }),
+    );
+    await flushPromises();
+    dragIndent(wrapper, 'right', 720, 672);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith({
+      firstParagraphId: 'p-1',
+      lastParagraphId: 'p-3',
+      marker: 'right',
+      positionTwips: 720,
+    });
+    wrapper.unmount();
+  });
+
+  it('returns the marker to the committed value when the host rejects the write', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { wrapper } = mountWithIndents(undefined, { status: 'rejected', reason: 'stale-target' });
+    await flushPromises();
+    dragIndent(wrapper, 'left', 144, 192);
+    await flushPromises();
+    expect(marker(wrapper, 'left').style.left).toBe('144px');
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+    wrapper.unmount();
+  });
+
+  it('shows the dragged position until the commit settles', async () => {
+    const pending = deferred<{ status: 'committed'; renderEpoch: number }>();
+    const { pageLayout, wrapper } = mountWithIndents();
+    pageLayout.setParagraphIndent.mockImplementation(() => pending.promise);
+    await flushPromises();
+    dragIndent(wrapper, 'left', 144, 192);
+    await flushPromises();
+    expect(marker(wrapper, 'left').style.left).toBe('192px');
+    pageLayout.__setContext(buildContext({ paragraph: paragraph({ leftPx: 96 }) }));
+    pending.resolve({ status: 'committed', renderEpoch: 2 });
+    await flushPromises();
+    expect(marker(wrapper, 'left').style.left).toBe('192px');
+    wrapper.unmount();
+  });
+
+  it('drags when the parent passes a non-reactive page layout, as SuperDoc does', async () => {
+    const pageLayout = Object.assign(makePageLayout({ initialContext: buildContext({ paragraph: paragraph() }) }), {
+      setParagraphIndent: vi.fn<NonNullable<RulerPageLayout['setParagraphIndent']>>(async () => ({
+        status: 'committed',
+        renderEpoch: 2,
+      })),
+    });
+    const Parent = defineComponent({ render: () => h(Ruler, { pageLayout }) });
+    const wrapper = mount(Parent);
+    await flushPromises();
+    dragIndent(wrapper, 'left', 144, 192);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('left', 1440));
+    wrapper.unmount();
+  });
+
+  it('moves without snapping while Option is held, like Word', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'left', 144, 181, true);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('left', 85 * 15));
+    wrapper.unmount();
+  });
+
+  it('does not rewrite an off-grid indent when a marker is clicked without moving', async () => {
+    const inches = mountWithIndents(buildContext({ paragraph: paragraph({ leftPx: 28.8, hangingPx: 0 }) }));
+    await flushPromises();
+    for (const kind of ['left', 'hanging', 'first-line']) dragIndent(inches.wrapper, kind, 124.8, 124.8);
+    await flushPromises();
+    expect(inches.pageLayout.setParagraphIndent).not.toHaveBeenCalled();
+    inches.wrapper.unmount();
+
+    const cm = mountWithIndents(buildContext({ paragraph: paragraph({ leftPx: 48, hangingPx: 0 }) }), undefined, 'cm');
+    await flushPromises();
+    dragIndent(cm.wrapper, 'left', 144, 144);
+    await flushPromises();
+    expect(cm.pageLayout.setParagraphIndent).not.toHaveBeenCalled();
+    cm.wrapper.unmount();
+  });
+
+  it('highlights the dragged marker, with hanging and left as one group, like a dragged margin handle', async () => {
+    const pending = deferred<{ status: 'committed'; renderEpoch: number }>();
+    const { pageLayout, wrapper } = mountWithIndents();
+    pageLayout.setParagraphIndent.mockImplementation(() => pending.promise);
+    await flushPromises();
+    const ruler = htmlElement(wrapper.element.querySelector('.sd-page-ruler'));
+    ruler.getBoundingClientRect = () => new DOMRect(0, 0, 816, 25);
+    marker(wrapper, 'hanging').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 144, clientY: 20 }));
+    await flushPromises();
+    expect(marker(wrapper, 'hanging').classList.contains('sd-ruler__indent--active')).toBe(true);
+    expect(marker(wrapper, 'left').classList.contains('sd-ruler__indent--active')).toBe(true);
+    expect(marker(wrapper, 'first-line').classList.contains('sd-ruler__indent--active')).toBe(false);
+    expect(htmlElement(wrapper.element).style.getPropertyValue('--ruler-handle-color')).toContain(
+      '--sd-ui-ruler-handle-bg',
+    );
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 144, clientY: 20 }));
+    await flushPromises();
+    expect(marker(wrapper, 'hanging').classList.contains('sd-ruler__indent--active')).toBe(false);
+    pending.resolve({ status: 'committed', renderEpoch: 2 });
+    wrapper.unmount();
+  });
+
+  it('highlights the hanging and left markers together on hover, and nothing when display-only', async () => {
+    const { wrapper } = mountWithIndents();
+    await flushPromises();
+    const active = (kind: string) => marker(wrapper, kind).classList.contains('sd-ruler__indent--active');
+    marker(wrapper, 'left').dispatchEvent(new MouseEvent('mouseenter'));
+    await flushPromises();
+    expect([active('left'), active('hanging'), active('first-line'), active('right')]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    marker(wrapper, 'left').dispatchEvent(new MouseEvent('mouseleave'));
+    marker(wrapper, 'first-line').dispatchEvent(new MouseEvent('mouseenter'));
+    await flushPromises();
+    expect([active('left'), active('hanging'), active('first-line'), active('right')]).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+    wrapper.unmount();
+
+    const readOnly = mountWithIndents(buildContext({ paragraph: paragraph({ editable: false }) }));
+    await flushPromises();
+    marker(readOnly.wrapper, 'left').dispatchEvent(new MouseEvent('mouseenter'));
+    await flushPromises();
+    expect(marker(readOnly.wrapper, 'left').classList.contains('sd-ruler__indent--active')).toBe(false);
+    readOnly.wrapper.unmount();
+  });
+
+  it('labels the markers from the editor UI strings, localized through i18n', async () => {
+    const english = mountWithIndents();
+    await flushPromises();
+    expect(['first-line', 'hanging', 'left', 'right'].map((kind) => marker(english.wrapper, kind).title)).toEqual([
+      'First Line Indent',
+      'Hanging Indent',
+      'Left Indent',
+      'Right Indent',
+    ]);
+    english.wrapper.unmount();
+
+    const pageLayout = Object.assign(makePageLayout({ initialContext: buildContext({ paragraph: paragraph() }) }), {
+      setParagraphIndent: vi.fn<NonNullable<RulerPageLayout['setParagraphIndent']>>(),
+    });
+    const lookup = (key: string) => (key === 'editor.rulerHangingIndent' ? 'Sangría francesa' : undefined);
+    const spanish = mount(Ruler, { props: { pageLayout, i18n: { locale: 'es', lang: 'es', lookup } } });
+    await flushPromises();
+    expect(marker(spanish, 'hanging').title).toBe('Sangría francesa');
+    expect(marker(spanish, 'left').title).toBe('Left Indent');
+    spanish.unmount();
+  });
+
+  it('does not write when the marker is released where it started', async () => {
+    const { pageLayout, wrapper } = mountWithIndents();
+    await flushPromises();
+    dragIndent(wrapper, 'left', 144, 145);
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

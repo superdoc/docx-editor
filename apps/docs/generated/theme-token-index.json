@@ -6618,12 +6618,23 @@
     ]
   },
   {
+    "name": "--sd-ui-ruler-indent-bg",
+    "family": "ui",
+    "status": "declared",
+    "default": "var(--sd-ui-ruler-text)",
+    "deprecated": null,
+    "readBy": [
+      "shared"
+    ]
+  },
+  {
     "name": "--sd-ui-ruler-text",
     "family": "ui",
     "status": "declared",
     "default": "#666666",
     "deprecated": null,
     "readBy": [
+      "package",
       "shared"
     ]
   },

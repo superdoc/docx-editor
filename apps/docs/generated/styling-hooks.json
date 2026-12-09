@@ -1397,7 +1397,15 @@
         ".sd-page-ruler__tick",
         ".sd-page-ruler__vertical",
         ".sd-page-ruler__vertical-handle",
-        "[class*=\"sd-page-ruler__tick--\"]"
+        ".sd-ruler__indent",
+        ".sd-ruler__indent--active",
+        ".sd-ruler__indent--display-only",
+        ".sd-ruler__indent--first-line",
+        ".sd-ruler__indent--hanging",
+        ".sd-ruler__indent--left",
+        ".sd-ruler__indent--right",
+        "[class*=\"sd-page-ruler__tick--\"]",
+        "[class*=\"sd-ruler__indent--\"]"
       ],
       "variables": [
         "--sd-ui-font-size-50",
@@ -1405,6 +1413,7 @@
         "--sd-ui-ruler-handle-active-bg",
         "--sd-ui-ruler-handle-bg",
         "--sd-ui-ruler-handle-radius",
+        "--sd-ui-ruler-indent-bg",
         "--sd-ui-ruler-text"
       ]
     },

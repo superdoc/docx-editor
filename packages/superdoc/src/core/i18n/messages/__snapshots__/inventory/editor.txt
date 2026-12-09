@@ -162,6 +162,22 @@ editor.moveTable
   en:    Move table
   pt-BR: Mover tabela
   es:    Mover tabla
+editor.rulerFirstLineIndent
+  en:    First Line Indent
+  pt-BR: Recuo da primeira linha
+  es:    Sangría de primera línea
+editor.rulerHangingIndent
+  en:    Hanging Indent
+  pt-BR: Recuo deslocado
+  es:    Sangría francesa
+editor.rulerLeftIndent
+  en:    Left Indent
+  pt-BR: Recuo à esquerda
+  es:    Sangría izquierda
+editor.rulerRightIndent
+  en:    Right Indent
+  pt-BR: Recuo à direita
+  es:    Sangría derecha
 editor.imageWidth
   en:    Width: {value}
   pt-BR: Largura: {value}

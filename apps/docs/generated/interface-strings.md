@@ -297,6 +297,10 @@
 | `editor.unitInches` | in |  |  |
 | `editor.unitCentimeters` | cm |  |  |
 | `editor.moveTable` | Move table |  |  |
+| `editor.rulerFirstLineIndent` | First Line Indent |  |  |
+| `editor.rulerHangingIndent` | Hanging Indent |  |  |
+| `editor.rulerLeftIndent` | Left Indent |  |  |
+| `editor.rulerRightIndent` | Right Indent |  |  |
 | `editor.imageWidth` | Width: {value} | `{value}` |  |
 | `editor.imageHeight` | Height: {value} | `{value}` |  |
 | `editor.insertedBy` | Inserted by {author} | `{author}` |  |

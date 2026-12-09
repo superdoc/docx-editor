@@ -249,14 +249,12 @@ const focusEditorSurface = () => {
       proxy.$toolbar.ui.selection.restore(capture);
     }
   };
-  if (focusEditorElement()) {
+  if (typeof proxy?.$toolbar?.superdoc?.focus === 'function') {
+    proxy.$toolbar.superdoc.focus({ preventScroll: true });
     restoreSelection();
     return;
   }
-  if (typeof proxy?.$toolbar?.superdoc?.focus === 'function') {
-    proxy.$toolbar.superdoc.focus();
-    restoreSelection();
-  }
+  if (focusEditorElement()) restoreSelection();
 };
 
 const focusAdjacentToolbarControl = (event: ComboBoxTabOut, direction: 1 | -1) => {

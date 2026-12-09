@@ -11,6 +11,17 @@ import {
   pageStyles,
 } from '../../packages/layout-engine/painters/dom/src/styles.js';
 
+function declarationsForSelector(css: string, selector: string): Record<string, string> {
+  const source = css.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, selectors, declarations] of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors.split(/,(?![^()]*\))/).some((candidate) => candidate.trim() === selector)) continue;
+    return Object.fromEntries(
+      Array.from(declarations.matchAll(/([\w-]+):\s*([^;]+);/g), ([, property, value]) => [property, value.trim()]),
+    );
+  }
+  throw new Error(`Missing CSS rule for ${selector}`);
+}
+
 describe('pageStyles', () => {
   it('keeps page chrome out of the physical page coordinate space (SD-3550)', () => {
     const styles = pageStyles(793.7333333333, 1122.5333333333);
@@ -268,14 +279,30 @@ describe('ensureSdtContainerStyles', () => {
     expect(hiddenPlaceholder).toContain('content: none;');
   });
 
-  it('colors deleted content-control chrome with the tracked deletion color', async () => {
+  it('matches the generated content-control styles', async () => {
     ensureSdtContainerStyles(document);
 
     const styleEl = document.querySelector('[data-superdoc-sdt-container-styles="true"]');
     const cssText = styleEl?.textContent ?? '';
 
     expect(cssText).toBe(await Bun.file(new URL('./__snapshots__/styles/sdt-container.txt', import.meta.url)).text());
+  });
 
+  it('colors deleted content-control chrome with the tracked deletion color', () => {
+    ensureSdtContainerStyles(document);
+
+    const styleEl = document.querySelector('[data-superdoc-sdt-container-styles="true"]');
+    const cssText = styleEl?.textContent ?? '';
+
+    const deletion = "[data-track-change-content-control-deletion='true']";
+    const color = 'var(--sd-tracked-changes-delete-border, #cb0e47)';
+    const inline = `.superdoc-structured-content-inline${deletion}`;
+    const blockChrome = `.superdoc-structured-content-block${deletion}::after`;
+    const inlineLabel = `${inline} .superdoc-structured-content-inline__label`;
+
+    expect(declarationsForSelector(cssText, inline)['border-color']).toBe(color);
+    expect(declarationsForSelector(cssText, blockChrome)['border-color']).toBe(color);
+    expect(declarationsForSelector(cssText, inlineLabel)['background-color']).toBe(color);
   });
 
   it('promotes only image-bearing inline SDT wrappers to inline-block geometry', () => {
@@ -471,13 +498,18 @@ describe('ensureSdtContainerStyles', () => {
     expect(cssText).toContain('.superdoc-cc-chrome-none .superdoc-structured-content-block.sdt-group-hover');
   });
 
-  it('suppresses block SDT pseudo-element chrome (::before/::after) under chrome-none', async () => {
+  it('suppresses block SDT pseudo-element chrome (::before/::after) under chrome-none', () => {
     ensureSdtContainerStyles(document);
     const styleEl = document.querySelector('[data-superdoc-sdt-container-styles="true"]');
     const cssText = styleEl?.textContent ?? '';
 
-    expect(cssText).toBe(await Bun.file(new URL('./__snapshots__/styles/sdt-container.txt', import.meta.url)).text());
-
+    const block = '.superdoc-cc-chrome-none .superdoc-structured-content-block';
+    for (const state of [':hover', '.sdt-group-hover', '[data-lock-mode].sdt-group-hover']) {
+      expect(declarationsForSelector(cssText, `${block}${state}::before`).background).toBe('none');
+    }
+    for (const state of [':hover', '.sdt-group-hover', '.ProseMirror-selectednode']) {
+      expect(declarationsForSelector(cssText, `${block}${state}::after`).border).toBe('none');
+    }
   });
 
   it('declares chrome-none block pseudo suppression after the chrome-showing rules', () => {
@@ -495,13 +527,31 @@ describe('ensureSdtContainerStyles', () => {
     expect(chromeNoneSuppression).toBeGreaterThan(lastChromeShowing);
   });
 
-  it('exposes a --sd-content-controls-custom-* styling surface under chrome-none (SD-3322)', async () => {
+  it('exposes a --sd-content-controls-custom-* styling surface under chrome-none (SD-3322)', () => {
     ensureSdtContainerStyles(document);
     const styleEl = document.querySelector('[data-superdoc-sdt-container-styles="true"]');
     const cssText = styleEl?.textContent ?? '';
 
-    expect(cssText).toBe(await Bun.file(new URL('./__snapshots__/styles/sdt-container.txt', import.meta.url)).text());
+    const inline = '.superdoc-cc-chrome-none .superdoc-structured-content-inline';
+    const block = '.superdoc-cc-chrome-none .superdoc-structured-content-block';
+    const inlineBackground = 'var(--sd-content-controls-custom-inline-bg, none)';
+    const hoverBackground = `var(--sd-content-controls-custom-inline-hover-bg, ${inlineBackground})`;
 
+    expect(declarationsForSelector(cssText, inline)).toMatchObject({
+      background: inlineBackground,
+      border: 'var(--sd-content-controls-custom-inline-border, 0 solid transparent)',
+      padding: 'var(--sd-content-controls-custom-inline-padding, 0)',
+      'border-radius': 'var(--sd-content-controls-custom-inline-radius, 0)',
+    });
+    expect(declarationsForSelector(cssText, `${inline}:hover`).background).toBe(hoverBackground);
+    expect(declarationsForSelector(cssText, `${inline}.ProseMirror-selectednode`).background).toBe(
+      `var(--sd-content-controls-custom-inline-selected-bg, ${hoverBackground})`,
+    );
+    expect(declarationsForSelector(cssText, block)).toMatchObject({
+      background: 'var(--sd-content-controls-custom-block-bg, none)',
+      'border-left':
+        'var(--sd-content-controls-custom-block-border-left, var(--sd-content-controls-custom-block-border, 0 solid transparent))',
+    });
   });
 
   it('locked-hover under chrome-none follows the custom hover background, not the built-in lock-hover (SD-3322)', () => {

@@ -136,7 +136,7 @@
 }
 
 .superdoc-structured-content-block.ProseMirror-selectednode::after {
-  border-color: var(--sd-content-controls-block-border, #629be7);
+  border-color: var(--sd-content-controls-block-border, #5a95e5);
 }
 
 /* Structured content labels - shared box model; positioning differs by scope. */
@@ -147,8 +147,8 @@
   justify-content: center;
   height: 18px;
   padding: 0 4px;
-  border: 1px solid var(--sd-content-controls-label-border, #629be7);
-  background-color: var(--sd-content-controls-label-bg, #629be7ee);
+  border: 1px solid var(--sd-content-controls-label-border, #5a95e5);
+  background-color: var(--sd-content-controls-label-bg, #1f6acfee);
   color: var(--sd-content-controls-label-text, #ffffff);
   box-sizing: border-box;
   display: none;
@@ -283,7 +283,7 @@
 }
 
 .superdoc-structured-content-inline.ProseMirror-selectednode {
-  border-color: var(--sd-content-controls-inline-border, #629be7);
+  border-color: var(--sd-content-controls-inline-border, #5a95e5);
   outline: none;
   background-color: transparent;
 }

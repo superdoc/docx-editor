@@ -243,6 +243,22 @@ batches. Save any required DOCX output and confirm the required server or storag
 worker no longer needs its host process. Browser viewers remain separate participants, and the server still needs
 [room storage](/editor/collaboration/save-and-restore-a-room) after everyone disconnects.
 
+For a backend that writes database changes into reports, group the changes in one `mutations.apply` call per batch.
+List the content controls once at the start of each batch and pass their fresh `selectionTarget` values to
+`text.rewrite`. These targets contain offsets. Refresh them after edits by your writer or a peer move, resize, or
+replace a target, and after rejoining. You can keep the handle open while resolving targets against the current
+source revision and ranges.
+
+For frequent updates, cap the number of retained handles, serialize batches for each report, and close idle handles
+after pending operations finish. Measure both the batch and the following idle period when setting that cap. After
+about three seconds without another write, the host checkpoints the local working DOCX. Each new write restarts the
+timer. The checkpoint can recover a local edit if the host exits before the room acknowledges it.
+
+When a worker joins with only `collaboration` and no `doc` source, both `document.close()` and
+`close({ discard: true })` wait for the server's receipt and skip the local close snapshot. Committed edits in
+the room survive discard-close. Handle receipt errors before disposing the client. For durable storage, wait for
+the storage commitment when the server supports it. Export any required standalone DOCX before closing the handle.
+
 There is no universal DOCX-size limit or fixed memory allowance per room. Compressed file size and encoded room
 size do not measure engine memory: uncompressed XML, media, document structure, and the number of open sessions all
 matter. Profile the SDK caller and its host descendants separately from the collaboration server and browsers.

@@ -13,6 +13,7 @@
   --sd-ui-toolbar-button-hover-bg: var(--sd-ui-hover-bg);
   --sd-ui-toolbar-button-active-bg: var(--sd-ui-active-bg);
   --sd-ui-ruler-bg: var(--sd-ui-bg);
+  --sd-ui-ruler-indent-bg: var(--sd-ui-ruler-text);
   --sd-ui-menu-input-focus-border: var(--sd-ui-action);
   --sd-ui-menu-item-active-bg: var(--sd-ui-active-bg);
   --sd-ui-comments-card-hover-bg: var(--sd-comment-bg-hover, var(--sd-ui-comments-card-bg));

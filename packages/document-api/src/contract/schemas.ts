@@ -10719,7 +10719,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         src: { type: 'string' },
         alt: { type: 'string' },
         title: { type: 'string' },
-        size: objectSchema({ width: { type: 'number' }, height: { type: 'number' } }),
+        size: objectSchema({
+          width: { type: 'number' },
+          height: { type: 'number' },
+          unit: { type: 'string', enum: ['px', 'pt', 'twip'] },
+        }),
         at: {
           oneOf: [
             objectSchema({ kind: { const: 'documentStart' } }, ['kind']),

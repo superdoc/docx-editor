@@ -213,6 +213,14 @@
             "height": {
               "type": "number"
             },
+            "unit": {
+              "enum": [
+                "px",
+                "pt",
+                "twip"
+              ],
+              "type": "string"
+            },
             "width": {
               "type": "number"
             }

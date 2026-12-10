@@ -7,6 +7,7 @@ import { useSuperdocStore } from './superdoc-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../test-support/v2-review-adapters.js';
 import useComment from '../components/CommentsLayer/use-comment.js';
 import { collectGarbage } from '../test-support/collect-garbage.js';
+import { SuperDoc } from '../core/SuperDoc.js';
 
 const ONE_BY_ONE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4//8/AwAI/AL+KD0aVQAAAABJRU5ErkJggg==';
@@ -5731,5 +5732,231 @@ describe('comments-store release (SD-8234)', () => {
     expect(store.commentsList).toEqual([]);
     expect(store.committedReviewPresentations).toEqual({});
     expect(store.getConfig).toEqual({ name: 'comments', readOnly: false, allowResolve: true, showResolved: false });
+  });
+});
+
+describe('comments-store v2 re-parent identity (SD-8394)', () => {
+  let store;
+  const moves = [
+    { move: 'under root-b', nextParent: 'root-b' },
+    { move: 'to top level', nextParent: undefined },
+  ];
+  const rootIds = ['root-a', 'root-b', 'root-c'];
+  const items = (parentCommentId, replyExtras = {}) => [
+    ...rootIds.map((commentId) => ({ commentId, fileId: 'doc-1', commentText: `Thread ${commentId}` })),
+    {
+      commentId: 'reply',
+      fileId: 'doc-1',
+      commentText: 'Reply',
+      creatorName: 'Author',
+      createdTime: 1000,
+      ...(parentCommentId ? { parentCommentId } : {}),
+      ...replyExtras,
+    },
+  ];
+  const row = (commentId = 'reply') => store.commentsList.find((comment) => comment.commentId === commentId);
+  const emitted = (superdoc, type) =>
+    superdoc.emit.mock.calls
+      .filter(([name, event]) => name === 'comments-update' && event.type === type && !event.rejected)
+      .map(([, event]) => event.comment);
+
+  const setup = (nextParent) => {
+    const adapter = makeAdapter([]);
+    adapter.edit = vi.fn(async () => ({ ok: true, items: items(nextParent, { commentText: 'Edited' }) }));
+    adapter.resolve = vi.fn(async () => ({
+      ok: true,
+      items: items(nextParent, { resolvedTime: 1111 }).map((item) =>
+        item.commentId === nextParent ? { ...item, resolvedTime: 1111 } : item,
+      ),
+    }));
+    adapter.reopen = vi.fn(async () => ({ ok: true, items: items(nextParent) }));
+    adapter.delete = vi.fn(async () => ({
+      ok: true,
+      items: items(nextParent).slice(0, rootIds.length),
+      complete: false,
+      removedCommentIds: ['reply'],
+    }));
+    const superdoc = makeSuperdoc(adapter);
+    store.setV2CommentsAdapter(adapter);
+    const reconcile = (parentCommentId) =>
+      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items: items(parentCommentId) });
+    reconcile('root-a');
+    return { superdoc, reconcile };
+  };
+  const reparent = (nextParent) => {
+    const harness = setup(nextParent);
+    harness.reconcile(nextParent);
+    return harness;
+  };
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useSuperdocStore().documents = [
+      { id: 'doc-1', type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    ];
+    store = useCommentsStore();
+  });
+
+  it.each(moves)('reports the new parent after a reply moves $move', async ({ nextParent }) => {
+    const { superdoc } = reparent(nextParent);
+
+    expect(row().parentCommentId, 'store row').toBe(nextParent);
+    if (!nextParent) expect('parentCommentId' in row()).toBe(false);
+    expect(row().getValues().parentCommentId, 'getValues()').toBe(nextParent);
+
+    await store.editCommentV2({ superdoc, commentId: 'reply', text: 'Edited' });
+    expect(emitted(superdoc, 'update').map((comment) => comment.parentCommentId)).toEqual([nextParent]);
+  });
+
+  it.each(moves)('keeps rows, order and unrelated threads intact when a reply moves $move', ({ nextParent }) => {
+    const { reconcile } = setup(nextParent);
+    const rowsBefore = [...store.commentsList];
+    const unrelatedBefore = rootIds.map((commentId) => row(commentId).getValues());
+
+    reconcile(nextParent);
+
+    expect(store.commentsList).toHaveLength(rowsBefore.length);
+    store.commentsList.forEach((comment, index) => expect(comment).toBe(rowsBefore[index]));
+    expect(row().getValues()).toMatchObject({
+      commentId: 'reply',
+      commentText: 'Reply',
+      creatorName: 'Author',
+      createdTime: 1000,
+    });
+    expect(rootIds.map((commentId) => row(commentId).getValues())).toEqual(unrelatedBefore);
+    expect(store.getGroupedComments.parentComments.map((comment) => comment.commentId).sort()).toEqual(
+      nextParent ? rootIds : ['reply', ...rootIds],
+    );
+  });
+
+  it('stays stable across repeated reconciles and agrees with the row after moving back', () => {
+    const { superdoc, reconcile } = reparent('root-b');
+
+    reconcile('root-b');
+    expect(row().getValues().parentCommentId).toBe('root-b');
+    expect(superdoc.emit).not.toHaveBeenCalled();
+
+    reconcile('root-a');
+    expect(row().parentCommentId).toBe('root-a');
+    expect(row().getValues().parentCommentId).toBe('root-a');
+  });
+
+  const consumers = [
+    {
+      name: 'resolveCommentV2',
+      run: async ({ superdoc }) => {
+        await store.resolveCommentV2({ superdoc, commentId: 'reply' });
+        return emitted(superdoc, 'resolved');
+      },
+    },
+    {
+      name: 'reopenCommentV2',
+      run: async ({ superdoc }) => {
+        await store.reopenCommentV2({ superdoc, commentId: 'reply' });
+        return emitted(superdoc, 'update');
+      },
+    },
+    {
+      name: 'model resolveComment',
+      run: async ({ superdoc }) => {
+        row().resolveComment({ email: 'reviewer@example.com', name: 'Reviewer', superdoc });
+        return emitted(superdoc, 'resolved');
+      },
+    },
+    {
+      name: 'deleteComment',
+      run: async ({ superdoc }) => {
+        await store.deleteComment({ superdoc, commentId: 'reply' });
+        return emitted(superdoc, 'deleted');
+      },
+    },
+    {
+      name: 'dropCommentsFromMutationImpact',
+      run: async ({ superdoc }) => {
+        store.dropCommentsFromMutationImpact({ superdoc, documentId: 'doc-1', removedIds: new Set(['reply']) });
+        return emitted(superdoc, 'deleted');
+      },
+    },
+    {
+      name: 'canPerformPermission',
+      run: async () => {
+        const permissionResolver = vi.fn(() => true);
+        const host = {
+          config: { role: 'editor', isInternal: true, user: { name: 'Reviewer' }, permissionResolver },
+          commentsStore: store,
+        };
+        SuperDoc.prototype.canPerformPermission.call(host, {
+          permission: 'RESOLVE_OWN',
+          trackedChange: { id: 'reply' },
+        });
+        return permissionResolver.mock.calls.map(([context]) => context.comment);
+      },
+    },
+  ];
+
+  describe.each(moves)('after a reply moves $move', ({ nextParent }) => {
+    it.each(consumers)('$name reports the new parent', async ({ run }) => {
+      const comments = await run(reparent(nextParent));
+      expect(comments.map((comment) => comment.parentCommentId)).toEqual([nextParent]);
+    });
+  });
+
+  it.each(moves)('announces a created reply read back $move with the new parent', async ({ nextParent }) => {
+    const { superdoc } = setup(nextParent);
+    superdoc.activeEditor.doc = { comments: { get: vi.fn(async () => items(nextParent).at(-1)) } };
+
+    const result = await store.announceV2CommentCreated({ superdoc, commentId: 'reply' });
+
+    expect(result.ok).toBe(true);
+    expect(emitted(superdoc, 'add').map((comment) => comment.parentCommentId)).toEqual([nextParent]);
+  });
+
+  it('keeps trackedChangeParentId in step as a comment moves between tracked changes and is cleared', () => {
+    const adapter = makeAdapter([]);
+    const superdoc = makeSuperdoc(adapter);
+    store.commentsList = [makeTrackedChangeRow({ commentId: 'tc-1' }), makeTrackedChangeRow({ commentId: 'tc-2' })];
+    store.setV2CommentsAdapter(adapter);
+
+    for (const trackedChangeParentId of ['tc-1', 'tc-2', undefined]) {
+      const item = { commentId: 'word-comment', fileId: 'doc-1', commentText: 'Spatial comment' };
+      if (trackedChangeParentId) item.trackedChangeParentId = trackedChangeParentId;
+      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items: [item] });
+
+      const comment = row('word-comment');
+      expect(comment.trackedChangeParentId, `row after ${trackedChangeParentId}`).toBe(trackedChangeParentId);
+      expect(comment.getValues().trackedChangeParentId, `getValues() after ${trackedChangeParentId}`).toBe(
+        trackedChangeParentId,
+      );
+    }
+  });
+
+  it('keeps the tracked-change thread identity in step as a sidecar moves and is dropped', () => {
+    const adapter = makeAdapter([]);
+    const superdoc = makeSuperdoc(adapter);
+    store.commentsList = [makeTrackedChangeRow({ commentId: 'tc-1' }), makeTrackedChangeRow({ commentId: 'tc-2' })];
+    store.setV2CommentsAdapter(adapter);
+
+    for (const trackedChangeId of ['tc-1', 'tc-2', undefined]) {
+      const sidecar = {
+        commentId: '0',
+        fileId: 'doc-1',
+        parentCommentId: null,
+        trackedChangeParentId: trackedChangeId,
+        trackedChangeThreadParentId: trackedChangeId,
+        commentText: '',
+      };
+      const reply = { commentId: '6', fileId: 'doc-1', parentCommentId: '0', commentText: 'Reply under the sidecar' };
+      const items = trackedChangeId ? [sidecar, reply] : [reply];
+      store.reconcileCommentsFromV2({ superdoc, adapter, documentId: 'doc-1', items, pruneStale: true });
+
+      const comment = row('6');
+      const values = comment.getValues();
+      expect(comment.threadingParentCommentId, `row after ${trackedChangeId}`).toBe(trackedChangeId);
+      expect(values.threadingParentCommentId, `getValues() after ${trackedChangeId}`).toBe(trackedChangeId);
+      expect(comment.trackedChangeThreadParentId, `row thread parent after ${trackedChangeId}`).toBe(trackedChangeId);
+      expect(values.trackedChangeThreadParentId, `getValues() thread parent after ${trackedChangeId}`).toBe(
+        trackedChangeId,
+      );
+    }
   });
 });

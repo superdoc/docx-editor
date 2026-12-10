@@ -234,6 +234,7 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
               unsignedContinuationSessionId: writer.verifiedUnsignedSessionId,
               canDecideSuggestions: permissions.canDecideSuggestions,
               canResolveComments: permissions.canResolveComments,
+              author: writer.verifiedAuthor,
             },
           }
         : {}),
@@ -307,6 +308,19 @@ The `room` methods are application-owned. Bind `authenticatedWriter` to the curr
 of the update. The `verifyOperationActor` method must check each operation against that binding and any claim
 your policy requires. Do not let edit permission substitute for the actor check, including in a mixed packet.
 Handle the two narrow attribution maintenance decisions separately with `admitsWriterMaintenance`.
+
+The author name and email a client stores on a tracked revision come from its own `user` configuration, and
+the signed claim covers only the subject, room and client. Without more information the classifier can only
+check that a revision's author matches the name and email the same client declared, so a Reviewer can
+declare another person's name. To prevent that, pass `reviewAdmission.author` with the `name` and `email` your
+user record holds for the authenticated subject, as `authenticatedWriter` does with `verifiedAuthor` above.
+Configure the client's `user` with the same values. A tracked revision whose stored author or declared
+binding differs from a nonempty field you pass is refused. Empty strings in the verified profile act as omitted
+fields. Without a verified field, a stored name must equal the name the client declared. A client that declares
+no name can use only the built-in session defaults (`SuperDoc` headless or `Default SuperDoc user` mounted). A stored email
+must equal the email the client declared, and a client that declares no email must store none. The same check
+applies to new comments and replies. Set `includeOperations: true` together with `reviewAdmission.author` to verify
+new root comments, as the example above does.
 
 When you admit a review creation, preserve the verified owner with the accepted update. Key that record by room,
 entity kind, and carrier ID. Compare an existing target against it before authorizing later changes. Do not treat

@@ -63,6 +63,14 @@ export interface CollaborationReviewAdmission {
   readonly unsignedContinuationSessionId?: string;
   /** Trusted authority capability for Editor thread status decisions. */
   readonly canResolveComments?: boolean;
+  /**
+   * Author name and email verified for `subject` from the host's own user record. A tracked revision, new
+   * comment, or reply must match each nonempty verified field in both its stored author and the client's
+   * attribution binding. Empty strings act as omitted fields. New root-comment verification also requires
+   * `includeOperations: true`. Without verification, only client consistency is checked; a missing declared
+   * name permits the editor's built-in session defaults, and email must match or be absent on both sides.
+   */
+  readonly author?: { readonly name?: string; readonly email?: string };
 }
 
 export interface CollaborationUpdateInput {

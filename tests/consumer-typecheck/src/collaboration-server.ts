@@ -4,9 +4,13 @@ import {
   createHocuspocusBoundedTransport,
   decideCollaborationWriterAccess,
   createHocuspocusRoomCreation,
+  repairRoom,
   type HocuspocusBoundedTransportOptions,
   type RoomCreationStore,
+  type RoomRepair,
+  type RoomRepairFinding,
 } from 'superdoc/collaboration-server';
+import type { RoomRepair as EngineRoomRepair } from 'superdoc/collaboration-upgrade-engine';
 
 declare function store(document: Doc): Promise<void>;
 
@@ -43,3 +47,14 @@ const writer = decideCollaborationWriterAccess({ allowedEditorVersions: ['2.37.0
   activeWriterVersions: ['2.37.0'],
 });
 if (writer.access === 'none') writer.message satisfies string;
+
+declare const storedRoom: Uint8Array;
+const repaired = repairRoom(storedRoom).then((result: RoomRepair) => {
+  result.review.forEach((finding: RoomRepairFinding) => finding.reason satisfies string);
+  result.applied satisfies readonly string[];
+  return result.update ? result.state : undefined;
+});
+void repaired;
+
+declare const engineRepair: EngineRoomRepair;
+engineRepair satisfies RoomRepair;

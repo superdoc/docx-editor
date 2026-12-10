@@ -1,7 +1,7 @@
 div.toolbar-dropdown-menu lang="pt-BR"
   div.linked-style-buttons role="menu" aria-label="Estilos vinculados"
     div.style-item data-linked-style-id="Heading1"
-      div.style-name role="menuitemradio" aria-checked="false" "Título 1"
+      div.style-name role="menuitemradio" aria-checked="true" "Título 1"
       button.sd-icon-button role="menuitem" aria-label="Atualizar para Corresponder à Seleção: Título 1" title="Atualizar para Corresponder à Seleção"
     div.style-item lang="" data-linked-style-id="ContractClause"
       div.style-name role="menuitemradio" aria-checked="false" "Contract clause"

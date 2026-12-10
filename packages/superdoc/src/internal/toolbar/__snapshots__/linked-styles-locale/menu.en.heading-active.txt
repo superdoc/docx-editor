@@ -1,6 +1,6 @@
 div.linked-style-buttons role="menu" aria-label="Linked styles"
   div.style-item data-linked-style-id="Heading1"
-    div.style-name role="menuitemradio" aria-checked="false" "Heading 1"
+    div.style-name role="menuitemradio" aria-checked="true" "Heading 1"
     button.sd-icon-button role="menuitem" aria-label="Update to match selection: Heading 1" title="Update to match selection"
   div.style-item data-linked-style-id="ContractClause"
     div.style-name role="menuitemradio" aria-checked="false" "Contract clause"

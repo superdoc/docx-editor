@@ -100,6 +100,7 @@ describe('linked styles menu accessible names', () => {
   async function openMenu(i18n: SuperDocI18n, activeStyle: { styleId: string; styleName: string } | null) {
     const { toolbar, item } = toolbarWith(i18n);
     vi.spyOn(toolbar, 'getLinkedStyleOptions').mockReturnValue(catalog);
+    vi.spyOn(toolbar, 'getActiveLinkedStyleId').mockReturnValue(activeStyle?.styleId ?? null);
     if (activeStyle) item.activate(activeStyle);
     const toolbarItems = [item];
     wrappers.push(

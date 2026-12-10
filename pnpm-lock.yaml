@@ -14884,7 +14884,7 @@ snapshots:
       minimalistic-assert: 1.0.1
       minimalistic-crypto-utils: 1.0.1
 
-  emf-converter@2.0.2(patch_hash=fea57b2446cf9d3c8fa65905ed755959c83d7e87c6c2b9539bc7c1a99769047a): {}
+  emf-converter@2.0.2(patch_hash=21b3df1c7abe7c842ceeafa6fe61be9140ca0fa7ab5bb969974b7740fcea5285): {}
 
   emoji-regex@8.0.0: {}
 

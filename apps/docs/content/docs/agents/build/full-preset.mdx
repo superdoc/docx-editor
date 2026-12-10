@@ -27,14 +27,14 @@ It also adds four helper actions to `superdoc_perform_action`, beside the [core 
 
 | Action              | Effect                                                                                 | Tracked |
 | ------------------- | -------------------------------------------------------------------------------------- | ------- |
-| `insert_image`      | Inserts a picture from a file path, URL, or data URI, with an optional caption         | Yes     |
+| `insert_image`      | Inserts a picture from a data URI or an image file, with an optional caption           | Yes     |
 | `insert_footnote`   | Inserts a footnote or endnote right after a phrase                                     | Yes     |
 | `shade_cells`       | Shades a whole table, one row, one column, or one cell                                 | No      |
 | `compare_with_file` | Compares with another `.docx` and records the text differences here as tracked changes | Partly  |
 
 `compare_with_file` applies differences in comments, styles, numbering, and other document parts directly, even in tracked mode.
 
-Helper actions return their own result shapes, not action receipts. `insert_image`, `insert_footnote`, and `shade_cells` report `success`. `compare_with_file` reports `applied`, with `blockers` when the differences cannot be applied. When an image's caption fails, `insert_image` returns `success: false` with `imageInserted: true`: the picture is already in the document, so do not insert it again. Relative image and comparison paths resolve from the open document's folder. Pass an absolute path when the document was not opened from a file.
+Helper actions return their own result shapes, not action receipts. `insert_image`, `insert_footnote`, and `shade_cells` report `success`. `compare_with_file` reports `applied`, with `blockers` when the differences cannot be applied. When an image's caption fails, `insert_image` returns `success: false` with `imageInserted: true`: the picture is already in the document, so do not insert it again. Image and comparison files follow the [source rules](#image-and-file-sources).
 
 The system prompt teaches the model an order: use a named action, including the helper actions, when one fits. Call an operation listed in the prompt's quick reference directly. Search the API only for anything else.
 
@@ -67,6 +67,33 @@ import { getToolCatalog } from '@superdoc/sdk';
 const catalog = await getToolCatalog('full');
 console.log(catalog.tools.map((tool) => tool.toolName));
 ```
+
+## Image and file sources
+
+`insert_image`, `doc.create.image`, `doc.images.replaceSource`, `compare_with_file`, and `doc.templates.apply` with a `path` source load files the model names. By default the full preset loads only:
+
+- Images embedded as `data:` URIs.
+- Files inside the open document's folder or its subfolders. Relative paths resolve from that folder. Absolute paths and `file://` URLs work when they point inside it.
+
+Everything else is refused before anything is read or downloaded, including image URLs, paths outside the folder, `..` segments that leave it, and symlinks that point outside it. A document that was not opened from a file has no folder, so only `data:` URIs work. The refusal throws `INVALID_ARGUMENT` with `details.reason` set to `source-not-allowed`. Its message names the source the model passed and never includes file contents or a download result, so you can return it to the model. In a `superdoc_api_call` batch, a refused call stops the batch and its receipt carries that message, like any call that throws.
+
+The Node SDK takes two options on `createAgentToolkit` and `dispatchSuperDocTool` to widen this:
+
+| Option                | Effect                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowedFileRoots`    | Absolute folders the preset may also read from, beside the document's folder. Symlinks and `..` still cannot leave them.                                                                                            |
+| `allowedImageOrigins` | Origins, such as `https://images.example.com`, that images may be downloaded from. A redirect is followed only to an allowed origin. A host that resolves to a loopback, private, or link-local address is refused. |
+
+```ts
+const { tools, systemPrompt, dispatch } = await createAgentToolkit({
+  provider: 'openai',
+  preset: 'full',
+  allowedFileRoots: ['/srv/agent/shared-images'],
+  allowedImageOrigins: ['https://images.example.com'],
+});
+```
+
+Grant only the folders and origins the workflow needs. Document text can steer the model, so treat any folder or origin you allow as readable by whoever wrote the document. The Python SDK, the Rust SDK, and the CLI apply the default rules and do not take these options yet.
 
 ## superdoc_api_call
 

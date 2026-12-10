@@ -120,7 +120,7 @@ const LANES: Lane[] = [
       { id: 'lint', title: 'Lint', ...sh('NODE_OPTIONS=--max-old-space-size=4096 pnpm run lint') },
       { id: 'format', title: 'Format check', ...sh('pnpm run format:check') },
       { id: 'build', title: 'Build', ...sh('pnpm run build') },
-      { id: 'typecheck', title: 'Typecheck', ...sh('pnpm run type-check') },
+      { id: 'typecheck', title: 'Typecheck', ...sh('node scripts/test-superdoc-command.mts pnpm run type-check') },
       {
         id: 'removed-patches',
         title: 'Removed dependency patches stay unnecessary',
@@ -159,7 +159,9 @@ const LANES: Lane[] = [
       {
         id: 'other-vitest',
         title: 'Run other package vitest tests',
-        ...sh('NODE_OPTIONS=--max-old-space-size=4096 VITEST_MAX_WORKERS=1 VITEST_MIN_WORKERS=1 pnpm exec vp test run'),
+        ...sh(
+          'NODE_OPTIONS=--max-old-space-size=4096 VITEST_MAX_WORKERS=1 VITEST_MIN_WORKERS=1 node scripts/test-superdoc-command.mts pnpm exec vp test run',
+        ),
       },
       {
         id: 'bun-tests',
@@ -212,7 +214,7 @@ const LANES: Lane[] = [
       {
         id: 'coverage',
         title: 'Run SuperDoc coverage locally (Codecov upload excluded)',
-        ...sh('pnpm --filter superdoc exec vp test run --coverage'),
+        ...sh('node scripts/test-superdoc-command.mts pnpm --filter superdoc exec vp test run --coverage'),
       },
     ],
   },

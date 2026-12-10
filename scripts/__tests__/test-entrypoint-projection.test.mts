@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { resolveTestCommand } from '../lib/test-command.mts';
 
 const PUBLIC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -21,6 +22,15 @@ function runTestEntrypoint({ privateWorkspaces }: { privateWorkspaces: boolean }
   mkdirSync(path.join(repoDir, 'scripts'), { recursive: true });
   mkdirSync(fakeBin, { recursive: true });
   copyFileSync(path.join(PUBLIC_ROOT, 'scripts/test.mts'), path.join(repoDir, 'scripts/test.mts'));
+  writeFixtureFile(
+    repoDir,
+    'scripts/lib/test-command.mts',
+    readFileSync(path.join(PUBLIC_ROOT, 'scripts/lib/test-command.mts'), 'utf8'),
+  );
+  copyFileSync(
+    path.join(PUBLIC_ROOT, 'scripts/test-superdoc-command.mts'),
+    path.join(repoDir, 'scripts/test-superdoc-command.mts'),
+  );
   writeFixtureFile(
     repoDir,
     'package.json',
@@ -49,6 +59,49 @@ function runTestEntrypoint({ privateWorkspaces }: { privateWorkspaces: boolean }
   return readFileSync(invocationLog, 'utf8').trim().split('\n');
 }
 
+test('public test launcher calls the Orbit adapter only when the canonical suite lives beside public', () => {
+  const checkout = mkdtempSync(path.join(os.tmpdir(), 'superdoc-test-dispatch-'));
+  const publicRoot = path.join(checkout, 'superdoc', 'public');
+  const launcher = 'scripts/test-superdoc-command.mts';
+  writeFixtureFile(publicRoot, launcher, readFileSync(path.join(PUBLIC_ROOT, launcher), 'utf8'));
+  writeFixtureFile(
+    publicRoot,
+    'scripts/lib/test-command.mts',
+    readFileSync(path.join(PUBLIC_ROOT, 'scripts/lib/test-command.mts'), 'utf8'),
+  );
+  writeFixtureFile(checkout, 'scripts/public-editor-test-run.mjs', 'console.log("Orbit", ...process.argv.slice(2))');
+  writeFixtureFile(publicRoot, 'runner.mjs', 'console.log("standalone", ...process.argv.slice(2))');
+  const invoke = () =>
+    spawnSync(process.execPath, [launcher, process.execPath, 'runner.mjs', '--grep', 'case name'], {
+      cwd: publicRoot,
+      encoding: 'utf8',
+    });
+  const exported = invoke();
+  assert.equal(exported.status, 0, exported.stderr);
+  assert.equal(exported.stdout.trim(), 'standalone --grep case name');
+  writeFixtureFile(checkout, 'superdoc/test-suites/suite-homes.json', '{}');
+  const orbit = invoke();
+  assert.equal(orbit.status, 0, orbit.stderr);
+  assert.equal(orbit.stdout.trim(), `Orbit ${process.execPath} runner.mjs --grep case name`);
+});
+
+test('Windows pnpm dispatch uses the executable entry point without a shell and preserves Vitest arguments', () => {
+  const checkout = mkdtempSync(path.join(os.tmpdir(), 'superdoc-windows-test-dispatch-'));
+  const args = ['exec', 'vp', 'test', 'run', '--project', '*@superdoc', 'case with spaces.test.ts'];
+  const shim = path.join(checkout, 'pnpm with spaces.cjs');
+  writeFixtureFile(checkout, 'pnpm with spaces.cjs', 'console.log(JSON.stringify(process.argv.slice(2)))');
+  const [node, nodeArgs] = resolveTestCommand('pnpm', args, { platform: 'win32', pnpmEntry: shim });
+  assert.equal(node, process.execPath);
+  assert.deepEqual(nodeArgs, [shim, ...args]);
+  const result = spawnSync(node, nodeArgs, { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), args);
+  assert.deepEqual(resolveTestCommand('pnpm', args, { platform: 'win32', pnpmEntry: 'C:/pnpm/pnpm.exe' }), [
+    'C:/pnpm/pnpm.exe',
+    args,
+  ]);
+});
+
 function planLocalCi({
   privateWorkspaces,
   docsV1RouteScripts = privateWorkspaces,
@@ -75,6 +128,7 @@ function planLocalCi({
     '.github/workflows/document-api.yml',
     '.github/workflows/examples.yml',
     '.github/workflows/react.yml',
+    '.github/workflows/ci-vue.yml',
     '.github/workflows/vscode.yml',
   ]) {
     writeFixtureFile(repoDir, workflowPath, `name: ${workflowPath}\n`);
@@ -116,14 +170,18 @@ function planLocalCi({
 
 test('the root test entrypoint skips only commands owned by omitted private workspaces', () => {
   const projectedInvocations = runTestEntrypoint({ privateWorkspaces: false });
-  assert.equal(projectedInvocations.length, 2);
-  assert.ok(projectedInvocations.every((invocation) => !invocation.includes('packages/sdk')));
-  assert.ok(projectedInvocations.every((invocation) => !invocation.includes('document-api-smoke')));
+  assert.deepEqual(projectedInvocations, [
+    'run test:layout-contracts',
+    'exec vp test run',
+    '-r --parallel --filter @superdoc/document-api --filter @superdoc/layout-engine --filter @superdoc/common test',
+  ]);
 
   const orbitInvocations = runTestEntrypoint({ privateWorkspaces: true });
-  assert.equal(orbitInvocations.length, 4);
-  assert.ok(orbitInvocations.some((invocation) => invocation.includes('--prefix packages/sdk run test:scripts')));
-  assert.ok(orbitInvocations.some((invocation) => invocation.includes('@superdoc-testing/document-api-smoke')));
+  assert.deepEqual(orbitInvocations, [
+    ...projectedInvocations,
+    '--prefix packages/sdk run test:scripts',
+    '--silent --filter @superdoc-testing/document-api-smoke test',
+  ]);
 });
 
 test('the local CI plan skips only stages owned by omitted private workspaces', () => {
@@ -142,12 +200,14 @@ test('the local CI plan skips only stages owned by omitted private workspaces', 
   assert.doesNotMatch(projectedPlan, /lane ci-sdk-mcp/u);
   assert.match(projectedPlan, /lane ci-superdoc: CI V2 Public validation/u);
   assert.match(projectedPlan, /workflow: \.github\/workflows\/validate\.yml/u);
-  assert.match(projectedPlan, /\bpublic-ci\b/u);
+  for (const stageId of ['typecheck', 'other-vitest', 'coverage']) {
+    assert.match(projectedPlan, new RegExp(`\\b${stageId}:.*test-superdoc-command\\.mts`, 'u'));
+  }
   for (const stageId of ['release-scripts', 'workflow-paths', 'consumer-install', 'public-boundary', 'slow-tests']) {
     assert.match(projectedPlan, new RegExp(`\\b${stageId}\\b`, 'u'));
   }
   assert.doesNotMatch(projectedPlan, /workflow: \.github\/workflows\/ci-superdoc\.yml/u);
-  for (const publicWorkflow of ['declarations', 'document-api', 'examples', 'react', 'vscode']) {
+  for (const publicWorkflow of ['declarations', 'document-api', 'examples', 'react', 'ci-vue', 'vscode']) {
     assert.match(projectedPlan, new RegExp(`\\.github/workflows/${publicWorkflow}\\.yml`, 'u'));
   }
   assert.doesNotMatch(projectedPlan, /workflow: \.github\/workflows\/ci-docs\.yml/u);

@@ -2,15 +2,17 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveTestCommand } from './lib/test-command.mts';
 
 const args = process.argv.slice(2);
-const pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const pnpmCommand = 'pnpm';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cliAvailable = existsSync(path.join(repoRoot, 'apps/cli/package.json'));
 const sdkAvailable = existsSync(path.join(repoRoot, 'packages/sdk/package.json'));
 
 function run(command: string, commandArgs: string[]): number {
-  const result = spawnSync(command, commandArgs, { stdio: 'inherit' });
+  const [tool, args] = resolveTestCommand(command, commandArgs);
+  const result = spawnSync(tool, args, { stdio: 'inherit' });
   if (result.error) {
     console.error(result.error.message);
     return 1;
@@ -23,7 +25,15 @@ if (args.length === 0) {
   if (layoutContractsExitCode !== 0) process.exit(layoutContractsExitCode);
 }
 
-const vitestExitCode = run(pnpmCommand, ['exec', 'vp', 'test', 'run', ...args]);
+const vitestExitCode = run(process.execPath, [
+  path.join(repoRoot, 'scripts/test-superdoc-command.mts'),
+  pnpmCommand,
+  'exec',
+  'vp',
+  'test',
+  'run',
+  ...args,
+]);
 
 const bunTestExitCode = run(pnpmCommand, [
   '-r',

@@ -40,7 +40,10 @@ export interface CreateApi {
   sectionBreak(input: CreateSectionBreakInput, options?: MutationOptions): CreateSectionBreakResult;
   tableOfContents(input: CreateTableOfContentsInput, options?: MutationOptions): CreateTableOfContentsResult;
   image(input: CreateImageInput, options?: MutationOptions): CreateImageResult;
-  contentControl(input: CreateContentControlInput, options?: MutationOptions): ContentControlMutationResult;
+  contentControl(
+    input: CreateContentControlInput,
+    options?: MutationOptions & { addToHistory?: boolean },
+  ): ContentControlMutationResult;
 }
 
 export type CreateAdapter = CreateApi & { readonly supportsTrackedInsertionProvenance?: boolean };

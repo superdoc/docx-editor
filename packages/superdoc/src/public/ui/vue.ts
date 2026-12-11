@@ -280,6 +280,7 @@ export function useSuperDocSearch(): Readonly<ShallowRef<SearchSnapshot>> {
     regex: false,
     canReplace: false,
     canReplaceAll: false,
+    status: 'ready',
   });
 }
 

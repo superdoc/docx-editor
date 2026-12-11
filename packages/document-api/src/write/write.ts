@@ -16,11 +16,16 @@ export const HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS: ReadonlySet<OperationId> 
   'replace',
 ]);
 
-export function validateContentControlLockHistory(input: unknown): void {
-  const value =
-    isRecord(input) || Array.isArray(input) || typeof input === 'function'
-      ? Reflect.get(input, 'addToHistory')
+export function validateContentControlLockHistory(input: unknown, options?: unknown): void {
+  contentControlLockHistoryExcluded(input, options);
+}
+
+export function contentControlLockHistoryExcluded(input: unknown, options?: unknown): boolean {
+  const read = (value: unknown) =>
+    isRecord(value) || Array.isArray(value) || typeof value === 'function'
+      ? Reflect.get(value, 'addToHistory')
       : undefined;
+  const value = read(input);
   if (value !== undefined && typeof value !== 'boolean') {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -28,6 +33,22 @@ export function validateContentControlLockHistory(input: unknown): void {
       { field: 'addToHistory', value },
     );
   }
+  const optionValue = read(options);
+  if (optionValue !== undefined && typeof optionValue !== 'boolean') {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'contentControls.setLockMode options.addToHistory must be a boolean.',
+      { field: 'addToHistory', value: optionValue, location: 'options' },
+    );
+  }
+  if (value !== undefined && optionValue !== undefined && value !== optionValue) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'contentControls.setLockMode received conflicting addToHistory values in input and options.',
+      { field: 'addToHistory', value: optionValue, location: 'options' },
+    );
+  }
+  return (value ?? optionValue) === false;
 }
 
 export function validateContentWriteHistoryOptions(operation: string, input: unknown, options: unknown): void {

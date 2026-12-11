@@ -35,7 +35,7 @@ describe.each(['replace', 'replaceAll'] as const)('public search.%s (SD-5351)', 
     const pending = ui.search[method]('Fiduciary');
     expect(pending).toBeInstanceOf(Promise);
     settle({ status: 'committed', replaced: method === 'replace' ? 1 : 2 });
-    await expect(pending).resolves.toEqual({ ok: true });
+    await expect(pending).resolves.toEqual({ ok: true, replaced: method === 'replace' ? 1 : 2 });
     ui.destroy();
   });
 
@@ -82,7 +82,7 @@ describe.each(['replace', 'replaceAll'] as const)('public search.%s (SD-5351)', 
 
   it('preserves a synchronous success result', () => {
     const { ui } = mountSearch(() => ({ status: 'committed', replaced: 1 }));
-    expect(ui.search[method]('Fiduciary')).toEqual({ ok: true });
+    expect(ui.search[method]('Fiduciary')).toEqual({ ok: true, replaced: 1 });
     ui.destroy();
   });
 });

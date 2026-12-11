@@ -92,7 +92,10 @@ import type {
 
 export interface ContentControlsTextApi {
   setMultiline(input: ContentControlsTextSetMultilineInput, options?: MutationOptions): ContentControlMutationResult;
-  setValue(input: ContentControlsTextSetValueInput, options?: MutationOptions): ContentControlMutationResult;
+  setValue(
+    input: ContentControlsTextSetValueInput,
+    options?: MutationOptions & { addToHistory?: boolean },
+  ): ContentControlMutationResult;
   clearValue(input: ContentControlsTextClearValueInput, options?: MutationOptions): ContentControlMutationResult;
 }
 
@@ -176,7 +179,10 @@ export interface ContentControlsApi {
   copy(input: ContentControlsCopyInput, options?: MutationOptions): ContentControlMutationResult;
   move(input: ContentControlsMoveInput, options?: MutationOptions): ContentControlMutationResult;
   patch(input: ContentControlsPatchInput, options?: MutationOptions): ContentControlMutationResult;
-  setLockMode(input: ContentControlsSetLockModeInput, options?: MutationOptions): ContentControlMutationResult;
+  setLockMode(
+    input: ContentControlsSetLockModeInput,
+    options?: MutationOptions & { addToHistory?: boolean },
+  ): ContentControlMutationResult;
   setType(input: ContentControlsSetTypeInput, options?: MutationOptions): ContentControlMutationResult;
   getContent(input: ContentControlsGetContentInput): ContentControlsGetContentResult;
   replaceContent(input: ContentControlsReplaceContentInput, options?: MutationOptions): ContentControlMutationResult;
@@ -556,7 +562,7 @@ export function executeContentControlsSetLockMode(
 ): ContentControlMutationResult {
   validateCCInput(input, 'contentControls.setLockMode');
   validateCCTarget(input.target, 'contentControls.setLockMode');
-  validateContentControlLockHistory(input);
+  validateContentControlLockHistory(input, options);
   if (!VALID_LOCK_MODES.has(input.lockMode as string)) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
@@ -1133,6 +1139,18 @@ export function executeCreateContentControl(
       { field: 'content', value: input.content },
     );
   }
+  if (input.format !== undefined && input.format !== 'text' && input.format !== 'html') {
+    throw new DocumentApiValidationError('INVALID_INPUT', 'create.contentControl format must be text or html.');
+  }
+  if (
+    input.format === 'html' &&
+    (input.kind !== 'inline' || input.content === undefined || !input.at || input.inline !== undefined)
+  ) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'create.contentControl HTML format requires inline content at a caret, without inline formatting overrides.',
+    );
+  }
   if (input.inline !== undefined) {
     if (input.kind !== 'inline' || input.content === undefined) {
       throw new DocumentApiValidationError(
@@ -1204,5 +1222,8 @@ export function executeCreateContentControl(
 
 /** Adapter extension for create.contentControl. */
 export interface ContentControlsCreateAdapter {
-  create(input: CreateContentControlInput, options?: MutationOptions): ContentControlMutationResult;
+  create(
+    input: CreateContentControlInput,
+    options?: MutationOptions & { addToHistory?: boolean },
+  ): ContentControlMutationResult;
 }

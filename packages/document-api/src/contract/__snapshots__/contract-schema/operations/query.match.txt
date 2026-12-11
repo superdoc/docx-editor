@@ -35,6 +35,40 @@
   "schemas": {
     "input": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "within": {
+                "properties": {
+                  "kind": {
+                    "const": "selection"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "within"
+            ]
+          },
+          "then": {
+            "properties": {
+              "select": {
+                "properties": {
+                  "type": {
+                    "const": "text"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        }
+      ],
       "if": {
         "properties": {
           "require": {
@@ -170,8 +204,83 @@
           ]
         },
         "within": {
-          "$ref": "#/$defs/BlockNodeAddress",
-          "description": "Limit search scope to within a specific block: {kind:'block', nodeType:'...', nodeId:'...'}."
+          "description": "Limit search to a block or, for text selectors, a nonempty forward selection with text endpoints. Only fully contained matches count. Selection offsets are visible by default. With includeDeletedText: true, visible offsets include deletions strictly inside the selection but exclude deletions at its endpoints. Explicit tracked offsets are accepted only with includeDeletedText: true.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/BlockNodeAddress"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "captureState": {
+                  "type": "string"
+                },
+                "coordinateSpace": {
+                  "$ref": "#/$defs/TextCoordinateSpace"
+                },
+                "end": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "blockId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "text"
+                    },
+                    "offset": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "story": {
+                      "$ref": "#/$defs/StoryLocator"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "blockId",
+                    "offset"
+                  ],
+                  "type": "object"
+                },
+                "kind": {
+                  "const": "selection"
+                },
+                "start": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "blockId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "text"
+                    },
+                    "offset": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "story": {
+                      "$ref": "#/$defs/StoryLocator"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "blockId",
+                    "offset"
+                  ],
+                  "type": "object"
+                },
+                "story": {
+                  "$ref": "#/$defs/StoryLocator"
+                }
+              },
+              "required": [
+                "kind",
+                "start",
+                "end"
+              ],
+              "type": "object"
+            }
+          ]
         }
       },
       "required": [

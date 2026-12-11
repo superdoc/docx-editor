@@ -20,6 +20,29 @@ if (superdoc.activeEditor?.doc) {
     const ref: string | undefined = result.items[0]?.handle.ref;
     void [revision, offset, ref];
   });
+
+  const doc = superdoc.activeEditor.doc;
+  void (async () => {
+    const { selectionTarget } = await doc.selection.current({});
+    if (!selectionTarget) return;
+    const select = { type: 'text', pattern: 'Confidential Information' } as const;
+    const matches = await doc.query.match({ select, within: selectionTarget });
+    const receipt = await doc.mutations.apply({
+      atomic: true,
+      changeMode: 'direct',
+      expectedRevision: matches.evaluatedRevision,
+      steps: [
+        {
+          id: 'rewrite',
+          op: 'text.rewrite',
+          where: { by: 'select', select, within: selectionTarget, require: 'all' },
+          args: { replacement: { text: 'Restricted Information' } },
+        },
+      ],
+    });
+    matches.total satisfies number;
+    receipt.success satisfies boolean;
+  })();
 }
 
 async function clearListedFooter() {

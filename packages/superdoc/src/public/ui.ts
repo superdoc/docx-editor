@@ -46,6 +46,7 @@ export type {
   SearchController,
   SearchHandle,
   SearchQueryOptions,
+  SearchReplaceResult,
   CustomCommandContext,
   CustomCommandHandle,
   CustomCommandHandleState,

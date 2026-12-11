@@ -31,6 +31,7 @@ const INITIAL_SEARCH = {
   regex: false,
   canReplace: false,
   canReplaceAll: false,
+  status: 'ready',
 } satisfies SearchSnapshot;
 
 type DemoState = 'idle' | 'loading' | 'ready' | 'error';

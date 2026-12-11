@@ -1,6 +1,6 @@
 import type { BlockNodeAddress, BlockNodeType } from './base.js';
 import type { TextAddress, TextTarget, TrackedChangeAddress, SelectionTarget, DeleteBehavior } from './address.js';
-import type { TextSelector, NodeSelector } from './query.js';
+import type { TextSelector, NodeSelector, SearchWithin } from './query.js';
 import type { InsertStylePolicy, StylePolicy } from './style-policy.types.js';
 import type { InlineRunPatch } from '../format/inline-run-patch.js';
 import type { SDFragment } from './fragment.js';
@@ -11,7 +11,7 @@ import type { TextReplacementGranularity } from '../replace/replace.js';
 export type SelectWhere = {
   by: 'select';
   select: TextSelector | NodeSelector;
-  within?: BlockNodeAddress;
+  within?: SearchWithin;
   require: 'first' | 'exactlyOne' | 'all';
   /**
    * Exclude matches whose content cannot be edited, such as text inside a
@@ -267,6 +267,8 @@ export type TextStepData = {
   matchedCount: number;
   /** Exact number of targets whose content changed. */
   changedCount: number;
+  /** Number of visibly changed matches when an explicit rewrite also changed run boundaries or review markup for identical text. */
+  visibleTextChangedCount?: number;
   /** Exact number of targets already equal to their requested replacement. */
   noopCount: number;
   /** Exact number of tracked-change identities authored by this step. */

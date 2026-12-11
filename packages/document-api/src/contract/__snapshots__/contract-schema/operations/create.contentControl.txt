@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Create a new content control (SDT) in the document, optionally seeded with plain text or structured block preset content. Inline plain-text creation at a selection inherits the document run formatting at the caret or first selected character when inline is omitted; pending browser caret overrides are excluded. To include pending overrides, capture format.readSelection({ selection: \"current\" }) and pass its uniform values through inline. An explicit inline payload supplies fontFamily, fontSize, bold, italic, underline and strike values instead, with unspecified properties inheriting from the destination paragraph. It requires explicit content and commits formatting, content, tag and lockMode in one undoable operation. If inherited formatting cannot be resolved, creation returns CAPABILITY_UNAVAILABLE without changing the document or history; pass explicit inline values to bypass automatic inheritance.",
+    "description": "Create a new content control (SDT) in the document, optionally seeded with plain text or structured block preset content. For a direct inline rich-text control at a collapsed body caret, use content with format \"html\" to apply supported inline run formatting and the requested lock in one undoable edit. The separate html preset remains block-only. Inline plain-text creation at a selection inherits the document run formatting at the caret or first selected character when inline is omitted; pending browser caret overrides are excluded. To include pending overrides, capture format.readSelection({ selection: \"current\" }) and pass its uniform values through inline. An explicit inline payload supplies fontFamily, fontSize, bold, italic, underline and strike values instead, with unspecified properties inheriting from the destination paragraph. It requires explicit content and commits formatting, content, tag and lockMode in one undoable operation. If inherited formatting cannot be resolved, creation returns CAPABILITY_UNAVAILABLE without changing the document or history; pass explicit inline values to bypass automatic inheritance. options.addToHistory: false keeps a direct plain-text creation at a body text selection out of Undo/Redo; tracked mode, html or json presets, atomic plans, hosts without history exclusion, and paragraphs where this session can still undo or redo a split, an inserted paragraph or a recorded control change return CAPABILITY_UNAVAILABLE.",
     "expectedResult": "Returns a ContentControlMutationResult with the created content control target.",
     "memberPath": "create.contentControl",
     "metadata": {
@@ -114,6 +114,34 @@
         },
         {
           "if": {
+            "properties": {
+              "format": {
+                "const": "html"
+              }
+            },
+            "required": [
+              "format"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "inline"
+              ]
+            },
+            "properties": {
+              "kind": {
+                "const": "inline"
+              }
+            },
+            "required": [
+              "content",
+              "at"
+            ]
+          }
+        },
+        {
+          "if": {
             "required": [
               "inline"
             ]
@@ -142,6 +170,12 @@
         },
         "controlType": {
           "type": "string"
+        },
+        "format": {
+          "enum": [
+            "text",
+            "html"
+          ]
         },
         "html": {
           "type": "string"

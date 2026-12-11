@@ -1271,6 +1271,7 @@ export type {
 export type { OperationCancellation, OperationCancellationCode } from './write/operation-cancellation.js';
 export {
   HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS,
+  contentControlLockHistoryExcluded,
   validateContentControlLockHistory,
   validateContentWriteHistoryOptions,
 } from './write/write.js';
@@ -2553,6 +2554,19 @@ function executeQueryMatch(
     });
   }
   validateStoryLocator(normalized.in, 'in');
+  const within = normalized.within;
+  if (within?.kind === 'selection') {
+    if (normalized.select?.type !== 'text' || within.start?.kind !== 'text' || within.end?.kind !== 'text') {
+      throw new DocumentApiValidationError(
+        'INVALID_INPUT',
+        'query.match requires a text selector and text endpoints when within is a SelectionTarget.',
+        { field: 'within' },
+      );
+    }
+    validateStoryLocator(within.story, 'within.story');
+    validateStoryLocator(within.start.story, 'within.start.story');
+    validateStoryLocator(within.end.story, 'within.end.story');
+  }
   return adapter.match(normalized);
 }
 function requireAdapter<T>(adapter: T | undefined, namespace: string): T {
@@ -3051,7 +3065,10 @@ function createDocumentApiMembers(
       image(input: CreateImageInput, options?: MutationOptions): CreateImageResult {
         return executeCreateImage(adapters.images, input, options);
       },
-      contentControl(input: CreateContentControlInput, options?: MutationOptions): ContentControlMutationResult {
+      contentControl(
+        input: CreateContentControlInput,
+        options?: MutationOptions & { addToHistory?: boolean },
+      ): ContentControlMutationResult {
         return executeCreateContentControl(adapters.contentControls, input, options);
       },
     },

@@ -1,6 +1,6 @@
 import type { BlockNodeAddress, BlockNodeType, NodeAddress } from './base.js';
 import type { SelectionTarget, TextCoordinateSpace } from './address.js';
-import type { TextSelector, NodeSelector } from './query.js';
+import type { TextSelector, NodeSelector, SearchWithin } from './query.js';
 import type { DiscoveryItem, DiscoveryResult } from './discovery.js';
 import type { InlineToggleDirective } from './style-policy.types.js';
 import type { StoryLocator } from './story.types.js';
@@ -241,7 +241,7 @@ export interface QueryMatchMeta {
 export interface QueryMatchInput {
   /** Selector for query.match. Text selectors may opt into deleted tracked text via `includeDeletedText`. */
   select: TextSelector | NodeSelector;
-  within?: BlockNodeAddress;
+  within?: SearchWithin;
   /** Restrict matching to one story. Omit to match body and textbox stories. */
   in?: StoryLocator;
   /** `last` selects the final scoped match, rejects explicit `limit` or `offset`, and reports `page: { limit: 1, offset: total - 1, returned: 1 }`. */

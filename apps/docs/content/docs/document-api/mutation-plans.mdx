@@ -170,6 +170,8 @@ A grouped revision can include paragraph marks or other structural carriers even
 
 ## Replace a selected range with a locked block content control
 
+Use this direct replacement when `doc.create.contentControl` refuses an explicit block preset over a nonempty text selection. Creating a block with explicit content requires a caret. Omit the preset content if you want to wrap a supported range without replacing its text.
+
 V2 supports `structural.replace` for a nonempty visible-text selection inside one ordinary body paragraph. Supply one block rich-text SDT whose content contains ordinary paragraphs. The operation replaces the selected text, preserves surrounding text, and produces one undoable change. Paragraph and run formatting in the supported fragment is retained through DOCX export and reopen.
 
 ```ts

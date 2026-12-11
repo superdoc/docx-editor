@@ -245,7 +245,9 @@ const V1_ENABLED_ON_EMPTY_REASON = new Set(['list', 'numberedlist']);
 function shouldKeepEnabledForV1ToolbarParity(name: string, commandState: CommandState | undefined): boolean {
   if (name === 'fontFamily' || name === 'fontSize')
     return (
-      commandState?.reason !== 'document-readonly' && commandState?.reason !== 'deleted-text-formatting-unsupported'
+      commandState?.reason !== 'content-control-locked' &&
+      commandState?.reason !== 'document-readonly' &&
+      commandState?.reason !== 'deleted-text-formatting-unsupported'
     );
   if (
     V1_ENABLED_ON_EMPTY_REASON.has(name) &&

@@ -330,6 +330,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
         },
         output: npmFormats.map((format) => ({
           format,
+          ...(v2Resolution.mode === 'package' ? { comments: { legal: true, annotation: true, jsdoc: false } } : {}),
           paths: {
             'superdoc-entry-vue': 'vue',
             ...(pdfWorkerAsset ? { [pdfWorkerUrlImport]: pdfWorkerAsset.urlPath } : {}),

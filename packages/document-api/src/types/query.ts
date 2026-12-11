@@ -51,6 +51,8 @@ export interface NodeSelector {
  */
 export type Selector = { nodeType: NodeType } | NodeSelector | TextSelector;
 
+export type SearchWithin = BlockNodeAddress | SelectionTarget;
+
 export interface Query {
   /** Selector that determines which nodes to match. */
   select: NodeSelector | TextSelector;

@@ -30,7 +30,7 @@
 | `bookmark.description` | Name a place in this document to link to later. |  |  |
 | `bookmark.close` | Close bookmark |  |  |
 | `bookmark.name` | Bookmark name |  |  |
-| `bookmark.nameHint` | Start with a letter. Use letters, combining marks, digits or underscores. |  |  |
+| `bookmark.nameHint` | Start with a letter or underscore. Use letters, combining marks, digits, underscores or interior hyphens. |  |  |
 | `bookmark.checking` | Checking the selected position… |  |  |
 | `bookmark.create` | Create |  |  |
 | `bookmark.selectPosition` | Select a bookmark position within one paragraph. |  |  |
@@ -38,7 +38,7 @@
 | `bookmark.documentChanged` | The document changed. Reopen the menu and select the bookmark position again. |  |  |
 | `bookmark.permissionDenied` | You do not have permission to create a bookmark at this position. |  |  |
 | `bookmark.nameExists` | This bookmark name already exists. Choose another name. |  |  |
-| `bookmark.invalidName` | Start the name with a letter or underscore, use only letters, combining marks, digits or underscores, and keep it to 40 characters. Some letters count as two. |  |  |
+| `bookmark.invalidName` | Start the name with a letter or underscore, use only letters, combining marks, digits, underscores or interior hyphens, and keep it to 40 characters. Some letters count as two. |  |  |
 | `bookmark.invalidPosition` | This position cannot contain a bookmark. Reopen the menu and select a position within one paragraph. |  |  |
 | `bookmark.createFailed` | Could not create the bookmark. Reopen the menu and select the bookmark position again. |  |  |
 

@@ -13,6 +13,12 @@ describe('imported bookmark links', () => {
       href: '#Target%5B1%5D%3DClause',
     });
   });
+  it('encodes Unicode bookmark anchors with interior ASCII hyphens', () => {
+    expect(buildLinkRenderData({ version: 2, anchor: 'Cláusula-123' })).toMatchObject({
+      href: '#Cl%C3%A1usula-123',
+      blocked: false,
+    });
+  });
   for (const input of [
     { anchor: 'bad=" onclick="alert(1)' },
     { href: '#bad=<script>' },

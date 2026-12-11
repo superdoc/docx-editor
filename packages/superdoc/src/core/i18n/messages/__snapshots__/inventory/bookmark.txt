@@ -15,9 +15,9 @@ bookmark.name
   pt-BR: Nome do indicador
   es:    Nombre del marcador
 bookmark.nameHint
-  en:    Start with a letter. Use letters, combining marks, digits or underscores.
-  pt-BR: Comece com uma letra. Use letras, marcas combinatórias, dígitos ou sublinhados.
-  es:    Empiece por una letra. Use letras, marcas diacríticas combinables, dígitos o guiones bajos.
+  en:    Start with a letter or underscore. Use letters, combining marks, digits, underscores or interior hyphens.
+  pt-BR: Comece com uma letra ou sublinhado. Use letras, marcas combinatórias, dígitos, sublinhados ou hifens apenas no interior.
+  es:    Empiece por una letra o un guion bajo. Use letras, marcas diacríticas combinables, dígitos, guiones bajos o guiones normales solo en el interior.
 bookmark.checking
   en:    Checking the selected position…
   pt-BR: Verificando a posição selecionada…
@@ -47,9 +47,9 @@ bookmark.nameExists
   pt-BR: Já existe um indicador com esse nome. Escolha outro nome.
   es:    Este nombre de marcador ya existe. Elija otro nombre.
 bookmark.invalidName
-  en:    Start the name with a letter or underscore, use only letters, combining marks, digits or underscores, and keep it to 40 characters. Some letters count as two.
-  pt-BR: Comece o nome com uma letra ou sublinhado, use apenas letras, marcas combinatórias, dígitos ou sublinhados e no máximo 40 caracteres. Algumas letras contam como duas.
-  es:    Empiece el nombre por una letra o un guion bajo, use solo letras, marcas diacríticas combinables, dígitos o guiones bajos, y no supere los 40 caracteres. Algunas letras cuentan como dos.
+  en:    Start the name with a letter or underscore, use only letters, combining marks, digits, underscores or interior hyphens, and keep it to 40 characters. Some letters count as two.
+  pt-BR: Comece o nome com uma letra ou sublinhado, use apenas letras, marcas combinatórias, dígitos, sublinhados ou hifens apenas no interior e no máximo 40 caracteres. Algumas letras contam como duas.
+  es:    Empiece el nombre por una letra o un guion bajo, use solo letras, marcas diacríticas combinables, dígitos, guiones bajos o guiones normales solo en el interior, y no supere los 40 caracteres. Algunas letras cuentan como dos.
 bookmark.invalidPosition
   en:    This position cannot contain a bookmark. Reopen the menu and select a position within one paragraph.
   pt-BR: Esta posição não pode conter um indicador. Abra o menu novamente e selecione uma posição dentro de um único parágrafo.

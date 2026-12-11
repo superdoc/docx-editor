@@ -37,7 +37,8 @@ export interface BookmarkGetInput {
 export interface BookmarkInsertInput {
   /**
    * Bookmark creation name: starts with a Unicode letter or underscore, followed by
-   * letters, nonspacing/spacing combining marks, decimal digits or underscores.
+   * letters, nonspacing/spacing combining marks, decimal digits, underscores or
+   * interior ASCII hyphens. A name cannot end with a hyphen.
    * At most 40 UTF-16 code units; invalid names return INVALID_PAYLOAD without
    * mutation. Names are not normalized or truncated. Imported names are unaffected.
    */

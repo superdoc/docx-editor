@@ -2048,6 +2048,7 @@ describe('BuiltInToolbar', () => {
     const centerOption = await waitForElement(() => document.querySelector<HTMLElement>('[aria-label="Align center"]'));
     expect(document.activeElement).not.toBe(editorSurface);
 
+    await waitForLaterMillisecond();
     centerOption.click();
     await nextTick();
 
@@ -2090,6 +2091,7 @@ describe('BuiltInToolbar', () => {
     );
     expect(document.activeElement).not.toBe(editorSurface);
 
+    await waitForLaterMillisecond();
     option.click();
     await nextTick();
 

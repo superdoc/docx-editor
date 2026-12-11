@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import ts from 'typescript';
 
+const { values } = parseArgs({ options: { source: { type: 'boolean' } } });
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const migrationDir = resolve(appRoot, 'content/docs/editor/migrate-from-v1');
 const pages = (await readdir(migrationDir)).filter((name) => name.endsWith('.mdx')).sort();
@@ -82,6 +85,7 @@ const options = {
   esModuleInterop: true,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
+  ...(values.source ? { customConditions: ['source'] } : {}),
   isolatedModules: true,
   baseUrl: appRoot,
   paths: {
@@ -90,6 +94,16 @@ const options = {
   },
 };
 const host = ts.createCompilerHost(options);
+if (values.source) {
+  const publicEntry = resolve(appRoot, options.paths.superdoc[0]);
+  const documentApiSource = resolve(appRoot, '../../packages/document-api/src/index.ts');
+  const resolved = ts.resolveModuleName('@superdoc/document-api', publicEntry, options, host).resolvedModule;
+  assert.equal(
+    resolved?.resolvedFileName,
+    documentApiSource,
+    'Migration snippets must use the tracked Document API source',
+  );
+}
 const originalFileExists = host.fileExists.bind(host);
 const originalReadFile = host.readFile.bind(host);
 const originalGetSourceFile = host.getSourceFile.bind(host);

@@ -34,7 +34,12 @@ for (const mode of ['environment', 'argument', 'full-generation']) {
       if (previousSkip === undefined) delete process.env.SUPERDOC_SDK_SKIP_RUST;
       else process.env.SUPERDOC_SDK_SKIP_RUST = previousSkip;
     });
-    process.argv = ['node', 'generate-all.mts', '--prepare-ci', ...(mode === 'argument' ? ['--skip-rust-sdk'] : [])];
+    process.argv = [
+      'node',
+      'generate-all.mts',
+      '--prepare-ci',
+      ...(mode === 'argument' ? ['--skip-rust-sdk', '--source'] : []),
+    ];
     if (mode === 'environment') process.env.SUPERDOC_SDK_SKIP_RUST = '1';
     else delete process.env.SUPERDOC_SDK_SKIP_RUST;
     const invocations: { label: string; command: string; args: string[] }[] = [];
@@ -45,6 +50,8 @@ for (const mode of ['environment', 'argument', 'full-generation']) {
     assert.equal(sdk.command, 'node');
     assert.ok(sdk.args[0].endsWith('/packages/sdk/scripts/sdk-generate.mts'));
     assert.ok(sdk.args.includes('--prepare-ci'));
+    assert.equal(sdk.args.includes('--source'), mode === 'argument');
+    assert.ok(invocations.filter((item) => item !== sdk).every((item) => !item.args.includes('--source')));
     assert.equal(sdk.args.includes('--skip-rust-sdk'), mode !== 'full-generation');
   });
 }

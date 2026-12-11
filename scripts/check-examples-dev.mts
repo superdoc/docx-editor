@@ -94,7 +94,18 @@ function stop({ child }: DevServer): Promise<void> {
 async function checkExample(chromium: ChromiumLauncher, name: string, port: number): Promise<void> {
   const exampleRoot = path.join(examplesRoot, name);
   const origin = `http://127.0.0.1:${port}`;
-  const vite = start(exampleRoot, ['vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--force']);
+  const viteConfigDir = process.env.SUPERDOC_EXAMPLE_VITE_CONFIG_DIR;
+  const config = viteConfigDir ? ['--config', path.join(viteConfigDir, name, 'vite.mts')] : [];
+  const vite = start(exampleRoot, [
+    'vite',
+    ...config,
+    '--host',
+    '127.0.0.1',
+    '--port',
+    String(port),
+    '--strictPort',
+    '--force',
+  ]);
   const sidecar = sidecars[name];
   const servers = [vite, ...(sidecar ? [start(exampleRoot, sidecar)] : [])];
 

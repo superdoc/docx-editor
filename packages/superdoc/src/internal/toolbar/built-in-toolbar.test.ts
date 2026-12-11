@@ -2123,16 +2123,14 @@ describe('BuiltInToolbar', () => {
 
     const trigger = toolbarContainer.querySelector<HTMLElement>('[aria-label="Link dropdown"]');
     expect(trigger).not.toBeNull();
+    await waitForLaterMillisecond();
     trigger?.click();
-    await nextTick();
-    await nextTick();
-    const urlInput = document.querySelector<HTMLInputElement>('.link-input-ctn input[name="link"]');
-    expect(urlInput).not.toBeNull();
+    const urlInput = await waitForElement(() =>
+      document.querySelector<HTMLInputElement>('.link-input-ctn input[name="link"]'),
+    );
     expect(document.activeElement).not.toBe(editorSurface);
-    if (urlInput) {
-      urlInput.value = 'superdoc.dev';
-      urlInput.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    urlInput.value = 'superdoc.dev';
+    urlInput.dispatchEvent(new Event('input', { bubbles: true }));
     await nextTick();
 
     document.querySelector<HTMLElement>('[data-item="btn-link-apply"]')?.click();

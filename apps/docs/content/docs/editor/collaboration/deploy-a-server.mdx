@@ -249,6 +249,7 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
           ? !!writer && writer.canRotateClaim && room.verifyOperationActor(writer, decision.binding.actor)
           : !!writer &&
             operations.length > 0 &&
+            (decision.kind !== 'edit' || permissions.canEdit) &&
             operations.every((operation) => {
               if (!room.verifyOperationActor(writer, operation.actor)) return false;
               if (operation.kind === 'edit') return permissions.canEdit;
@@ -265,7 +266,9 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
               const owner = room.lookupSuggestionOwner(operation.blockId, operation.target.id);
               if (operation.action === 'accept' || operation.action === 'reject')
                 return (
-                  permissions.canDecideSuggestions && decision.kind === 'review' && operation.target.ownerId === owner
+                  permissions.canDecideSuggestions &&
+                  decision.kind === 'review' &&
+                  operation.target.ownerId === (owner ?? null)
                 );
               if (owner !== writer.subject || !permissions.canSuggest) return false;
               return operation.action === 'extend'
@@ -350,6 +353,20 @@ is not the authenticated actor. A Reviewer does not gain permission to resolve o
 ownership alone. Editor accept and reject of a supported insertion also identify the original creation owner
 and the distinct deciding actor. Treat the reported decision time as a declared authoring time, not a server timestamp.
 
+Revisions that the imported document already contained have no creation owner. Like an unprotected Word user,
+an Editor may accept or reject them: the operation reports `target.ownerId: null` and `baseline: true`, and the
+policy above admits it only when your owner record for that target is also absent and the writer can decide
+suggestions. A Reviewer can never decide one. The classifier treats a revision as baseline only when its carriers
+were written by the client that seeded or imported the room, which is the client that wrote the room's settings
+entry. Never record an owner for a baseline revision.
+
+Never pass the seeding client's ID as `reviewAdmission.clientId`. The classifier attributes everything written
+under that ID to the import, so a writer admitted under it could plant content that an Editor can later accept or
+reject as an imported revision with no owner. A SuperDoc client that creates a room seeds it under its own Yjs
+client ID and keeps that ID until it closes the room. Yjs gives every client that joins the room, including the
+creator when it reopens the document, a new random 32-bit client ID. Have the creating session reopen the room
+before it writes through `reviewAdmission`.
+
 `review/own-suggestion-undone` applies to a supported own tracked insertion. A successful Undo can supply a
 private `inverse` receipt with the exact accepted text, attribution and carrier references. Store that receipt
 with the accepted Undo, serve it only from the authoritative history record for that owner, and remove it when
@@ -396,12 +413,16 @@ active or already released by another peer's settlement, each replaced by its re
 Admit, persist, and relay it like the attribution refresh.
 
 The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2, and package unit schema 1.0. It
-targets the canonical `/word/document.xml` main story. A supported target is an ordinary native paragraph
-with unformatted text, empty paragraph properties, and no source-run boundaries. A tracked insertion may
-leave unrelated tables and disjoint existing insertion carriers intact. Comments and direct edits still require
-the original empty-carrier and no-table conditions. The supported operations are a fresh root comment on one
-nonempty range with both endpoints on Unicode scalar boundaries, a contiguous single-line plain-text tracked
-insertion or verified own extension, and the equivalent direct insertion. Comment
+targets the canonical `/word/document.xml` main story. Tracked text insertions and deletions are also covered in
+header, footer and footnote stories. A direct edit needs an ordinary native paragraph with unformatted text, empty
+paragraph properties, no source-run boundaries, and no table in the room. A tracked insertion may leave unrelated
+tables and disjoint existing insertion carriers intact, and is also supported inside a table cell. A tracked
+deletion is also supported in a formatted paragraph when the deleted text has one format, in an editor-created
+paragraph and beside a table, but not inside a table cell. A fresh root comment covers one nonempty range with both
+endpoints on Unicode scalar boundaries, a collapsed point, a simple field, or a range across two paragraphs, also
+in formatted and editor-created paragraphs and in a table cell. A comment never splits a field. The supported text
+operations are these comments, a contiguous single-line plain-text tracked insertion or verified own extension, and
+the equivalent direct insertion. The decision table lists the other suggestion kinds. Comment
 bodies are limited to 65,536 UTF-16 code units and inserted text to 1,048,576 code units. Tracked plain-text deletion preserves the exact removed accepted text in its pending review. A grouped replacement
 accounts for its deletion and insertion together; its operation evidence identifies both new carrier IDs. The same
 CRDT writer can append plain text to the replacement's insertion while preserving the group. Cut and paste send
@@ -409,8 +430,8 @@ separate deletion and insertion updates; admit and apply the cut before classify
 text without parent or imported review metadata. A named root comment needs `includeOperations` and a
 connection-bound `reviewAdmission` with the exact declared subject, name and email. The legacy anonymous
 record shape needs no additional context. The helper checks the actual
-record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A fully covered
-combination of distinct operations in separate paragraphs requires edit permission.
+record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A batch of
+several operations follows [Multi-operation updates](#multi-operation-updates).
 
 Two reviewers can submit their first supported comments on separate paragraphs from the same room state. The
 validator accounts for Yjs arbitration when the packets create the same initial main-story source history,
@@ -435,18 +456,18 @@ through your application only if it has an explicit trusted path for them.
 A standalone refresh uses the writer's accepted `user` or `api` stamp with or without `changeTag`. The refresh
 updates only the matching story actor entry.
 
-| Decision       | Reason and handling                                                                                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `comment`      | `anchored-comment-created`                                                                                                                                                        |
-| `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, or `tracked-text-replaced`                                                                                                       |
-| `review`       | A supported existing comment, tracked decision, or own history operation. Requires host-bound `reviewAdmission` and the matching per-operation permission.                        |
-| `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                      |
-| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                          |
-| `identity`     | `client-claim-rotated`. Verify the renewal against the current authenticated connection before applying it.                                                                       |
-| `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                 |
-| `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                |
-| `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state. |
-| `unsupported`  | `unknown-schema`, `unsupported-encoding`, `unknown-root`, `room-initialization`, or `unexpected-effect`. Deny.                                                                    |
+| Decision       | Reason and handling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `comment`      | `anchored-comment-created`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, `tracked-text-replaced`, `tracked-paragraph-split`, `tracked-paragraph-joined`, `tracked-run-format-changed`, `tracked-paragraph-format-changed`, `tracked-image-deleted`, `tracked-field-inserted`, `tracked-section-format-changed`, `tracked-table-row-inserted`, `tracked-image-inserted`, `tracked-footnote-inserted`, `tracked-paragraphs-inserted`, `tracked-page-break-inserted`, `tracked-list-converted`, or `tracked-hyperlink-inserted` |
+| `review`       | A supported existing comment, tracked decision, or own history operation. Requires host-bound `reviewAdmission` and the matching per-operation permission.                                                                                                                                                                                                                                                                                                                                           |
+| `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `identity`     | `client-claim-rotated`. Verify the renewal against the current authenticated connection before applying it.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state.                                                                                                                                                                                                                                                                                                                    |
+| `unsupported`  | `unknown-schema`, `unsupported-encoding`, `unknown-root`, `room-initialization`, or `unexpected-effect`. Deny.                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Send the accepted room's state vector in the server's sync request so the peer can reply with a state-vector-differenced
 `SyncStep2`. A valid diff may include previously applied delete ranges. A packet with new effects and structs that
@@ -455,10 +476,50 @@ If the peer has rejected local changes, reopen it with a fresh local `Y.Doc`, sy
 retry permitted operations.
 
 `isComment`, `isSuggestion`, and `isEdit` take the same input and match only their corresponding decision.
-Other comment shapes, unsupported multi-target and mixed review actions, tracked deletions and replacement,
-other revision decisions, formatting, changes to complex or non-main story content, settings changes, and
-unknown extra effects fall outside this policy. A compound update in one paragraph can include retargeting and
-transient writes that this policy denies. Route administrative changes explicitly through a trusted service.
+A `suggestion` decision covers only the reasons in the table above, each for one narrow shape of tracked change
+from an authenticated writer. Any other effect in the same update refuses the whole update. Other comment shapes,
+mixed review actions, decisions on revision kinds without a decision rule, list and page-break changes, formatting
+other than the run, paragraph and section format changes listed above, tracked deletions inside a table cell,
+settings changes, and unknown extra effects fall outside this policy. A compound update in one paragraph can
+include retargeting and transient writes that this policy denies. Route administrative changes explicitly through
+a trusted service.
+
+### Multi-operation updates
+
+A rejoin or reconnect can batch several edits into one update. The decision then lists several operations. The
+classifier admits such an update only when:
+
+- every effect in the update is claimed, so one unclaimed effect refuses the whole update,
+- every operation names the same writer client,
+- with `reviewAdmission`, that writer is the authenticated connection and declares a session, and
+- no two operations with a target share that target.
+
+Admit or refuse the whole decision. Record ownership for every operation only after the whole batch is admitted.
+If your host refuses every decision with more than one operation, check each operation instead, as the example
+does with `operations.every`.
+
+Two or more one-step tracked insertions, two or more tracked deletions, or two or more root comments from one
+writer return one `suggestion` or `comment` decision, in the same paragraph or in different paragraphs. A batch that
+mixes a comment and a suggestion, or a suggestion and a direct edit, returns `edit` with reason `mixed-operations`.
+Per-operation checks alone would admit it for a writer who may comment and suggest, so the example refuses any
+`edit` decision for a writer without edit permission.
+
+### Refusal and recovery
+
+When you deny a decision, keep the refused bytes out of the accepted room. Do not apply, store, or relay them, and
+leave the accepted `Y.Doc` unchanged.
+
+The client is not told about the refusal. It keeps the change in its local document. Its later updates depend on
+the refused one, arrive as `unverifiable` with reason `pending-structs`, and are refused too. Each reconnect sends
+the refused bytes again. To recover:
+
+1. Close the session and have the client rejoin from the accepted room with a fresh local `Y.Doc`. In the example,
+   `denyAndResync` stands for this step.
+2. Have your application retry the user's valid edits explicitly on the fresh session. Each retry is a new update
+   with its own decision. If your application cannot retry them, tell the user the refused work was not saved.
+
+Do not deny an `attribution` decision because it carries delete-set entries. `story-attribution-refreshed` and
+`revision-claims-retired` overwrite existing Yjs map entries, which always deletes the previous items.
 
 ## Store rooms
 

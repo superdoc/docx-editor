@@ -6,6 +6,7 @@ import test, { type TestContext } from 'node:test';
 import type { DocxAutosave } from '../src/docx/autosave.ts';
 import type { Authorize } from '../src/auth/types.ts';
 import { createFileRoomStore } from '../src/storage/file.ts';
+import { createSqliteRoomStore } from '../src/storage/sqlite.ts';
 import type { RoomStore } from '../src/storage/types.ts';
 import { Doc } from 'yjs';
 import { type Client, connect, open, startServer, waitFor } from './helpers.ts';
@@ -113,6 +114,98 @@ test('a delete waits for a running write, then removes what it wrote', async (t)
   releaseWrite();
   await deletion;
   await assertRoomDeleted(storageDirectory);
+});
+
+test('deleting a room during a coordinated background write settles the store hook', async (t) => {
+  const storageDirectory = await tempDirectory(t);
+  const fileStore = createFileRoomStore(storageDirectory);
+  const coordination = fileStore.coordination;
+  const append = coordination?.append;
+  assert.ok(coordination && append);
+  let releaseWrite = () => {};
+  const writeHeld = new Promise<void>(resolve => { releaseWrite = resolve; });
+  let holdNextWrite = false;
+  let writePersisted = false;
+  const roomStore: RoomStore = {
+    ...fileStore,
+    coordination: {
+      ...coordination,
+      async append(...args) {
+        const stored = await append(...args);
+        if (holdNextWrite && args[3]) {
+          holdNextWrite = false;
+          writePersisted = true;
+          await writeHeld;
+        }
+        return stored;
+      },
+    },
+  };
+  const running = await startServer(t, { storageDirectory, roomStore });
+  const writer = await connect(running, ROOM);
+  holdNextWrite = true;
+  writer.document.getText('body').insert(0, 'Draft removed during background storage.');
+  let deletion: Promise<void> | undefined;
+  try {
+    await waitFor(() => writePersisted, 'the background storage append to persist');
+    deletion = running.server.deleteRoom(ROOM);
+    await waitFor(() => writer.closeCode() === 4403, 'the room reset to close its writer');
+  } finally {
+    releaseWrite();
+  }
+  await deletion;
+  await assertRoomDeleted(storageDirectory);
+  assert.equal(text(await connect(running, ROOM)), '');
+});
+
+test('a remote SQLite reset cancels the pending background append', async (t) => {
+  const storageDirectory = await mkdtemp(path.join(tmpdir(), 'collaboration-server-'));
+  const database = path.join(storageDirectory, 'shared.sqlite');
+  const deletingStore = await createSqliteRoomStore(database);
+  const writingStore = await createSqliteRoomStore(database);
+  const deletingServer = await startServer(t, { storageDirectory, roomStore: deletingStore });
+  const coordination = writingStore.coordination;
+  const append = coordination?.append;
+  assert.ok(coordination && append);
+  let firstWritePersisted = false;
+  let deleteBeforeNextWrite = false;
+  let writeFenced = false;
+  const roomStore: RoomStore = {
+    ...writingStore,
+    coordination: {
+      ...coordination,
+      async append(...args) {
+        const shouldDelete = deleteBeforeNextWrite && args[3] !== null;
+        if (shouldDelete) {
+          deleteBeforeNextWrite = false;
+          await deletingServer.server.deleteRoom(ROOM);
+        }
+        try {
+          const stored = await append(...args);
+          if (args[3] !== null) firstWritePersisted = true;
+          return stored;
+        } catch (error) {
+          if (shouldDelete) writeFenced = true;
+          throw error;
+        }
+      },
+    },
+  };
+  const writingServer = await startServer(t, { storageDirectory, roomStore });
+  t.after(async () => {
+    writingStore.close();
+    deletingStore.close();
+    await rm(storageDirectory, { recursive: true, force: true });
+  });
+  const writer = await connect(writingServer, ROOM);
+  writer.document.getText('body').insert(0, 'Saved before the reset.');
+  await waitFor(() => firstWritePersisted, 'the first SQLite append to persist');
+  deleteBeforeNextWrite = true;
+  writer.document.getText('body').insert(0, 'Stale background edit.');
+  await waitFor(() => writeFenced, 'SQLite to reject the old generation');
+  await waitFor(() => writer.closeCode() === 4403, 'the reset to close its writer');
+  assert.equal(await writingStore.load(ROOM), null);
+  assert.equal(text(await connect(writingServer, ROOM)), '');
 });
 
 test('clients that try to join while a room is being deleted are refused', async (t) => {

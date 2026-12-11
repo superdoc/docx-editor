@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { RoomAppendOptions, RoomCreationAttempt, RoomCreationOutcome, RoomCreationStore, RoomReadSelection, RoomStore, StoredRoom } from './types.ts';
+import { RoomStoreInvalidatedError, type RoomAppendOptions, type RoomCreationAttempt, type RoomCreationOutcome, type RoomCreationStore, type RoomReadSelection, type RoomStore, type StoredRoom } from './types.ts';
 import { MAX_TAIL_ENTRIES, compactUpdates, joinedUpdates, needsCheckpoint } from './update-journal.ts';
 
 const CREATION_LEASE_MS = 24 * 60 * 60 * 1000;
@@ -164,7 +164,7 @@ export async function createSqliteRoomStore(filename: string): Promise<RoomStore
     const cursor = revision === undefined ? undefined : { generation, revision };
     return write<StoredRoom>(() => {
       const current = readRow(name, 'metadata');
-      if (!current.generation || current.generation !== generation) throw new Error('Room was reset.');
+      if (!current.generation || current.generation !== generation) throw new RoomStoreInvalidatedError('Room was reset.');
       if (update && options?.firstLegacyWrite) {
         const reservation = lookupCreation.get(name, generation);
         if (reservation?.attempt !== '' && (reservation?.commit_id || Number(reservation?.expires_at) > Date.now())) {

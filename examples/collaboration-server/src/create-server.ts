@@ -11,7 +11,7 @@ import { createHocuspocusRoomCreation } from './room-creation.ts';
 import { documentIdFromRoomName } from './room-name.ts';
 import { appendIntegrated, bufferedCoverage } from './storage/pending-updates.ts';
 import { loadControlRecoveryEngine } from './control-recovery-engine.ts';
-import type { RoomStore, StoredRoom } from './storage/types.ts';
+import { RoomStoreInvalidatedError, type RoomStore, type StoredRoom } from './storage/types.ts';
 import { joinedUpdates } from './storage/update-journal.ts';
 
 export interface CollaborationServerOptions {
@@ -188,11 +188,11 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
   };
 
   const storeDocument = async (roomName: string, document: Document, mode: 'updates' | 'snapshot' | 'recovery' = 'updates') => {
-    if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
+    if (deletedDocuments.has(document)) throw new RoomStoreInvalidatedError('Room was deleted.');
     const lastRequested = mode === 'recovery' ? undefined : pendingUpdates.get(document)?.at(-1);
     const previous = roomWrites.get(roomName)?.catch(() => {}) ?? Promise.resolve();
     const write = previous.then(async () => {
-      if (deletedDocuments.has(document)) throw new Error('Room was deleted.');
+      if (deletedDocuments.has(document)) throw new RoomStoreInvalidatedError('Room was deleted.');
       const generation = storedGenerations.get(document);
       if (roomStore.coordination) {
         if (generation === undefined) throw new Error('A coordinated room needs a loaded storage generation.');
@@ -208,7 +208,8 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
             const stored = await roomStore.coordination.append(roomName, generation, storedRevisions.get(document)?.revision, update, {
               firstLegacyWrite, requireCurrentRevision: watchedJournals.has(document), deferIfBusy: mode === 'recovery',
             });
-            if (deletedDocuments.has(document) || stored.generation !== generation) throw new Error('Room was reset.');
+            const roomWasInvalidated = deletedDocuments.has(document) || stored.generation !== generation;
+            if (roomWasInvalidated) throw new RoomStoreInvalidatedError('Room was reset.');
             if (!stored.retryAppend) {
               if (count) creation?.persistedLegacyWrite(document);
               pending.splice(0, count);
@@ -463,13 +464,18 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       return document;
     },
 
-    async onStoreDocument({ documentName, document }) {
+    async onStoreDocument({ documentName, document, socketId, transactionOrigin }) {
       if (deletedDocuments.has(document)) return;
-      if (pendingUpdates.get(document)?.length === 0) {
-        await storeRecoveredRecords(documentName, document);
-        return;
+      try {
+        if (pendingUpdates.get(document)?.length === 0) {
+          await storeRecoveredRecords(documentName, document);
+          return;
+        }
+        await storeDocument(documentName, document);
+      } catch (error) {
+        const isBackgroundSocketWrite = socketId !== 'server' && transactionOrigin instanceof Connection;
+        if (!isBackgroundSocketWrite || !(error instanceof RoomStoreInvalidatedError)) throw error;
       }
-      await storeDocument(documentName, document);
     },
 
     async onDestroy() { shuttingDown = true; clearInterval(synchronization); },

@@ -989,3 +989,18 @@ describe('metadata.get and metadata.resolve with the physical control', () => {
     },
   );
 });
+
+it('SD-8438 indexless row insertion exposes optional table edges without overlapping indexed or row targets', () => {
+  const input = buildInternalContractSchemas().operations['tables.insertRow'].input as ContractTestSchemaShape;
+  const branches = input.oneOf!;
+  expect(branches).toHaveLength(4);
+  const edge = branches[3]!;
+  expect(edge.properties?.position?.enum).toEqual(['above', 'below']);
+  expect(edge.properties?.rowIndex).toBeUndefined();
+  expect(edge.required ?? []).not.toContain('position');
+  expect(edge.oneOf).toEqual([{ required: ['target'] }, { required: ['nodeId'] }]);
+  expect((edge as unknown as { not: unknown }).not).toEqual({ required: ['rowIndex'] });
+  expect(branches[0]?.required).toEqual(['target', 'position']);
+  expect(branches[1]?.required).toEqual(['target', 'rowIndex', 'position']);
+  expect(branches[2]?.required).toEqual(['nodeId', 'rowIndex', 'position']);
+});

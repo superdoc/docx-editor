@@ -234,7 +234,7 @@ type DirectRowTargetLocator = { target: TableRowAddress; nodeId?: never };
 export type TablesInsertRowInput =
   | (TableScopedRowLocator & { position: RowInsertPosition; count?: number })
   | (DirectRowTargetLocator & { position: RowInsertPosition; count?: number })
-  | (TableLocator & { rowIndex?: never; position?: never; count?: number });
+  | (TableLocator & { rowIndex?: never; position?: RowInsertPosition; count?: number });
 
 export type TablesDeleteRowInput = DirectRowTargetLocator | TableScopedRowLocator;
 

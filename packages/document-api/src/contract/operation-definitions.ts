@@ -3490,7 +3490,7 @@ export const OPERATION_DEFINITIONS = {
   'tables.insertRow': {
     memberPath: 'tables.insertRow',
     description:
-      'Insert a new row into the target table. The new row is cloned from an adjacent row, so it inherits the existing cell shading, borders, alignment, and padding. No follow-up styling call is needed unless the new row should look different from the rest of the table.',
+      'Insert rows into the target table. With a table nodeId or table target, omit rowIndex and use position "above" to prepend or "below" to append; omit both to append. With rowIndex or a direct row target, position is relative to that row. The new row is cloned from an adjacent row, so it inherits the existing cell shading, borders, alignment, and padding. No follow-up styling call is needed unless the new row should look different from the rest of the table.',
     expectedResult: 'Returns a TableMutationResult receipt confirming a row was inserted.',
     requiresDocumentContext: true,
     metadata: mutationOperation({

@@ -187,11 +187,17 @@ function validateCellOrTableScopedCellLocator(input: CellOrTableScopedCellLocato
   }
 }
 
-export function normalizeInsertRowAtTableEdge<T extends { target?: unknown; rowIndex?: unknown; position?: unknown }>(
-  input: T,
-): T {
-  if (input == null || input.rowIndex != null || !isRecord(input.target)) return input;
-  if (input.target.kind !== 'block' || input.target.nodeType !== 'table') return input;
+export function normalizeInsertRowAtTableEdge<
+  T extends { target?: unknown; nodeId?: unknown; rowIndex?: unknown; position?: unknown },
+>(input: T): T {
+  if (input == null || input.rowIndex != null) return input;
+  const byNodeId = input.target == null && typeof input.nodeId === 'string';
+  const byTableTarget =
+    input.nodeId == null &&
+    isRecord(input.target) &&
+    input.target.kind === 'block' &&
+    input.target.nodeType === 'table';
+  if (!byNodeId && !byTableTarget) return input;
   if (input.position === 'above') return { ...input, rowIndex: 0 };
   if (input.position === 'below') return { ...input, position: undefined };
   return input;
@@ -322,17 +328,18 @@ function validateStyleOptionsPatch(options: TableStyleOptionsPatch, operationNam
 }
 
 const BORDER_SPEC_SHAPE =
-  'A border is {lineStyle:"single", lineWeightPt:0.5, color:"000000"} with lineWeightPt in points; null or lineStyle "none" removes the border.';
+  'A border is {lineStyle:"single", lineWeightPt:0.5, color:"000000"} with lineWeightPt in points; lineStyle "none" removes the border; to clear with null, set each originally selected edge to null in edges and omit the shared border field.';
 
 function receivedKeys(spec: object): string {
   return `Received keys: ${Object.keys(spec).join(', ') || 'none'}.`;
 }
 
-function validateBorderSpec(spec: TableBorderSpec, fieldPath: string, operationName: string): void {
-  if (typeof spec !== 'object' || spec === null) {
+function validateBorderSpec(spec: unknown, fieldPath: string, operationName: string): void {
+  if (!isRecord(spec)) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${operationName}: ${fieldPath} must be a border spec object or null. ${BORDER_SPEC_SHAPE}`,
+      `${operationName}: ${fieldPath} must be a border spec object. ${BORDER_SPEC_SHAPE}`,
+      { field: fieldPath },
     );
   }
   if (typeof spec.lineStyle !== 'string' || spec.lineStyle.length === 0) {
@@ -354,7 +361,7 @@ function validateBorderSpec(spec: TableBorderSpec, fieldPath: string, operationN
   if (typeof spec.color !== 'string' || spec.color.length === 0) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${operationName}: ${fieldPath}.color must be a non-empty string.`,
+      `${operationName}: ${fieldPath}.color must be a non-empty string. ${BORDER_SPEC_SHAPE} ${receivedKeys(spec)}`,
       {
         field: `${fieldPath}.color`,
       },
@@ -363,7 +370,7 @@ function validateBorderSpec(spec: TableBorderSpec, fieldPath: string, operationN
   if (!TABLE_BORDER_COLOR_PATTERN.test(spec.color)) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${operationName}: ${fieldPath}.color must be a 6-digit hex color without "#" or "auto".`,
+      `${operationName}: ${fieldPath}.color must be a 6-digit hex color without "#" or "auto". ${BORDER_SPEC_SHAPE} ${receivedKeys(spec)}`,
       {
         field: `${fieldPath}.color`,
       },
@@ -494,6 +501,12 @@ export function executeTablesSetBorders<TResult>(
   input: TablesSetBordersInput,
   options?: MutationOptions,
 ): TResult {
+  const sharedBorder = isRecord(input) && 'border' in input ? input.border : undefined;
+  const sharedEdges = isRecord(input) && input.mode === 'edges' && isRecord(input.edges) ? input.edges : undefined;
+  const usesSharedBorder = BORDER_PATCH_EDGES.some((edge) => {
+    const value: unknown = sharedEdges?.[edge];
+    return value === true;
+  });
   input = normalizeTablesSetBordersInput(input);
   validateTableLocator(input, operationName);
 
@@ -550,6 +563,11 @@ export function executeTablesSetBorders<TResult>(
           field: `edges.${key}`,
         });
       }
+    }
+    if (usesSharedBorder && !isNoBorderSpec(sharedBorder)) {
+      validateBorderSpec(sharedBorder, 'border', operationName);
+    }
+    for (const key of edgeKeys) {
       validateBorderPatchEdge(input.edges[key as keyof typeof input.edges], key, operationName);
     }
   }

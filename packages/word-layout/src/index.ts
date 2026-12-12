@@ -69,6 +69,8 @@ export function computeWordParagraphLayout(input: WordParagraphLayoutInput): Wor
     defaultTabIntervalPx: paragraph.tabIntervalTwips,
   };
 
+  if (listRenderingAttrs.omitMarker && !listRenderingAttrs.markerText) return layout;
+
   const hasFirstLineIndent =
     paragraph.indent?.firstLine != null &&
     Number.isFinite(paragraph.indent.firstLine) &&

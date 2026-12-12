@@ -194,6 +194,11 @@ const safeIncrement = (value: number): number => {
   return next;
 };
 
+interface ImplicitAncestorChanges {
+  initializedLevels?: number[];
+  restartedLevel?: number;
+}
+
 export interface NumberingManager {
   setStartSettings(
     numId: NumId,
@@ -209,7 +214,8 @@ export interface NumberingManager {
     restartValue?: number,
     startOverridden?: boolean,
   ): void;
-  setCounter(numId: NumId, level: number, pos: number, value: number, abstractId?: string | number): void;
+  setCounter(numId: NumId, level: number, pos: number, value: number, abstractId?: string | number): boolean;
+  recordImplicitAncestors(numId: NumId, level: number, pos: number): ImplicitAncestorChanges | undefined;
   getCounter(numId: NumId, level: number, pos: number): number | null;
   calculateCounter(numId: NumId, level: number, pos: number, abstractId?: string | number): number;
   getAncestorsPath(numId: NumId, level: number, pos: number): number[];
@@ -436,6 +442,17 @@ export function createNumberingManager(): NumberingManager {
     return { previousPos, previousCount: levelData[previousPos] ?? 0 };
   }
 
+  function wasRestarted(numId: NumId, level: number, previousPos: number, pos: number, restart?: number): boolean {
+    const ancestorLimit = restart != null && restart >= 0 && restart <= level ? restart : level;
+    for (let ancestor = 0; ancestor < ancestorLimit; ancestor++) {
+      const ancestorPos = compact
+        ? ancestorLastSeen(numId, ancestor)?.pos
+        : getPreviousFromMap(effectiveAncestorLevelData(numId, ancestor), pos).previousPos;
+      if (ancestorPos != null && ancestorPos > previousPos && ancestorPos < pos) return true;
+    }
+    return false;
+  }
+
   return {
     setStartSettings(numId, level, startValue, restartValue, startOverridden = false): void {
       validateNumId(numId);
@@ -481,7 +498,7 @@ export function createNumberingManager(): NumberingManager {
       startsMap[key][level] = settings;
     },
 
-    setCounter(numId, level, pos, value, abstractId): void {
+    setCounter(numId, level, pos, value, abstractId): boolean {
       validateNumId(numId);
       validateLevel(level);
       validatePosition(pos);
@@ -497,6 +514,13 @@ export function createNumberingManager(): NumberingManager {
       if (compact) setCompactAbstractId(key, abstractKey);
       else abstractIdMap[key] = abstractKey;
 
+      const compactAbstractCounter = compact
+        ? compactLastSeen(compactState.lastSeenByAbstractId, abstractKey, level)
+        : undefined;
+      const initializesSharedCounter = compact
+        ? compactAbstractCounter == null
+        : abstractCountersMap[abstractKey]?.[level] == null;
+
       if (!compact) {
         if (!countersMap[key]) countersMap[key] = {};
         if (!countersMap[key][level]) countersMap[key][level] = {};
@@ -509,17 +533,16 @@ export function createNumberingManager(): NumberingManager {
         delete pathCache[key];
       }
 
-      if (!cacheEnabled) return;
+      if (!cacheEnabled) return initializesSharedCounter;
       if (compact) {
-        const lastSeenAbs = compactLastSeen(compactState.lastSeenByAbstractId, abstractKey, level);
-        if (!lastSeenAbs || pos > lastSeenAbs.pos) {
+        if (!compactAbstractCounter || pos > compactAbstractCounter.pos) {
           setCompactLastSeen('lastSeenByAbstractId', abstractKey, level, { pos, count: value });
         }
         const lastSeenNum = compactLastSeen(compactState.lastSeenByNumId, key, level);
         if (!lastSeenNum || pos > lastSeenNum.pos) {
           setCompactLastSeen('lastSeenByNumId', key, level, { pos, count: value });
         }
-        return;
+        return initializesSharedCounter;
       }
       if (!lastSeenByAbstractIdMap[abstractKey]) lastSeenByAbstractIdMap[abstractKey] = {};
       const lastSeenAbs = lastSeenByAbstractIdMap[abstractKey][level];
@@ -531,6 +554,35 @@ export function createNumberingManager(): NumberingManager {
       if (!lastSeenNum || pos > lastSeenNum.pos) {
         lastSeenByNumIdMap[key][level] = { pos, count: value };
       }
+      return initializesSharedCounter;
+    },
+
+    recordImplicitAncestors(numId, level, pos) {
+      const key = toKey(numId);
+      let changes: ImplicitAncestorChanges | undefined;
+      for (let ancestor = 0; ancestor < level; ancestor++) {
+        const settings = compact ? compactStartSettings(key, ancestor) : startsMap[key]?.[ancestor];
+        if (!settings || settings.startOverridden) continue;
+
+        let previousPos: number | null;
+        if (cacheEnabled) {
+          previousPos = ancestorLastSeen(numId, ancestor)?.pos ?? null;
+          if (previousPos != null && previousPos >= pos) continue;
+        } else {
+          const counters = effectiveAncestorLevelData(numId, ancestor);
+          if (counters[pos] != null) continue;
+          previousPos = getPreviousFromMap(counters, pos).previousPos;
+        }
+        if (previousPos != null && !wasRestarted(numId, ancestor, previousPos, pos, settings.restart)) continue;
+
+        const initialized = this.setCounter(numId, ancestor, pos, settings.start);
+        if (initialized || previousPos != null) {
+          changes ??= {};
+          if (initialized) (changes.initializedLevels ??= []).push(ancestor);
+          if (previousPos != null) changes.restartedLevel ??= ancestor;
+        }
+      }
+      return changes;
     },
 
     getCounter(numId, level, pos): number | null {
@@ -603,35 +655,7 @@ export function createNumberingManager(): NumberingManager {
         return startValue;
       }
 
-      const usedLevels: number[] = [];
-      for (let lvl = 0; lvl < level; lvl++) {
-        let wasUsed: boolean;
-        if (compact) {
-          const ls = ancestorLastSeen(numId, lvl);
-          wasUsed = ls != null && ls.pos > previousPos! && ls.pos < pos;
-        } else {
-          const lowerLevelData = effectiveAncestorLevelData(numId, lvl);
-          wasUsed = Object.keys(lowerLevelData)
-            .map(Number)
-            .some((p) => Number.isFinite(p) && p > previousPos! && p < pos);
-        }
-        if (wasUsed) usedLevels.push(lvl);
-      }
-
-      if (usedLevels.length === 0) {
-        return safeIncrement(previousCount);
-      }
-
-      if (restartSetting == null) {
-        return startValue;
-      }
-
-      const shouldRestart = usedLevels.some((lvl) => lvl <= restartSetting);
-      if (shouldRestart) {
-        return startValue;
-      }
-
-      return safeIncrement(previousCount);
+      return wasRestarted(numId, level, previousPos, pos, restartSetting) ? startValue : safeIncrement(previousCount);
     },
 
     getAncestorsPath(numId, level, pos): number[] {
@@ -644,9 +668,13 @@ export function createNumberingManager(): NumberingManager {
       if (compact) {
         const path: number[] = [];
         for (let lvl = 0; lvl < level; lvl++) {
-          const startCount = compactStartSettings(key, lvl)?.start ?? 1;
-          const ls = ancestorLastSeen(numId, lvl);
-          path.push(ls != null && ls.pos < pos ? ls.count : startCount);
+          const settings = compactStartSettings(key, lvl);
+          const last = ancestorLastSeen(numId, lvl);
+          path.push(
+            last && last.pos < pos && !wasRestarted(numId, lvl, last.pos, pos, settings?.restart)
+              ? last.count
+              : (settings?.start ?? 1),
+          );
         }
         return path;
       }
@@ -658,22 +686,13 @@ export function createNumberingManager(): NumberingManager {
 
       const path: number[] = [];
       for (let lvl = 0; lvl < level; lvl++) {
-        const startCount = startsMap?.[key]?.[lvl]?.start ?? 1;
-        const levelData = effectiveAncestorLevelData(numId, lvl);
-        const previousPositions = Object.keys(levelData)
-          .map(Number)
-          .filter((p) => Number.isFinite(p) && p < pos)
-          .sort((a, b) => a - b);
-        if (previousPositions.length === 0) {
-          path.push(startCount);
-          continue;
-        }
-        const previousPos = previousPositions[previousPositions.length - 1];
-        if (previousPos == null) {
-          path.push(startCount);
-          continue;
-        }
-        path.push(levelData[previousPos] ?? startCount);
+        const settings = startsMap[key]?.[lvl];
+        const { previousCount, previousPos } = getPreviousFromMap(effectiveAncestorLevelData(numId, lvl), pos);
+        path.push(
+          previousPos != null && !wasRestarted(numId, lvl, previousPos, pos, settings?.restart)
+            ? previousCount
+            : (settings?.start ?? 1),
+        );
       }
 
       if (cacheEnabled) {

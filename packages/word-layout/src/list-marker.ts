@@ -12,6 +12,7 @@ export interface WordListMarkerDefinition {
   lvlText?: string;
   numFmt?: string;
   customFormat?: string;
+  pictureBulletId?: number;
   isLegal?: boolean;
   levelNumberingFormats?: Array<{
     ilvl: number;
@@ -38,7 +39,11 @@ export interface ComputeWordListMarkerResult {
   listRenderingAttrs: ListRenderingAttrs;
   path: number[];
   counter: number;
+  initializedLevels?: readonly number[];
+  restartedAncestorLevel?: number;
 }
+
+const NUMERIC_LEVEL_REFERENCE = /%[1-9]\d*/;
 
 export function computeWordListMarker(input: ComputeWordListMarkerInput): ComputeWordListMarkerResult {
   const { definition, manager, paragraphOrdinal } = input;
@@ -62,23 +67,43 @@ export function computeWordListMarker(input: ComputeWordListMarkerInput): Comput
   );
 
   const counter = manager.calculateCounter(definition.numId, definition.ilvl, paragraphOrdinal, definition.abstractId);
-  manager.setCounter(definition.numId, definition.ilvl, paragraphOrdinal, counter, definition.abstractId);
+  const initializedCounter = manager.setCounter(
+    definition.numId,
+    definition.ilvl,
+    paragraphOrdinal,
+    counter,
+    definition.abstractId,
+  );
+  const ancestorChanges =
+    definition.ilvl > 0
+      ? manager.recordImplicitAncestors(definition.numId, definition.ilvl, paragraphOrdinal)
+      : undefined;
+  const initializedLevels = initializedCounter
+    ? [...(ancestorChanges?.initializedLevels ?? []), definition.ilvl]
+    : ancestorChanges?.initializedLevels;
   const path = manager.calculatePath(definition.numId, definition.ilvl, paragraphOrdinal);
 
   const numberingType = definition.numFmt ?? 'decimal';
   let markerText = '';
+  let omitMarker = false;
   if (numberingType === 'bullet') {
-    const bulletText = definition.isLegal
-      ? formatNumberingTemplate(definition, path, numberingType)
-      : definition.lvlText;
-    markerText = normalizeLvlTextChar(bulletText) ?? '';
+    const bulletText =
+      definition.isLegal ||
+      (definition.pictureBulletId == null && NUMERIC_LEVEL_REFERENCE.test(definition.lvlText ?? ''))
+        ? formatNumberingTemplate(definition, path, numberingType)
+        : definition.lvlText;
+    omitMarker = bulletText === null;
+    markerText = normalizeLvlTextChar(bulletText ?? '') ?? '';
   } else {
-    markerText = formatNumberingTemplate(definition, path, numberingType);
+    const text = formatNumberingTemplate(definition, path, numberingType);
+    omitMarker = text === null;
+    markerText = text ?? '';
   }
 
   return {
     listRenderingAttrs: {
       markerText,
+      ...(omitMarker ? { omitMarker: true } : {}),
       numberingType,
       path,
       suffix: normalizeSuffix(definition.suffix),
@@ -86,13 +111,24 @@ export function computeWordListMarker(input: ComputeWordListMarkerInput): Comput
     },
     path,
     counter,
+    ...(initializedLevels ? { initializedLevels } : {}),
+    ...(ancestorChanges?.restartedLevel !== undefined
+      ? { restartedAncestorLevel: ancestorChanges.restartedLevel }
+      : {}),
   };
 }
 
-function formatNumberingTemplate(definition: WordListMarkerDefinition, path: number[], numberingType: string): string {
+function formatNumberingTemplate(
+  definition: WordListMarkerDefinition,
+  path: number[],
+  numberingType: string,
+): string | null {
   const template = definition.lvlText ?? '';
   if (!definition.levelNumberingFormats || definition.levelNumberingFormats.length === 0) {
     if (numberingType === 'none') return '';
+    for (const match of template.matchAll(/%(\d+)/g)) {
+      if (Number.parseInt(match[1] ?? '', 10) > definition.ilvl + 1) return null;
+    }
     return (
       generateOrderedListIndex({
         listLevel: path,
@@ -103,8 +139,13 @@ function formatNumberingTemplate(definition: WordListMarkerDefinition, path: num
     );
   }
   const formats = new Map(definition.levelNumberingFormats.map((format) => [format.ilvl, format] as const));
-  return template.replace(/%(\d+)/g, (match, oneBasedLiteral: string) => {
+  let referencesForwardLevel = false;
+  const marker = template.replace(/%(\d+)/g, (match, oneBasedLiteral: string) => {
     const referencedLevel = Number.parseInt(oneBasedLiteral, 10) - 1;
+    if (referencedLevel > definition.ilvl) {
+      referencesForwardLevel = true;
+      return '';
+    }
     const ordinal = path[referencedLevel];
     if (!Number.isFinite(ordinal)) return match;
     const format = formats.get(referencedLevel);
@@ -119,6 +160,7 @@ function formatNumberingTemplate(definition: WordListMarkerDefinition, path: num
       }) ?? ''
     );
   });
+  return referencesForwardLevel ? null : marker;
 }
 
 function normalizeSuffix(suffix: string | undefined): ListRenderingAttrs['suffix'] {

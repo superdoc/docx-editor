@@ -25,6 +25,9 @@ export interface ReviewAwareWordNumberingResult {
   final: ReviewAwareWordMarkerFact | null;
   original: ReviewAwareWordMarkerFact | null;
   redline: ReviewAwareWordMarkerFact;
+  finalInitializedLevels?: readonly number[];
+  originalInitializedLevels?: readonly number[];
+  restartedAncestorLevel?: number;
 }
 
 export interface ReviewAwareWordNumberingSnapshot {
@@ -64,18 +67,35 @@ export function createReviewAwareWordNumberingSequence(
         const unresolved = { status: 'unresolved', reason: 'malformedMembership' } as const;
         return { final: unresolved, original: unresolved, redline: unresolved };
       }
-      const final =
+      const finalMarker =
         membership === 'deleted'
           ? null
-          : computeFact(live, scopeDefinition(definition, liveSectionEpoch), paragraphOrdinal);
-      const originalFact =
+          : computeWordListMarker({
+              manager: live,
+              definition: scopeDefinition(definition, liveSectionEpoch),
+              paragraphOrdinal,
+            });
+      const originalMarker =
         membership === 'inserted'
           ? null
-          : computeFact(original, scopeDefinition(definition, originalSectionEpoch), paragraphOrdinal);
+          : computeWordListMarker({
+              manager: original,
+              definition: scopeDefinition(definition, originalSectionEpoch),
+              paragraphOrdinal,
+            });
+      const final = markerFact(definition, finalMarker);
+      const originalFact = markerFact(definition, originalMarker);
+      const restartedAncestorLevel = Math.min(
+        finalMarker?.restartedAncestorLevel ?? Infinity,
+        originalMarker?.restartedAncestorLevel ?? Infinity,
+      );
       return {
         final,
         original: originalFact,
         redline: membership === 'deleted' ? originalFact! : final!,
+        ...(finalMarker?.initializedLevels ? { finalInitializedLevels: finalMarker.initializedLevels } : {}),
+        ...(originalMarker?.initializedLevels ? { originalInitializedLevels: originalMarker.initializedLevels } : {}),
+        ...(restartedAncestorLevel !== Infinity ? { restartedAncestorLevel } : {}),
       };
     },
     advanceSectionBreak(membership) {
@@ -120,12 +140,11 @@ export function reviewAwareWordNumberingCounterScope(
   return `abstract:${definition.abstractId}${section}`;
 }
 
-function computeFact(
-  manager: NumberingManager,
+function markerFact(
   definition: ReviewAwareWordNumberingDefinition,
-  paragraphOrdinal: number,
-): ReviewAwareWordMarkerFact {
-  const result = computeWordListMarker({ definition, manager, paragraphOrdinal });
+  result: ComputeWordListMarkerResult | null,
+): ReviewAwareWordMarkerFact | null {
+  if (!result) return null;
   if (definition.numFmt !== 'none' && definition.lvlText == null) {
     return { status: 'unresolved', reason: 'missingLvlText' };
   }

@@ -74,6 +74,7 @@ export type WordLayoutMeasurementAdapter = {
 
 export type ListRenderingAttrs = {
   markerText: string;
+  omitMarker?: boolean;
   justification: WordListJustification;
   path: number[];
   numberingType: string;

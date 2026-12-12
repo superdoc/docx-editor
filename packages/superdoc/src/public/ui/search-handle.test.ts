@@ -794,7 +794,7 @@ describe('createSearchHandle', () => {
     vi.useFakeTimers();
     const { env, search, controller } = setup();
     const replaced = deferred<unknown>();
-    const rebased: SelectionTarget = { ...within, end: { ...within.end, offset: 14 } };
+    const rebased: SelectionTarget = { ...within, end: { kind: 'text', blockId: 'paragraph', offset: 14 } };
     let state: Record<string, unknown> = { query: 'a', total: 2, activeIndex: 0, within };
     const refresh = vi.fn(() => state);
     env.editSearch = {
@@ -838,7 +838,7 @@ describe('createSearchHandle', () => {
 
   it('reports the scope the search session holds after a replacement moves it', async () => {
     const { env, search } = setup();
-    const rebased: SelectionTarget = { ...within, end: { ...within.end, offset: 18 } };
+    const rebased: SelectionTarget = { ...within, end: { kind: 'text', blockId: 'paragraph', offset: 18 } };
     let state: Record<string, unknown> = { query: 'a', total: 2, activeIndex: 0, within };
     env.editSearch = {
       supportsWithin: true,

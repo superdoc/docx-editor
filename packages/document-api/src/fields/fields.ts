@@ -43,6 +43,11 @@ export function executeFieldsList(adapter: FieldsAdapter, query?: FieldListInput
 
 export function executeFieldsGet(adapter: FieldsAdapter, input: FieldGetInput): FieldInfo {
   validateFieldTarget(input.target, 'fields.get');
+  if (!Number.isInteger(input.target.occurrenceIndex)) {
+    throw new DocumentApiValidationError('INVALID_TARGET', 'fields.get target must have an integer occurrenceIndex.', {
+      target: input.target,
+    });
+  }
   return adapter.get(input);
 }
 

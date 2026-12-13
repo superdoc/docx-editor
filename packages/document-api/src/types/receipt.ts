@@ -204,6 +204,19 @@ export interface BlockMutationEffect {
    * span is not currently available.
    */
   insertedText?: TextMutationEffect;
+  /**
+   * For a supported tracked paragraph insertion, addresses just the paragraph
+   * content and its new mark. Use its entityId in trackChanges.get or in a
+   * single-id trackChanges.decide. It is not a separate list item. Remains valid
+   * after saving and reopening while its original paragraph revision is intact.
+   */
+  reviewMember?: TrackedChangeAddress;
+  /**
+   * The logical review group when a single ordinary paragraph insert returns
+   * its scoped member in trackedChangeRefs. Use this address for whole-group
+   * or multi-ID review. Like other logical review addresses, it can be remapped.
+   */
+  reviewGroup?: TrackedChangeAddress;
 }
 
 /**

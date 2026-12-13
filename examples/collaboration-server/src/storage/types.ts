@@ -1,3 +1,5 @@
+export class RoomStoreInvalidatedError extends Error {}
+
 export interface RoomStore {
   load(roomName: string): Promise<Uint8Array | null>;
   store(roomName: string, state: Uint8Array): Promise<void>;

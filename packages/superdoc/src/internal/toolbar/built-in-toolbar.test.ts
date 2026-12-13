@@ -128,10 +128,9 @@ async function waitForElement<T extends Element>(
   });
 }
 
-async function clickInLaterMillisecond(element: HTMLElement): Promise<void> {
+async function waitForLaterMillisecond(): Promise<void> {
   const renderedBy = Date.now();
   await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(renderedBy), { interval: 1 });
-  element.click();
 }
 
 describe('BuiltInToolbar', () => {
@@ -471,6 +470,7 @@ describe('BuiltInToolbar', () => {
       expect(item?.disabled.value).toBe(false);
       const button = toolbarContainer.querySelector<HTMLElement>('[aria-label="Watermark"]');
       expect(button).not.toBeNull();
+      await waitForLaterMillisecond();
       button!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       expect(open).toHaveBeenCalledOnce();
       expect(item.tooltip.value).toBe('Watermark');
@@ -650,6 +650,7 @@ describe('BuiltInToolbar', () => {
       const item = toolbar.getToolbarItemByName('pageNumber')!;
       await vi.waitFor(() => expect(item.disabled.value).toBe(false));
       await nextTick();
+      await waitForLaterMillisecond();
       toolbarContainer.querySelector<HTMLElement>('[aria-label="Page number"]')!.click();
       const menu = await waitForElement(() => document.querySelector<HTMLElement>('[data-sd-page-number-menu]'));
       return { toolbar, item, menu };
@@ -1176,14 +1177,16 @@ describe('BuiltInToolbar', () => {
           const overflowButton = await waitForElement(() =>
             container.querySelector<HTMLElement>('[aria-label="Overflow items"]'),
           );
-          await clickInLaterMillisecond(overflowButton);
+          await waitForLaterMillisecond();
+          overflowButton.click();
           await nextTick();
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
         const trigger = await waitForElement(() =>
           document.querySelector<HTMLElement>('[data-item="btn-layout-probe"]'),
         );
-        await clickInLaterMillisecond(trigger);
+        await waitForLaterMillisecond();
+        trigger.click();
         const described = await waitForElement(() =>
           document.querySelector<HTMLElement>('[aria-label="Layout probe - Sidebar"]'),
         );
@@ -2040,10 +2043,12 @@ describe('BuiltInToolbar', () => {
 
     const trigger = toolbarContainer.querySelector<HTMLElement>('[aria-label="Text align"]');
     expect(trigger).not.toBeNull();
+    await waitForLaterMillisecond();
     trigger?.click();
     const centerOption = await waitForElement(() => document.querySelector<HTMLElement>('[aria-label="Align center"]'));
     expect(document.activeElement).not.toBe(editorSurface);
 
+    await waitForLaterMillisecond();
     centerOption.click();
     await nextTick();
 
@@ -2077,6 +2082,7 @@ describe('BuiltInToolbar', () => {
 
     const trigger = toolbarContainer.querySelector<HTMLElement>('[aria-label="Line height"]');
     expect(trigger).not.toBeNull();
+    await waitForLaterMillisecond();
     trigger?.click();
     const option = await waitForElement(() =>
       [...document.querySelectorAll<HTMLElement>('[data-item="btn-lineHeight-option"]')].find((element) =>
@@ -2085,6 +2091,7 @@ describe('BuiltInToolbar', () => {
     );
     expect(document.activeElement).not.toBe(editorSurface);
 
+    await waitForLaterMillisecond();
     option.click();
     await nextTick();
 
@@ -2118,16 +2125,14 @@ describe('BuiltInToolbar', () => {
 
     const trigger = toolbarContainer.querySelector<HTMLElement>('[aria-label="Link dropdown"]');
     expect(trigger).not.toBeNull();
+    await waitForLaterMillisecond();
     trigger?.click();
-    await nextTick();
-    await nextTick();
-    const urlInput = document.querySelector<HTMLInputElement>('.link-input-ctn input[name="link"]');
-    expect(urlInput).not.toBeNull();
+    const urlInput = await waitForElement(() =>
+      document.querySelector<HTMLInputElement>('.link-input-ctn input[name="link"]'),
+    );
     expect(document.activeElement).not.toBe(editorSurface);
-    if (urlInput) {
-      urlInput.value = 'superdoc.dev';
-      urlInput.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    urlInput.value = 'superdoc.dev';
+    urlInput.dispatchEvent(new Event('input', { bubbles: true }));
     await nextTick();
 
     document.querySelector<HTMLElement>('[data-item="btn-link-apply"]')?.click();
@@ -2589,6 +2594,7 @@ describe('BuiltInToolbar', () => {
     });
 
     expect(getCatalog).not.toHaveBeenCalled();
+    await waitForLaterMillisecond();
     toolbarContainer.querySelector<HTMLElement>('[data-item="btn-linkedStyles"]')?.click();
     let headingOption: HTMLElement | null = null;
     await vi.waitFor(() => {

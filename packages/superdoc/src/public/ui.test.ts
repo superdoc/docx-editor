@@ -21763,9 +21763,9 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     expect(ui.search.previous()).toEqual({ ok: true });
     expect(ui.search.getSnapshot().activeIndex).toBe(0);
 
-    await expect(Promise.resolve(ui.search.replace('x'))).resolves.toEqual({ ok: true });
+    await expect(Promise.resolve(ui.search.replace('x'))).resolves.toEqual({ ok: true, replaced: 1 });
     expect(editSearch.replace).toHaveBeenCalledWith({ replacement: 'x' });
-    await expect(Promise.resolve(ui.search.replaceAll('y'))).resolves.toEqual({ ok: true });
+    await expect(Promise.resolve(ui.search.replaceAll('y'))).resolves.toEqual({ ok: true, replaced: 1 });
     expect(editSearch.replaceAll).toHaveBeenCalledWith({ replacement: 'y' });
   });
 
@@ -22124,7 +22124,7 @@ describe('public ui — shared search surface (row 747 / search ownership)', () 
     await Promise.resolve();
     expect(ui.search.getSnapshot()).toMatchObject({ total: 1200, canReplace: true, canReplaceAll: false });
 
-    await expect(Promise.resolve(ui.search.replace('a'))).resolves.toEqual({ ok: true });
+    await expect(Promise.resolve(ui.search.replace('a'))).resolves.toEqual({ ok: true, replaced: 1 });
     expect(ui.search.replaceAll('a')).toEqual({ ok: false, reason: 'search-truncated' });
     expect(editSearch.replaceAll).not.toHaveBeenCalled();
   });

@@ -268,7 +268,17 @@ type CreateContentControlPayload =
   | {
       kind: 'inline';
       content: string;
+      format?: 'text';
       inline?: Pick<InlineRunPatch, (typeof CONTENT_CONTROL_INLINE_FORMAT_KEYS)[number]>;
+      html?: never;
+      json?: never;
+    }
+  | {
+      kind: 'inline';
+      /** Inline HTML at a collapsed caret in direct mode. */
+      content: string;
+      format: 'html';
+      inline?: never;
       html?: never;
       json?: never;
     }
@@ -276,6 +286,7 @@ type CreateContentControlPayload =
       kind: NodeKind;
       /** Plain-text initial content. */
       content?: string;
+      format?: 'text';
       inline?: never;
       html?: never;
       json?: never;
@@ -283,6 +294,7 @@ type CreateContentControlPayload =
   | {
       kind: Extract<NodeKind, 'block'>;
       content?: never;
+      format?: never;
       /** Initial block content authored from HTML. */
       html: string;
       json?: never;
@@ -291,6 +303,7 @@ type CreateContentControlPayload =
   | {
       kind: Extract<NodeKind, 'block'>;
       content?: never;
+      format?: never;
       html?: never;
       /** Initial block content authored from an SDFragment-compatible value. */
       json: SDFragment | Record<string, unknown> | Array<Record<string, unknown>>;
@@ -379,7 +392,8 @@ export interface ContentControlsSetLockModeInput {
   lockMode: LockMode;
   /**
    * When false, preserve this lock mode across retained Undo/Redo without adding
-   * a history entry. Supported by non-collaborative V2 sessions; defaults to true.
+   * a history entry. May also be passed as `options.addToHistory`; both values must
+   * agree when both are set. Defaults to true.
    */
   addToHistory?: boolean;
 }

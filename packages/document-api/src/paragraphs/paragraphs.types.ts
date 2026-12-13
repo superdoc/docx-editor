@@ -108,7 +108,12 @@ export interface ParagraphsClearIndentationInput {
   target: ParagraphTarget;
 }
 
-/** paragraphs.setSpacing */
+/**
+ * Update the supplied spacing values. Omitted values keep their direct spacing
+ * or continue to inherit from the paragraph style. Before and after use twips.
+ * Like Word's Paragraph dialog, a point value replaces automatic spacing and
+ * preserves an active line-based gap on the edited side.
+ */
 export interface ParagraphsSetSpacingInput {
   target: ParagraphTarget;
   before?: number;

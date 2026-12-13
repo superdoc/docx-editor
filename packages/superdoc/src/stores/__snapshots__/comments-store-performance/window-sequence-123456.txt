@@ -433,7 +433,7 @@ step 17: apply rows row-10 row-11 row-12 row-13 row-14, comments comment-10 comm
 step 18: apply rows row-23 row-24 row-25 row-26 row-27, comments comment-11 comment-0 comment-1
   result.commentItems: 3
   order: foreign comment-11 row-23 row-24 row-25 row-26 row-27 comment-0 comment-1
-  row comment-11 changed parentCommentId=undefined getValues.parentCommentId="comment-10"
+  row comment-11 changed parentCommentId=undefined
   row row-23 returns trackedChangePositionAliases=["alias-row-23"]
   row row-24 returns trackedChangePositionAliases=["alias-row-24"]
   row row-25 returns
@@ -538,7 +538,7 @@ step 23: apply rows row-11 row-12 row-13 row-14 row-15 row-16 row-17 row-18, com
   row row-16 returns
   row row-17 returns
   row row-18 returns createdTime=1700000000000 trackedChangePositionAliases=[]
-  row comment-11 returns getValues.parentCommentId matches live
+  row comment-11 returns
   row row-10 removed
   row row-6 removed
   row row-7 removed
@@ -653,7 +653,7 @@ step 28: apply rows row-22 row-23 row-24 row-25 row-26 row-27 row-28, comments c
   row row-26 changed createdTime=null trackedChangeText="row-26-0"
   row row-27 changed createdTime=null trackedChangeText="row-27-2" trackedChangePositionAliases=[]
   row row-28 changed createdTime=null trackedChangeText="row-28-0"
-  row comment-11 changed parentCommentId="comment-10" getValues.parentCommentId=undefined
+  row comment-11 changed parentCommentId="comment-10"
   row row-22 returns trackedChangeText="row-22-0"
   row comment-10 returns
   row row-30 removed
@@ -667,7 +667,7 @@ step 29: apply rows row-1 row-2 row-3 row-4 row-5 row-6, comments comment-1 comm
   active: null
   editing: null
   order: foreign comment-1 row-1 row-2 row-3 row-4 row-5 row-6 comment-2 comment-3
-  row comment-1 changed parentCommentId=undefined commentText="text-0" getValues.parentCommentId="comment-11"
+  row comment-1 changed parentCommentId=undefined commentText="text-0"
   row row-1 returns trackedChangeText="row-1-3" trackedChangePositionAliases=[]
   row row-2 returns trackedChangeText="row-2-1"
   row row-3 returns trackedChangeText="row-3-3"
@@ -771,7 +771,7 @@ step 33: apply rows row-6 row-7 row-8 row-9 row-10, comments comment-6 comment-7
   row row-8 changed createdTime=null trackedChangeText="row-8-0" trackedChangePositionAliases=[]
   row row-9 changed createdTime=null trackedChangeText="row-9-2"
   row row-10 changed createdTime=null trackedChangeText="row-10-0" trackedChangePositionAliases=[]
-  row comment-7 changed commentText="text-4" parentCommentId="comment-6" getValues.parentCommentId=undefined
+  row comment-7 changed commentText="text-4" parentCommentId="comment-6"
   row row-6 returns trackedChangeText="row-6-0"
   row comment-6 returns commentText="text-1"
   row row-17 removed
@@ -813,9 +813,9 @@ step 35: apply rows row-23 row-24 row-25, comments comment-11 comment-0 comment-
   row row-23 returns
   row row-24 returns
   row row-25 returns trackedChangePositionAliases=["alias-row-25"]
-  row comment-11 returns parentCommentId=undefined getValues.parentCommentId matches live
+  row comment-11 returns parentCommentId=undefined
   row comment-0 returns
-  row comment-1 returns getValues.parentCommentId matches live parentCommentId="comment-11"
+  row comment-1 returns parentCommentId="comment-11"
   row row-7 removed
   row row-8 removed
   row row-9 removed

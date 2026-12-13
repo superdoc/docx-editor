@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Set the text value of a plain-text content control.",
+    "description": "Set the text value of a plain-text content control. options.addToHistory: false keeps a direct update of a control in body text out of Undo/Redo; tracked mode, atomic plans, hosts without history exclusion, and paragraphs where this session can still undo or redo a split, an inserted paragraph or a recorded control change return CAPABILITY_UNAVAILABLE.",
     "expectedResult": "Returns a ContentControlMutationResult; reports NO_OP if unchanged.",
     "memberPath": "contentControls.text.setValue",
     "metadata": {

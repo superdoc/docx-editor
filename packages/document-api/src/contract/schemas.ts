@@ -1070,6 +1070,8 @@ const SHARED_DEFS: Record<string, JsonSchema> = {
       sourcePath: sourcePathSchema,
       target: ref('BlockNodeAddress'),
       insertedText: ref('TextMutationEffect'),
+      reviewMember: ref('TrackedChangeAddress'),
+      reviewGroup: ref('TrackedChangeAddress'),
     },
     ['kind', 'target'],
   ),
@@ -1807,6 +1809,47 @@ const textSelectorSchema = objectSchema(
   ['type', 'pattern'],
 );
 const planTextSelectorSchema = textSelectorSchema;
+const searchWithinSchema: JsonSchema = {
+  oneOf: [
+    blockNodeAddressSchema,
+    objectSchema(
+      {
+        kind: { const: 'selection' },
+        captureState: { type: 'string' },
+        start: objectSchema(
+          {
+            kind: { const: 'text' },
+            blockId: { type: 'string' },
+            offset: { type: 'integer', minimum: 0 },
+            story: storyLocatorSchema,
+          },
+          ['kind', 'blockId', 'offset'],
+        ),
+        end: objectSchema(
+          {
+            kind: { const: 'text' },
+            blockId: { type: 'string' },
+            offset: { type: 'integer', minimum: 0 },
+            story: storyLocatorSchema,
+          },
+          ['kind', 'blockId', 'offset'],
+        ),
+        story: storyLocatorSchema,
+        coordinateSpace: ref('TextCoordinateSpace'),
+      },
+      ['kind', 'start', 'end'],
+    ),
+  ],
+  description:
+    'Limit search to a block or, for text selectors, a nonempty forward selection with text endpoints. Only fully contained matches count. Selection offsets are visible by default. With includeDeletedText: true, visible offsets include deletions strictly inside the selection but exclude deletions at its endpoints. Explicit tracked offsets are accepted only with includeDeletedText: true.',
+};
+const selectionWithinRequiresText = {
+  if: {
+    properties: { within: { type: 'object', properties: { kind: { const: 'selection' } }, required: ['kind'] } },
+    required: ['within'],
+  },
+  then: { properties: { select: { type: 'object', properties: { type: { const: 'text' } } } } },
+};
 const nodeSelectorSchema = objectSchema(
   {
     type: { const: 'node', description: "Must be 'node' for node type search." },
@@ -2780,25 +2823,28 @@ const trackChangeCustomAttributeSchema: JsonSchema = objectSchema(
   },
   ['name', 'namespaceUri', 'localName', 'value'],
 );
+const trackChangeGroupMembers = {
+  childChangeIds: { type: 'array', items: { type: 'string' } },
+  members: {
+    type: 'array',
+    items: objectSchema(
+      {
+        id: { type: 'string' },
+        type: { enum: [...trackChangeBroadTypeEnum] },
+        subtype: { type: 'string' },
+        sourceIds: trackChangeSourceIdsSchema,
+      },
+      ['id', 'type', 'subtype', 'sourceIds'],
+    ),
+  },
+} satisfies Record<string, JsonSchema>;
 const trackChangeRewriteReviewGroupSchema = objectSchema(
   {
     kind: { const: 'text-rewrite' },
     groupOrigin: { const: 'authored-operation' },
     role: { enum: ['parent', 'child'] },
     parentId: { type: 'string' },
-    childChangeIds: { type: 'array', items: { type: 'string' } },
-    members: {
-      type: 'array',
-      items: objectSchema(
-        {
-          id: { type: 'string' },
-          type: { enum: [...trackChangeBroadTypeEnum] },
-          subtype: { type: 'string' },
-          sourceIds: trackChangeSourceIdsSchema,
-        },
-        ['id', 'type', 'subtype', 'sourceIds'],
-      ),
-    },
+    ...trackChangeGroupMembers,
   },
   ['kind', 'groupOrigin', 'role', 'childChangeIds', 'members'],
 );
@@ -2808,19 +2854,7 @@ const trackChangeComparisonHunkReviewGroupSchema = objectSchema(
     groupOrigin: { const: 'comparison-hunk' },
     role: { enum: ['parent', 'child'] },
     parentId: { type: 'string' },
-    childChangeIds: { type: 'array', items: { type: 'string' } },
-    members: {
-      type: 'array',
-      items: objectSchema(
-        {
-          id: { type: 'string' },
-          type: { enum: [...trackChangeBroadTypeEnum] },
-          subtype: { type: 'string' },
-          sourceIds: trackChangeSourceIdsSchema,
-        },
-        ['id', 'type', 'subtype', 'sourceIds'],
-      ),
-    },
+    ...trackChangeGroupMembers,
   },
   ['kind', 'groupOrigin', 'role', 'childChangeIds', 'members'],
 );
@@ -2832,11 +2866,21 @@ const trackChangeSectionTopologyReviewGroupSchema = objectSchema(
   },
   [...(trackChangeRewriteReviewGroupSchema.required ?? []), 'decisionPolicy'],
 );
+const trackChangeAdjacentDeletionReviewGroupSchema = objectSchema(
+  {
+    kind: { const: 'adjacent-deletions' },
+    groupOrigin: { const: 'word-adjacency' },
+    role: { const: 'parent' },
+    ...trackChangeGroupMembers,
+  },
+  ['kind', 'groupOrigin', 'role', 'childChangeIds', 'members'],
+);
 const trackChangeReviewGroupSchema: JsonSchema = {
   oneOf: [
     trackChangeRewriteReviewGroupSchema,
     trackChangeComparisonHunkReviewGroupSchema,
     trackChangeSectionTopologyReviewGroupSchema,
+    trackChangeAdjacentDeletionReviewGroupSchema,
   ],
 };
 const trackChangeAliasIdsSchema: JsonSchema = {
@@ -4342,6 +4386,7 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
             alias: { type: 'string' },
             lockMode: { enum: ['unlocked', 'sdtLocked', 'contentLocked', 'sdtContentLocked'] },
             content: { type: 'string' },
+            format: { enum: ['text', 'html'] },
             html: { type: 'string' },
             json: sdFragmentSchema,
             inline: {
@@ -4371,6 +4416,14 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
           {
             if: { properties: { kind: { const: 'inline' } }, required: ['kind'] },
             then: { not: { anyOf: [{ required: ['html'] }, { required: ['json'] }] } },
+          },
+          {
+            if: { properties: { format: { const: 'html' } }, required: ['format'] },
+            then: {
+              properties: { kind: { const: 'inline' } },
+              required: ['content', 'at'],
+              not: { required: ['inline'] },
+            },
           },
           {
             if: { required: ['inline'] },
@@ -4500,7 +4553,7 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
           addToHistory: {
             type: 'boolean',
             description:
-              'Exclude this lock change from history when false (non-collaborative V2 only). Defaults to true.',
+              'Exclude this lock change from history when false. options.addToHistory is also accepted and must agree. Defaults to true.',
           },
         },
         ['target', 'lockMode'],
@@ -8616,10 +8669,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
               "Search selector. Use {type:'text', pattern:'...'} for text search or {type:'node', nodeType:'paragraph'|'heading'|...} for node search.",
             oneOf: [planTextSelectorSchema, nodeSelectorSchema],
           },
-          within: {
-            ...blockNodeAddressSchema,
-            description: "Limit search scope to within a specific block: {kind:'block', nodeType:'...', nodeId:'...'}.",
-          },
+          within: searchWithinSchema,
           require: {
             enum: ['any', 'first', 'last', 'exactlyOne', 'all'],
             description:
@@ -8641,6 +8691,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
       ),
       if: { properties: { require: { const: 'last' } }, required: ['require'] },
       then: { not: { anyOf: [{ required: ['limit'] }, { required: ['offset'] }] } },
+      allOf: [selectionWithinRequiresText],
     },
     output: (() => {
       const textMatchItemSchema = discoveryItemSchema(
@@ -8695,21 +8746,24 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     })(),
   },
   ...(() => {
-    const selectWhereSchema = objectSchema(
-      {
-        by: { const: 'select', type: 'string' },
-        select: { oneOf: [planTextSelectorSchema, nodeSelectorSchema] },
-        within: blockNodeAddressSchema,
-        require: { enum: ['first', 'exactlyOne', 'all'] },
-        skip: {
-          enum: ['non-editable'],
-          type: 'string',
-          description:
-            'Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require "all"; the step reports excluded matches as data.skippedCount.',
+    const selectWhereSchema = {
+      ...objectSchema(
+        {
+          by: { const: 'select', type: 'string' },
+          select: { oneOf: [planTextSelectorSchema, nodeSelectorSchema] },
+          within: searchWithinSchema,
+          require: { enum: ['first', 'exactlyOne', 'all'] },
+          skip: {
+            enum: ['non-editable'],
+            type: 'string',
+            description:
+              'Exclude matches whose content cannot be edited, such as text inside a content-locked or non-text content control, instead of failing the plan. Supported only by text.rewrite and text.delete with require "all"; the step reports excluded matches as data.skippedCount.',
+          },
         },
-      },
-      ['by', 'select', 'require'],
-    );
+        ['by', 'select', 'require'],
+      ),
+      ...selectionWithinRequiresText,
+    };
     const refWhereSchema = objectSchema(
       {
         by: { const: 'ref', type: 'string' },
@@ -10719,7 +10773,11 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         src: { type: 'string' },
         alt: { type: 'string' },
         title: { type: 'string' },
-        size: objectSchema({ width: { type: 'number' }, height: { type: 'number' } }),
+        size: objectSchema({
+          width: { type: 'number' },
+          height: { type: 'number' },
+          unit: { type: 'string', enum: ['px', 'pt', 'twip'] },
+        }),
         at: {
           oneOf: [
             objectSchema({ kind: { const: 'documentStart' } }, ['kind']),
@@ -11626,7 +11684,7 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
         name: {
           type: 'string',
           description:
-            'Bookmark creation name: starts with a Unicode letter or underscore, followed by letters, nonspacing/spacing combining marks, decimal digits or underscores; at most 40 UTF-16 code units. Invalid nonempty names return INVALID_PAYLOAD without mutation. Names are not normalized or truncated; imported names are unaffected.',
+            'Bookmark creation name: starts with a Unicode letter or underscore, followed by letters, nonspacing/spacing combining marks, decimal digits, underscores or interior ASCII hyphens; cannot end with a hyphen; at most 40 UTF-16 code units. Invalid nonempty names return INVALID_PAYLOAD without mutation. Names are not normalized or truncated; imported names are unaffected.',
         },
         at: textTargetSchema,
         tableColumn: objectSchema({ colFirst: { type: 'integer' }, colLast: { type: 'integer' } }, [

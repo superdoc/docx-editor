@@ -321,6 +321,24 @@
                     "oneOf": [
                       {
                         "additionalProperties": false,
+                        "if": {
+                          "properties": {
+                            "within": {
+                              "properties": {
+                                "kind": {
+                                  "const": "selection"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "within"
+                          ]
+                        },
                         "properties": {
                           "by": {
                             "const": "select",
@@ -429,7 +447,83 @@
                             "type": "string"
                           },
                           "within": {
-                            "$ref": "#/$defs/BlockNodeAddress"
+                            "description": "Limit search to a block or, for text selectors, a nonempty forward selection with text endpoints. Only fully contained matches count. Selection offsets are visible by default. With includeDeletedText: true, visible offsets include deletions strictly inside the selection but exclude deletions at its endpoints. Explicit tracked offsets are accepted only with includeDeletedText: true.",
+                            "oneOf": [
+                              {
+                                "$ref": "#/$defs/BlockNodeAddress"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "captureState": {
+                                    "type": "string"
+                                  },
+                                  "coordinateSpace": {
+                                    "$ref": "#/$defs/TextCoordinateSpace"
+                                  },
+                                  "end": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "kind": {
+                                    "const": "selection"
+                                  },
+                                  "start": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "story": {
+                                    "$ref": "#/$defs/StoryLocator"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "start",
+                                  "end"
+                                ],
+                                "type": "object"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -437,6 +531,18 @@
                           "select",
                           "require"
                         ],
+                        "then": {
+                          "properties": {
+                            "select": {
+                              "properties": {
+                                "type": {
+                                  "const": "text"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          }
+                        },
                         "type": "object"
                       },
                       {
@@ -832,6 +938,24 @@
                     "oneOf": [
                       {
                         "additionalProperties": false,
+                        "if": {
+                          "properties": {
+                            "within": {
+                              "properties": {
+                                "kind": {
+                                  "const": "selection"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "within"
+                          ]
+                        },
                         "properties": {
                           "by": {
                             "const": "select",
@@ -940,7 +1064,83 @@
                             "type": "string"
                           },
                           "within": {
-                            "$ref": "#/$defs/BlockNodeAddress"
+                            "description": "Limit search to a block or, for text selectors, a nonempty forward selection with text endpoints. Only fully contained matches count. Selection offsets are visible by default. With includeDeletedText: true, visible offsets include deletions strictly inside the selection but exclude deletions at its endpoints. Explicit tracked offsets are accepted only with includeDeletedText: true.",
+                            "oneOf": [
+                              {
+                                "$ref": "#/$defs/BlockNodeAddress"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "captureState": {
+                                    "type": "string"
+                                  },
+                                  "coordinateSpace": {
+                                    "$ref": "#/$defs/TextCoordinateSpace"
+                                  },
+                                  "end": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "kind": {
+                                    "const": "selection"
+                                  },
+                                  "start": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "story": {
+                                    "$ref": "#/$defs/StoryLocator"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "start",
+                                  "end"
+                                ],
+                                "type": "object"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -948,6 +1148,18 @@
                           "select",
                           "require"
                         ],
+                        "then": {
+                          "properties": {
+                            "select": {
+                              "properties": {
+                                "type": {
+                                  "const": "text"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          }
+                        },
                         "type": "object"
                       },
                       {
@@ -1877,6 +2089,24 @@
                     "oneOf": [
                       {
                         "additionalProperties": false,
+                        "if": {
+                          "properties": {
+                            "within": {
+                              "properties": {
+                                "kind": {
+                                  "const": "selection"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "within"
+                          ]
+                        },
                         "properties": {
                           "by": {
                             "const": "select",
@@ -1985,7 +2215,83 @@
                             "type": "string"
                           },
                           "within": {
-                            "$ref": "#/$defs/BlockNodeAddress"
+                            "description": "Limit search to a block or, for text selectors, a nonempty forward selection with text endpoints. Only fully contained matches count. Selection offsets are visible by default. With includeDeletedText: true, visible offsets include deletions strictly inside the selection but exclude deletions at its endpoints. Explicit tracked offsets are accepted only with includeDeletedText: true.",
+                            "oneOf": [
+                              {
+                                "$ref": "#/$defs/BlockNodeAddress"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "captureState": {
+                                    "type": "string"
+                                  },
+                                  "coordinateSpace": {
+                                    "$ref": "#/$defs/TextCoordinateSpace"
+                                  },
+                                  "end": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "kind": {
+                                    "const": "selection"
+                                  },
+                                  "start": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "story": {
+                                    "$ref": "#/$defs/StoryLocator"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "start",
+                                  "end"
+                                ],
+                                "type": "object"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -1993,6 +2299,18 @@
                           "select",
                           "require"
                         ],
+                        "then": {
+                          "properties": {
+                            "select": {
+                              "properties": {
+                                "type": {
+                                  "const": "text"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          }
+                        },
                         "type": "object"
                       },
                       {
@@ -2123,6 +2441,24 @@
                     "oneOf": [
                       {
                         "additionalProperties": false,
+                        "if": {
+                          "properties": {
+                            "within": {
+                              "properties": {
+                                "kind": {
+                                  "const": "selection"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "within"
+                          ]
+                        },
                         "properties": {
                           "by": {
                             "const": "select",
@@ -2231,7 +2567,83 @@
                             "type": "string"
                           },
                           "within": {
-                            "$ref": "#/$defs/BlockNodeAddress"
+                            "description": "Limit search to a block or, for text selectors, a nonempty forward selection with text endpoints. Only fully contained matches count. Selection offsets are visible by default. With includeDeletedText: true, visible offsets include deletions strictly inside the selection but exclude deletions at its endpoints. Explicit tracked offsets are accepted only with includeDeletedText: true.",
+                            "oneOf": [
+                              {
+                                "$ref": "#/$defs/BlockNodeAddress"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "captureState": {
+                                    "type": "string"
+                                  },
+                                  "coordinateSpace": {
+                                    "$ref": "#/$defs/TextCoordinateSpace"
+                                  },
+                                  "end": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "kind": {
+                                    "const": "selection"
+                                  },
+                                  "start": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "blockId": {
+                                        "type": "string"
+                                      },
+                                      "kind": {
+                                        "const": "text"
+                                      },
+                                      "offset": {
+                                        "minimum": 0,
+                                        "type": "integer"
+                                      },
+                                      "story": {
+                                        "$ref": "#/$defs/StoryLocator"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "blockId",
+                                      "offset"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "story": {
+                                    "$ref": "#/$defs/StoryLocator"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "start",
+                                  "end"
+                                ],
+                                "type": "object"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -2239,6 +2651,18 @@
                           "select",
                           "require"
                         ],
+                        "then": {
+                          "properties": {
+                            "select": {
+                              "properties": {
+                                "type": {
+                                  "const": "text"
+                                }
+                              },
+                              "type": "object"
+                            }
+                          }
+                        },
                         "type": "object"
                       },
                       {

@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileCreation, releaseLegacyAdmission } from './file-creation.ts';
 import { createAtomicWriter, syncDirectory } from './atomic-write.ts';
-import type { RoomAppendOptions, RoomCreationStore, RoomReadSelection, RoomStore, StoredRoom } from './types.ts';
+import { RoomStoreInvalidatedError, type RoomAppendOptions, type RoomCreationStore, type RoomReadSelection, type RoomStore, type StoredRoom } from './types.ts';
 import { MAX_TAIL_ENTRIES, compactUpdates, joinedUpdates, needsCheckpoint } from './update-journal.ts';
 
 async function info(filename: string) {
@@ -150,11 +150,11 @@ export function createFileRoomStore(directory: string): RoomStore {
   ) {
     return locked(name, async (file) => {
       const store = await journal(file, { confirm: !update });
-      if (!store) throw new Error('Room was reset.');
+      if (!store) throw new RoomStoreInvalidatedError('Room was reset.');
       if (update && options?.firstLegacyWrite && !store.creation.acceptsPendingLegacyWrite)
         throw new Error('Room creation superseded the first legacy write.');
       const before = await store.read(revision === undefined ? undefined : { generation, revision });
-      if (before.generation !== generation) throw new Error('Room was reset.');
+      if (before.generation !== generation) throw new RoomStoreInvalidatedError('Room was reset.');
       if (!update) return before;
       const next = await store.append(update);
       releaseLegacyAdmission(file);

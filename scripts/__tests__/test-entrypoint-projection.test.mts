@@ -96,10 +96,8 @@ test('Windows pnpm dispatch uses the executable entry point without a shell and 
   const result = spawnSync(node, nodeArgs, { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), args);
-  assert.deepEqual(resolveTestCommand('pnpm', args, { platform: 'win32', pnpmEntry: 'C:/pnpm/pnpm.exe' }), [
-    'C:/pnpm/pnpm.exe',
-    args,
-  ]);
+  const executable = path.join(checkout, 'pnpm.exe');
+  assert.deepEqual(resolveTestCommand('pnpm', args, { platform: 'win32', pnpmEntry: executable }), [executable, args]);
 });
 
 function planLocalCi({

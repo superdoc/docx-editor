@@ -23,7 +23,9 @@ type _HistoryValidationInput = Assert<
   Equal<Parameters<typeof validateContentWriteHistoryOptions>, [string, unknown, unknown]>
 >;
 type _HistoryValidationResult = Assert<Equal<ReturnType<typeof validateContentWriteHistoryOptions>, void>>;
-type _LockHistoryValidationParameters = Assert<Equal<Parameters<typeof validateContentControlLockHistory>, [unknown]>>;
+type _LockHistoryValidationParameters = Assert<
+  Equal<Parameters<typeof validateContentControlLockHistory>, [unknown, unknown?]>
+>;
 type _LockHistoryValidationResult = Assert<Equal<ReturnType<typeof validateContentControlLockHistory>, void>>;
 type _HistoryExclusionOperations = Assert<
   Equal<typeof HISTORY_EXCLUSION_UNSUPPORTED_OPERATIONS, ReadonlySet<OperationId>>

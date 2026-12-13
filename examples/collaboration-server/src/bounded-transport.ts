@@ -10,6 +10,7 @@ import { handleRoomCreationStateless, type HocuspocusRoomCreation } from './room
 
 export { createHocuspocusRoomCreation, type HocuspocusRoomCreation, type HocuspocusRoomCreationOptions } from './room-creation.ts';
 export { decideCollaborationWriterAccess, type CollaborationWriterAccess, type CollaborationWriterPolicy, type CollaborationWriterRequest } from './writer-compatibility.ts';
+export { repairRoom, type RoomRepair, type RoomRepairFinding } from './repair-room.ts';
 export type { RoomCreationAttempt, RoomCreationOutcome, RoomCreationStore } from './storage/types.ts';
 
 const BOUNDED_MESSAGE_BYTES = 2 * 1024 * 1024;

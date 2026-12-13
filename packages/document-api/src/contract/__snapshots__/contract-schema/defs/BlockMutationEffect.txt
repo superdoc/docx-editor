@@ -7,6 +7,12 @@
     "kind": {
       "const": "insertedBlock"
     },
+    "reviewGroup": {
+      "$ref": "#/$defs/TrackedChangeAddress"
+    },
+    "reviewMember": {
+      "$ref": "#/$defs/TrackedChangeAddress"
+    },
     "sourcePath": {
       "items": {
         "oneOf": [

@@ -97,10 +97,20 @@ export type TrackChangeSectionTopologyReviewGroup = Omit<TrackChangeRewriteRevie
   kind: 'section-topology';
   decisionPolicy: 'atomic';
 };
+/** One listed deletion with independent receipt IDs for adjacent source changes. */
+export type TrackChangeAdjacentDeletionReviewGroup = Omit<
+  TrackChangeRewriteReviewGroup,
+  'kind' | 'groupOrigin' | 'role' | 'parentId'
+> & {
+  kind: 'adjacent-deletions';
+  groupOrigin: 'word-adjacency';
+  role: 'parent';
+};
 export type TrackChangeReviewGroup =
   | TrackChangeRewriteReviewGroup
   | TrackChangeComparisonHunkReviewGroup
-  | TrackChangeSectionTopologyReviewGroup;
+  | TrackChangeSectionTopologyReviewGroup
+  | TrackChangeAdjacentDeletionReviewGroup;
 /**
  * Canonical multi-side source provenance per spec §3 / §4. Each value is
  * raw, source-format identity (Word `w:id`, `w:rsidR` / `w:rsidDel`, future

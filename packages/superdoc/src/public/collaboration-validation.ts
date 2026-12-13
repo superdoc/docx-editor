@@ -46,8 +46,17 @@ export interface CollaborationReviewAdmission {
   readonly subject: string;
   /** Client ID already bound to this socket's authenticated subject. */
   readonly clientId: number;
-  /** Read the authority's immutable creation owner in this same room and commit scope. */
-  readonly suggestionOwner: (target: { readonly blockId: string; readonly id: string }) => string | undefined;
+  /**
+   * Read the authority's immutable creation owner in this same room and commit scope.
+   * A paragraph id is unique only within its own story, so a host must key ownership by
+   * (story, blockId, id). `story` is absent for the main story and names the header, footer or
+   * note story that holds `blockId` otherwise.
+   */
+  readonly suggestionOwner: (target: {
+    readonly story?: { readonly id: string; readonly partUri: string };
+    readonly blockId: string;
+    readonly id: string;
+  }) => string | undefined;
   readonly commentOwner?: (target: { readonly id: string }) => string | undefined;
   readonly undoneSuggestion?: (target: {
     readonly blockId: string;
@@ -63,6 +72,14 @@ export interface CollaborationReviewAdmission {
   readonly unsignedContinuationSessionId?: string;
   /** Trusted authority capability for Editor thread status decisions. */
   readonly canResolveComments?: boolean;
+  /**
+   * Author name and email verified for `subject` from the host's own user record. A tracked revision, new
+   * comment, or reply must match each nonempty verified field in both its stored author and the client's
+   * attribution binding. Empty strings act as omitted fields. New root-comment verification also requires
+   * `includeOperations: true`. Without verification, only client consistency is checked; a missing declared
+   * name permits the editor's built-in session defaults, and email must match or be absent on both sides.
+   */
+  readonly author?: { readonly name?: string; readonly email?: string };
 }
 
 export interface CollaborationUpdateInput {
@@ -92,6 +109,8 @@ interface CommentResolver {
 
 export type CollaborationOperation = {
   readonly historyEvidence?: CollaborationSuggestionHistoryEvidence;
+  /** The header, footer or note story that holds `blockId`. Absent means the main story. Key ownership by (story, blockId, id). */
+  readonly story?: { readonly id: string; readonly partUri: string };
   readonly blockId: string;
   readonly actor: CollaborationOperationActor;
 } & (
@@ -164,7 +183,13 @@ export type CollaborationOperation = {
   | {
       readonly kind: 'suggestion';
       readonly action: 'accept' | 'reject';
-      readonly target: { readonly id: string; readonly reviewId: string; readonly ownerId: string };
+      /**
+       * `ownerId` is the host's recorded creation owner. It is `null` for a revision the imported
+       * document brought in (`baseline: true`), which has no owner: admit it only when your owner
+       * record for the target is also absent.
+       */
+      readonly target: { readonly id: string; readonly reviewId: string; readonly ownerId: string | null };
+      readonly baseline?: true;
       readonly author: { readonly name: string; readonly email: string | null; readonly createdAt: string };
       readonly identity: {
         readonly previous: { readonly name: string; readonly email: string | null; readonly createdAt: string };
@@ -176,7 +201,27 @@ export type CollaborationOperation = {
 
 export type CollaborationUpdateDecision = (
   | { kind: 'comment'; reason: 'anchored-comment-created' }
-  | { kind: 'suggestion'; reason: 'tracked-text-inserted' | 'tracked-text-deleted' | 'tracked-text-replaced' }
+  | {
+      kind: 'suggestion';
+      reason:
+        | 'tracked-text-inserted'
+        | 'tracked-text-deleted'
+        | 'tracked-text-replaced'
+        | 'tracked-paragraph-split'
+        | 'tracked-paragraph-joined'
+        | 'tracked-run-format-changed'
+        | 'tracked-paragraph-format-changed'
+        | 'tracked-image-deleted'
+        | 'tracked-field-inserted'
+        | 'tracked-section-format-changed'
+        | 'tracked-table-row-inserted'
+        | 'tracked-image-inserted'
+        | 'tracked-footnote-inserted'
+        | 'tracked-paragraphs-inserted'
+        | 'tracked-page-break-inserted'
+        | 'tracked-list-converted'
+        | 'tracked-hyperlink-inserted';
+    }
   | {
       kind: 'review';
       reason:

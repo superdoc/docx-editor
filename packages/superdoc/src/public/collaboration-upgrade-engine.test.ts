@@ -25,7 +25,7 @@ vi.mock('@superdoc/docx-engine/collaboration-upgrade-engine', () => ({
   buildV2CollaborationUpgradeArtifactFromBundle: privateEngine.build,
   getCollaborationUpgradeEngineInfo: privateEngine.getInfo,
   preserveReleasedControlGroupInputs: privateEngine.preserveInputs,
-  repairCollaborationRoom: privateEngine.repairRoom,
+  repairRoom: privateEngine.repairRoom,
   watchReleasedControlGroupIngress: privateEngine.watchIngress,
   validateV2CollaborationUpgradeTarget: privateEngine.validate,
 }));
@@ -37,7 +37,7 @@ import {
   getCollaborationUpgradeEngineInfo,
   validateV2CollaborationUpgradeTarget,
   preserveReleasedControlGroupInputs,
-  repairCollaborationRoom,
+  repairRoom,
   watchReleasedControlGroupIngress,
   type CompleteV2CollaborationUpgradeArtifact,
   type V2CollaborationUpgradeTargetValidation,
@@ -89,8 +89,26 @@ describe('collaboration-upgrade engine public facade', () => {
     expect(watchReleasedControlGroupIngress).toBe(privateEngine.watchIngress);
   });
 
-  it('exposes the installed engine room repair unchanged', () => {
-    expect(repairCollaborationRoom).toBe(privateEngine.repairRoom);
+  it('delegates room repair to the installed engine', async () => {
+    const state = new Uint8Array([1, 2, 3]);
+    const repair = Object.freeze({ status: 'current' as const, applied: [], review: [] });
+    privateEngine.repairRoom.mockResolvedValue(repair);
+
+    await expect(repairRoom(state)).resolves.toBe(repair);
+    expect(privateEngine.repairRoom).toHaveBeenCalledWith(state);
+  });
+
+  it('returns needs-review instead of rejecting room repair on an unsupported runtime', async () => {
+    vi.stubGlobal('process', { versions: { node: '19.9.0' } });
+    privateEngine.repairRoom.mockClear();
+
+    await expect(repairRoom(new Uint8Array([1]))).resolves.toEqual({
+      status: 'needs-review',
+      applied: [],
+      review: [],
+      error: 'superdoc/collaboration-upgrade-engine requires Node.js 20 or newer',
+    });
+    expect(privateEngine.repairRoom).not.toHaveBeenCalled();
   });
 
   it('delegates provider-free target construction without changing its bytes', async () => {

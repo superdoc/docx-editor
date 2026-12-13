@@ -13,7 +13,8 @@ for (const change of changes.items) {
   const children: readonly string[] = group.childChangeIds;
   for (const id of children) {
     const child = doc.trackChanges.get({ id });
-    const parentId: string | undefined = child.reviewGroup?.parentId;
+    const childGroup = child.reviewGroup;
+    const parentId: string | undefined = childGroup?.kind === 'text-rewrite' ? childGroup.parentId : undefined;
     const receipt = doc.trackChanges.decide({ decision: 'accept', target: { kind: 'id', id: child.id } });
     const success: boolean = receipt.success;
     void [parentId, success];

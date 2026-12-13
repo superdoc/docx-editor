@@ -915,7 +915,7 @@ export const OPERATION_DEFINITIONS = {
       'Text mode supports text (default), markdown, and html. Tracked plain text accepts per-call display author, ISO date, and an exact revisionId for one independent insertion. trackedInsertionPolicy:independent creates a separately reviewable insertion at a collapsed target, including inside or beside your own pending insertion; fold is the default. Independent insertion requires single-paragraph plain text. Native type:ooxml accepts namespaces and dependency manifests, or capture accepts a portable selection.extractOoxml result. Native copies remap package and review identities and require direct mode; optional preserveRevisionIds:true on raw OOXML preserves incoming revision IDs and attribution subject to collision checks. ' +
       'Rich markdown/html and structural modes use `placement` (before/after/insideStart/insideEnd) to position relative to a block target.',
     expectedResult:
-      'Returns an SDMutationReceipt with applied status for ordinary inserts; resolution reports the resolved insertion point/target. Created visible text and structural blocks are reported through effects.insertedText and effects.insertedBlocks when available. Receipt reports NO_OP if the insertion point is invalid or content is empty. For the mounted-browser current-caret page-break path, a committed mutation returns a public receipt with success:true, outcome:"preserved", txId, and the evaluated revisions; a successful dryRun leaves the evaluated revisions unchanged and omits txId. A range, table selection, or unavailable text caret returns a failure.',
+      'Returns an SDMutationReceipt with applied status for ordinary inserts; resolution reports the resolved insertion point/target. Created visible text and structural blocks are reported through effects.insertedText and effects.insertedBlocks when available. For a supported tracked insertion of one ordinary structured paragraph, trackedChangeRefs[0] and effects.insertedBlocks[0].reviewMember address only that paragraph in single-ID review. Use effects.insertedBlocks[0].reviewGroup or the listed logical ID for whole-group or multi-ID review. Receipt reports NO_OP if the insertion point is invalid or content is empty. For the mounted-browser current-caret page-break path, a committed mutation returns a public receipt with success:true, outcome:"preserved", txId, and the evaluated revisions; a successful dryRun leaves the evaluated revisions unchanged and omits txId. A range, table selection, or unavailable text caret returns a failure.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'non-idempotent',
@@ -5300,7 +5300,9 @@ export const OPERATION_DEFINITIONS = {
   'create.contentControl': {
     memberPath: 'create.contentControl',
     description:
-      'Create a new content control (SDT) in the document, optionally seeded with plain text or structured block preset content. Inline plain-text creation at a selection inherits the document run formatting at the caret or first selected character when inline is omitted; pending browser caret overrides are excluded. To include pending overrides, capture format.readSelection({ selection: "current" }) and pass its uniform values through inline. An explicit inline payload supplies fontFamily, fontSize, bold, italic, underline and strike values instead, with unspecified properties inheriting from the destination paragraph. It requires explicit content and commits formatting, content, tag and lockMode in one undoable operation. If inherited formatting cannot be resolved, creation returns CAPABILITY_UNAVAILABLE without changing the document or history; pass explicit inline values to bypass automatic inheritance.',
+      'Create a new content control (SDT) in the document, optionally seeded with plain text or structured block preset content. ' +
+      'For a direct inline rich-text control at a collapsed body caret, use content with format "html" to apply supported inline run formatting and the requested lock in one undoable edit. The separate html preset remains block-only. ' +
+      'Inline plain-text creation at a selection inherits the document run formatting at the caret or first selected character when inline is omitted; pending browser caret overrides are excluded. To include pending overrides, capture format.readSelection({ selection: "current" }) and pass its uniform values through inline. An explicit inline payload supplies fontFamily, fontSize, bold, italic, underline and strike values instead, with unspecified properties inheriting from the destination paragraph. It requires explicit content and commits formatting, content, tag and lockMode in one undoable operation. If inherited formatting cannot be resolved, creation returns CAPABILITY_UNAVAILABLE without changing the document or history; pass explicit inline values to bypass automatic inheritance. options.addToHistory: false keeps a direct plain-text creation at a body text selection out of Undo/Redo; tracked mode, html or json presets, atomic plans, hosts without history exclusion, and paragraphs where this session can still undo or redo a split, an inserted paragraph or a recorded control change return CAPABILITY_UNAVAILABLE.',
     expectedResult: 'Returns a ContentControlMutationResult with the created content control target.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
@@ -5477,7 +5479,7 @@ export const OPERATION_DEFINITIONS = {
   'contentControls.setLockMode': {
     memberPath: 'contentControls.setLockMode',
     description:
-      'Set the lock mode on a content control. In non-collaborative V2 sessions, addToHistory: false excludes this lock change while retaining the lock across Undo/Redo.',
+      'Set the lock mode on a content control. addToHistory: false, in the input or the options argument, excludes this lock change from history while retaining the lock across Undo/Redo.',
     expectedResult: 'Returns a ContentControlMutationResult; reports NO_OP if lock mode unchanged.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
@@ -5748,7 +5750,8 @@ export const OPERATION_DEFINITIONS = {
   },
   'contentControls.text.setValue': {
     memberPath: 'contentControls.text.setValue',
-    description: 'Set the text value of a plain-text content control.',
+    description:
+      'Set the text value of a plain-text content control. options.addToHistory: false keeps a direct update of a control in body text out of Undo/Redo; tracked mode, atomic plans, hosts without history exclusion, and paragraphs where this session can still undo or redo a split, an inserted paragraph or a recorded control change return CAPABILITY_UNAVAILABLE.',
     expectedResult: 'Returns a ContentControlMutationResult; reports NO_OP if unchanged.',
     requiresDocumentContext: true,
     metadata: mutationOperation({

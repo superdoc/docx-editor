@@ -5,7 +5,8 @@ export const bookmark = {
   description: 'Asigne un nombre a un lugar de este documento para vincularlo más adelante.',
   close: 'Cerrar marcador',
   name: 'Nombre del marcador',
-  nameHint: 'Empiece por una letra. Use letras, marcas diacríticas combinables, dígitos o guiones bajos.',
+  nameHint:
+    'Empiece por una letra o un guion bajo. Use letras, marcas diacríticas combinables, dígitos, guiones bajos o guiones normales solo en el interior.',
   checking: 'Comprobando la posición seleccionada…',
   create: 'Crear',
   selectPosition: 'Seleccione una posición para el marcador dentro de un párrafo.',
@@ -14,7 +15,7 @@ export const bookmark = {
   permissionDenied: 'No tiene permiso para crear un marcador en esta posición.',
   nameExists: 'Este nombre de marcador ya existe. Elija otro nombre.',
   invalidName:
-    'Empiece el nombre por una letra o un guion bajo, use solo letras, marcas diacríticas combinables, dígitos o guiones bajos, y no supere los 40 caracteres. Algunas letras cuentan como dos.',
+    'Empiece el nombre por una letra o un guion bajo, use solo letras, marcas diacríticas combinables, dígitos, guiones bajos o guiones normales solo en el interior, y no supere los 40 caracteres. Algunas letras cuentan como dos.',
   invalidPosition:
     'Esta posición no puede contener un marcador. Vuelva a abrir el menú y seleccione una posición dentro de un párrafo.',
   createFailed: 'No se pudo crear el marcador. Vuelva a abrir el menú y seleccione de nuevo la posición del marcador.',

@@ -42,6 +42,30 @@ control.
 Export with your existing [load and save flow](/editor/load-and-save-documents), then reopen the file and try the same
 edit or deletion. Check the lock on the saved control, not just the state of your application's checkbox.
 
+## Update a locked field outside Undo
+
+To keep application-driven field maintenance out of the user's Undo and Redo history, pass `{ addToHistory: false }` to
+each step: unlock, set the text, and restore the original lock, even if the text update fails. Check every mutation
+receipt: an unsuccessful receipt does not throw automatically. Earlier user edits and any pending redo stay intact.
+
+```ts
+const options = { addToHistory: false };
+const { lockMode } = await doc.contentControls.get({ target });
+const unlocked = await doc.contentControls.setLockMode({ target, lockMode: 'unlocked' }, options);
+if (!unlocked.success) throw new Error(unlocked.failure.message);
+try {
+  const updated = await doc.contentControls.text.setValue({ target, value: 'Updated address' }, options);
+  if (!updated.success) throw new Error(updated.failure.message);
+} finally {
+  const restored = await doc.contentControls.setLockMode({ target, lockMode }, options);
+  if (!restored.success) throw new Error(restored.failure.message);
+}
+```
+
+Excluded text updates are direct plain-text writes to a control in body text. Tracked changes, atomic plans, and
+paragraphs where this session can still undo or redo a split, an inserted paragraph, a recorded control change, or an
+edit in or at a boundary of the control's text return `CAPABILITY_UNAVAILABLE`; retry after that history is gone or use a normal, undoable update.
+
 ## Keep authorization separate
 
 Locks travel with the DOCX and constrain normal editing in SuperDoc and Word. They do not authenticate users or decide

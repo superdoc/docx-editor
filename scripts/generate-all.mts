@@ -30,6 +30,7 @@ export async function runGenerationPhases(runPhase: GenerationPhase = run): Prom
     runPhase('SDK contract then codegen', 'node', [
       path.join(REPO_ROOT, 'packages/sdk/scripts/sdk-generate.mts'),
       ...(process.argv.includes('--prepare-ci') ? ['--prepare-ci'] : []),
+      ...(process.argv.includes('--source') ? ['--source'] : []),
       ...(process.argv.includes('--skip-rust-sdk') || process.env.SUPERDOC_SDK_SKIP_RUST === '1'
         ? ['--skip-rust-sdk']
         : []),

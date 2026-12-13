@@ -234,6 +234,7 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
               unsignedContinuationSessionId: writer.verifiedUnsignedSessionId,
               canDecideSuggestions: permissions.canDecideSuggestions,
               canResolveComments: permissions.canResolveComments,
+              author: writer.verifiedAuthor,
             },
           }
         : {}),
@@ -248,6 +249,7 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
           ? !!writer && writer.canRotateClaim && room.verifyOperationActor(writer, decision.binding.actor)
           : !!writer &&
             operations.length > 0 &&
+            (decision.kind !== 'edit' || permissions.canEdit) &&
             operations.every((operation) => {
               if (!room.verifyOperationActor(writer, operation.actor)) return false;
               if (operation.kind === 'edit') return permissions.canEdit;
@@ -264,7 +266,9 @@ async function handleFrame(connection: Connection, frame: Uint8Array) {
               const owner = room.lookupSuggestionOwner(operation.blockId, operation.target.id);
               if (operation.action === 'accept' || operation.action === 'reject')
                 return (
-                  permissions.canDecideSuggestions && decision.kind === 'review' && operation.target.ownerId === owner
+                  permissions.canDecideSuggestions &&
+                  decision.kind === 'review' &&
+                  operation.target.ownerId === (owner ?? null)
                 );
               if (owner !== writer.subject || !permissions.canSuggest) return false;
               return operation.action === 'extend'
@@ -308,6 +312,19 @@ of the update. The `verifyOperationActor` method must check each operation again
 your policy requires. Do not let edit permission substitute for the actor check, including in a mixed packet.
 Handle the two narrow attribution maintenance decisions separately with `admitsWriterMaintenance`.
 
+The author name and email a client stores on a tracked revision come from its own `user` configuration, and
+the signed claim covers only the subject, room and client. Without more information the classifier can only
+check that a revision's author matches the name and email the same client declared, so a Reviewer can
+declare another person's name. To prevent that, pass `reviewAdmission.author` with the `name` and `email` your
+user record holds for the authenticated subject, as `authenticatedWriter` does with `verifiedAuthor` above.
+Configure the client's `user` with the same values. A tracked revision whose stored author or declared
+binding differs from a nonempty field you pass is refused. Empty strings in the verified profile act as omitted
+fields. Without a verified field, a stored name must equal the name the client declared. A client that declares
+no name can use only the built-in session defaults (`SuperDoc` headless or `Default SuperDoc user` mounted). A stored email
+must equal the email the client declared, and a client that declares no email must store none. The same check
+applies to new comments and replies. Set `includeOperations: true` together with `reviewAdmission.author` to verify
+new root comments, as the example above does.
+
 When you admit a review creation, preserve the verified owner with the accepted update. Key that record by room,
 entity kind, and carrier ID. Compare an existing target against it before authorizing later changes. Do not treat
 the available owner declaration as a replacement for an immutable host record, or test the original owner's
@@ -335,6 +352,20 @@ previous and proposed status and resolver facts in `statusChange`. The document'
 is not the authenticated actor. A Reviewer does not gain permission to resolve or reopen their own thread by
 ownership alone. Editor accept and reject of a supported insertion also identify the original creation owner
 and the distinct deciding actor. Treat the reported decision time as a declared authoring time, not a server timestamp.
+
+Revisions that the imported document already contained have no creation owner. Like an unprotected Word user,
+an Editor may accept or reject them: the operation reports `target.ownerId: null` and `baseline: true`, and the
+policy above admits it only when your owner record for that target is also absent and the writer can decide
+suggestions. A Reviewer can never decide one. The classifier treats a revision as baseline only when its carriers
+were written by the client that seeded or imported the room, which is the client that wrote the room's settings
+entry. Never record an owner for a baseline revision.
+
+Never pass the seeding client's ID as `reviewAdmission.clientId`. The classifier attributes everything written
+under that ID to the import, so a writer admitted under it could plant content that an Editor can later accept or
+reject as an imported revision with no owner. A SuperDoc client that creates a room seeds it under its own Yjs
+client ID and keeps that ID until it closes the room. Yjs gives every client that joins the room, including the
+creator when it reopens the document, a new random 32-bit client ID. Have the creating session reopen the room
+before it writes through `reviewAdmission`.
 
 `review/own-suggestion-undone` applies to a supported own tracked insertion. A successful Undo can supply a
 private `inverse` receipt with the exact accepted text, attribution and carrier references. Store that receipt
@@ -382,12 +413,16 @@ active or already released by another peer's settlement, each replaced by its re
 Admit, persist, and relay it like the attribution refresh.
 
 The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2, and package unit schema 1.0. It
-targets the canonical `/word/document.xml` main story. A supported target is an ordinary native paragraph
-with unformatted text, empty paragraph properties, and no source-run boundaries. A tracked insertion may
-leave unrelated tables and disjoint existing insertion carriers intact. Comments and direct edits still require
-the original empty-carrier and no-table conditions. The supported operations are a fresh root comment on one
-nonempty range with both endpoints on Unicode scalar boundaries, a contiguous single-line plain-text tracked
-insertion or verified own extension, and the equivalent direct insertion. Comment
+targets the canonical `/word/document.xml` main story. Tracked text insertions and deletions are also covered in
+header, footer and footnote stories. A direct edit needs an ordinary native paragraph with unformatted text, empty
+paragraph properties, no source-run boundaries, and no table in the room. A tracked insertion may leave unrelated
+tables and disjoint existing insertion carriers intact, and is also supported inside a table cell. A tracked
+deletion is also supported in a formatted paragraph when the deleted text has one format, in an editor-created
+paragraph and beside a table, but not inside a table cell. A fresh root comment covers one nonempty range with both
+endpoints on Unicode scalar boundaries, a collapsed point, a simple field, or a range across two paragraphs, also
+in formatted and editor-created paragraphs and in a table cell. A comment never splits a field. The supported text
+operations are these comments, a contiguous single-line plain-text tracked insertion or verified own extension, and
+the equivalent direct insertion. The decision table lists the other suggestion kinds. Comment
 bodies are limited to 65,536 UTF-16 code units and inserted text to 1,048,576 code units. Tracked plain-text deletion preserves the exact removed accepted text in its pending review. A grouped replacement
 accounts for its deletion and insertion together; its operation evidence identifies both new carrier IDs. The same
 CRDT writer can append plain text to the replacement's insertion while preserving the group. Cut and paste send
@@ -395,8 +430,8 @@ separate deletion and insertion updates; admit and apply the cut before classify
 text without parent or imported review metadata. A named root comment needs `includeOperations` and a
 connection-bound `reviewAdmission` with the exact declared subject, name and email. The legacy anonymous
 record shape needs no additional context. The helper checks the actual
-record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A fully covered
-combination of distinct operations in separate paragraphs requires edit permission.
+record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A batch of
+several operations follows [Multi-operation updates](#multi-operation-updates).
 
 Two reviewers can submit their first supported comments on separate paragraphs from the same room state. The
 validator accounts for Yjs arbitration when the packets create the same initial main-story source history,
@@ -421,18 +456,18 @@ through your application only if it has an explicit trusted path for them.
 A standalone refresh uses the writer's accepted `user` or `api` stamp with or without `changeTag`. The refresh
 updates only the matching story actor entry.
 
-| Decision       | Reason and handling                                                                                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `comment`      | `anchored-comment-created`                                                                                                                                                        |
-| `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, or `tracked-text-replaced`                                                                                                       |
-| `review`       | A supported existing comment, tracked decision, or own history operation. Requires host-bound `reviewAdmission` and the matching per-operation permission.                        |
-| `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                      |
-| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                          |
-| `identity`     | `client-claim-rotated`. Verify the renewal against the current authenticated connection before applying it.                                                                       |
-| `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                 |
-| `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                |
-| `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state. |
-| `unsupported`  | `unknown-schema`, `unsupported-encoding`, `unknown-root`, `room-initialization`, or `unexpected-effect`. Deny.                                                                    |
+| Decision       | Reason and handling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `comment`      | `anchored-comment-created`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, `tracked-text-replaced`, `tracked-paragraph-split`, `tracked-paragraph-joined`, `tracked-run-format-changed`, `tracked-paragraph-format-changed`, `tracked-image-deleted`, `tracked-field-inserted`, `tracked-section-format-changed`, `tracked-table-row-inserted`, `tracked-image-inserted`, `tracked-footnote-inserted`, `tracked-paragraphs-inserted`, `tracked-page-break-inserted`, `tracked-list-converted`, or `tracked-hyperlink-inserted` |
+| `review`       | A supported existing comment, tracked decision, or own history operation. Requires host-bound `reviewAdmission` and the matching per-operation permission.                                                                                                                                                                                                                                                                                                                                           |
+| `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `identity`     | `client-claim-rotated`. Verify the renewal against the current authenticated connection before applying it.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state.                                                                                                                                                                                                                                                                                                                    |
+| `unsupported`  | `unknown-schema`, `unsupported-encoding`, `unknown-root`, `room-initialization`, or `unexpected-effect`. Deny.                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Send the accepted room's state vector in the server's sync request so the peer can reply with a state-vector-differenced
 `SyncStep2`. A valid diff may include previously applied delete ranges. A packet with new effects and structs that
@@ -441,10 +476,50 @@ If the peer has rejected local changes, reopen it with a fresh local `Y.Doc`, sy
 retry permitted operations.
 
 `isComment`, `isSuggestion`, and `isEdit` take the same input and match only their corresponding decision.
-Other comment shapes, unsupported multi-target and mixed review actions, tracked deletions and replacement,
-other revision decisions, formatting, changes to complex or non-main story content, settings changes, and
-unknown extra effects fall outside this policy. A compound update in one paragraph can include retargeting and
-transient writes that this policy denies. Route administrative changes explicitly through a trusted service.
+A `suggestion` decision covers only the reasons in the table above, each for one narrow shape of tracked change
+from an authenticated writer. Any other effect in the same update refuses the whole update. Other comment shapes,
+mixed review actions, decisions on revision kinds without a decision rule, list and page-break changes, formatting
+other than the run, paragraph and section format changes listed above, tracked deletions inside a table cell,
+settings changes, and unknown extra effects fall outside this policy. A compound update in one paragraph can
+include retargeting and transient writes that this policy denies. Route administrative changes explicitly through
+a trusted service.
+
+### Multi-operation updates
+
+A rejoin or reconnect can batch several edits into one update. The decision then lists several operations. The
+classifier admits such an update only when:
+
+- every effect in the update is claimed, so one unclaimed effect refuses the whole update,
+- every operation names the same writer client,
+- with `reviewAdmission`, that writer is the authenticated connection and declares a session, and
+- no two operations with a target share that target.
+
+Admit or refuse the whole decision. Record ownership for every operation only after the whole batch is admitted.
+If your host refuses every decision with more than one operation, check each operation instead, as the example
+does with `operations.every`.
+
+Two or more one-step tracked insertions, two or more tracked deletions, or two or more root comments from one
+writer return one `suggestion` or `comment` decision, in the same paragraph or in different paragraphs. A batch that
+mixes a comment and a suggestion, or a suggestion and a direct edit, returns `edit` with reason `mixed-operations`.
+Per-operation checks alone would admit it for a writer who may comment and suggest, so the example refuses any
+`edit` decision for a writer without edit permission.
+
+### Refusal and recovery
+
+When you deny a decision, keep the refused bytes out of the accepted room. Do not apply, store, or relay them, and
+leave the accepted `Y.Doc` unchanged.
+
+The client is not told about the refusal. It keeps the change in its local document. Its later updates depend on
+the refused one, arrive as `unverifiable` with reason `pending-structs`, and are refused too. Each reconnect sends
+the refused bytes again. To recover:
+
+1. Close the session and have the client rejoin from the accepted room with a fresh local `Y.Doc`. In the example,
+   `denyAndResync` stands for this step.
+2. Have your application retry the user's valid edits explicitly on the fresh session. Each retry is a new update
+   with its own decision. If your application cannot retry them, tell the user the refused work was not saved.
+
+Do not deny an `attribution` decision because it carries delete-set entries. `story-attribution-refreshed` and
+`revision-claims-retired` overwrite existing Yjs map entries, which always deletes the previous items.
 
 ## Store rooms
 
@@ -486,55 +561,79 @@ For a custom provider using `@superdoc/v2-collaboration-upgrade/binary-store`, a
 
 Before 2.39.0, deleting a table whose last cell ended in a content control could leave that control's closing tags in the room. Every export of such a room then fails to parse, and the surrounding control can't be targeted. Releases from 2.39.0 (SDK 2.36.0) no longer write this damage, but rooms that already hold it stay damaged until they are repaired.
 
-Upgrade every editor and SDK client to 2.39.0 or later first. An older client can damage a repaired room again.
+Upgrade every editor to 2.39.0 or later and every SDK client to 2.36.0 or later first. An older client can damage a repaired room again. To keep older writers out of repaired rooms, enroll the rooms as described in [Roll out compatible writers](#roll-out-compatible-writers).
 
-`repairCollaborationRoom` from the Node-only `superdoc/collaboration-upgrade-engine` subpath finds the damage in a room's `Y.Doc` and repairs it in one step. It removes the extra tags and, when the control was left with no paragraph, adds an empty one inside it, so the control can be listed and filled again. A control with no content directly before the extra tags is taken as the control the deleted table emptied. When it can't tell where the extra tags belong in any other way, it refuses and leaves the room unchanged. It never throws, and it reads only rooms with SuperDoc v2 content, so other documents on the same server stay untouched.
+`repairRoom` from `superdoc/collaboration-server` takes a room's complete Yjs state, as `Y.encodeStateAsUpdate` returns it, and writes nothing:
 
-Call it from a Hocuspocus `afterLoadDocument` hook. Hocuspocus runs that hook after your `onLoadDocument` hooks and before any client of the room syncs, so clients receive the repaired room.
+```ts
+import { repairRoom } from 'superdoc/collaboration-server';
+
+const result = await repairRoom(state);
+```
+
+When `result.update` is present, the room was repaired. Store `result.state`, which is your input merged with the repair, or apply `result.update` to the live room. Log `result.review`: it lists damage the repair could not place and left unchanged. Don't log `update` or `state`, which hold the document's content. A dry run is the same call without storing anything. `repairRoom` doesn't throw: when it can't read the room or can't run on the server, it returns `needs-review` with an `error`.
+
+The repair removes the extra tags and, when the control was left with no paragraph, adds an empty one inside it, so the control can be listed and filled again.
+
+| Status         | Meaning                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `current`      | Nothing to repair.                                                                                                                                                                    |
+| `repaired`     | `update` and `state` hold the repair.                                                                                                                                                 |
+| `needs-review` | `review` lists damage left unchanged, and `update`, when present, repairs the rest. `error` says why the room couldn't be read or repaired. Contact support with `review` or `error`. |
+| `not-a-room`   | The state isn't a v2 room.                                                                                                                                                            |
+
+#### Repair stored rooms with a script
+
+```ts
+import { repairRoom } from 'superdoc/collaboration-server';
+
+for (const name of await listRooms()) {
+  const state = await readRoom(name);
+  const result = await repairRoom(state);
+  const { status, applied, review, error } = result;
+  if (status !== 'current' && status !== 'not-a-room') console.log(name, { status, applied, review, error });
+  if (!result.state) continue;
+  await saveBackup(name, state);
+  await writeRoom(name, result.state);
+}
+```
+
+`listRooms`, `readRoom`, `saveBackup` and `writeRoom` stand for your own storage. Run the script while no server holds the rooms. A server that holds a room in memory stores its own copy when the room changes, which can overwrite the repaired room.
+
+#### Repair rooms as Hocuspocus loads them
+
+Hocuspocus runs `afterLoadDocument` after your `onLoadDocument` hooks and before any client of the room syncs, so clients receive the repaired room:
 
 ```ts
 import { Server } from '@hocuspocus/server';
-import * as engine from 'superdoc/collaboration-upgrade-engine';
+import { repairRoom } from 'superdoc/collaboration-server';
+import * as Y from 'yjs';
 
 const server = new Server({
   async afterLoadDocument({ documentName, document }) {
-    if (typeof engine.repairCollaborationRoom !== 'function') return;
-    const report = await engine.repairCollaborationRoom(document, {
-      mode: 'report',
-      onBeforeRepair: (snapshot) => saveBackup(documentName, snapshot),
-      onRepair: (state) => saveRoom(documentName, state),
-    });
-    if (report.status !== 'healthy' && report.status !== 'not-applicable') {
-      console.warn('room repair', documentName, report.status, report.findings, report.refused, report.error);
+    const state = Y.encodeStateAsUpdate(document);
+    const result = await repairRoom(state);
+    const { status, applied, review, error } = result;
+    if (status !== 'current' && status !== 'not-a-room')
+      console.warn('room repair', documentName, { status, applied, review, error });
+    if (!result.update) return;
+    try {
+      await saveBackup(documentName, state);
+      await saveRoom(documentName, Y.mergeUpdates([Y.encodeStateAsUpdate(document), result.update]));
+    } catch (storeError) {
+      console.error('room repair not stored', documentName, storeError);
+      return;
     }
+    Y.applyUpdate(document, result.update);
   },
 });
 ```
 
-`saveBackup` and `saveRoom` stand for your own storage. On Hocuspocus 2, import `Hocuspocus` and use `new Hocuspocus({ ... })` with the same hook.
+Store the repaired room before applying the update. Hocuspocus 2 passes changes made in `afterLoadDocument` to `onStoreDocument` only after the room's next edit. The hook stores the live room merged with the update, not `result.state`, so edits that reach the room from other servers while the hook runs are kept. If your storage appends updates, append `result.update` instead of replacing the room. On Hocuspocus 2, import `Hocuspocus` and use `new Hocuspocus({ ... })` with the same hook.
 
-- `onBeforeRepair` receives the room's full state before anything changes. Keep it as the backup.
-- `onRepair` receives the full repaired state before the repair reaches the live room. Store it as the room. Hocuspocus 2 does not pass changes made in `afterLoadDocument` to `onStoreDocument`, so without this the repair would be stored only after the room's next edit.
+Servers that load the same stored room repair it with the same update, which Yjs merges into one repair, so they don't need a lock. Servers that load different versions of the room produce different repairs, and together those repairs can leave the room unable to open. This happens when one server keeps an unrepaired room open and receives edits while another server loads the room from storage, for example before every server runs the hook or after a repair failed to store. While that can happen, send each room to one server, or repair stored rooms with the script while the servers are stopped.
 
-If either callback throws, or the room changes while `onBeforeRepair` runs, the live room is not repaired and the next load tries again.
-
-1. Deploy the hook with `mode: 'report'`. It writes nothing and logs each damaged room as `repairable`.
-2. Check the log. A room reported as `refused` needs investigation before it can be repaired. Contact support with its report.
-3. Switch to `mode: 'apply'`. Each damaged room is repaired the next time it loads.
-4. After the damaged rooms have loaded once, remove the hook or keep it in `report` mode.
-
-Run `apply` with one writer per room. Two servers that each load the damaged room would both repair it, and the room could no longer be opened. If more than one Hocuspocus instance can load a room, for example with the Redis extension, either run a single instance until the damaged rooms are repaired, or take a lock on the room name before the room is read from storage and release it after `onRepair` has stored the result, so the second server loads the repaired room. You can also repair stored rooms with all servers stopped: load each one into a `Y.Doc`, call the function with `mode: 'apply'`, and store the state `onRepair` receives.
-
-| Status           | Meaning                                                                                                                                                                                                                                                                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not-applicable` | The document is not a v2 room. Nothing was written.                                                                                                                                                                                                                                                                              |
-| `healthy`        | No damage found.                                                                                                                                                                                                                                                                                                                 |
-| `repairable`     | Damage found in `report` mode. Nothing was written.                                                                                                                                                                                                                                                                              |
-| `repaired`       | The damage was repaired. `update` holds the change; `refused` lists stories it left unchanged. An `error` means a room observer failed after the repair landed.                                                                                                                                                                  |
-| `refused`        | Damage found that the function cannot place safely, or the room changed during the backup. Nothing was written.                                                                                                                                                                                                                  |
-| `failed`         | An error stopped the repair, for example in a callback, or a second copy of `yjs` when the server loads Hocuspocus with `require` and SuperDoc with `import`. The live room was not changed. When `update` is present, it holds the staged repair; if `onRepair` returned without error, storage already has the repaired state. |
-
-To undo a repair, close every session of the room and have users reload their tabs, then restore the saved snapshot to storage with the servers stopped. A tab that reconnects with the repaired room brings the repair back. Applying the snapshot to a running room as an update does not undo the repair.
+To undo a repair, close every session of the room and have users reload their tabs, then write the backup back to storage with the servers stopped. A tab that reconnects with the repaired room brings the repair back.
 
 ### Upgrade an existing room store
 

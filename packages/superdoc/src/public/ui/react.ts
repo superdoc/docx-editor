@@ -190,6 +190,7 @@ export function useSuperDocSearch(): SearchSnapshot {
     regex: false,
     canReplace: false,
     canReplaceAll: false,
+    status: 'ready',
   });
 }
 

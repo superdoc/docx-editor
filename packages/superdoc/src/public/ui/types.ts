@@ -267,6 +267,10 @@ export type TrackChangeInfo = TrackChangesListResult['items'][number];
  */
 export type TrackChangesItem = TrackChangeInfo & {
   change: TrackChangeInfo;
+  /** A mounted review decision applies atomically to these raw Document API changes. */
+  presentationGroup?:
+    | { kind: 'adjacent-control-text-insertion'; memberIds: readonly [string, string] }
+    | { kind: 'mixed-paragraph-insertion'; memberIds: readonly string[] };
   /**
    * The label SuperDoc's built-in review card shows for a list change, such as
    * `Split list item`, `Merged list items`, `Added to list`, `Removed from list`,
@@ -1656,6 +1660,36 @@ export interface SearchSnapshot extends SearchSlice {
   includeTrackedDeletions: boolean;
   /** Whether `replaceAll()` can mutate right now. See {@link SearchSlice.canReplaceAll}. */
   canReplaceAll: boolean;
+  /**
+   * Whether the match count and active match have settled ({@link SliceStatus}):
+   *   - `pending`: `find()` started a new search and no result has arrived yet;
+   *     the total is 0 until it does;
+   *   - `stale`: the previous result is shown while Search refreshes it after an
+   *     edit, a replacement, or a move to another match;
+   *   - `ready`: the result is settled, including a search with no matches and
+   *     a search that failed with a `reason`.
+   *
+   * Use {@link SearchController.whenSettled} to wait for `ready`.
+   */
+  status: SliceStatus;
+  /**
+   * The range the current search is limited to, or `undefined` for a
+   * whole-document search. Replacements that change the length of text inside
+   * the range move its end, so this can differ from the `within` passed to
+   * `find()`; pass this value to `find()` to search the same range again.
+   */
+  within?: SelectionTarget;
+}
+
+/**
+ * Result of `replace()` and `replaceAll()` on {@link SearchController}.
+ */
+export interface SearchReplaceResult extends WorkflowActionResult {
+  /**
+   * Number of matches the action changed. Present when `ok` is true. A
+   * replacement that leaves the text as it was reports 0.
+   */
+  replaced?: number;
 }
 
 /** Options for `superdoc.ui.search.find()`. */
@@ -1671,6 +1705,26 @@ export interface SearchQueryOptions {
   includeDeletedText?: boolean;
   /** Treat the query as a regular expression (default: false). */
   regex?: boolean;
+  /**
+   * Restrict matches, navigation and replacement to this text range. Omit it to
+   * search the whole document. The range must be in the document body.
+   *
+   * Capture the range before focus moves into your own search UI, because
+   * clicking or typing there can clear the editor selection:
+   *
+   * ```ts
+   * const within = superdoc.ui.selection.capture()?.selectionTarget;
+   * if (within) superdoc.ui.search.find(query, { within });
+   * ```
+   *
+   * `next()` and `previous()` wrap around within the range. Search adjusts the
+   * range after its own replacements, and {@link SearchSnapshot.within} reports
+   * the adjusted range. A replacement it cannot track, such as one that inserts
+   * a line break, ends the session with `target-unresolved`. So does any other
+   * edit to the first or last paragraph of the range; capture a new selection
+   * and call `find()` again. Edits elsewhere refresh the matches.
+   */
+  within?: SelectionTarget;
 }
 
 /**
@@ -1725,12 +1779,37 @@ export interface SearchHandle extends SnapshotSubscribable<SearchSlice> {
 export interface SearchController
   extends Omit<SearchHandle, keyof SnapshotSubscribable<SearchSlice> | 'search'>, SnapshotSubscribable<SearchSnapshot> {
   /**
-   * Find `query` in the open document. Returns the latest snapshot with the
-   * match total and active index. For an asynchronous session, this snapshot may
-   * still be pending (including an initial zero total). Use `observe()` for the
-   * settled result before deciding that there are no matches or enabling replacement.
+   * Find `query` in the open document. Without `options.within`, Search covers
+   * the whole document. A new search makes the first match active.
+   *
+   * Returns the latest snapshot with the match total and active index. For an
+   * asynchronous session, this snapshot may still have `status: 'pending'` with
+   * a total of 0. Await {@link whenSettled} before deciding that there are no
+   * matches or enabling replacement.
+   *
+   * A stale scope reports `target-unresolved`; capture a new selection and call
+   * `find()` again. A scope that cannot be searched, such as a header selection,
+   * reports `operation-unavailable`. A host without scoped search reports `search-unavailable`.
    */
   find(query: string, options?: SearchQueryOptions): SearchSnapshot;
+  /**
+   * Resolve with the snapshot once Search has settled (`status: 'ready'`).
+   * Call it after `find()`, `next()`, `previous()`, `replace()`, `replaceAll()`
+   * or an edit. When a later `find()` replaces the search being awaited, it
+   * resolves with the later search's result. After `destroy()`, it resolves
+   * with a snapshot whose `reason` is `search-unavailable`.
+   */
+  whenSettled(): Promise<SearchSnapshot>;
+  /**
+   * Replace the active match. See {@link SearchHandle.replace}. A successful
+   * result reports how many matches changed in `replaced`.
+   */
+  replace(replacement: string): SearchReplaceResult | Promise<SearchReplaceResult>;
+  /**
+   * Replace every current match. See {@link SearchHandle.replaceAll}. A
+   * successful result reports how many matches changed in `replaced`.
+   */
+  replaceAll(replacement: string): SearchReplaceResult | Promise<SearchReplaceResult>;
   /**
    * Find `query` in the open document.
    * @deprecated replaceWith=`find` removeIn=v3.0

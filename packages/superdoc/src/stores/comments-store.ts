@@ -2481,6 +2481,14 @@ export const useCommentsStore = defineStore('comments', () => {
           } else {
             delete existing.threadingParentCommentId;
           }
+          if (typeof existing.updateIdentityValues === 'function') {
+            existing.updateIdentityValues({
+              parentCommentId: input.parentCommentId,
+              trackedChangeParentId: input.trackedChangeParentId,
+              trackedChangeThreadParentId: input.trackedChangeThreadParentId,
+              threadingParentCommentId: input.threadingParentCommentId,
+            });
+          }
         };
 
         const nextList = [];

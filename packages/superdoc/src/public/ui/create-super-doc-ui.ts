@@ -1,3 +1,4 @@
+import { groupMountedMixedParagraphReviewItems, mountedMixedParagraphDecision } from './mixed-paragraph-review.js';
 import { PARAGRAPH_BATCH_MAX_TARGETS, PARAGRAPH_BATCH_MAX_EXPANDED_WRITES } from '@superdoc/document-api';
 import { readViewportBatch } from './viewport-batch.js';
 import { readBuiltInTrackedChangePermissionPolicy } from '../../core/collaboration/permissions.js';
@@ -306,6 +307,10 @@ export function executeFirstPartyShortcutAsync(
 
 type DocumentChangeFacts = Omit<SuperDocDocumentChange, 'documentEpoch' | 'seq'>;
 
+function readNullableRecord(value: unknown): LooseRecord | null {
+  return readRecord(value) ?? null;
+}
+
 function readTxId(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
@@ -355,6 +360,32 @@ function projectTrackChangesItemFor(item: unknown, lookup: SuperDocStringLookup 
   return projected as unknown as TrackChangesItem;
 }
 
+function groupMountedControlReviewItems(items: readonly TrackChangesItem[]): readonly TrackChangesItem[] {
+  if (!items.some((item) => typeof (item as unknown as LooseRecord).adjacentControlReviewTextId === 'string'))
+    return items;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const groups = new Map<string, TrackChangesItem>();
+  const children = new Set<string>();
+  for (const item of items) {
+    if (item.subtype !== 'content-control-insertion') continue;
+    const textId = (item as unknown as LooseRecord).adjacentControlReviewTextId;
+    if (typeof textId !== 'string' || children.has(textId)) continue;
+    const text = byId.get(textId);
+    if (text?.subtype !== 'text-insertion') continue;
+    const insertedText = (item.insertedText ?? '') + (text.insertedText ?? '');
+    groups.set(item.id, {
+      ...item,
+      insertedText,
+      change: { ...item.change, insertedText },
+      presentationGroup: { kind: 'adjacent-control-text-insertion', memberIds: [item.id, text.id] },
+    });
+    children.add(textId);
+  }
+  return groups.size
+    ? items.filter((item) => !children.has(item.id)).map((item) => groups.get(item.id) ?? item)
+    : items;
+}
+
 const FRAME_RECOMPUTE_FALLBACK_MS = 100;
 const CONTROLLER_REVIEW_TARGET_ORIGIN = 'api';
 const isRequestedReviewFocusOrigin = (origin: unknown): boolean =>
@@ -398,10 +429,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   let frozenProjectedValuesKey = '';
   let heldSettledInlineValues: { key: string; values: ProjectedInlineSelectionValues } | null = null;
 
-  const getEditor = (): LooseRecord | null => {
-    const editor = superdoc?.activeEditor;
-    return editor && typeof editor === 'object' ? (editor as LooseRecord) : null;
-  };
+  const getEditor = (): LooseRecord | null => readNullableRecord(superdoc?.activeEditor);
 
   const { resolveVisibleHost, pointHitElements, entityAt, positionAt, contextAt } = createViewportPointQueries({
     superdoc,
@@ -449,18 +477,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   let firstPartyCommandDoc: LooseRecord | null | undefined;
 
-  const getDoc = (): LooseRecord | null => {
-    if (firstPartyCommandDoc !== undefined) return firstPartyCommandDoc;
-    const editor = getEditor();
-    const doc = editor?.doc;
-    return doc && typeof doc === 'object' ? (doc as LooseRecord) : null;
-  };
+  const getDoc = (): LooseRecord | null =>
+    firstPartyCommandDoc === undefined ? readNullableRecord(getEditor()?.doc) : firstPartyCommandDoc;
 
-  const getV2TrackedChanges = (): LooseRecord | null => {
-    const editor = getEditor();
-    const trackedChanges = editor?.v2TrackedChanges;
-    return trackedChanges && typeof trackedChanges === 'object' ? (trackedChanges as LooseRecord) : null;
-  };
+  const getV2TrackedChanges = (): LooseRecord | null => readNullableRecord(getEditor()?.v2TrackedChanges);
 
   const getV2ReviewWindowSource = (): LooseRecord | null => {
     const editor = getEditor();
@@ -491,11 +511,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return { done, total, stage: typeof analysis.stage === 'string' ? analysis.stage : null };
   };
 
-  const getHost = (): LooseRecord | null => {
-    const editor = getEditor();
-    const host = editor?.host;
-    return host && typeof host === 'object' ? (host as LooseRecord) : null;
-  };
+  const getHost = (): LooseRecord | null => readNullableRecord(getEditor()?.host);
 
   const selectionHostSnapshots = new WeakMap<object, object>();
   const reviewWarmingSelections = new WeakSet<SelectionSlice>();
@@ -519,7 +535,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       hostMethod(isPlainObject(handles) ? handles.selection : undefined, 'getSnapshot');
     if (!getSnapshot) return null;
     const snapshot = safeCall<unknown>(() => getSnapshot(), null);
-    return snapshot && typeof snapshot === 'object' ? snapshot : null;
+    return readNullableRecord(snapshot);
   };
 
   const createFirstPartyCommandDoc = (): LooseRecord | null => {
@@ -594,7 +610,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const fn = host?.getPendingInlineFormat;
     if (typeof fn !== 'function') return null;
     const pending = safeCall<LooseRecord | null>(() => fn.call(host), null);
-    return pending && typeof pending === 'object' ? (pending as LooseRecord) : null;
+    return readNullableRecord(pending);
   };
 
   const pendingInlineActive = (descriptor: CommandDescriptor): boolean | null => {
@@ -992,10 +1008,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     type CatalogRead = (input: {
       blocking: boolean;
       signal: AbortSignal;
+      presentationGroups: true;
     }) => LooseRecord | PromiseLike<LooseRecord | undefined> | undefined;
     let rawResult: ReturnType<CatalogRead>;
     try {
-      rawResult = (listTrackedChanges as CatalogRead).call(reviewAdapter, { blocking: false, signal });
+      rawResult = (listTrackedChanges as CatalogRead).call(reviewAdapter, {
+        blocking: false,
+        signal,
+        presentationGroups: true,
+      });
     } catch (error) {
       return Promise.reject(error);
     }
@@ -1595,7 +1616,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       return failedReceipt('selection.current is unavailable.');
     }
     const insertAtLiveSelection = (selection: unknown): WorkflowReceipt => {
-      const record = selection && typeof selection === 'object' ? (selection as LooseRecord) : null;
+      const record = readRecord(selection) ?? null;
       const target = record?.selectionTarget ?? record?.target ?? null;
       if (!target || typeof target !== 'object') {
         return failedReceipt('insertText requires a live selection target.', 'PRECONDITION_FAILED');
@@ -2035,7 +2056,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         return listTrackChanges ? listTrackChanges({ in: 'all' }) : undefined;
       },
       (raw) => {
-        const result = raw && typeof raw === 'object' ? (raw as LooseRecord) : null;
+        const result = readNullableRecord(raw);
         heavyReadGate.noteTrackChangesDirectoryRead(
           key,
           token,
@@ -2109,6 +2130,26 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       : source;
     filteredTrackChangesCache.set(source as object, { suppressedIds, value: filtered });
     return filtered;
+  };
+
+  let mountedReviewGroups: {
+    token: string;
+    groups: ReadonlyMap<string, { target: LooseRecord; permissionIds: readonly string[] }>;
+  } | null = null;
+  const presentMountedReviewDirectory = (source: readonly TrackChangesItem[], status: SliceStatus) => {
+    if (status !== 'ready') return source;
+    const items = groupMountedControlReviewItems(groupMountedMixedParagraphReviewItems(source));
+    const groups = new Map<string, { target: LooseRecord; permissionIds: readonly string[] }>();
+    for (const item of items) {
+      const action = mountedMixedParagraphDecision(item);
+      if (action) groups.set(item.id, action);
+      else if (item.presentationGroup) {
+        const ids = item.presentationGroup.memberIds;
+        groups.set(item.id, { target: { kind: 'ids', ids }, permissionIds: ids });
+      }
+    }
+    if (groups.size || mountedReviewGroups?.groups.size) mountedReviewGroups = { token: contentToken(), groups };
+    return items;
   };
 
   const trackChangeAuthorsCache = new WeakMap<object, readonly string[]>();
@@ -2239,9 +2280,12 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     demandHeavyDocRead('trackChanges');
     const directory = readTrackChangesDirectory();
     const postDecisionIds = postDecisionTrackChangeIdsForToken(contentToken());
-    const items = filterPostDecisionTrackChanges(
-      projectTrackChangesItems(directory.value ?? windowSnapshot.items),
-      postDecisionIds,
+    const items = presentMountedReviewDirectory(
+      filterPostDecisionTrackChanges(
+        projectTrackChangesItems(directory.value ?? windowSnapshot.items),
+        postDecisionIds,
+      ),
+      directory.status,
     );
     let activeId = windowSnapshot.activeId;
     if (explicitActiveChange) {
@@ -2563,7 +2607,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       `query:${selectionSignature(selection)}`,
       contentToken(),
       () => match(request),
-      (raw) => (raw && typeof raw === 'object' ? (raw as LooseRecord) : null),
+      readNullableRecord,
     );
     return pickSelectionTextQueryItem(value, selection);
   };
@@ -3073,7 +3117,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
     try {
       const raw = await Promise.resolve(queryMatch(request));
-      const result = raw && typeof raw === 'object' ? (raw as LooseRecord) : null;
+      const result = readNullableRecord(raw);
       const direct = projectInlineValuesFromQueryItem(pickSelectionTextQueryItem(result, selection), selection);
       const completed = completeProjectedInlineValues(selection, direct, effectiveInput);
       if (
@@ -3118,7 +3162,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       `query:${selectionSignature(selection)}`,
       contentToken(),
       () => queryMatch(request),
-      (raw) => (raw && typeof raw === 'object' ? (raw as LooseRecord) : null),
+      readNullableRecord,
     );
     return status;
   };
@@ -3339,7 +3383,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     if (commands && typeof commands === 'object') {
       const record = (commands as LooseRecord)[command];
-      return record && typeof record === 'object' ? (record as LooseRecord) : null;
+      return readRecord(record) ?? null;
     }
     return null;
   };
@@ -3775,7 +3819,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         story ? `hyperlinks:${storyLocatorSignature(story)}:${blockId}` : `hyperlinks:${blockId}`,
         contentToken(),
         () => listLinks({ within }),
-        (raw) => (raw && typeof raw === 'object' ? (raw as LooseRecord) : null),
+        readNullableRecord,
       );
       const items = result && Array.isArray(result.items) ? (result.items as LooseRecord[]) : [];
       const hit = items.find((item) => hyperlinkOverlapsSelection(item, selection));
@@ -3860,7 +3904,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       `lists:${storyLocatorSignature(story)}:${blockId}`,
       contentToken(),
       readState,
-      (raw) => (raw && typeof raw === 'object' ? (raw as LooseRecord) : null),
+      readNullableRecord,
     );
     return { value: result?.success === true ? result : null, status };
   };
@@ -3934,7 +3978,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         isBodyStory
           ? (doc.getNodeById as AnyFn)({ nodeId: blockId, nodeType: 'paragraph', story })
           : (doc.getNode as AnyFn)(paragraphTarget(blockId, story)),
-      (raw) => (raw && typeof raw === 'object' ? (raw as LooseRecord) : null),
+      readNullableRecord,
     );
     const entry = asyncReads.get(key);
     return {
@@ -4703,7 +4747,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       storyLocatorSignature(left.story) === storyLocatorSignature(right.story));
 
   const syncTrackedChangeFocusFromHostReviewTarget = (rawTarget: unknown, rawSnapshot?: unknown): boolean => {
-    const snapshot = rawSnapshot && typeof rawSnapshot === 'object' ? (rawSnapshot as LooseRecord) : null;
+    const snapshot = readRecord(rawSnapshot) ?? null;
     const rejection = snapshot?.lastInteractionRejection;
     const paintInvalidation =
       rawTarget == null &&
@@ -4712,7 +4756,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       (rejection as LooseRecord).code === 'review-target-invalidated' &&
       (rejection as LooseRecord).detail === 'not-painted';
     if (paintInvalidation && (explicitActiveChange || explicitActiveCommentId)) return false;
-    const target = rawTarget && typeof rawTarget === 'object' ? (rawTarget as LooseRecord) : null;
+    const target = readRecord(rawTarget) ?? null;
     if (target?.entityType === 'comment' && typeof target.entityId === 'string' && target.entityId.length > 0) {
       const commentId = resolveActiveCommentId(state?.comments.items ?? [], target.entityId) ?? target.entityId;
       const republished = isRepublishedHostReviewTarget(rawTarget, lastPublishedHostReviewTarget?.raw);
@@ -4812,7 +4856,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         next,
         'subscribe',
       )?.((snapshot: unknown) => {
-        const snapshotRecord = snapshot && typeof snapshot === 'object' ? (snapshot as LooseRecord) : null;
+        const snapshotRecord = readRecord(snapshot) ?? null;
         const target =
           snapshotRecord && Object.prototype.hasOwnProperty.call(snapshotRecord, 'activeReviewTarget')
             ? snapshotRecord.activeReviewTarget
@@ -5201,7 +5245,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             }
           : event === 'document-replaced'
             ? (payload?: unknown) => {
-                const detail = payload && typeof payload === 'object' ? (payload as LooseRecord) : null;
+                const detail = readRecord(payload) ?? null;
                 const replacedEditor = detail?.['editor'];
                 const replacedHost = detail?.['host'];
                 const matchesEditor = Boolean(replacedEditor) && replacedEditor === getEditor();
@@ -6816,7 +6860,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   function readLinkPayloadRecord(payload: unknown): LooseRecord {
-    return payload && typeof payload === 'object' ? (payload as LooseRecord) : {};
+    return readRecord(payload) ?? {};
   }
 
   function readLinkPayloadHref(payload: unknown): unknown {
@@ -7124,7 +7168,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const executeCreateCommand = (descriptor: CommandDescriptor, op: AnyFn, payload: unknown): unknown => {
     const kind = descriptor.create!.kind;
-    const record = payload && typeof payload === 'object' ? (payload as LooseRecord) : {};
+    const record = readRecord(payload) ?? {};
     if (kind === 'table') {
       const rows = Number(record.rows ?? (record as LooseRecord).rowCount);
       const columns = Number(record.columns ?? record.cols ?? (record as LooseRecord).colCount);
@@ -8862,7 +8906,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     };
     const readTarget = namespace === 'trackChanges' ? readTrackedChangeNavigationTarget : readEntityTarget;
     const loadedRow = loaded.find((row) => entityRowMatchesRequest(row, id, rowStory));
-    const loadedRecord = loadedRow && typeof loadedRow === 'object' ? (loadedRow as LooseRecord) : null;
+    const loadedRecord = readRecord(loadedRow) ?? null;
     const moveSide = namespace === 'trackChanges' ? readTrackedChangeMoveSide(loadedRecord) : null;
     const trackedChangeLookupId = moveSide?.canonicalId ?? id;
     const readResolvedTarget = (row: unknown): unknown | null => {
@@ -9170,9 +9214,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   const navigateTrackChange = (step: 1 | -1, options?: { invalidateQueuedNavigation?: boolean }): string | null => {
     ensureTrackChangesCatalog();
     const directory = readTrackChangesDirectory();
-    const allRows = (directory.value ?? trackChangesSub.get().items)
-      .map(projectTrackChangesItem)
-      .filter((item): item is TrackChangesItem => item != null && readEntityId(item) !== null);
+    const allRows = presentMountedReviewDirectory(
+      filterPostDecisionTrackChanges(
+        projectTrackChangesItems(directory.value ?? trackChangesSub.get().items),
+        postDecisionTrackChangeIdsForToken(contentToken()),
+      ),
+      directory.status,
+    ).filter((item): item is TrackChangesItem => item != null && readEntityId(item) !== null);
     if (allRows.length === 0) return null;
     const currentId = state.trackChanges.activeId;
     const currentStory = explicitActiveChange?.id === currentId ? explicitActiveChange.story : undefined;
@@ -9331,14 +9379,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       ensureTrackChangesCatalog();
       const directory = readTrackChangesDirectory();
       const source = directory.value ?? trackChangesSub.get().items;
-      const suppressed = postDecisionTrackChangeIdsForToken(contentToken());
-      return source
-        .map(projectTrackChangesItem)
-        .filter((item): item is TrackChangesItem => item != null)
-        .filter((item) => {
-          const id = readEntityId(item);
-          return !id || !suppressed?.has(id);
-        });
+      return presentMountedReviewDirectory(
+        filterPostDecisionTrackChanges(
+          projectTrackChangesItems(source),
+          postDecisionTrackChangeIdsForToken(contentToken()),
+        ),
+        directory.status,
+      );
     },
     accept: (changeId) => executeTrackDecision('accept', changeId),
     acceptAsync: (changeId) => settleTrackDecision(() => executeTrackDecision('accept', changeId)),
@@ -9508,6 +9555,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   ): CommandExecutionResult => {
     const { id, story } = typeof input === 'string' ? { id: input, story: undefined } : input;
     if (typeof id !== 'string' || id.length === 0) return false;
+    const group = mountedReviewGroups?.groups.get(id);
+    if (group)
+      return mountedReviewGroups?.token === contentToken()
+        ? executeTrackDecisionTarget(kind, group.target, id, story, group.permissionIds)
+        : false;
     const target: LooseRecord = { kind: 'id', id, ...(story ? { story } : {}) };
     return executeTrackDecisionTarget(kind, target, id, story);
   };
@@ -9567,7 +9619,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     }
     const legacyName = isAllTarget ? `${kind}All` : kind;
     const op =
-      !isRangeTarget && !isMultiIdTarget && !story && tcApi && typeof tcApi[legacyName] === 'function'
+      !isRangeTarget && !isMultiIdTarget && !target.side && !story && tcApi && typeof tcApi[legacyName] === 'function'
         ? (tcApi[legacyName] as AnyFn)
         : null;
     const decide = tcApi && typeof tcApi.decide === 'function' ? (tcApi.decide as AnyFn) : null;
@@ -10130,9 +10182,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   const readMetadataResolvedTarget = (resolved: unknown): unknown | null => {
-    const record = resolved && typeof resolved === 'object' ? (resolved as LooseRecord) : null;
+    const record = readRecord(resolved) ?? null;
     const target = record?.target;
-    return target && typeof target === 'object' ? target : null;
+    return readNullableRecord(target);
   };
 
   const metadataResolveKey = (id: string): string => `metadata:resolve:${id}`;

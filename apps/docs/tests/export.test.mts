@@ -1716,13 +1716,21 @@ test('exports the Cloudflare Pages configuration', async () => {
   assert.match(config, /"compatibility_date": "\d{4}-\d{2}-\d{2}"/u);
   assert.match(headers, /X-Content-Type-Options: nosniff/);
   assert.match(headers, /Content-Security-Policy: default-src 'self'/);
-  assert.deepEqual(scriptSources, [runtimeSource, engineSource, 'https://www.googletagmanager.com']);
+  assert.deepEqual(scriptSources, [
+    runtimeSource,
+    engineSource,
+    'https://www.googletagmanager.com',
+    'https://static.cloudflareinsights.com/beacon.min.js/',
+  ]);
   assert.deepEqual(styleSources, [runtimeSource, engineSource]);
   assert.deepEqual(connectSources, [
     'https://superdoc-docs-collaboration-staging.superdoc.workers.dev',
     engineSource,
     'https://*.google-analytics.com',
     'https://*.analytics.google.com',
+    'https://analytics.google.com',
+    'https://www.google.com/g/collect',
+    'https://stats.g.doubleclick.net/g/collect',
     'https://www.googletagmanager.com',
   ]);
   assert.deepEqual(

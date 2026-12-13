@@ -6,7 +6,10 @@ import { SUPERDOC_UI_REASONS } from './reasons.js';
 import type {
   SearchController,
   SearchQueryOptions,
+  SearchReplaceResult,
   SearchSnapshot,
+  SelectionTarget,
+  SliceStatus,
   SnapshotSubscribable,
   Subscribable,
   WorkflowActionResult,
@@ -44,38 +47,43 @@ interface NormalizedSearchResult {
   activeIndex: number;
   canReplace: boolean;
   canReplaceAll: boolean;
-  caseSensitive?: boolean;
   includeDeletedText?: boolean;
+  includeTrackedDeletions?: boolean;
   regex?: boolean;
-  invalidPattern?: boolean;
+  within?: SelectionTarget;
+  reason?: SearchSnapshot['reason'];
 }
+
+type ScopedSearchSession = { within: SelectionTarget; editSearch: SearchFacade | null; refreshQueued: boolean };
 
 export const SEARCH_REFRESH_DELAY_MS = 120;
 
+const NO_SEARCH_MATCHES = { total: 0, activeIndex: -1, canReplace: false, canReplaceAll: false };
+
 const SEARCH_UNAVAILABLE_SLICE: SearchSnapshot = {
+  ...NO_SEARCH_MATCHES,
   query: '',
-  total: 0,
-  activeIndex: -1,
   open: false,
   available: false,
   caseSensitive: false,
   includeTrackedDeletions: false,
   includeDeletedText: false,
   regex: false,
-  canReplace: false,
-  canReplaceAll: false,
+  status: 'ready',
   reason: SUPERDOC_UI_REASONS.searchUnavailable,
 };
 
-function hasInvalidPatternCode(value: unknown): boolean {
-  return isObjectRecord(value) && value.code === 'invalid-pattern';
+const isSelectionTarget = (value: unknown): value is SelectionTarget =>
+  isObjectRecord(value) && value.kind === 'selection';
+
+function canQueryEditSearch(search: SearchFacade | null): search is SearchFacade {
+  return typeof search?.query === 'function' && typeof search.getState === 'function';
 }
 
-function readSearchQueryError(record: SearchFacade | null): boolean {
-  if (!record) return false;
-  if (hasInvalidPatternCode(record.queryError)) return true;
-  const rejection = record.rejection;
-  return record.status === 'rejected' && hasInvalidPatternCode(rejection);
+function readScopeFailure(value: unknown): SearchSnapshot['reason'] {
+  if (hasCode(value, 'invalid-scope')) return SUPERDOC_UI_REASONS.targetUnresolved;
+  if (hasCode(value, 'unsupported-scope')) return SUPERDOC_UI_REASONS.operationUnavailable;
+  return undefined;
 }
 
 function readActiveIndex(record: SearchFacade): number {
@@ -88,24 +96,39 @@ function normalizeSearchResult(
   result: unknown,
   fallbackCanReplace = false,
   fallbackCanReplaceAll = fallbackCanReplace,
+  includeOptions = true,
 ): NormalizedSearchResult | null {
   const record = isObjectRecord(result) ? result : null;
   if (!record) return null;
+  const rejection = record.status === 'rejected' ? record.rejection : null;
+  const scopeFailure = readScopeFailure(record.queryError) ?? readScopeFailure(rejection);
+  if (scopeFailure) return { ...NO_SEARCH_MATCHES, reason: scopeFailure };
+  const reason =
+    hasCode(record.queryError, 'invalid-pattern') || hasCode(rejection, 'invalid-pattern')
+      ? SUPERDOC_UI_REASONS.searchInvalidPattern
+      : undefined;
   const matches = Array.isArray(record.matches) ? record.matches : [];
   const total = isFiniteNumber(record.total) ? record.total : matches.length;
   const activeIndex = readActiveIndex(record);
   const canReplace = record.canReplace === true || fallbackCanReplace;
+  const includeDeletedText =
+    includeOptions && typeof record.includeDeletedText === 'boolean' ? record.includeDeletedText : undefined;
   return {
     ...(typeof record.query === 'string' ? { query: record.query } : {}),
     total,
     activeIndex,
     canReplace,
     canReplaceAll:
-      canReplace && total > 0 && record.truncated !== true && (record.canReplace === true || fallbackCanReplaceAll),
-    ...(typeof record.caseSensitive === 'boolean' ? { caseSensitive: record.caseSensitive } : {}),
-    ...(typeof record.includeDeletedText === 'boolean' ? { includeDeletedText: record.includeDeletedText } : {}),
-    ...(record.regex === true ? { regex: true } : {}),
-    ...(readSearchQueryError(record) ? { invalidPattern: true } : {}),
+      canReplace &&
+      total > 0 &&
+      record.truncated !== true &&
+      (typeof record.canReplaceAll === 'boolean'
+        ? record.canReplaceAll
+        : record.canReplace === true || fallbackCanReplaceAll),
+    ...(includeDeletedText !== undefined ? { includeDeletedText, includeTrackedDeletions: includeDeletedText } : {}),
+    ...(includeOptions && record.regex === true ? { regex: true } : {}),
+    ...(isSelectionTarget(record.within) ? { within: record.within } : {}),
+    reason,
   };
 }
 
@@ -113,44 +136,80 @@ function hasCode(value: unknown, code: string): boolean {
   return isObjectRecord(value) && value.code === code;
 }
 
-function mapReplaceResult(result: unknown): WorkflowActionResult {
+function readReplaceScopeFailure(result: unknown): SearchSnapshot['reason'] {
   const record = isObjectRecord(result) ? result : null;
-  if (record?.status === 'committed') return { ok: true };
-  if (record?.status === 'rejected' && record.reason === 'read-only') {
-    return { ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly };
+  if (record?.status === 'rejected') return readScopeFailure(record.rejection);
+  if (record?.status === 'receipt-failure' && hasCode(record.failure, 'REVISION_MISMATCH')) {
+    return SUPERDOC_UI_REASONS.targetUnresolved;
   }
-  const rejection = record?.rejection;
-  if (record?.status === 'rejected' && hasCode(rejection, 'read-only-document')) {
-    return { ok: false, reason: SUPERDOC_UI_REASONS.documentReadonly };
-  }
-  if (record?.status === 'rejected' && record.reason === 'truncated') {
-    return { ok: false, reason: SUPERDOC_UI_REASONS.searchTruncated };
-  }
-  const failure = record?.failure;
-  if (record?.status === 'receipt-failure' && hasCode(failure, 'REVISION_MISMATCH')) {
-    return { ok: false, reason: SUPERDOC_UI_REASONS.targetUnresolved };
-  }
-  return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
+  return undefined;
 }
 
-function replacementText(replacement: unknown): string {
-  return typeof replacement === 'string' ? replacement : '';
+function searchFailure(reason: NonNullable<SearchSnapshot['reason']>): WorkflowActionResult {
+  return { ok: false, reason };
+}
+
+function mapReplaceResult(result: unknown): SearchReplaceResult {
+  const record = isObjectRecord(result) ? result : null;
+  if (record?.status === 'committed')
+    return isFiniteNumber(record.replaced) ? { ok: true, replaced: record.replaced } : { ok: true };
+  const scopeFailure = readReplaceScopeFailure(result);
+  if (scopeFailure) return searchFailure(scopeFailure);
+  if (record?.status === 'rejected') {
+    const { reason, rejection } = record;
+    if (reason === 'read-only' || hasCode(rejection, 'read-only-document')) {
+      return searchFailure(SUPERDOC_UI_REASONS.documentReadonly);
+    }
+    if (reason === 'truncated') return searchFailure(SUPERDOC_UI_REASONS.searchTruncated);
+  }
+  return searchFailure(SUPERDOC_UI_REASONS.operationUnavailable);
+}
+
+function callSearch(search: SearchFacade | null, method: string, ...args: unknown[]): unknown {
+  return safeCall<unknown>(() => hostMethod(search, method)?.(...args), null);
+}
+
+function clearEditSearch(search: SearchFacade | null): void {
+  hostMethod(search, 'query')?.({ query: '' });
 }
 
 export function createSearchHandle(deps: SearchHandleDeps): SearchHandleController {
   let searchState: SearchSnapshot = { ...SEARCH_UNAVAILABLE_SLICE };
+  let scopedSession: ScopedSearchSession | null = null;
   const searchListeners = new Set<(slice: SearchSnapshot) => void>();
+  const settleWaiters = new Set<(slice: SearchSnapshot) => void>();
+  const resolveSettleWaiters = (snapshot: SearchSnapshot): void => {
+    const waiters = [...settleWaiters];
+    settleWaiters.clear();
+    for (const resolve of waiters) resolve(snapshot);
+  };
+  const disposedSnapshot = (): SearchSnapshot => ({
+    ...searchState,
+    ...NO_SEARCH_MATCHES,
+    available: false,
+    status: 'ready',
+    reason: SUPERDOC_UI_REASONS.searchUnavailable,
+  });
 
   const getEditCommandSearch = (): SearchFacade | null => {
     const search = deps.editCommandSearch();
     return isPlainObject(search) ? search : null;
   };
-  const searchIsAvailable = (): boolean => {
-    const editSearch = getEditCommandSearch();
-    return editSearch !== null && typeof editSearch.query === 'function' && typeof editSearch.getState === 'function';
+  const getSessionEditSearch = (): SearchFacade | null => {
+    const search = getEditCommandSearch();
+    if (!scopedSession) return search;
+    return search === scopedSession.editSearch && search?.supportsWithin === true ? search : null;
   };
+  const scopedActionFailure = (): WorkflowActionResult | undefined =>
+    scopedSession && searchState.reason ? searchFailure(searchState.reason) : undefined;
+  const searchIsAvailable = (): boolean => canQueryEditSearch(getSessionEditSearch());
   const emitSearch = (): void => {
+    searchState = { ...searchState, status: readStatus() };
     for (const listener of [...searchListeners]) safeCall(() => listener(searchState), undefined);
+    if (searchState.status === 'ready') resolveSettleWaiters(searchState);
+  };
+  const publishStatus = (): void => {
+    if (readStatus() !== searchState.status) emitSearch();
   };
   const setSearchState = (patch: Partial<SearchSnapshot>): SearchSnapshot => {
     searchState = { ...searchState, ...patch };
@@ -171,21 +230,31 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   let searchRefreshTimer: ReturnType<typeof setTimeout> | null = null;
   let releaseActiveSearchSession: (() => void) | null = null;
   let releaseRefreshShellSearch: (() => void) | null = null;
+  let busy = 0;
+  let busyGeneration = 0;
+  let refreshAfterBusy = false;
+  let pendingStatus: SliceStatus = 'pending';
+  const startBusy = (): (() => void) => {
+    if (busyGeneration !== searchRequestGeneration) busy = 0;
+    const generation = (busyGeneration = searchRequestGeneration);
+    busy++;
+    return () => {
+      if (generation !== busyGeneration || --busy || !refreshAfterBusy) return;
+      refreshAfterBusy = false;
+      scheduleRefresh();
+    };
+  };
 
   const cancelRefreshShellSearch = (): void => {
     const release = releaseRefreshShellSearch;
     releaseRefreshShellSearch = null;
-    if (release) safeCall<unknown>(() => release(), null);
+    safeCall<unknown>(release ?? undefined, null);
   };
 
   const releaseSearchSession = (): void => {
     const release = releaseActiveSearchSession;
     releaseActiveSearchSession = null;
-    if (!release) return;
-    safeCall<unknown>(() => {
-      release();
-      return null;
-    }, null);
+    safeCall<unknown>(release ?? undefined, null);
   };
 
   const cancelOutstandingShellFallback = (): void => {
@@ -193,65 +262,106 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
     shellFallbackOutstanding = false;
     const editSearch = getEditCommandSearch();
     if (editSearch && typeof editSearch.query === 'function') {
-      safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
+      safeCall<unknown>(() => clearEditSearch(editSearch), null);
     }
   };
 
-  const readEditCommandCanReplace = (): boolean =>
-    pendingFallbackGeneration !== searchRequestGeneration && deps.editCommandState('find.replace')?.enabled === true;
-  const readEditCommandCanReplaceAll = (): boolean =>
-    pendingFallbackGeneration !== searchRequestGeneration && deps.editCommandState('find.replaceAll')?.enabled === true;
+  const hasPendingQuery = (): boolean => pendingFallbackGeneration === searchRequestGeneration;
+  const readStatus = (): SliceStatus =>
+    searchState.reason
+      ? 'ready'
+      : hasPendingQuery()
+        ? pendingStatus
+        : (busy && busyGeneration === searchRequestGeneration) ||
+            (searchRefreshTimer !== null && searchState.open && searchState.query)
+          ? 'stale'
+          : 'ready';
+  const readReplaceCapability = (commandId: SearchCommandId): boolean =>
+    !hasPendingQuery() && deps.editCommandState(commandId)?.enabled === true;
 
-  const applySearchResult = (
-    result: unknown,
-    fallbackCanReplace = false,
-    fallbackCanReplaceAll = fallbackCanReplace,
-  ): void => {
-    const snapshot = normalizeSearchResult(result, fallbackCanReplace, fallbackCanReplaceAll);
-    if (!snapshot) {
-      setSearchState({ total: 0, activeIndex: -1, canReplace: false, canReplaceAll: false, reason: undefined });
-      return;
-    }
+  const normalizeEditSearchResult = (result: unknown, includeOptions?: boolean): NormalizedSearchResult | null =>
+    normalizeSearchResult(
+      result,
+      readReplaceCapability('find.replace'),
+      readReplaceCapability('find.replaceAll'),
+      includeOptions,
+    );
+  const emptyResult = { ...NO_SEARCH_MATCHES, reason: undefined };
+  const applyEditCommandSearchResult = (result: unknown): void => {
+    const normalized: NormalizedSearchResult = normalizeEditSearchResult(result) ?? emptyResult;
+    if (scopedSession && normalized.within) scopedSession.within = normalized.within;
+    setSearchState(normalized);
+  };
+  const markSearchUnavailable = (): void => {
     setSearchState({
-      ...(snapshot.query !== undefined ? { query: snapshot.query } : {}),
-      total: snapshot.total,
-      activeIndex: snapshot.activeIndex,
-      canReplace: snapshot.canReplace,
-      canReplaceAll: snapshot.canReplaceAll,
-      ...(snapshot.includeDeletedText !== undefined ? { includeDeletedText: snapshot.includeDeletedText } : {}),
-      ...(snapshot.regex !== undefined ? { regex: snapshot.regex } : {}),
-      reason: snapshot.invalidPattern ? SUPERDOC_UI_REASONS.searchInvalidPattern : undefined,
+      ...(scopedSession ? NO_SEARCH_MATCHES : {}),
+      available: false,
+      reason: SUPERDOC_UI_REASONS.searchUnavailable,
     });
   };
-  const applyEditCommandSearchResult = (result: unknown): void =>
-    applySearchResult(result, readEditCommandCanReplace(), readEditCommandCanReplaceAll());
-  const markSearchUnavailable = (): void => {
-    setSearchState({ available: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
+  const applyEditCommandQueryResult = (result: unknown): void => {
+    if (scopedSession && !isObjectRecord(result)) {
+      markSearchUnavailable();
+      return;
+    }
+    if (scopedSession?.refreshQueued) {
+      scopedSession.refreshQueued = false;
+      scheduleRefresh();
+    }
+    applyEditCommandSearchResult(result);
+  };
+
+  const watchEditSearchQuery = (
+    result: unknown,
+    generation: number,
+    applyResult: (result: unknown) => void,
+  ): boolean => {
+    if (!isPromiseLike(result)) {
+      applyResult(result);
+      return false;
+    }
+    shellFallbackOutstanding = !scopedSession;
+    void Promise.resolve(result).then(
+      (resolved) => {
+        if (generation !== searchRequestGeneration) return;
+        shellFallbackOutstanding = false;
+        applyResult(resolved);
+      },
+      () => {
+        if (generation !== searchRequestGeneration) return;
+        shellFallbackOutstanding = false;
+        failedSearchGeneration = generation;
+        markSearchUnavailable();
+      },
+    );
+    return true;
   };
 
   const syncSearchState = (): SearchSnapshot => {
-    const editSearch = getEditCommandSearch();
-    if (editSearch && typeof editSearch.getState === 'function') {
-      const editSnapshot = normalizeSearchResult(
-        safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null),
-        readEditCommandCanReplace(),
-        readEditCommandCanReplaceAll(),
-      );
-      if (pendingFallbackGeneration === searchRequestGeneration) return searchState;
-      if (editSnapshot) {
+    if (scopedSession && (hasPendingQuery() || searchState.reason)) return searchState;
+    const search = getSessionEditSearch();
+    if (typeof search?.getState === 'function') {
+      const snapshot = normalizeEditSearchResult(callSearch(search, 'getState'), false);
+      if (hasPendingQuery()) return searchState;
+      if (snapshot) {
+        if (scopedSession && snapshot.within) scopedSession.within = snapshot.within;
         searchState = {
           ...searchState,
-          ...(editSnapshot.query !== undefined ? { query: editSnapshot.query } : {}),
-          total: editSnapshot.total,
-          activeIndex: editSnapshot.activeIndex,
-          canReplace: editSnapshot.canReplace,
-          canReplaceAll: editSnapshot.canReplaceAll,
+          ...snapshot,
           available: true,
-          reason: editSnapshot.invalidPattern ? SUPERDOC_UI_REASONS.searchInvalidPattern : undefined,
-          open: searchState.open || Boolean(editSnapshot.query),
+          open: searchState.open || Boolean(snapshot.query),
         };
         return searchState;
       }
+    }
+    if (scopedSession) {
+      searchState = {
+        ...searchState,
+        ...NO_SEARCH_MATCHES,
+        available: false,
+        reason: SUPERDOC_UI_REASONS.searchUnavailable,
+      };
+      return searchState;
     }
     searchState = {
       ...SEARCH_UNAVAILABLE_SLICE,
@@ -264,6 +374,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   };
 
   const resetForDocumentChange = (): void => {
+    scopedSession = null;
     completedFallbackSearch = null;
     searchRequestGeneration += 1;
     pendingFallbackGeneration = null;
@@ -281,7 +392,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   deps.onDocumentReset(resetForDocumentChange);
 
   const republishReplaceCapabilityOnModeChange = (): void => {
-    if (pendingFallbackGeneration === searchRequestGeneration) return;
+    if (hasPendingQuery()) return;
     const before = searchState;
     const after = syncSearchState();
     if (
@@ -295,55 +406,95 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
   };
   deps.onDocumentModeChange(republishReplaceCapabilityOnModeChange);
 
-  const settleEditCommandReplacement = (result: unknown): WorkflowActionResult | Promise<WorkflowActionResult> => {
-    if (!isPromiseLike(result)) {
-      syncSearchState();
-      emitSearch();
-      return mapReplaceResult(result);
-    }
-    const generationBeforeEmit = searchRequestGeneration;
+  const syncAndEmitSearch = (): void => {
     syncSearchState();
     emitSearch();
-    const isCurrent = () => generationBeforeEmit === searchRequestGeneration;
+  };
+
+  const publishEditCommandReplacement = (result: unknown): void => {
+    const scopeFailure = scopedSession ? readReplaceScopeFailure(result) : undefined;
+    if (scopeFailure) {
+      setSearchState({ ...NO_SEARCH_MATCHES, reason: scopeFailure });
+    } else {
+      syncAndEmitSearch();
+    }
+  };
+
+  const settleReplacement = (result: unknown): SearchReplaceResult | Promise<SearchReplaceResult> => {
+    if (!isPromiseLike(result)) {
+      publishEditCommandReplacement(result);
+      return mapReplaceResult(result);
+    }
+    const generation = searchRequestGeneration;
+    const done = startBusy();
+    syncAndEmitSearch();
+    const isCurrent = () => generation === searchRequestGeneration;
     return Promise.resolve(result).then(
       (resolved) => {
-        if (isCurrent()) {
-          applyEditCommandSearchResult(resolved);
-          syncSearchState();
-          emitSearch();
-        }
-        return mapReplaceResult(resolved);
+        const outcome = mapReplaceResult(resolved);
+        if (isCurrent() && !scopedSession) applyEditCommandSearchResult(resolved);
+        done();
+        if (isCurrent()) publishEditCommandReplacement(resolved);
+        return outcome;
       },
       () => {
+        done();
         if (isCurrent()) markSearchUnavailable();
-        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
+        return searchFailure(SUPERDOC_UI_REASONS.searchUnavailable);
       },
     );
   };
 
   const navigate = (direction: 'next' | 'previous'): WorkflowActionResult => {
-    const editSearch = getEditCommandSearch();
-    if (!editSearch || typeof editSearch[direction] !== 'function' || typeof editSearch.getState !== 'function') {
-      return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
+    const failure = scopedActionFailure();
+    if (failure) return failure;
+    if (scopedSession && hasPendingQuery()) return searchFailure(SUPERDOC_UI_REASONS.operationUnavailable);
+    const editSearch = getSessionEditSearch();
+    if (typeof editSearch?.[direction] !== 'function' || typeof editSearch.getState !== 'function') {
+      return searchFailure(SUPERDOC_UI_REASONS.searchUnavailable);
     }
-    if (searchState.total === 0) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
-    const result = safeCall<unknown>(() => hostMethod(editSearch, direction)?.(), null);
+    if (searchState.total === 0) return searchFailure(SUPERDOC_UI_REASONS.operationUnavailable);
+    const result = callSearch(editSearch, direction);
+    const sessionGeneration = searchRequestGeneration;
     if (isPromiseLike(result)) {
-      const sessionGeneration = searchRequestGeneration;
-      void Promise.resolve(result)
-        .then((resolved) => {
-          if (sessionGeneration !== searchRequestGeneration) return;
-          applyEditCommandSearchResult(resolved);
-        })
-        .catch(() => {
-          if (sessionGeneration !== searchRequestGeneration) return;
-          markSearchUnavailable();
-        });
+      const done = startBusy();
+      void Promise.resolve(result).then(
+        (resolved) => {
+          done();
+          if (sessionGeneration === searchRequestGeneration) applyEditCommandSearchResult(resolved);
+        },
+        () => {
+          done();
+          if (sessionGeneration === searchRequestGeneration) markSearchUnavailable();
+        },
+      );
     } else {
       applyEditCommandSearchResult(result);
     }
-    applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
+    if (sessionGeneration === searchRequestGeneration && (!scopedSession || !searchState.reason)) {
+      applyEditCommandSearchResult(callSearch(editSearch, 'getState'));
+    }
     return { ok: true };
+  };
+
+  const replaceMatches = (replacement: string, all: boolean): SearchReplaceResult | Promise<SearchReplaceResult> => {
+    const failure = scopedActionFailure();
+    if (failure) return failure;
+    const text = typeof replacement === 'string' ? replacement : '';
+    const editSearch = getSessionEditSearch();
+    const method = all ? 'replaceAll' : 'replace';
+    if (typeof editSearch?.[method] !== 'function' || typeof editSearch.getState !== 'function') {
+      return searchFailure(SUPERDOC_UI_REASONS.searchUnavailable);
+    }
+    const commandId = all ? 'find.replaceAll' : 'find.replace';
+    if (!readReplaceCapability(commandId)) {
+      const truncated = all && deps.editCommandState(commandId)?.reason === 'search-truncated';
+      return {
+        ok: false,
+        reason: truncated ? SUPERDOC_UI_REASONS.searchTruncated : SUPERDOC_UI_REASONS.operationUnavailable,
+      };
+    }
+    return settleReplacement(callSearch(editSearch, method, { replacement: text }));
   };
 
   const searchSnap = deps.snapshotHandle({
@@ -362,35 +513,39 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
     open: (): WorkflowActionResult => {
       if (!searchIsAvailable()) {
         setSearchState({ available: false, open: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
-        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
+        return searchFailure(SUPERDOC_UI_REASONS.searchUnavailable);
       }
-      setSearchState({ available: true, open: true, reason: undefined });
+      setSearchState({ available: true, open: true, ...(scopedSession ? {} : { reason: undefined }) });
       return { ok: true };
     },
     close: (): void => {
       completedFallbackSearch = null;
       searchRequestGeneration += 1;
       cancelRefreshShellSearch();
-      if (releaseActiveSearchSession) {
+      if (releaseActiveSearchSession || scopedSession) {
         releaseSearchSession();
       } else {
-        const editSearch = getEditCommandSearch();
-        if (editSearch && typeof editSearch.query === 'function') {
-          safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
-        }
+        safeCall<unknown>(() => clearEditSearch(getEditCommandSearch()), null);
       }
+      scopedSession = null;
       searchState = { ...SEARCH_UNAVAILABLE_SLICE, available: searchIsAvailable(), reason: undefined };
       if (!searchState.available) searchState.reason = SUPERDOC_UI_REASONS.searchUnavailable;
       emitSearch();
     },
     find: (query: string, options?: SearchQueryOptions): SearchSnapshot => {
+      const within = options?.within;
+      const editSearch = getEditCommandSearch();
+      const querySearch = within === undefined || editSearch?.supportsWithin === true ? editSearch : null;
       const caseSensitive = Boolean(options?.caseSensitive);
       const includeDeletedText = (options?.includeTrackedDeletions ?? options?.includeDeletedText) === true;
       const regex = options?.regex === true;
+      const queryInput = { query, caseSensitive, includeDeletedText, regex, within };
       if (
+        within === undefined &&
+        !scopedSession &&
         completedFallbackSearch !== null &&
-        completedFallbackSearch === getEditCommandSearch() &&
-        pendingFallbackGeneration !== searchRequestGeneration &&
+        completedFallbackSearch === querySearch &&
+        !hasPendingQuery() &&
         searchRefreshTimer === null &&
         searchState.open &&
         searchState.available &&
@@ -400,8 +555,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
         searchState.includeDeletedText === includeDeletedText &&
         searchState.regex === regex
       ) {
-        syncSearchState();
-        emitSearch();
+        syncAndEmitSearch();
         return searchState;
       }
       completedFallbackSearch = null;
@@ -412,62 +566,38 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       const generation = ++searchRequestGeneration;
       cancelRefreshShellSearch();
       cancelOutstandingShellFallback();
-      const editSearch = getEditCommandSearch();
-      if (editSearch && typeof editSearch.query === 'function' && typeof editSearch.getState === 'function') {
+      if (scopedSession ? within === undefined || scopedSession.editSearch !== querySearch : within !== undefined) {
+        releaseSearchSession();
+      }
+      scopedSession = within === undefined ? null : { within, editSearch: querySearch, refreshQueued: false };
+      if (canQueryEditSearch(querySearch)) {
         pendingFallbackGeneration = generation;
+        pendingStatus = 'pending';
         setSearchState({
-          query,
-          caseSensitive,
-          includeDeletedText,
-          regex,
-          total: 0,
-          activeIndex: -1,
-          canReplace: false,
-          canReplaceAll: false,
+          ...NO_SEARCH_MATCHES,
+          ...queryInput,
           available: true,
           open: true,
           reason: undefined,
         });
-        releaseActiveSearchSession = () => {
-          hostMethod(editSearch, 'query')?.({ query: '' });
-        };
-        const result = safeCall<unknown>(
-          () => hostMethod(editSearch, 'query')?.({ query, caseSensitive, includeDeletedText, regex }),
-          null,
-        );
-        if (isPromiseLike(result)) {
-          shellFallbackOutstanding = true;
-          void Promise.resolve(result).then(
-            (resolved) => {
-              if (generation !== searchRequestGeneration) return;
-              shellFallbackOutstanding = false;
-              pendingFallbackGeneration = null;
-              completedFallbackSearch = editSearch;
-              applyEditCommandSearchResult(resolved);
-            },
-            () => {
-              if (generation !== searchRequestGeneration) return;
-              shellFallbackOutstanding = false;
-              failedSearchGeneration = generation;
-              markSearchUnavailable();
-            },
-          );
-          return searchState;
+        if (generation !== searchRequestGeneration) return searchState;
+        releaseActiveSearchSession = () => clearEditSearch(querySearch);
+        const result = callSearch(querySearch, 'query', queryInput);
+        const fromPromise = watchEditSearchQuery(result, generation, (resolved) => {
+          pendingFallbackGeneration = null;
+          completedFallbackSearch = querySearch;
+          applyEditCommandQueryResult(resolved);
+        });
+        if (!fromPromise && generation === searchRequestGeneration && (!scopedSession || !searchState.reason)) {
+          applyEditCommandSearchResult(callSearch(querySearch, 'getState'));
         }
-        pendingFallbackGeneration = null;
-        completedFallbackSearch = editSearch;
-        applyEditCommandSearchResult(result);
-        applyEditCommandSearchResult(safeCall<unknown>(() => hostMethod(editSearch, 'getState')?.(), null));
         return searchState;
       }
       return setSearchState({
-        query,
-        total: 0,
-        activeIndex: -1,
+        ...NO_SEARCH_MATCHES,
+        ...queryInput,
+        ...(within !== undefined ? { open: true } : {}),
         available: false,
-        caseSensitive,
-        includeDeletedText,
-        regex,
         reason: SUPERDOC_UI_REASONS.searchUnavailable,
       });
     },
@@ -479,50 +609,29 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
       searchRequestGeneration += 1;
       cancelRefreshShellSearch();
       cancelOutstandingShellFallback();
-      const editSearch = getEditCommandSearch();
-      if (editSearch && typeof editSearch.query === 'function') {
-        safeCall<unknown>(() => hostMethod(editSearch, 'query')?.({ query: '' }), null);
+      const wasScoped = scopedSession !== null;
+      if (wasScoped) {
+        releaseSearchSession();
+        scopedSession = null;
+      } else {
+        safeCall<unknown>(() => clearEditSearch(getEditCommandSearch()), null);
       }
+      const available = wasScoped ? searchIsAvailable() : searchState.available;
       setSearchState({
+        ...NO_SEARCH_MATCHES,
         query: '',
-        total: 0,
-        activeIndex: -1,
-        canReplace: false,
-        canReplaceAll: false,
-        reason: undefined,
+        within: undefined,
+        available,
+        reason: wasScoped && !available ? SUPERDOC_UI_REASONS.searchUnavailable : undefined,
       });
     },
-    replace: (replacement: string): WorkflowActionResult | Promise<WorkflowActionResult> => {
-      const editSearch = getEditCommandSearch();
-      if (!editSearch || typeof editSearch.replace !== 'function' || typeof editSearch.getState !== 'function') {
-        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
-      }
-      if (!readEditCommandCanReplace()) return { ok: false, reason: SUPERDOC_UI_REASONS.operationUnavailable };
-      const result = safeCall<unknown>(
-        () => hostMethod(editSearch, 'replace')?.({ replacement: replacementText(replacement) }),
-        null,
-      );
-      return settleEditCommandReplacement(result);
-    },
-    replaceAll: (replacement: string): WorkflowActionResult | Promise<WorkflowActionResult> => {
-      const editSearch = getEditCommandSearch();
-      if (!editSearch || typeof editSearch.replaceAll !== 'function' || typeof editSearch.getState !== 'function') {
-        return { ok: false, reason: SUPERDOC_UI_REASONS.searchUnavailable };
-      }
-      if (!readEditCommandCanReplaceAll()) {
-        return {
-          ok: false,
-          reason:
-            deps.editCommandState('find.replaceAll')?.reason === 'search-truncated'
-              ? SUPERDOC_UI_REASONS.searchTruncated
-              : SUPERDOC_UI_REASONS.operationUnavailable,
-        };
-      }
-      const result = safeCall<unknown>(
-        () => hostMethod(editSearch, 'replaceAll')?.({ replacement: replacementText(replacement) }),
-        null,
-      );
-      return settleEditCommandReplacement(result);
+    replace: (replacement) => replaceMatches(replacement, false),
+    replaceAll: (replacement) => replaceMatches(replacement, true),
+    whenSettled: () => {
+      if (deps.isDisposed()) return Promise.resolve(disposedSnapshot());
+      const snapshot = syncSearchState();
+      if (snapshot.status === 'ready') return Promise.resolve(snapshot);
+      return new Promise((resolve) => settleWaiters.add(resolve));
     },
   };
   bindSearchPendingReader(
@@ -534,24 +643,38 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
     searchRefreshTimer = null;
     if (deps.isDisposed() || scheduledGeneration !== searchRequestGeneration || !searchState.open || !searchState.query)
       return;
+    if (scopedSession) {
+      if (!searchState.available) return;
+      if (hasPendingQuery()) {
+        scopedSession.refreshQueued = true;
+        return;
+      }
+    }
     const input = {
       query: searchState.query,
       caseSensitive: searchState.caseSensitive,
       includeDeletedText: searchState.includeDeletedText,
       regex: searchState.regex,
+      ...(scopedSession ? { within: scopedSession.within } : {}),
     };
-    const editSearch = getEditCommandSearch();
-    if (!editSearch || typeof editSearch.refresh !== 'function') return;
+    if (busy && busyGeneration === searchRequestGeneration) {
+      refreshAfterBusy = true;
+      return;
+    }
+    const editSearch = getSessionEditSearch();
+    if (typeof editSearch?.refresh !== 'function') {
+      if (scopedSession) markSearchUnavailable();
+      return;
+    }
     const generation = ++searchRequestGeneration;
     cancelOutstandingShellFallback();
     if (typeof editSearch.query === 'function') {
-      releaseRefreshShellSearch = () => {
-        hostMethod(editSearch, 'query')?.({ query: '' });
-      };
+      releaseRefreshShellSearch = () => clearEditSearch(editSearch);
     }
-    const result = safeCall<unknown>(() => hostMethod(editSearch, 'refresh')?.(input), null);
+    const result = callSearch(editSearch, 'refresh', input);
     if (isPromiseLike(result)) {
       pendingFallbackGeneration = generation;
+      pendingStatus = 'stale';
       setSearchState({ canReplace: false, canReplaceAll: false });
       void Promise.resolve(result).then(
         (resolved) => {
@@ -559,7 +682,7 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
           releaseRefreshShellSearch = null;
           pendingFallbackGeneration = null;
           completedFallbackSearch = editSearch;
-          applyEditCommandSearchResult(resolved);
+          applyEditCommandQueryResult(resolved);
         },
         () => {
           if (generation !== searchRequestGeneration || deps.isDisposed()) return;
@@ -568,10 +691,10 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
           markSearchUnavailable();
         },
       );
-    } else if (result !== null) {
+    } else if (scopedSession || result !== null) {
       releaseRefreshShellSearch = null;
       completedFallbackSearch = editSearch;
-      applyEditCommandSearchResult(result);
+      applyEditCommandQueryResult(result);
     }
   };
 
@@ -580,10 +703,16 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
     if (searchRefreshTimer !== null) clearTimeout(searchRefreshTimer);
     if (!searchState.open || !searchState.query) return;
     const scheduledGeneration = searchRequestGeneration;
-    searchRefreshTimer = setTimeout(() => refreshOpenSession(scheduledGeneration), SEARCH_REFRESH_DELAY_MS);
+    searchRefreshTimer = setTimeout(() => {
+      refreshOpenSession(scheduledGeneration);
+      publishStatus();
+    }, SEARCH_REFRESH_DELAY_MS);
+    publishStatus();
   };
 
   const stopRefresh = (): void => {
+    refreshAfterBusy = false;
+    if (scopedSession) scopedSession.refreshQueued = false;
     completedFallbackSearch = null;
     if (searchRefreshTimer !== null) clearTimeout(searchRefreshTimer);
     searchRefreshTimer = null;
@@ -594,7 +723,10 @@ export function createSearchHandle(deps: SearchHandleDeps): SearchHandleControll
     handle,
     scheduleRefresh,
     stopRefresh,
-    clearListeners: () => searchListeners.clear(),
+    clearListeners: () => {
+      searchListeners.clear();
+      resolveSettleWaiters(disposedSnapshot());
+    },
     invalidateInFlightRequests: () => {
       searchRequestGeneration += 1;
     },

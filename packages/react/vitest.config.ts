@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite-plus';
 import { fileURLToPath, URL } from 'node:url';
+import { frameworkTestRuntime } from '../../scripts/framework-test-runtime.mts';
 
 export default defineConfig({
+  plugins: frameworkTestRuntime(),
   resolve: {
     alias: {
       superdoc: fileURLToPath(new URL('./test/superdoc.mock.ts', import.meta.url)),

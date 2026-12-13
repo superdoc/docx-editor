@@ -135,6 +135,14 @@ export interface SDPasteParagraphProperties {
   };
 }
 
+/** DrawingML source rectangle coordinates in thousandths of one percent. */
+export interface SDPasteImageCrop {
+  l?: number;
+  t?: number;
+  r?: number;
+  b?: number;
+}
+
 export type SDPasteLeafInline =
   | {
       kind: 'text';
@@ -152,6 +160,7 @@ export type SDPasteLeafInline =
       assetId: string;
       widthPx: number;
       heightPx: number;
+      crop?: SDPasteImageCrop;
       name?: string;
       alt?: string;
       title?: string;

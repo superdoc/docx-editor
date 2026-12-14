@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { mount } from '@vue/test-utils';
 
 describe('loadDefaultV2IntegrationOrFallback', () => {
   it('allows entry registration after an unconfigured load fails', async () => {
@@ -44,7 +45,10 @@ describe('loadDefaultV2IntegrationOrFallback', () => {
 
     await expect(integrationModule.loadDefaultV2IntegrationOrFallback()).resolves.toBeUndefined();
     expect(integrationModule.hasRealV2Integration(integrationModule.createDefaultV2Integration())).toBe(false);
-    expect(consoleError).toHaveBeenCalledWith('[SuperDoc] DOCX Engine failed to load; using the stub.', loadError);
+    expect(consoleError).toHaveBeenCalledWith(
+      '[SuperDoc] DOCX Engine failed to load. The DOCX Engine failed with an error SuperDoc does not recognize: "engine unavailable". Check the original error and the network panel of your browser developer tools.',
+      loadError,
+    );
 
     consoleError.mockRestore();
   });
@@ -69,6 +73,82 @@ describe('loadDefaultV2IntegrationOrFallback', () => {
     expect(integrationModule.hasRealV2Integration(integrationModule.createDefaultV2Integration())).toBe(true);
     expect(loader).toHaveBeenCalledTimes(2);
 
+    consoleError.mockRestore();
+  });
+
+  it('names the policy directive when a Content Security Policy blocks the engine', async () => {
+    vi.resetModules();
+    const integrationModule = await import('./v2-integration.js');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const engineUrl = 'https://cdn.example.test/docx-engine/dist-cdn/docx-engine.es.js';
+    const loadError = new TypeError(`Failed to fetch dynamically imported module: ${engineUrl}`);
+    integrationModule.configureDefaultV2IntegrationLoader(async () => {
+      document.dispatchEvent(
+        Object.assign(new Event('securitypolicyviolation'), {
+          blockedURI: engineUrl,
+          effectiveDirective: 'script-src-elem',
+        }),
+      );
+      throw loadError;
+    });
+
+    await integrationModule.loadDefaultV2IntegrationOrFallback();
+
+    expect(consoleError).toHaveBeenCalledWith(
+      `[SuperDoc] DOCX Engine failed to load. Your page's Content Security Policy blocked the DOCX Engine file ${engineUrl}. Add https://cdn.example.test to script-src-elem in your policy, or to script-src if your policy does not set script-src-elem. See https://docs.superdoc.dev/editor/secure-integration`,
+      loadError,
+    );
+    consoleError.mockRestore();
+  });
+
+  it('reports the load failure and its original error from the stub editor', async () => {
+    vi.resetModules();
+    const integrationModule = await import('./v2-integration.js');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const loadError = new TypeError('Failed to fetch dynamically imported module: http://localhost/docx-engine.js');
+    integrationModule.configureDefaultV2IntegrationLoader(() => Promise.reject(loadError));
+    await integrationModule.loadDefaultV2IntegrationOrFallback();
+
+    const wrapper = mount(integrationModule.createDefaultV2Integration().EditorComponent);
+
+    expect(wrapper.emitted('v2-editor-failed')).toEqual([
+      [
+        {
+          reason: 'v2-integration-unavailable',
+          detail:
+            'The browser could not load the DOCX Engine file http://localhost/docx-engine.js. Check that the file exists at that URL and that your server sends it with the right Content-Type and CORS headers.',
+          cause: loadError,
+        },
+      ],
+    ]);
+    wrapper.unmount();
+    consoleError.mockRestore();
+  });
+
+  it('reports the construction error from the stub editor when the engine factory throws', async () => {
+    vi.resetModules();
+    const integrationModule = await import('./v2-integration.js');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const constructionError = new Error('engine factory failed');
+    integrationModule.configureDefaultV2IntegrationLoader(async () => ({
+      createSuperDocV2Integration: () => {
+        throw constructionError;
+      },
+    }));
+    await integrationModule.loadDefaultV2IntegrationOrFallback();
+
+    const wrapper = mount(integrationModule.createDefaultV2Integration().EditorComponent);
+
+    expect(wrapper.emitted('v2-editor-failed')).toEqual([
+      [
+        {
+          reason: 'v2-integration-unavailable',
+          detail: 'The DOCX Engine loaded but could not create an editor integration: "engine factory failed".',
+          cause: constructionError,
+        },
+      ],
+    ]);
+    wrapper.unmount();
     consoleError.mockRestore();
   });
 });

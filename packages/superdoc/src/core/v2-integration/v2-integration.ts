@@ -1,6 +1,13 @@
 import { defineComponent, h, onMounted, type Component } from 'vue';
 import { isSyntheticTrackedChangeCommentLaneItem } from '../../helpers/tracked-change-comment-lane.js';
 import { isPlainObject } from '../../helpers/object-guards.js';
+import {
+  MISSING_ENGINE_FACTORY_MESSAGE,
+  describeEngineLoadFailure,
+  explainEngineLoadFailure,
+  watchEngineLoadPolicyViolations,
+  type EngineLoadFailure,
+} from './engine-load-failure.js';
 
 export interface V2GeometryPublishOptions {
   retainMissingTrackedChangeGeometry?: boolean;
@@ -112,6 +119,8 @@ interface SuperDocV2Integration {
 let engineModuleLoader: (() => Promise<unknown>) | null = null;
 let engineModulePromise: Promise<void> | null = null;
 let createSuperDocV2Integration: (() => unknown) | null = null;
+let engineLoadFailure: EngineLoadFailure | null = null;
+let engineConstructionFailure: { readonly error: unknown } | null = null;
 
 export function configureDefaultV2IntegrationLoader(loader: () => Promise<unknown>): void {
   if (typeof loader !== 'function') {
@@ -136,9 +145,10 @@ export async function loadDefaultV2Integration(): Promise<void> {
             ? module.createSuperDocV2Integration
             : null;
         if (typeof factory !== 'function') {
-          throw new TypeError('SuperDoc: the DOCX Engine module does not export createSuperDocV2Integration');
+          throw new TypeError(MISSING_ENGINE_FACTORY_MESSAGE);
         }
         createSuperDocV2Integration = (): unknown => factory();
+        engineLoadFailure = null;
       });
     engineModulePromise = loadPromise;
     void loadPromise.catch(() => {
@@ -152,10 +162,14 @@ export async function loadDefaultV2Integration(): Promise<void> {
 }
 
 export async function loadDefaultV2IntegrationOrFallback(): Promise<void> {
+  const policyViolations = watchEngineLoadPolicyViolations(typeof document === 'undefined' ? null : document);
   try {
     await loadDefaultV2Integration();
+    policyViolations.stop();
   } catch (error) {
-    console.error('[SuperDoc] DOCX Engine failed to load; using the stub.', error);
+    const explained = await explainEngineLoadFailure(error, policyViolations);
+    engineLoadFailure = explained;
+    console.error(`[SuperDoc] DOCX Engine failed to load. ${describeEngineLoadFailure(explained)}`, error);
   }
 }
 
@@ -206,6 +220,21 @@ function createStubReviewWindowController(): V2ReviewWindowController {
   };
 }
 
+function describeStubFailure(): { detail: string; cause?: unknown } {
+  if (engineLoadFailure) {
+    return { detail: describeEngineLoadFailure(engineLoadFailure), cause: engineLoadFailure.error };
+  }
+  if (engineConstructionFailure) {
+    const { error } = engineConstructionFailure;
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      detail: `The DOCX Engine loaded but could not create an editor integration: "${message}".`,
+      cause: error,
+    };
+  }
+  return { detail: 'The DOCX Engine loaded but did not create an editor integration.' };
+}
+
 const StubV2EditorComponent = defineComponent({
   name: 'SuperDocV2IntegrationMissing',
   emits: ['v2-editor-failed'],
@@ -213,7 +242,7 @@ const StubV2EditorComponent = defineComponent({
     onMounted(() => {
       emit('v2-editor-failed', {
         reason: 'v2-integration-unavailable',
-        detail: 'SuperDoc: the DOCX Engine runtime could not be constructed in this environment.',
+        ...describeStubFailure(),
       });
     });
     return () => h('div', { class: 'superdoc-v2-integration-missing' });
@@ -253,9 +282,11 @@ function adoptEngineIntegration(engineIntegration: unknown): SuperDocV2Integrati
 export function createDefaultV2Integration(): SuperDocV2Integration {
   if (!createSuperDocV2Integration) return createStubV2Integration();
 
+  engineConstructionFailure = null;
   try {
     return adoptEngineIntegration(createSuperDocV2Integration());
   } catch (error) {
+    engineConstructionFailure = { error };
     console.error('[SuperDoc] DOCX Engine integration failed to construct; using the stub.', error);
     return createStubV2Integration();
   }

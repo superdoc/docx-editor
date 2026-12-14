@@ -477,6 +477,7 @@ type V2EditorFailedPayload = {
   bootErrorName?: unknown;
   diagnostics?: unknown;
   generation?: unknown;
+  cause?: unknown;
 };
 type V2DiagnosticRecord = Parameters<typeof translateUnzipDiagnostic>[0];
 type V2Diagnostic = NonNullable<ReturnType<typeof translateUnzipDiagnostic>>;
@@ -2443,7 +2444,7 @@ const getV2EditorFailureMessage = (reason: string) => {
     case 'unsupported-cdn-v2-editor':
       return 'SuperDoc could not load the document editor because this build does not include the V2 runtime.';
     case 'v2-integration-unavailable':
-      return 'SuperDoc could not load the document editor because the bundled V2 runtime is unavailable in this environment.';
+      return 'SuperDoc could not load the document editor because the DOCX Engine is not available.';
     case 'worker-init-failed':
       return 'SuperDoc could not load the document editor because the browser worker failed to start.';
     case 'input-too-large-for-inline-review':
@@ -2507,7 +2508,10 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
   }
   const collaborationException = createCollaborationException(reason, documentId, detail);
   const baseMessage = collaborationException?.error.message ?? getV2EditorFailureMessage(reason);
-  const message = reason === 'collaboration-config-invalid' && detail ? `${baseMessage} ${detail}` : baseMessage;
+  const message =
+    (reason === 'collaboration-config-invalid' || reason === 'v2-integration-unavailable') && detail
+      ? `${baseMessage} ${detail}`
+      : baseMessage;
   const workerFailure =
     payload?.workerFailure && typeof payload.workerFailure === 'object' ? payload.workerFailure : null;
   setV2EditorFailure(documentId, {
@@ -2544,7 +2548,7 @@ const onV2EditorFailed = (payload: V2EditorFailedPayload | null | undefined) => 
     collaborationException && reason !== 'collaboration-config-invalid'
       ? collaborationException
       : {
-          error: new Error(message),
+          error: payload && 'cause' in payload ? new Error(message, { cause: payload.cause }) : new Error(message),
           code: reason,
           ...(documentId ? { documentId } : {}),
           editor: null,

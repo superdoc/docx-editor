@@ -45,6 +45,8 @@ Hocuspocus is the local example's default, not a requirement. The document's `co
 
 For Liveblocks, use an authenticated endpoint when access must be checked per room; a public key does not provide that check. To develop or test against the [Liveblocks dev server](https://liveblocks.io/docs/tools/dev-server), set `baseUrl: 'http://localhost:1153'` and `publicApiKey: 'pk_localdev'`. Configure the chosen provider's server or service before pointing the editor at it. SuperDoc owns the browser connection and local shared state; pass connection settings, not an external `{ ydoc, provider }` pair. To keep an existing provider setup or your own connection code, see [Use your own provider](/editor/collaboration/use-your-own-provider).
 
+Liveblocks accepts messages up to 32 MB, and SuperDoc sends each document update as one message. A document with large embedded images can exceed that when it first fills a room. The connection then reports `failed` with detail `payload-too-large` instead of retrying, and the local document stays open so the user can export it.
+
 ### Authorize access
 
 The minimal server deliberately has no authentication or durable storage. Before deployment, authenticate the WebSocket connection, authorize each room, persist room updates, set connection and document limits, and define backup and recovery behavior in the server layer.

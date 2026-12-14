@@ -304,4 +304,4 @@ Verification checks include `revision-changed`, `block-count-delta`, `comment-co
 
 ## Not advertised
 
-The dispatcher also routes `superdoc_execute_code`, `agent_apply`, `agent_verify`, and `agent_operation`. They are for SDK callers, they are absent from the tool list and the system prompt, and a model-facing loop should refuse them. [Build an agent](/agents/build/build-an-agent#dispatch-only-what-you-advertised) shows the check.
+The core preset's dispatcher routes a few more tool names for direct SDK callers. They are absent from the tool list and the system prompt, and the toolkit's `dispatch` refuses them. `superdoc_execute_code` joins the tool list only with `allowExecuteCode: true`. [Build an agent](/agents/build/build-an-agent#dispatch-only-what-you-advertised) covers both.

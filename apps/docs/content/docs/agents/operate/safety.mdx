@@ -130,4 +130,6 @@ the room may be missing some. See [Close a collaboration session](/agents/automa
 
 A model chooses tool names from what it was shown, but nothing guarantees it stays there. It can invent a name, and it can be persuaded toward one by text inside the document it is editing.
 
-The SDK dispatcher accepts several tool names the toolkit never advertises, including `superdoc_execute_code` and the `agent_*` surfaces. Those exist for SDK callers and bypass the checks a model-facing loop relies on. Validate the tool name against the list you advertised before dispatching, and reject anything else rather than passing it through.
+The toolkit's `dispatch` refuses any tool name it did not advertise when it was built. The standalone dispatchers (`dispatchSuperDocTool`, `getPreset(id).dispatch`, Python `dispatch_superdoc_tool`, and Rust `Document::dispatch_tool`) accept any name the preset can route. If you dispatch through one of them, or send the model a filtered subset of the toolkit's tools, validate each tool name against the list you actually sent and reject anything else rather than passing it through.
+
+Code execution runs JavaScript the model writes inside the SDK host process, with that process's permissions. Every dispatcher refuses it unless the host opts in with `allowExecuteCode`. Leave it off unless you trust everything the model reads as much as code you would run yourself. See [let the model run code](/agents/build/build-an-agent#let-the-model-run-code).

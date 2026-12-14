@@ -107,9 +107,42 @@ The example saves without `force`, so `save()` refuses a file that already exist
 
 ## Dispatch only what you advertised
 
-`dispatch` accepts more tool names than the toolkit advertises. Alongside `superdoc_inspect` and `superdoc_perform_action`, the core preset can route `superdoc_execute_code`, `agent_apply`, `agent_verify`, and `agent_operation` — surfaces meant for SDK callers, not for a model to select. They return shapes a loop built around receipts will misread, and under `enforceChangeMode: 'tracked'` dispatch refuses all of them except `agent_verify`.
+The toolkit's `dispatch` accepts only the tool names in the `tools` it returned. Any other name fails with `TOOL_DISPATCH_NOT_FOUND` before it reaches the document. That list is fixed when the toolkit is built. If your host sends the model a filtered subset of `tools` on some requests, check each tool name against the list you actually sent before dispatching.
 
-Check the tool name against the list you handed the model before dispatching. Two things make that worth doing even though the model was never told those names exist: a model can hallucinate one, and document content can suggest one. An agent reads text somebody else wrote, so treat a tool name arriving from the model as input rather than as a decision already validated.
+A model can still hallucinate a tool name, and document content can suggest one. An agent reads text somebody else wrote, so treat a tool name arriving from the model as input rather than as a decision already validated.
+
+The standalone dispatchers, `dispatchSuperDocTool` and `getPreset(id).dispatch`, accept any tool name the preset can route, including names the toolkit never advertises. If you assemble the surface yourself from `chooseTools` and one of them, make the same check.
+
+### Let the model run code
+
+`superdoc_execute_code` runs JavaScript the model writes against the open document. The code runs inside the SDK host process with that process's permissions, so the core preset advertises the tool only when you ask for it:
+
+```ts
+const { tools, systemPrompt, dispatch } = await createAgentToolkit({
+  provider: 'openai',
+  preset: 'core',
+  allowExecuteCode: true,
+});
+```
+
+Enable it only when you trust everything the model reads, documents included, as much as code you would run yourself. `allowExecuteCode` cannot be combined with `enforceChangeMode`, and a preset without the tool, such as `legacy` or `full`, throws `INVALID_ARGUMENT`.
+
+Every dispatcher refuses code execution unless the host opts in, whether the call names `superdoc_execute_code` or reaches the same operation through `agent_operation` or `agent_apply` with `doc.executeCode` or `doc.preset.dispatch`. Those routes also refuse any other `doc.preset.*` operation that the operation contract does not mark read-only; read-only ones such as `doc.preset.getTools` need no opt-in. Only `true` opts in:
+
+| Surface                                                         | Opt-in                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------ |
+| `createAgentToolkit`, `chooseTools`                             | `allowExecuteCode: true`                                     |
+| `dispatchSuperDocTool`, `getPreset('core').dispatch`            | `allowExecuteCode: true` in the options                      |
+| Python `create_agent_toolkit`, `choose_tools`                   | `'allowExecuteCode': True`                                   |
+| Python `dispatch_superdoc_tool`, `dispatch_superdoc_tool_async` | `allow_execute_code=True`                                    |
+| Rust `Document::core_toolkit`                                   | `with_allow_execute_code(true)` on the input                 |
+| Rust `Document::dispatch_tool`                                  | call `Document::dispatch_tool_allowing_execute_code` instead |
+| Rust `doc.api().preset().dispatch`                              | `with_allow_execute_code(true)`                              |
+| CLI `preset get-tools`, `preset dispatch`                       | `--allowExecuteCode`                                         |
+
+The CLI's `execute code` command, `call doc.executeCode`, and the SDK's `doc.executeCode()` are calls your own code makes, not routes a model can reach, and they work without the option.
+
+Earlier SDK releases let every dispatcher, the toolkit's included, run tool names the toolkit never advertised, and ran code execution without an opt-in. If your integration relied on that, pass `allowExecuteCode: true` (or the option for your language above) where you build the toolkit or call the dispatcher. Keep the name check from the example while you support those releases.
 
 The example answers an unadvertised name with a `TOOL_NOT_ADVERTISED` result and records it as an unresolved failure, so a run that hit one cannot end cleanly and save.
 

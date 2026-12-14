@@ -17,12 +17,12 @@ covers, how we handle reports, and how fixes are announced.
 
 Security fixes land in the latest patch release of each supported `superdoc`
 line, so upgrading within your major version is enough to receive them. Other
-SuperDoc packages receive fixes in their latest release.
+SuperDoc packages, including the 1.x line's `@superdoc-dev/*` packages and the
+`@harbour-enterprises/superdoc` mirror, receive fixes in their latest release.
 
-| Release line | npm dist-tag | Supported                          |
-| ------------ | ------------ | ---------------------------------- |
-| 2.x          | `latest`     | ✅ Supported                       |
-| 1.x          | `legacy`     | ✅ Supported                       |
-| Pre-releases | `next`       | ⚠️ Best effort, not for production |
-
-Versions below 1.0 are no longer supported.
+| `superdoc` line | npm dist-tag | Supported                          |
+| --------------- | ------------ | ---------------------------------- |
+| 2.x             | `latest`     | ✅ Supported                       |
+| 1.x             | `legacy`     | ✅ Supported                       |
+| Pre-releases    | `next`       | ⚠️ Best effort, not for production |
+| Below 1.0       |              | ❌ No longer supported             |

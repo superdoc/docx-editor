@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "superdoc-sdk-cli-darwin-arm64"
-version = "1.21.1"
+version = "1.23.4"
 description = "SuperDoc CLI binary for macOS ARM64 (Apple Silicon)"
 readme = "README.md"
 requires-python = ">=3.9"

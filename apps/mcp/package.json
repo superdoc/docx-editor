@@ -1,6 +1,6 @@
 {
   "name": "@superdoc-dev/mcp",
-  "version": "0.17.1",
+  "version": "0.19.0",
   "type": "module",
   "engines": {
     "node": ">=20"

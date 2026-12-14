@@ -19,8 +19,7 @@
       "license": "AGPL-3.0",
       "keywords": ["docx", "word", "document-editor", "superdoc"],
       "category": "development",
-      "source": "./skills",
-      "skills": ["./superdoc"]
+      "source": "./plugins/superdoc"
     }
   ]
 }

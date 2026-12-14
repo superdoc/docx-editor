@@ -1,0 +1,27 @@
+{
+  "name": "superdoc",
+  "version": "1.0.0",
+  "description": "Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs.",
+  "author": {
+    "name": "SuperDoc",
+    "url": "https://www.superdoc.dev"
+  },
+  "homepage": "https://docs.superdoc.dev",
+  "repository": "https://github.com/superdoc/docx-editor",
+  "license": "AGPL-3.0",
+  "keywords": ["docx", "word", "document-editor", "superdoc"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "SuperDoc",
+    "shortDescription": "Set up SuperDoc in a project",
+    "longDescription": "Adds SuperDoc's setup skill to your coding agent. Ask it to add SuperDoc to a project, and it picks the package that fits where the code runs, installs it, and checks the result. It finishes with a working editor, script, CLI step or MCP server.\n\n- Editor in a web app: superdoc, @superdoc/react or @superdoc/vue\n- Node.js program that reads or edits DOCX files: @superdoc/sdk\n- Python or Rust program: superdoc-sdk\n- Shell script or CI job: @superdoc/cli\n- AI agent over MCP: @superdoc/mcp\n\nThe skill sets SuperDoc up in your project. It is not for work on SuperDoc's own source.\n\nSuperDoc is the open source DOCX Editor and Agent SDK for reviewing, filling, and editing documents. It is built on OOXML, self-hosted, and fully customizable.",
+    "developerName": "SuperDoc",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Write"],
+    "websiteURL": "https://www.superdoc.dev",
+    "privacyPolicyURL": "https://www.superdoc.dev/privacy",
+    "defaultPrompt": ["Use SuperDoc to add a DOCX editor to this app."],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  }
+}

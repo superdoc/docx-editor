@@ -1,0 +1,21 @@
+{
+  "name": "superdoc",
+  "version": "1.0.0",
+  "description": "Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs.",
+  "author": {
+    "name": "SuperDoc",
+    "url": "https://www.superdoc.dev"
+  },
+  "homepage": "https://docs.superdoc.dev",
+  "repository": "https://github.com/superdoc/docx-editor",
+  "license": "AGPL-3.0",
+  "keywords": ["docx", "word", "document-editor", "superdoc"],
+  "displayName": "SuperDoc",
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://docs.superdoc.dev",
+  "supportUrl": "https://github.com/superdoc/docx-editor/issues",
+  "privacyPolicyUrl": "https://www.superdoc.dev/privacy",
+  "metadata": {
+    "skillSha256": "7b55bb593cdae933578cf6402a6d74e8e2da7e930be25b2098641536c1fa1c13"
+  }
+}

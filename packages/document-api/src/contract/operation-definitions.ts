@@ -2084,9 +2084,9 @@ export const OPERATION_DEFINITIONS = {
   'format.paragraph.setNumbering': {
     memberPath: 'format.paragraph.setNumbering',
     description:
-      'Attach numbering (numId + level) to an existing paragraph or heading so it joins a numbered sequence. Numbering is a paragraph property; the node and its style are otherwise unchanged, though any direct paragraph indent is cleared so the numbering level controls indentation. Direct edits only; tracked mode is unsupported.',
+      'Attach numbering (numId + level) to a paragraph or heading so it joins a numbered sequence. Assigning numbering clears the direct paragraph indent so the numbering level controls it. Pass null as numId without a level to remove direct numbering and let the paragraph inherit numbering from its style.',
     expectedResult:
-      'Returns a ParagraphMutationResult; reports NO_OP if the block already carries this numbering. On a successful apply, resolution.target reflects the post-mutation address (a numbered plain paragraph re-resolves to listItem; a heading stays a heading); a dryRun returns the input target.',
+      'Returns a ParagraphMutationResult and reports NO_OP if the requested numbering makes no change. Assigning numbering to a plain paragraph resolves to a listItem, while headings remain headings. Clearing direct numbering or running a dry run uses the paragraph address from the mutation.',
     requiresDocumentContext: true,
     metadata: mutationOperation({
       idempotency: 'conditional',

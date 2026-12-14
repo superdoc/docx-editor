@@ -305,20 +305,50 @@ const extractParagraphSnapshot = async (
   const markRunProps = readRecord(props.markRunProps) ?? null;
 
   const rawNumbering = readRecord(props.numbering);
-  const rawNumId = rawNumbering?.numId;
-  const numId = typeof rawNumId === 'string' ? parseInt(rawNumId, 10) : typeof rawNumId === 'number' ? rawNumId : NaN;
-  const level = typeof rawNumbering?.level === 'number' ? rawNumbering.level : undefined;
-  const numbering = !isNaN(numId) ? { numId, ...(level != null ? { level } : {}) } : null;
+
+  const getListState = resolveDocOperation(doc, 'lists.getState');
+  let listState: LooseRecord | undefined;
+  try {
+    listState = readRecord(await getListState?.({ target: paragraphTarget(blockId, story) }));
+  } catch {
+    listState = undefined;
+  }
+  if (!rawNumbering) {
+    const inheritsNumbering = listState?.success === true && listState.isListItem === true;
+    return {
+      styleId,
+      operations,
+      markRunProps,
+      numbering: inheritsNumbering ? { numId: null } : null,
+      listStyle: null,
+    };
+  }
+  if (listState?.success === true) {
+    if (listState.isListItem === false) {
+      return { styleId, operations, markRunProps, numbering: null, listStyle: null };
+    }
+    if (typeof listState.numId === 'string' && typeof listState.ilvl === 'number') {
+      const numId = Number(listState.numId);
+      const level = listState.ilvl;
+      const validListInstance = Number.isSafeInteger(numId) && numId > 0;
+      const validListLevel = Number.isInteger(level) && level >= 0 && level <= 8;
+      const numbering = validListInstance && validListLevel ? { numId, level } : null;
+      return { styleId, operations, markRunProps, numbering, listStyle: null };
+    }
+  }
+
+  const rawNumId = rawNumbering.numId;
+  const numId = typeof rawNumId === 'string' ? Number(rawNumId) : rawNumId;
+  const level = rawNumbering.level;
+  const validListInstance = typeof numId === 'number' && Number.isSafeInteger(numId) && numId > 0;
+  const validListLevel = typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= 8;
+  const numbering = validListInstance ? { numId, ...(validListLevel ? { level } : {}) } : null;
 
   let listStyle: unknown = null;
-  const getListState = resolveDocOperation(doc, 'lists.getState');
-  if (numbering && getListState) {
+  const getListStyle = resolveDocOperation(doc, 'lists.getStyle');
+  if (numbering && listState && getListStyle) {
     try {
-      const listState = await getListState({ target: paragraphTarget(blockId, story) });
-      const getListStyle = resolveDocOperation(doc, 'lists.getStyle');
-      if (listState && getListStyle) {
-        listStyle = (await getListStyle(listState)) ?? null;
-      }
+      listStyle = (await getListStyle(listState)) ?? null;
     } catch {
       listStyle = null;
     }
@@ -677,12 +707,16 @@ export async function buildFormatPainterEntries({
       Boolean(resolveDocOperation(doc, 'format.paragraph.applyBatch'));
     const batchTargets: LooseRecord[] = [];
     const { styleId, operations, markRunProps, numbering, listStyle } = paragraph;
+    const canPaintNumbering = numbering !== null && Boolean(resolveDocOperation(doc, 'format.paragraph.setNumbering'));
     const batchOperations: ParagraphBatchOperation[] = [
       styleId
         ? { operationId: 'styles.paragraph.setStyleRef', input: { styleId } }
         : { operationId: 'styles.paragraph.clearStyle', input: {} },
       ...operations,
     ];
+    if (canPaintNumbering) {
+      batchOperations.unshift({ operationId: 'format.paragraph.setNumbering', input: numbering });
+    }
     if (markRunProps)
       batchOperations.push({ operationId: 'format.paragraph.setMarkRunProps', input: { markRunProps } });
     for (const segment of paragraphSegments) {
@@ -697,12 +731,12 @@ export async function buildFormatPainterEntries({
       };
       if (batchSupported) batchTargets.push(target);
       else {
+        if (canPaintNumbering) add('format.paragraph.setNumbering', { target, ...numbering });
         if (styleId) add('styles.paragraph.setStyleRef', { target, styleId });
         else if (para.styleRef) add('styles.paragraph.clearStyle', { target });
         for (const operation of operations) add(operation.operationId, { target, ...operation.input });
         if (markRunProps) add('format.paragraph.setMarkRunProps', { target, markRunProps });
       }
-      if (numbering) add('format.paragraph.setNumbering', { target, ...numbering });
       if (listStyle && target.nodeType === 'listItem')
         add('lists.applyStyle', {
           target: listItemTarget(segment.blockId, targetStory),

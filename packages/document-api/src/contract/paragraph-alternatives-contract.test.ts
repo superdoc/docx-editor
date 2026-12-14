@@ -55,7 +55,37 @@ it('keeps every paragraph batch action closed, target-free and limited to leaf o
     expect(action.properties.input.additionalProperties).toBe(false);
     expect(action.properties.input.properties).not.toHaveProperty('target');
     expect(action.properties.input.required).not.toContain('target');
-    expect(action.properties.operationId.const).not.toMatch(/(?:applyBatch|plan|resetDirectFormatting|setNumbering)$/);
+    expect(action.properties.operationId.const).not.toMatch(/(?:applyBatch|plan|resetDirectFormatting)$/);
+  }
+});
+
+it('supports assigning and clearing direct numbering in a paragraph batch', () => {
+  const operationId = 'format.paragraph.setNumbering';
+  const operations = buildInternalContractSchemas().operations;
+  const leaf = operations[operationId].input;
+  const actions = operations['format.paragraph.applyBatch'].input.properties.operations.items.oneOf;
+  const action = actions.find((candidate) => candidate.properties.operationId.const === operationId).properties.input;
+  expect(action.properties).toEqual({ numId: leaf.properties.numId, level: leaf.properties.level });
+  expect(action.properties.numId).toEqual({ type: ['integer', 'null'], minimum: 1 });
+  expect(action.required).toEqual(['numId']);
+  expect(action.if).toEqual({ properties: { numId: { type: 'null' } }, required: ['numId'] });
+  expect(action.then).toEqual({ not: { required: ['level'] } });
+
+  const validate = (input: unknown) =>
+    validateParagraphsApplyBatchInput({ targets: [target], operations: [{ operationId, input }] });
+  for (const input of [{ numId: 2, level: 1 }, { numId: null }]) {
+    expect(() => validate(input)).not.toThrow();
+  }
+  for (const input of [
+    {},
+    { numId: 0 },
+    { numId: -1 },
+    { numId: 2, level: 9 },
+    { numId: null, level: 1 },
+    { numId: null, target },
+    { numId: 2, options: {} },
+  ]) {
+    expect(() => validate(input)).toThrow(DocumentApiValidationError);
   }
 });
 

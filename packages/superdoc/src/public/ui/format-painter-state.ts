@@ -8,7 +8,7 @@ export interface FormatPainterParagraphSnapshot {
   inheritedFontKeys?: Array<'fontFamily' | 'fontSize'>;
   operations: ParagraphPaintOperation[];
   markRunProps: SDRunProps | null;
-  numbering: { numId: number; level?: number } | null;
+  numbering: { numId: number | null; level?: number } | null;
   listStyle: unknown | null;
 }
 

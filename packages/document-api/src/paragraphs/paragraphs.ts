@@ -907,12 +907,20 @@ function validateSetNumbering(input: unknown): asserts input is ParagraphsSetNum
   if (rec.numId === undefined) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${op} requires a numId field.`);
   }
-  if (typeof rec.numId !== 'number' || !Number.isInteger(rec.numId) || rec.numId < 1) {
+  const assignsNumbering = typeof rec.numId === 'number' && Number.isInteger(rec.numId) && rec.numId > 0;
+  const clearsNumbering = rec.numId === null;
+  if (!assignsNumbering && !clearsNumbering) {
     throw new DocumentApiValidationError(
       'INVALID_INPUT',
-      `${op} numId must be a positive integer (numId 0 is the no-numbering sentinel). Got ${JSON.stringify(rec.numId)}.`,
+      `${op} numId must be a positive integer or null. Got ${JSON.stringify(rec.numId)}.`,
       { field: 'numId', value: rec.numId },
     );
+  }
+  if (clearsNumbering && rec.level !== undefined) {
+    throw new DocumentApiValidationError('INVALID_INPUT', `${op} cannot set a level when clearing direct numbering.`, {
+      field: 'level',
+      value: rec.level,
+    });
   }
   if (rec.level !== undefined) {
     if (typeof rec.level !== 'number' || !Number.isInteger(rec.level) || rec.level < 0 || rec.level > 8) {
@@ -1173,6 +1181,7 @@ const paragraphBatchValidators: Record<ParagraphBatchOperation['operationId'], (
   'format.paragraph.setDirection': validateSetDirection,
   'format.paragraph.clearDirection': validateClearDirection,
   'format.paragraph.setMarkRunProps': validateSetMarkRunProps,
+  'format.paragraph.setNumbering': validateSetNumbering,
 };
 
 function isParagraphBatchOperationId(value: unknown): value is ParagraphBatchOperation['operationId'] {

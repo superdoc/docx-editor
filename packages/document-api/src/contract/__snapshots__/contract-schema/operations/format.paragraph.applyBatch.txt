@@ -1359,6 +1359,57 @@
                   "input"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "additionalProperties": false,
+                    "if": {
+                      "properties": {
+                        "numId": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "numId"
+                      ]
+                    },
+                    "properties": {
+                      "level": {
+                        "maximum": 8,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "numId": {
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "numId"
+                    ],
+                    "then": {
+                      "not": {
+                        "required": [
+                          "level"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "operationId": {
+                    "const": "format.paragraph.setNumbering"
+                  }
+                },
+                "required": [
+                  "operationId",
+                  "input"
+                ],
+                "type": "object"
               }
             ]
           },

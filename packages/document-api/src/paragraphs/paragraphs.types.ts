@@ -250,11 +250,11 @@ export interface ParagraphsClearDirectionInput {
 export interface ParagraphsSetNumberingInput {
   target: ParagraphTarget;
   /**
-   * Positive numbering instance id (`w:numId`). numId 0 is the OOXML
-   * no-numbering sentinel and is rejected.
+   * Positive numbering instance id (`w:numId`). Use null to remove direct
+   * numbering and let the paragraph style supply it. The OOXML sentinel 0 is rejected.
    */
-  numId: number;
-  /** Numbering level (`w:ilvl`), 0-8. Defaults to 0 when omitted. */
+  numId: number | null;
+  /** Numbering level (`w:ilvl`), 0-8. Defaults to 0 when assigning a numbering instance. */
   level?: number;
 }
 
@@ -279,6 +279,7 @@ export interface ParagraphBatchInputs {
   'format.paragraph.setDirection': ParagraphsSetDirectionInput;
   'format.paragraph.clearDirection': ParagraphsClearDirectionInput;
   'format.paragraph.setMarkRunProps': ParagraphsSetMarkRunPropsInput;
+  'format.paragraph.setNumbering': ParagraphsSetNumberingInput;
 }
 
 export type ParagraphBatchOperation = {

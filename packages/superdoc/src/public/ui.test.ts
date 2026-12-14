@@ -7308,6 +7308,47 @@ describe('public ui — command reason taxonomy', () => {
     });
   });
 
+  it('SD-2523 batches numbering for 1,000 Format Painter destinations', async () => {
+    const fixture = makeFormatPainterSuperdoc({ sourceParagraphProps: { numbering: { numId: '3', level: 1 } } });
+    const execute = vi.fn(async (_input: unknown) => ({ receipts: [], captures: {} }));
+    fixture.superdoc.activeEditor.doc.plan = { execute };
+    fixture.superdoc.activeEditor.doc.capabilities = {
+      get: () => ({ operations: { 'format.paragraph.applyBatch': { available: true } } }),
+    };
+    fixture.superdoc.activeEditor.doc.format.paragraph.applyBatch = vi.fn();
+    const ids = Array.from({ length: 1000 }, (_, i) => `T${i}`);
+    fixture.targetSelection.target.segments = [
+      ...ids.map((blockId) => ({ blockId, range: { start: 0, end: 5 } })),
+      { blockId: 'Neighbor', range: { start: 0, end: 0 } },
+    ];
+    fixture.targetSelection.selectionTarget.start.blockId = ids[0]!;
+    fixture.targetSelection.selectionTarget.end.blockId = 'Neighbor';
+    fixture.targetSelection.selectionTarget.end.offset = 0;
+    const ui = createSuperDocUI({ superdoc: fixture.superdoc });
+    try {
+      expect(await ui.commands.executeAsync('copy-format')).toBe(true);
+      fixture.setSelection(fixture.targetSelection);
+      expect(await ui.formatPainter.notifyPointerUp()).toBe(true);
+      expect(execute.mock.calls[0]?.[0]).toMatchObject({
+        atomic: true,
+        entries: [
+          { operationId: 'format.apply' },
+          {
+            operationId: 'format.paragraph.applyBatch',
+            input: {
+              targets: ids.map((nodeId) => ({ nodeId })),
+              operations: expect.arrayContaining([
+                { operationId: 'format.paragraph.setNumbering', input: { numId: 3, level: 1 } },
+              ]),
+            },
+          },
+        ],
+      });
+    } finally {
+      ui.destroy();
+    }
+  });
+
   it.each(['expanded writes', 'payload'] as const)(
     'SD-6351 capacity refusal refreshes UI without partial painting for %s',
     async (bound) => {

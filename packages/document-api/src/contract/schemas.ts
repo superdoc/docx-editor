@@ -6626,14 +6626,18 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     failure: paragraphMutationFailureSchemaFor('format.paragraph.clearDirection'),
   },
   'format.paragraph.setNumbering': {
-    input: objectSchema(
-      {
-        target: paragraphTargetSchema,
-        numId: { type: 'integer', minimum: 1 },
-        level: { type: 'integer', minimum: 0, maximum: 8 },
-      },
-      ['target', 'numId'],
-    ),
+    input: {
+      ...objectSchema(
+        {
+          target: paragraphTargetSchema,
+          numId: { type: ['integer', 'null'], minimum: 1 },
+          level: { type: 'integer', minimum: 0, maximum: 8 },
+        },
+        ['target', 'numId'],
+      ),
+      if: { properties: { numId: { type: 'null' } }, required: ['numId'] },
+      then: { not: { required: ['level'] } },
+    },
     output: paragraphMutationResultSchemaFor('format.paragraph.setNumbering'),
     success: paragraphMutationSuccessSchema,
     failure: paragraphMutationFailureSchemaFor('format.paragraph.setNumbering'),

@@ -2781,7 +2781,7 @@ test('no source claims SuperDoc fetches no font assets without a pack', async ()
   );
   assert.match(fallback, /export function installCoreSymbolFallback\(registry: FontRegistry\): void \{/u);
   assert.match(fallback, /registry\.register\(\{/u);
-  assert.match(fallback, /coreSymbolAssetUrl/u, 'it registers a bundled asset URL');
+  assert.match(fallback, /CORE_SYMBOL_FALLBACK_ASSET_URL/u, 'it registers a bundled asset URL');
 });
 
 test('the surfaces guide qualifies the dialog focus trap', async () => {

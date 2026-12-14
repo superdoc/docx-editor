@@ -74,6 +74,7 @@ export {
 } from './unicode-coverage';
 
 export {
+  CORE_SYMBOL_FALLBACK_ASSET_URL,
   CORE_SYMBOL_FALLBACK_COVERAGE,
   CORE_SYMBOL_FALLBACK_FAMILY,
   installCoreSymbolFallback,

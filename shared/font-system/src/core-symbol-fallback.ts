@@ -12,14 +12,15 @@ export const CORE_SYMBOL_FALLBACK_COVERAGE: UnicodeCoverage = Object.freeze({
   cssUnicodeRange: CORE_SYMBOL_FALLBACK_CSS_RANGE,
 });
 
-const coreSymbolAssetUrl = new URL('../assets/core/NotoSansSymbols2-Regular.woff2', import.meta.url).href;
+export const CORE_SYMBOL_FALLBACK_ASSET_URL = new URL('../assets/core/NotoSansSymbols2-Regular.woff2', import.meta.url)
+  .href;
 
 export function installCoreSymbolFallback(registry: FontRegistry): void {
   for (const weight of ['400', '700'] as const) {
     for (const style of ['normal', 'italic'] as const) {
       registry.register({
         family: CORE_SYMBOL_FALLBACK_FAMILY,
-        source: `url(${JSON.stringify(coreSymbolAssetUrl)})`,
+        source: `url(${JSON.stringify(CORE_SYMBOL_FALLBACK_ASSET_URL)})`,
         descriptors: {
           weight,
           style,

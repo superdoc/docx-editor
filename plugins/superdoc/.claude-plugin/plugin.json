@@ -1,7 +1,7 @@
 {
   "name": "superdoc",
-  "version": "1.0.0",
-  "description": "Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs.",
+  "version": "1.0.1",
+  "description": "Open, edit and review Word documents (.docx) with SuperDoc.",
   "author": {
     "name": "SuperDoc",
     "url": "https://www.superdoc.dev"
@@ -16,6 +16,6 @@
   "supportUrl": "https://github.com/superdoc/docx-editor/issues",
   "privacyPolicyUrl": "https://www.superdoc.dev/privacy",
   "metadata": {
-    "skillSha256": "7b55bb593cdae933578cf6402a6d74e8e2da7e930be25b2098641536c1fa1c13"
+    "skillSha256": "cd15aabc5bf02ac97cdf004f65994dd1af4469074dda9cb699e7b128f0b84453"
   }
 }

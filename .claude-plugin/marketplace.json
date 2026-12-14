@@ -9,7 +9,7 @@
     {
       "name": "superdoc",
       "displayName": "SuperDoc",
-      "description": "Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs.",
+      "description": "Open, edit and review Word documents (.docx) with SuperDoc.",
       "author": {
         "name": "SuperDoc",
         "url": "https://www.superdoc.dev"

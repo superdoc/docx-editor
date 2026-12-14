@@ -1,6 +1,6 @@
 ---
 name: superdoc
-description: Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs. Use when adding SuperDoc to a React, Vue, Next.js or plain JavaScript app, a page served without a build step, a Node.js, Python or Rust program that reads or edits DOCX files, a shell or CI job, or an AI agent through MCP. Not for work on SuperDoc's own source.
+description: Open, edit and review Word documents (.docx) with SuperDoc. It covers tracked changes, comments and text edits in existing files. Use when a project needs a DOCX editor in a React, Vue, Next.js or plain JavaScript app or a page without a build step. Also use when a Node.js, Python or Rust program, a shell or CI job, or an AI agent over MCP must read or edit DOCX files, for example to accept tracked changes or add comments. Use it even when the request does not name SuperDoc. The skill picks the one package that fits where the code runs. Not for converting DOCX to PDF, for generating a .docx with a library the user named, or for work on SuperDoc's own source.
 ---
 
 # SuperDoc
@@ -8,10 +8,19 @@ description: Add SuperDoc to a project and get a working DOCX editor, script, CL
 SuperDoc opens, edits and exports DOCX files. The editor runs in the browser. The SDKs, the CLI and the
 MCP server edit DOCX files without a browser.
 
+## Before you start
+
+- If the user named another DOCX library, use that library.
+- SuperDoc does not convert DOCX to PDF. For a conversion on its own, use a conversion tool.
+- For changes to SuperDoc's own source, follow that repository's instructions instead.
+- If the project already uses SuperDoc, check the installed version before changing dependencies. Upgrade a
+  v1 project only when the user asks, and then follow `/editor/migrate-from-v1/overview`.
+
 ## Choose the package
 
-Work out where the code runs, then install the one package for that case. Each package installs its own
-dependencies. Add another SuperDoc package only when a docs page for the feature asks for it.
+Work out where the code runs, then install the packages in that row. Each package installs its own
+dependencies. Do not install `@superdoc/docx-engine`: `superdoc` already depends on the exact version it needs.
+Add another SuperDoc package only when a docs page for the feature asks for it.
 
 | Where the code runs | Install | Guide |
 | --- | --- | --- |
@@ -41,9 +50,10 @@ already load the engine from `node_modules` and need none of these steps. To ser
 build step from the project, for example when a Content Security Policy blocks third-party CDNs:
 
 1. Do not install `@superdoc/docx-engine`. `superdoc` already depends on the exact version it needs.
-2. Copy the files in `superdoc`'s `dist-cdn` folder to `vendor/superdoc/`. Then copy the engine's `dist-cdn`
-   folder itself, keeping its name, to `vendor/docx-engine/dist-cdn/`. Some package managers, such as pnpm, do
-   not link the engine at the top of `node_modules`, so find it from `superdoc`'s own folder:
+2. Copy the files in `superdoc`'s `dist-cdn` folder to `vendor/superdoc/`. Then copy the `dist-cdn` folder of
+   the engine that `superdoc` installed, keeping its name, to `vendor/docx-engine/dist-cdn/`. Some package
+   managers, such as pnpm, do not link the engine at the top of `node_modules`, so find it from `superdoc`'s own
+   folder:
 
    ```bash
    node -p "require('path').dirname(require.resolve('@superdoc/docx-engine/package.json', { paths: [require('fs').realpathSync('node_modules/superdoc')] }))"

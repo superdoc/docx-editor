@@ -1,4 +1,4 @@
 interface:
   display_name: "SuperDoc"
-  short_description: "Add a SuperDoc DOCX editor to a project"
-  default_prompt: "Use $superdoc to add a DOCX editor to this app with SuperDoc."
+  short_description: "Edit and review Word documents with SuperDoc"
+  default_prompt: "Use $superdoc to edit this .docx file or add a DOCX editor to this app."

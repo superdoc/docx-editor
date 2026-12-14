@@ -1,7 +1,7 @@
 {
   "name": "superdoc",
-  "version": "1.0.0",
-  "description": "Add SuperDoc to a project and get a working DOCX editor, script, CLI step or MCP server, choosing the one package that fits where the code runs.",
+  "version": "1.0.1",
+  "description": "Open, edit and review Word documents (.docx) with SuperDoc.",
   "author": {
     "name": "SuperDoc",
     "url": "https://www.superdoc.dev"
@@ -13,14 +13,17 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "SuperDoc",
-    "shortDescription": "Set up SuperDoc in a project",
-    "longDescription": "Adds SuperDoc's setup skill to your coding agent. Ask it to add SuperDoc to a project, and it picks the package that fits where the code runs, installs it, and checks the result. It finishes with a working editor, script, CLI step or MCP server.\n\n- Editor in a web app: superdoc, @superdoc/react or @superdoc/vue\n- Node.js program that reads or edits DOCX files: @superdoc/sdk\n- Python or Rust program: superdoc-sdk\n- Shell script or CI job: @superdoc/cli\n- AI agent over MCP: @superdoc/mcp\n\nThe skill sets SuperDoc up in your project. It is not for work on SuperDoc's own source.\n\nSuperDoc is the open source DOCX Editor and Agent SDK for reviewing, filling, and editing documents. It is built on OOXML, self-hosted, and fully customizable.",
+    "shortDescription": "Edit and review Word documents",
+    "longDescription": "Adds SuperDoc's skill to your coding agent. Ask it to edit or review a Word document (.docx), for example to accept tracked changes, add comments or change text, or to add SuperDoc to a project. It picks the package that fits where the code runs, installs it, and checks the result. It finishes with a working editor, script, CLI step or MCP server.\n\n- Editor in a web app: superdoc, @superdoc/react or @superdoc/vue\n- Node.js program that reads or edits DOCX files: @superdoc/sdk\n- Python or Rust program: superdoc-sdk\n- Shell script or CI job: @superdoc/cli\n- AI agent over MCP: @superdoc/mcp\n\nThe skill is not for converting DOCX to PDF, for tasks where you ask for another DOCX library, or for work on SuperDoc's own source.\n\nSuperDoc is the open source DOCX Editor and Agent SDK for reviewing, filling, and editing documents. It is built on OOXML, self-hosted, and fully customizable.",
     "developerName": "SuperDoc",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Write"],
     "websiteURL": "https://www.superdoc.dev",
     "privacyPolicyURL": "https://www.superdoc.dev/privacy",
-    "defaultPrompt": ["Use SuperDoc to add a DOCX editor to this app."],
+    "defaultPrompt": [
+      "Use SuperDoc to accept the tracked changes in this .docx file.",
+      "Use SuperDoc to add a DOCX editor to this app."
+    ],
     "composerIcon": "./assets/icon.png",
     "logo": "./assets/icon.png"
   }

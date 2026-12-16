@@ -3471,7 +3471,7 @@ export const OPERATION_DEFINITIONS = {
   'tables.setLayout': {
     memberPath: 'tables.setLayout',
     description:
-      'Set the layout mode, preferred width, alignment and direction of the target table. Use autoFitMode "fitWindow" to make the table fill the page width.',
+      'Set the layout mode, preferred width, alignment, left indent and direction of the target table. Use autoFitMode "fitWindow" to make the table fill the page width.',
     expectedResult:
       'Returns a TableMutationResult receipt; reports NO_OP if the table already uses the requested layout mode.',
     requiresDocumentContext: true,
@@ -3480,7 +3480,7 @@ export const OPERATION_DEFINITIONS = {
       supportsDryRun: true,
       trackedSupport: 'always',
       possibleFailureCodes: ['INVALID_TARGET', 'NO_OP'],
-      throws: T_NOT_FOUND_COMMAND,
+      throws: [...T_NOT_FOUND_COMMAND, 'INVALID_ARGUMENT'],
     }),
     referenceDocPath: 'tables/set-layout.mdx',
     referenceGroup: 'tables',
@@ -4139,7 +4139,7 @@ export const OPERATION_DEFINITIONS = {
     memberPath: 'tables.getProperties',
     description: 'Retrieve layout, style, and authored row and grid column dimensions of a table.',
     expectedResult:
-      'Returns a TablesGetPropertiesOutput with direct table layout and style state and optional indexed rows and columns. Row heightPt and grid widthPt are authored points, not rendered sizes. Unspecified dimensions and unstored heightRule are omitted; explicit zero and auto are retained. Existing style options, borders, default cell margins, and cell spacing are included when explicitly set.',
+      'Returns a TablesGetPropertiesOutput with direct table layout and style state and optional indexed rows and columns. Row heightPt and grid widthPt are authored points, not rendered sizes. Unspecified dimensions and unstored heightRule are omitted; explicit zero and auto are retained. Existing style options, borders, default cell margins, cell spacing, and left indent are included when explicitly set. With includeResolved, resolved.leftIndentPt reports the left indent that applies after the table style and the default table style.',
     requiresDocumentContext: true,
     metadata: readOperation({
       idempotency: 'idempotent',

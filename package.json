@@ -36,7 +36,7 @@
     "lint:fix": "vp lint --fix packages shared scripts apps/cli apps/mcp apps/vscode-ext apps/docs examples",
     "pack": "pnpm run type-check && pnpm run pack:es",
     "release": "pnpm run type-check && pnpm --prefix packages/superdoc exec semantic-release",
-    "prepare": "if [ -z \"$CI\" ] && command -v vp >/dev/null 2>&1; then vp config --no-agent; fi",
+    "prepare": "sh scripts/install-git-hooks.sh",
     "watch": "pnpm --prefix packages/superdoc run watch:es",
     "check:all": "pnpm run format && pnpm run lint:fix && pnpm run test",
     "check:examples": "node --test scripts/__tests__/check-examples.test.mts && node scripts/check-examples.mts && pnpm --recursive --filter './examples/*' run typecheck && node scripts/check-examples-dev.mts && pnpm --recursive --filter './examples/*' run test",

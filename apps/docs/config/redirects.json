@@ -348,5 +348,10 @@
       "reason": "Changelog entries are named after their feature, without a date or version."
     }
   ],
-  "retiredRoutes": []
+  "retiredRoutes": [
+    {
+      "path": "/resources/word-compatibility/",
+      "reason": "The Word compatibility page is removed from the deployed site until it is ready to publish again."
+    }
+  ]
 }

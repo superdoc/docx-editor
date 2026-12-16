@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { delimiter, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isRecord } from '../lib/object-guards.mts';
 
@@ -1787,6 +1787,155 @@ test('a refused commit is told the hooks path for its own layout', () => {
       () => box.commit(exportedWithoutHooks, orbitHooks, 'b.txt'),
       (error: unknown) => / \.vite-hooks\/_\n/.test(stderrOf(error)),
     );
+  } finally {
+    box.dispose();
+  }
+});
+
+function runPrepare(packageDir: string): void {
+  const manifest: unknown = JSON.parse(readFileSync(join(PUBLIC_ROOT, 'package.json'), 'utf8'));
+  const scripts = isRecord(manifest) ? manifest.scripts : undefined;
+  const prepare = isRecord(scripts) ? scripts.prepare : undefined;
+  assert.equal(typeof prepare, 'string', 'package.json has no prepare script');
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${join(PUBLIC_ROOT, 'node_modules', '.bin')}${delimiter}${process.env.PATH}`,
+  };
+  for (const name of ['CI', 'VITE_GIT_HOOKS', 'HUSKY']) delete env[name];
+  mkdirSync(join(packageDir, 'scripts'), { recursive: true });
+  copyFileSync(
+    join(PUBLIC_ROOT, 'scripts', 'install-git-hooks.sh'),
+    join(packageDir, 'scripts', 'install-git-hooks.sh'),
+  );
+  execFileSync('sh', ['-c', String(prepare)], { cwd: packageDir, env, stdio: 'pipe' });
+}
+
+test('prepare replaces a hooks path that names one checkout, so every worktree runs its own hooks', () => {
+  const box = hookSandbox();
+  try {
+    const main = box.repo(join(box.scratch, 'main'));
+    const mainPackage = join(main, 'superdoc', 'public');
+    box.install(mainPackage);
+    mkdirSync(join(main, 'scripts'));
+    writeFileSync(join(main, 'scripts', 'keep.txt'), 'x\n');
+    box.git(
+      main,
+      'add',
+      'scripts',
+      'superdoc/public/.vite-hooks/pre-commit',
+      'superdoc/public/.vite-hooks/commit-msg',
+      'superdoc/public/.vite-hooks/guard.sh',
+    );
+    box.git(main, 'commit', '-q', '--no-verify', '-m', 'chore: add hooks');
+    const worktrees = ['a', 'b'].map((name) => {
+      const worktree = join(box.scratch, `worktree ${name}`);
+      box.git(main, 'worktree', 'add', '-q', '--detach', worktree, 'HEAD');
+      box.install(join(worktree, 'superdoc', 'public'));
+      rmSync(join(worktree, 'superdoc', 'public', '.vite-hooks', '_'), { recursive: true });
+      return worktree;
+    });
+    box.git(main, 'config', 'core.hooksPath', join(mainPackage, '.vite-hooks', '_'));
+    box.git(main, 'sparse-checkout', 'set', '--cone', 'scripts');
+    rmSync(join(main, 'superdoc'), { recursive: true });
+
+    for (const worktree of worktrees) {
+      runPrepare(join(worktree, 'superdoc', 'public'));
+      assert.equal(box.git(main, 'config', '--local', 'core.hooksPath').trim(), 'superdoc/public/.vite-hooks/_');
+    }
+    for (const worktree of worktrees) {
+      const packageDir = join(worktree, 'superdoc', 'public');
+      writeFileSync(join(packageDir, 'change.txt'), 'x\n');
+      box.git(worktree, 'add', 'superdoc/public/change.txt');
+      box.git(worktree, 'commit', '-q', '-m', 'feat: add change.txt');
+      assert.equal(box.ranIn('vp'), packageDir, `pre-commit did not run in ${worktree}`);
+      assert.equal(box.ranIn('commitlint'), packageDir, `commit-msg did not run in ${worktree}`);
+    }
+    writeFileSync(join(main, 'scripts', 'main.txt'), 'x\n');
+    box.git(main, 'add', 'scripts/main.txt');
+    box.git(main, 'commit', '-q', '-m', 'feat: add main.txt');
+    assert.equal(box.ranIn('vp'), null);
+  } finally {
+    box.dispose();
+  }
+});
+
+function oldCheckoutSandbox(box: HookSandbox) {
+  const main = box.repo(join(box.scratch, 'main'));
+  const mainPackage = join(main, 'superdoc', 'public');
+  const absolute = join(mainPackage, '.vite-hooks', '_');
+  box.install(mainPackage);
+  rmSync(absolute, { recursive: true });
+  box.git(
+    main,
+    'add',
+    'superdoc/public/.vite-hooks/pre-commit',
+    'superdoc/public/.vite-hooks/commit-msg',
+    'superdoc/public/.vite-hooks/guard.sh',
+  );
+  box.git(main, 'commit', '-q', '--no-verify', '-m', 'chore: add hooks');
+  runPrepare(mainPackage);
+  box.git(main, 'config', 'core.hooksPath', absolute);
+  const [prepared, sibling] = ['prepared', 'sibling'].map((name) => {
+    const worktree = join(box.scratch, `worktree ${name}`);
+    box.git(main, 'worktree', 'add', '-q', '--detach', worktree, 'HEAD');
+    box.install(join(worktree, 'superdoc', 'public'));
+    rmSync(join(worktree, 'superdoc', 'public', '.vite-hooks', '_'), { recursive: true });
+    return worktree;
+  });
+  const hooksPath = (): string => box.git(main, 'config', '--local', 'core.hooksPath').trim();
+  const commitIn = (worktree: string, file: string): void => {
+    writeFileSync(join(worktree, 'superdoc', 'public', file), 'x\n');
+    box.git(worktree, 'add', `superdoc/public/${file}`);
+    box.git(worktree, 'commit', '-q', '-m', `feat: add ${file}`);
+    const packageDir = join(worktree, 'superdoc', 'public');
+    assert.equal(box.ranIn('vp'), packageDir, `pre-commit did not run in ${worktree}`);
+    assert.equal(box.ranIn('commitlint'), packageDir, `commit-msg did not run in ${worktree}`);
+  };
+  return { main, absolute, prepared, sibling, hooksPath, commitIn };
+}
+
+test("prepare keeps hooks running in a sibling that still relies on the old checkout's dispatchers", () => {
+  const box = hookSandbox();
+  try {
+    const { main, prepared, sibling, hooksPath, commitIn } = oldCheckoutSandbox(box);
+    commitIn(sibling, 'before.txt');
+    runPrepare(join(prepared, 'superdoc', 'public'));
+    assert.equal(hooksPath(), 'superdoc/public/.vite-hooks/_');
+    commitIn(sibling, 'after.txt');
+    commitIn(main, 'main.txt');
+    commitIn(prepared, 'prepared.txt');
+  } finally {
+    box.dispose();
+  }
+});
+
+test('prepare restores the absolute hooks path when a sibling install fails, so a rerun retries it', () => {
+  const box = hookSandbox();
+  try {
+    const { absolute, prepared, sibling, hooksPath, commitIn } = oldCheckoutSandbox(box);
+    const blocker = join(sibling, 'superdoc', 'public', '.vite-hooks', '_');
+    writeFileSync(blocker, 'not a directory\n');
+    assert.throws(() => runPrepare(join(prepared, 'superdoc', 'public')));
+    assert.equal(hooksPath(), absolute);
+    commitIn(sibling, 'after-failure.txt');
+
+    rmSync(blocker);
+    runPrepare(join(prepared, 'superdoc', 'public'));
+    assert.equal(hooksPath(), 'superdoc/public/.vite-hooks/_');
+    commitIn(sibling, 'after-retry.txt');
+  } finally {
+    box.dispose();
+  }
+});
+
+test('prepare leaves a hooks path that is not a vite-hooks directory alone', () => {
+  const box = hookSandbox();
+  try {
+    const repo = box.repo(join(box.scratch, 'repo'));
+    const custom = join(box.scratch, 'custom hooks');
+    box.git(repo, 'config', 'core.hooksPath', custom);
+    runPrepare(repo);
+    assert.equal(box.git(repo, 'config', '--local', 'core.hooksPath').trim(), custom);
   } finally {
     box.dispose();
   }

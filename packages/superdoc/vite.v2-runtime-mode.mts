@@ -271,6 +271,7 @@ export function buildPackageModeDistAliases(v2Dist: string): V2RuntimeAlias[] {
       find: /^@superdoc\/docx-engine\/collaboration-worker$/,
       replacement: path.join(v2Dist, 'collaboration-worker.js'),
     },
+    { find: /^@superdoc\/docx-engine\/url$/, replacement: path.join(v2Dist, 'docx-engine.url.js') },
     { find: '@superdoc/docx-engine/style.css', replacement: path.join(v2Dist, 'style.css') },
     { find: /^@superdoc\/docx-engine$/, replacement: path.join(v2Dist, 'docx-engine.es.js') },
   ];

@@ -96,6 +96,15 @@ function requireFinitePositiveNumber(value: unknown, field: string): asserts val
   }
 }
 
+function validateImageSizeUnit(unit: unknown): void {
+  if (unit !== undefined && (typeof unit !== 'string' || !VALID_IMAGE_SIZE_UNITS.has(unit))) {
+    throw new DocumentApiValidationError('INVALID_INPUT', 'size.unit must be one of: px, pt, twip.', {
+      field: 'size.unit',
+      allowed: [...VALID_IMAGE_SIZE_UNITS],
+    });
+  }
+}
+
 function requireUnsignedInt32(value: unknown, field: string): asserts value is number {
   if (!isUnsignedInt32(value)) {
     throw new DocumentApiValidationError(
@@ -174,12 +183,7 @@ export function executeImagesSetSize(
   requireFinitePositiveNumber(input.size.width, 'size.width');
   requireFinitePositiveNumber(input.size.height, 'size.height');
 
-  if (input.size.unit !== undefined && !VALID_IMAGE_SIZE_UNITS.has(input.size.unit)) {
-    throw new DocumentApiValidationError('INVALID_INPUT', 'size.unit must be one of: px, pt, twip.', {
-      field: 'size.unit',
-      allowed: [...VALID_IMAGE_SIZE_UNITS],
-    });
-  }
+  validateImageSizeUnit(input.size.unit);
 
   return adapter.setSize(input, options);
 }
@@ -504,6 +508,7 @@ export function executeCreateImage(
   options?: MutationOptions,
 ): CreateImageResult {
   requireString(input?.src, 'src');
+  validateImageSizeUnit(input.size?.unit);
   validateStoryLocator(input?.in, 'in');
   const targetStory = input.at && 'target' in input.at ? input.at.target.story : undefined;
   validateStoryLocator(targetStory, 'at.target.story');

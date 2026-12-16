@@ -15,7 +15,8 @@ ships as a new id, not a new version of an existing one.
 
 from __future__ import annotations
 
-from typing import Any, Awaitable, Dict, List, Literal, Optional, Protocol
+import inspect
+from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Protocol
 
 from ..errors import SuperDocError
 
@@ -147,3 +148,34 @@ __all__ = [
     'register_preset',
     'unregister_preset',
 ]
+
+
+def execute_code_unsupported(preset_id: Any) -> SuperDocError:
+    return SuperDocError(
+        f'allowExecuteCode is not supported by preset "{preset_id}".',
+        code='INVALID_ARGUMENT',
+        details={'allowExecuteCode': True, 'preset': preset_id},
+    )
+
+
+def require_execute_code_support(method: Callable[..., Any], preset_id: Any) -> None:
+    try:
+        parameters = inspect.signature(method).parameters
+    except (TypeError, ValueError):
+        return
+    if 'allow_execute_code' in parameters or any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values()
+    ):
+        return
+    raise execute_code_unsupported(preset_id)
+
+
+def tool_name(tool: Any) -> str:
+    """Return a provider tool definition's name, or '' when it has none."""
+    if not isinstance(tool, dict):
+        return ''
+    function = tool.get('function')
+    if isinstance(function, dict) and isinstance(function.get('name'), str):
+        return function['name']
+    name = tool.get('name')
+    return name if isinstance(name, str) else ''

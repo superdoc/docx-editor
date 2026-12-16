@@ -97,6 +97,7 @@ export interface GetToolsOptions {
    * ignore this option.
    */
   excludeActions?: readonly string[];
+  allowExecuteCode?: boolean;
 }
 
 /**
@@ -109,6 +110,12 @@ export interface GetSystemPromptOptions {
   /** Drop the per-action documentation lines for these actions (core preset). */
   excludeActions?: readonly string[];
 }
+
+export type PresetDispatchOptions = InvokeOptions & {
+  excludeActions?: readonly string[];
+  /** Permit code execution in the host process. Only true permits it. */
+  allowExecuteCode?: boolean;
+};
 
 export interface GetToolsResult {
   tools: unknown[];
@@ -163,7 +170,7 @@ export interface PresetDescriptor {
     documentHandle: BoundDocApi,
     toolName: string,
     args: Record<string, unknown>,
-    invokeOptions?: InvokeOptions,
+    invokeOptions?: PresetDispatchOptions,
   ): Promise<unknown>;
 }
 

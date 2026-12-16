@@ -6,9 +6,9 @@
  * verbs — the action registry in agent/actions.ts).
  *
  * superdoc_execute_code (model-authored JS against a synchronous in-host doc)
- * is WIP: dispatchable for SDK callers, NOT advertised and NOT in the served
- * system prompt until it ships behind a safety flag. The agent_apply /
- * agent_verify / agent_operation tools are likewise dispatchable but never
+ * is advertised only when the host passes `allowExecuteCode: true`, and is
+ * never in the served system prompt. The agent_apply / agent_verify /
+ * agent_operation tools are dispatchable for SDK callers but never
  * advertised.
  *
  * @internal
@@ -18,10 +18,12 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { BoundDocApi } from '../generated/client.js';
+import { CONTRACT } from '../generated/contract.js';
 import type { InvokeOptions, OperationSpec } from '../runtime/process.js';
 import { SuperDocCliError } from '../runtime/errors.js';
 import {
   AGENT_TOOL_DEFINITIONS,
+  executeCodeTool,
   isAgentToolName,
   listAgentTools,
   validateExclusions,
@@ -36,6 +38,7 @@ import type {
   GetToolsOptions,
   GetToolsResult,
   PresetDescriptor,
+  PresetDispatchOptions,
   ToolCatalog,
   ToolCatalogEntry,
   ToolProvider,
@@ -407,6 +410,7 @@ function applyCacheMarkers(tools: unknown[], provider: ToolProvider, cacheReques
 
 async function coreGetTools(provider: ToolProvider, options?: GetToolsOptions): Promise<GetToolsResult> {
   const tools = listAgentTools(provider, { excludeActions: options?.excludeActions });
+  if (options?.allowExecuteCode === true) tools.push(executeCodeTool(provider));
   return applyCacheMarkers(tools, provider, options?.cache === true);
 }
 
@@ -452,10 +456,6 @@ function stripExcludedActionLines(prompt: string, excludedActions: ReadonlySet<s
 
 async function coreGetSystemPrompt(options?: GetSystemPromptOptions): Promise<string> {
   const { excludedActions } = validateExclusions({ excludeActions: options?.excludeActions });
-  // The core preset is ACTIONS-ONLY: superdoc_execute_code is WIP and not
-  // advertised, and the prompt documents only the action surface (this exact
-  // prompt is what the eval suite validates). Code-execution guidance will be
-  // added when the safety-flag work ships that tool.
   if (_actionsOnlyPromptCache == null) {
     _actionsOnlyPromptCache = await readPromptFile('system-prompt.md', 'Core system prompt');
   }
@@ -469,11 +469,43 @@ async function coreGetMcpPrompt(): Promise<string> {
   return _mcpPromptCache;
 }
 
+function runsHostCode(operationId: unknown): boolean {
+  if (operationId === 'doc.executeCode') return true;
+  if (typeof operationId !== 'string' || !operationId.startsWith('doc.preset.')) return false;
+  return CONTRACT.operations[operationId]?.mutates !== false;
+}
+
+function operationIdsNamedBy(toolName: string, args: Record<string, unknown>): unknown[] {
+  if (toolName === 'agent_operation') return [args.operationId];
+  if (toolName !== 'agent_apply' || !isRecord(args.plan) || !Array.isArray(args.plan.steps)) return [];
+  return args.plan.steps.flatMap((step: unknown) => (isRecord(step) ? [step.operationId] : []));
+}
+
+function refuseCodeExecutionWithoutOptIn(
+  toolName: string,
+  args: Record<string, unknown>,
+  allowExecuteCode: boolean,
+): void {
+  if (allowExecuteCode) return;
+  if (toolName === 'superdoc_execute_code') {
+    throw new SuperDocCliError(
+      'superdoc_execute_code runs only when the host passes allowExecuteCode: true. Nothing was run.',
+      { code: 'INVALID_ARGUMENT', details: { toolName, reason: 'execute-code-not-allowed' } },
+    );
+  }
+  const operationId = operationIdsNamedBy(toolName, args).find(runsHostCode);
+  if (operationId === undefined) return;
+  throw new SuperDocCliError(
+    `${toolName} cannot run ${String(operationId)} unless the host passes allowExecuteCode: true. Nothing was run.`,
+    { code: 'INVALID_ARGUMENT', details: { toolName, operationId, reason: 'execute-code-not-allowed' } },
+  );
+}
+
 async function coreDispatch(
   documentHandle: BoundDocApi,
   toolName: string,
   args: Record<string, unknown>,
-  invokeOptions?: InvokeOptions,
+  invokeOptions?: PresetDispatchOptions,
 ): Promise<unknown> {
   if (!isRecord(args)) {
     throw new SuperDocCliError(`Tool arguments for ${toolName} must be an object.`, {
@@ -491,7 +523,7 @@ async function coreDispatch(
   // Defense-in-depth for exclusion configs: a host that narrowed the advertised
   // surface (getTools excludeActions) can pass the same list here so a
   // guessed/injected call to an excluded action is refused, not run.
-  const exclusionOptions = invokeOptions as (InvokeOptions & { excludeActions?: readonly string[] }) | undefined;
+  const exclusionOptions = invokeOptions;
   if (
     toolName === 'superdoc_perform_action' &&
     typeof sanitizedArgs.action === 'string' &&
@@ -503,12 +535,13 @@ async function coreDispatch(
     });
   }
   let forwardOptions = invokeOptions;
-  if (exclusionOptions && 'excludeActions' in exclusionOptions) {
-    const { excludeActions: _ea, ...rest } = exclusionOptions;
+  if (exclusionOptions) {
+    const { excludeActions: _ea, allowExecuteCode: _aec, ...rest } = exclusionOptions;
     forwardOptions = rest as InvokeOptions;
   }
   if (isAgentToolName(toolName)) {
     validateAgentToolArgs(toolName, sanitizedArgs);
+    refuseCodeExecutionWithoutOptIn(toolName, sanitizedArgs, invokeOptions?.allowExecuteCode === true);
     return dispatchAgentTool(documentHandle, toolName, sanitizedArgs, forwardOptions);
   }
   throw new SuperDocCliError(`Unknown tool: ${toolName}`, {
@@ -520,7 +553,7 @@ async function coreDispatch(
 export const corePreset: PresetDescriptor = {
   id: 'core',
   description:
-    'Actions-only LLM surface: superdoc_inspect (reads) and superdoc_perform_action (named, deterministic edit verbs). superdoc_execute_code exists but is WIP — dispatchable, not advertised.',
+    'Actions-only LLM surface: superdoc_inspect (reads) and superdoc_perform_action (named, deterministic edit verbs). superdoc_execute_code is advertised only with allowExecuteCode: true.',
   supportsCacheControl: true,
 
   getTools: coreGetTools,

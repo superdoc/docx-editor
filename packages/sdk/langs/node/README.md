@@ -146,6 +146,8 @@ Multi-action tools use an `action` field to select the underlying operation. Sin
 | `getToolCatalog()` | Load the grouped tool catalog with metadata |
 | `getSystemPrompt()` | Read the bundled system prompt for intent tools |
 
+Use `createAgentToolkit` to bind dispatch to the tools offered to the model. The core preset leaves code execution off by default. Only enable it when the host trusts the code to run in its process. Pass `allowExecuteCode: true` when creating the toolkit or calling the standalone dispatcher.
+
 ## Part of SuperDoc
 
 This SDK is part of [SuperDoc](https://github.com/superdoc/docx-editor) — open-source DOCX editing and tooling. Renders, edits, and automates .docx in the browser and on the server.

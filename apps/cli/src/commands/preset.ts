@@ -53,6 +53,14 @@ function isToolProvider(value: unknown): value is ToolProvider {
   return typeof value === 'string' && (TOOL_PROVIDERS as readonly string[]).includes(value);
 }
 
+function codeOptIn(parsed: ParsedArgs): boolean {
+  const enabled = getBooleanOption(parsed, 'allowExecuteCode');
+  if (enabled && presetFromArg(parsed) !== 'core') {
+    throw new CliError('INVALID_ARGUMENT', '--allowExecuteCode requires --preset core.');
+  }
+  return enabled;
+}
+
 function presetFromArg(parsed: ParsedArgs): string | undefined {
   const raw = getStringOption(parsed, 'preset');
   if (typeof raw !== 'string' || raw.length === 0) return undefined;
@@ -119,11 +127,11 @@ export async function runPresetGetToolsCommand(tokens: string[], _context: Comma
       command: 'preset get-tools',
       data: {
         usage: [
-          'superdoc preset get-tools --provider <openai|anthropic|vercel|generic> [--preset <id>] [--cache] [--excludeActions <a,b>]',
+          'superdoc preset get-tools --provider <openai|anthropic|vercel|generic> [--preset <id>] [--cache] [--excludeActions <a,b>] [--allowExecuteCode]',
         ],
       },
       pretty:
-        'Usage: superdoc preset get-tools --provider <openai|anthropic|vercel|generic> [--preset <id>] [--cache] [--excludeActions <a,b>]',
+        'Usage: superdoc preset get-tools --provider <openai|anthropic|vercel|generic> [--preset <id>] [--cache] [--excludeActions <a,b>] [--allowExecuteCode]',
     };
   }
   const provider = getStringOption(parsed, 'provider');
@@ -135,7 +143,7 @@ export async function runPresetGetToolsCommand(tokens: string[], _context: Comma
   }
   const cache = getBooleanOption(parsed, 'cache');
   const excludeActions = parseCsvOption(parsed, 'excludeActions');
-  const result = await runPresetGetTools(presetFromArg(parsed), provider, cache, excludeActions);
+  const result = await runPresetGetTools(presetFromArg(parsed), provider, cache, excludeActions, codeOptIn(parsed));
   return {
     command: 'preset get-tools',
     data: result as unknown as Record<string, unknown>,
@@ -226,9 +234,12 @@ export async function runPresetDispatchCommand(tokens: string[], context: Comman
     return {
       command: 'preset dispatch',
       data: {
-        usage: ['superdoc preset dispatch --session <id> --tool-name <name> --args-json <json> [--preset <id>]'],
+        usage: [
+          'superdoc preset dispatch --session <id> --tool-name <name> --args-json <json> [--preset <id>] [--allowExecuteCode]',
+        ],
       },
-      pretty: 'Usage: superdoc preset dispatch --session <id> --tool-name <name> --args-json <json> [--preset <id>]',
+      pretty:
+        'Usage: superdoc preset dispatch --session <id> --tool-name <name> --args-json <json> [--preset <id>] [--allowExecuteCode]',
     };
   }
 
@@ -244,6 +255,7 @@ export async function runPresetDispatchCommand(tokens: string[], context: Comman
       : {};
 
   const presetId = presetFromArg(parsed);
+  const allowExecuteCode = codeOptIn(parsed);
   const expectedRevision = typeof parsedArgs.expectedRevision === 'number' ? parsedArgs.expectedRevision : undefined;
 
   return withActiveContext(
@@ -270,6 +282,7 @@ export async function runPresetDispatchCommand(tokens: string[], context: Comman
         const revisionBefore = readRevision();
 
         const result = await runPresetDispatch(presetId, toolName, args, opened.editor, {
+          allowExecuteCode,
           excludeActions: parseCsvOption(parsed, 'excludeActions'),
           executeCodeTimeoutMs: scriptTimeoutMs(context.timeoutMs),
         });

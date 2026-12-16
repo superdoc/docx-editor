@@ -257,7 +257,13 @@ export { dispatchIntentTool } from './generated/intent-dispatch.generated.js';
 export type { BoundDocApi } from './generated/client.js';
 export type { ActionName } from './agent/actions.js';
 export type { AgentReceipt } from './agent/runtime.js';
-export type { GetSystemPromptOptions, GetToolsOptions, GetToolsResult, PresetDescriptor } from './presets.js';
+export type {
+  GetSystemPromptOptions,
+  GetToolsOptions,
+  GetToolsResult,
+  PresetDescriptor,
+  PresetDispatchOptions,
+} from './presets.js';
 export { createAgentToolkit } from './tools.js';
 export type { AgentToolkit, CreateAgentToolkitInput } from './tools.js';
 // Custom-action authoring kit: define actions in two execution tiers

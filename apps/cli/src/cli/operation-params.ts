@@ -1311,6 +1311,12 @@ const CLI_ONLY_METADATA: Record<CliOnlyOperationId, CliOperationMetadata> = {
         description: 'Apply provider-specific prompt-cache markers.',
       },
       {
+        name: 'allowExecuteCode',
+        kind: 'flag',
+        type: 'boolean',
+        description: 'Advertise the core preset code tool. Off by default.',
+      },
+      {
         name: 'excludeActions',
         kind: 'flag',
         type: 'string',
@@ -1376,6 +1382,12 @@ const CLI_ONLY_METADATA: Record<CliOnlyOperationId, CliOperationMetadata> = {
         flag: 'args-json',
         type: 'json',
         description: 'Tool arguments as a JSON object (matches the preset tool input schema).',
+      },
+      {
+        name: 'allowExecuteCode',
+        kind: 'flag',
+        type: 'boolean',
+        description: 'Permit the core preset to run code in the host process. Off by default.',
       },
       {
         name: 'excludeActions',

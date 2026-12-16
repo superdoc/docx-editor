@@ -237,6 +237,8 @@ def test_create_agent_toolkit_binds_preset_and_exclusions(monkeypatch):
     recorded = {}
 
     class _RecordingPreset:
+        id = 'core'
+
         def dispatch(self, document_handle, tool_name, args=None, invoke_options=None, *, exclude_actions=None):
             recorded['dispatch'] = {'tool': tool_name, 'exclude_actions': exclude_actions}
             return 'dispatched'
@@ -247,7 +249,8 @@ def test_create_agent_toolkit_binds_preset_and_exclusions(monkeypatch):
 
         def get_tools(self, provider, *, cache=False, exclude_actions=None):
             recorded['tools_exclusions'] = exclude_actions
-            return {'tools': ['t'], 'cacheStrategy': 'none'}
+            return {'tools': [{'type': 'function', 'function': {'name': 'superdoc_perform_action'}}],
+                    'cacheStrategy': 'none'}
 
     monkeypatch.setattr(tools_api, 'get_preset', lambda preset=None: _RecordingPreset())
 

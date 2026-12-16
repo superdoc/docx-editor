@@ -610,9 +610,10 @@ async function runCustomAction(
 // Tool-list merging — mirror the provider shapes from agent/catalog.ts
 // ---------------------------------------------------------------------------
 
-function toolNameOf(tool: unknown): string {
-  const t = tool as { name?: string; function?: { name?: string } };
-  return t?.function?.name ?? t?.name ?? '';
+export function toolNameOf(tool: unknown): string {
+  if (!isRecord(tool)) return '';
+  if (isRecord(tool.function) && typeof tool.function.name === 'string') return tool.function.name;
+  return typeof tool.name === 'string' ? tool.name : '';
 }
 
 /**

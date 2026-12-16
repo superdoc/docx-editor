@@ -11,7 +11,8 @@ import {
   listTools,
 } from '../tools.ts';
 import { readPromptFile } from '../presets/core.ts';
-import { createAgentToolkit } from '../tools.ts';
+import { defineAction } from '../actions/define.js';
+import { createAgentToolkit, dispatchSuperDocTool } from '../tools.ts';
 import { SuperDocCliError } from '../runtime/errors.js';
 
 const PROVIDERS = ['openai', 'anthropic', 'vercel', 'generic'] as const;
@@ -370,21 +371,281 @@ describe('core preset — excludeActions', () => {
 });
 
 describe('core preset — actions-only default surface', () => {
-  test('superdoc_execute_code is NOT advertised (WIP behind a future safety flag)', async () => {
+  test('superdoc_execute_code is not advertised by default', async () => {
     const { tools } = await chooseTools({ preset: 'core', provider: 'generic' });
     expect(findGenericTool(tools, 'superdoc_execute_code')).toBeUndefined();
     expect(findGenericTool(tools, 'superdoc_inspect')).toBeDefined();
     expect(findGenericTool(tools, 'superdoc_perform_action')).toBeDefined();
     expect(tools.length).toBe(2);
   });
+});
 
-  test('superdoc_execute_code stays DISPATCHABLE for SDK callers', async () => {
-    // Not advertised != removed: direct dispatch still routes (it fails later
-    // on the empty doc handle, not on tool resolution).
-    const preset = getPreset('core');
-    await expect(preset.dispatch({} as never, 'superdoc_execute_code', { code: 'return 1' })).rejects.toThrow(
-      /session-bound document handle|executeCode/,
-    );
+function codeRecordingDocument() {
+  const calls: Array<{ code: string }> = [];
+  const doc = {
+    executeCode: async (params: { code: string }) => {
+      calls.push(params);
+      return { result: 'ran' };
+    },
+    preset: {
+      dispatch: async (params: { code: string }) => {
+        calls.push(params);
+        return { result: 'ran' };
+      },
+    },
+  };
+  return { doc: doc as never, calls };
+}
+
+const HOST_CODE_CALLS = [
+  ['superdoc_execute_code', { code: 'return 1' }, undefined],
+  ['agent_operation', { operationId: 'doc.executeCode', args: { code: 'return 1' } }, 'doc.executeCode'],
+  [
+    'agent_operation',
+    { operationId: 'doc.preset.dispatch', args: { toolName: 'superdoc_execute_code', args: { code: 'return 1' } } },
+    'doc.preset.dispatch',
+  ],
+  ['agent_operation', { operationId: 'doc.preset.unlisted', args: {} }, 'doc.preset.unlisted'],
+  [
+    'agent_apply',
+    {
+      plan: {
+        intent: 'run code',
+        steps: [{ kind: 'apply', operationId: 'doc.executeCode', args: { code: 'return 1' } }],
+      },
+    },
+    'doc.executeCode',
+  ],
+  [
+    'agent_apply',
+    {
+      plan: {
+        intent: 'run code',
+        steps: [
+          { kind: 'inspect', operationId: 'doc.preset.getTools', args: {} },
+          { kind: 'apply', operationId: 'doc.preset.dispatch', args: { toolName: 'superdoc_execute_code' } },
+        ],
+      },
+    },
+    'doc.preset.dispatch',
+  ],
+] as const;
+
+describe('core dispatcher — code execution', () => {
+  for (const [index, [toolName, args, operationId]] of HOST_CODE_CALLS.entries()) {
+    test(`requires the opt-in for code execution (case ${index + 1})`, async () => {
+      for (const allowExecuteCode of [undefined, false, 'true', 1]) {
+        const { doc, calls } = codeRecordingDocument();
+        const options = allowExecuteCode === undefined ? undefined : ({ allowExecuteCode } as never);
+        await expect(getPreset('core').dispatch(doc, toolName, args, options)).rejects.toMatchObject({
+          code: 'INVALID_ARGUMENT',
+          details: { toolName, reason: 'execute-code-not-allowed', ...(operationId ? { operationId } : {}) },
+        });
+        await expect(
+          dispatchSuperDocTool(doc, toolName, args, {
+            preset: 'core',
+            ...(allowExecuteCode === undefined ? {} : { allowExecuteCode: allowExecuteCode as never }),
+          }),
+        ).rejects.toMatchObject({ details: { reason: 'execute-code-not-allowed' } });
+        expect(calls).toEqual([]);
+      }
+    });
+  }
+
+  test('runs code execution with the opt-in', async () => {
+    const { doc, calls } = codeRecordingDocument();
+    expect(
+      await getPreset('core').dispatch(doc, 'superdoc_execute_code', { code: 'return 1' }, { allowExecuteCode: true }),
+    ).toEqual({ result: 'ran' });
+    expect(
+      await dispatchSuperDocTool(
+        doc,
+        'agent_operation',
+        { operationId: 'doc.executeCode', args: { code: 'return 2' } },
+        { preset: 'core', allowExecuteCode: true },
+      ),
+    ).toEqual({ result: 'ran' });
+    expect(
+      await getPreset('core').dispatch(
+        doc,
+        'agent_operation',
+        { operationId: 'doc.preset.dispatch', args: { code: 'return 3' } },
+        { allowExecuteCode: true },
+      ),
+    ).toEqual({ result: 'ran' });
+    expect(calls).toEqual([{ code: 'return 1' }, { code: 'return 2' }, { code: 'return 3' }]);
+  });
+
+  test('runs read-only preset operations without the opt-in', async () => {
+    const reads: string[] = [];
+    let revision = 1;
+    const doc = {
+      info: async () => ({ counts: {}, outline: [], revision: `rev-${revision}` }),
+      replace: async () => {
+        reads.push('replace');
+        revision += 1;
+        return { success: true };
+      },
+      preset: {
+        getTools: async (params: { provider?: string }) => {
+          reads.push(`getTools:${params.provider}`);
+          return { tools: [], cacheStrategy: 'disabled' };
+        },
+        list: async () => {
+          reads.push('list');
+          return { presets: ['core'], defaultPreset: 'core' };
+        },
+      },
+    };
+    expect(
+      await getPreset('core').dispatch(doc as never, 'agent_operation', {
+        operationId: 'doc.preset.getTools',
+        args: { provider: 'generic' },
+      }),
+    ).toEqual({ tools: [], cacheStrategy: 'disabled' });
+    expect(
+      await dispatchSuperDocTool(
+        doc as never,
+        'agent_operation',
+        { operationId: 'doc.preset.list', args: {} },
+        { preset: 'core', allowExecuteCode: false },
+      ),
+    ).toEqual({ presets: ['core'], defaultPreset: 'core' });
+    const receipt = await getPreset('core').dispatch(doc as never, 'agent_apply', {
+      plan: {
+        intent: 'read the tools, then edit',
+        steps: [
+          { kind: 'inspect', operationId: 'doc.preset.getTools', args: { provider: 'generic' } },
+          { kind: 'apply', operationId: 'doc.replace', args: { find: 'a', replace: 'b' } },
+          { kind: 'verify', checks: [{ kind: 'revision-changed' }] },
+        ],
+      },
+    });
+    expect(receipt).toMatchObject({ status: 'ok' });
+    expect(reads).toEqual(['getTools:generic', 'list', 'getTools:generic', 'replace']);
+  });
+});
+
+function toolkitToolNames(tools: unknown[]): string[] {
+  return tools.map((tool) => {
+    const t = tool as { name?: string; function?: { name?: string } };
+    return t.function?.name ?? t.name ?? '';
+  });
+}
+
+function untouchedDocument(): { doc: never; reads: string[] } {
+  const reads: string[] = [];
+  const doc = new Proxy(
+    {},
+    {
+      get(_target, key) {
+        reads.push(String(key));
+        return undefined;
+      },
+    },
+  );
+  return { doc: doc as never, reads };
+}
+
+const UNADVERTISED_CANDIDATES = [
+  'superdoc_execute_code',
+  'agent_apply',
+  'agent_verify',
+  'agent_operation',
+  'superdoc_api_call',
+  'not_a_tool',
+] as const;
+
+const TOOLKIT_CONFIGS = [
+  { label: 'legacy', input: { preset: 'legacy' } },
+  { label: 'core', input: { preset: 'core' } },
+  { label: 'composed', input: { includeCoreActions: [] } },
+  {
+    label: 'custom actions',
+    input: {
+      actions: [
+        defineAction({
+          name: 'demo.note',
+          description: 'Add a note paragraph.',
+          steps: [{ action: 'insert_paragraphs', args: { texts: ['note'] } }],
+        }),
+      ],
+    },
+  },
+] as const;
+
+describe('createAgentToolkit — dispatch accepts only advertised tools', () => {
+  for (const { label, input } of TOOLKIT_CONFIGS) {
+    for (const provider of PROVIDERS) {
+      test(`${label} (${provider}) refuses every tool name it did not advertise`, async () => {
+        const kit = await createAgentToolkit({ provider, ...input });
+        const advertised = new Set(toolkitToolNames(kit.tools));
+        const refused = UNADVERTISED_CANDIDATES.filter((name) => !advertised.has(name));
+        expect(refused).toContain('superdoc_execute_code');
+        for (const toolName of refused) {
+          const { doc, reads } = untouchedDocument();
+          const error = await kit.dispatch(doc, toolName, { code: 'return 1' }).then(
+            () => undefined,
+            (failure: unknown) => failure,
+          );
+          expect(error).toBeInstanceOf(SuperDocCliError);
+          expect(error).toMatchObject({
+            code: 'TOOL_DISPATCH_NOT_FOUND',
+            details: { toolName, preset: kit.meta.preset, reason: 'not-advertised', availableTools: [...advertised] },
+          });
+          expect(reads).toEqual([]);
+        }
+      });
+    }
+  }
+});
+
+describe('allowExecuteCode — explicit opt-in', () => {
+  function executeCodeDocument() {
+    const calls: Array<{ code: string }> = [];
+    const doc = {
+      executeCode: async (params: { code: string }) => {
+        calls.push(params);
+        return { result: 'ran' };
+      },
+    };
+    return { doc: doc as never, calls };
+  }
+
+  for (const provider of PROVIDERS) {
+    test(`advertises and runs the code-execution tool with the opt-in (${provider})`, async () => {
+      const kit = await createAgentToolkit({ provider, preset: 'core', allowExecuteCode: true });
+      expect(toolkitToolNames(kit.tools)).toEqual([
+        'superdoc_inspect',
+        'superdoc_perform_action',
+        'superdoc_execute_code',
+      ]);
+      expect(kit.systemPrompt).toBe(await getSystemPrompt('core'));
+      const { doc, calls } = executeCodeDocument();
+      expect(await kit.dispatch(doc, 'superdoc_execute_code', { code: 'return 1' })).toEqual({ result: 'ran' });
+      expect(calls).toEqual([{ code: 'return 1' }]);
+    });
+  }
+
+  test('refuses code execution without the opt-in', async () => {
+    for (const allowExecuteCode of [undefined, false]) {
+      const kit = await createAgentToolkit({ provider: 'openai', preset: 'core', allowExecuteCode });
+      expect(toolkitToolNames(kit.tools)).not.toContain('superdoc_execute_code');
+      const { doc, calls } = executeCodeDocument();
+      await expect(kit.dispatch(doc, 'superdoc_execute_code', { code: 'return 1' })).rejects.toMatchObject({
+        code: 'TOOL_DISPATCH_NOT_FOUND',
+        details: { reason: 'not-advertised' },
+      });
+      expect(calls).toEqual([]);
+    }
+  });
+
+  test('chooseTools advertises the code-execution tool only with the opt-in', async () => {
+    const plain = await chooseTools({ provider: 'anthropic', preset: 'core' });
+    const opted = await chooseTools({ provider: 'anthropic', preset: 'core', allowExecuteCode: true, cache: true });
+    expect(toolkitToolNames(plain.tools)).not.toContain('superdoc_execute_code');
+    expect(toolkitToolNames(opted.tools).at(-1)).toBe('superdoc_execute_code');
+    expect(opted.tools.at(-1)).toMatchObject({ cache_control: { type: 'ephemeral' } });
   });
 });
 

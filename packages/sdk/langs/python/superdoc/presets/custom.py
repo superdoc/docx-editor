@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Dict, List, Optional, Sequence
 
 from ..errors import SuperDocError
-from . import ToolProvider, get_preset
+from . import ToolProvider, get_preset, require_execute_code_support, tool_name as _tool_name
 
 # ---------------------------------------------------------------------------
 # Built-in core action names. MUST stay in sync with ACTION_NAMES_LIST in
@@ -320,15 +320,6 @@ def _assert_actions_valid(
 # ---------------------------------------------------------------------------
 # Tool-list merging — mirror provider shapes from agent/catalog.ts
 # ---------------------------------------------------------------------------
-
-
-def _tool_name(tool: Any) -> str:
-    if not isinstance(tool, dict):
-        return ''
-    fn = tool.get('function')
-    if isinstance(fn, dict) and isinstance(fn.get('name'), str):
-        return fn['name']
-    return tool.get('name', '') if isinstance(tool.get('name'), str) else ''
 
 
 def _custom_actions_description(actions: Sequence[Dict[str, Any]]) -> str:
@@ -815,6 +806,14 @@ async def _run_custom_action_async(base: Any, action: Dict[str, Any], document_h
     return await _run_native_action_async(action, document_handle, args)
 
 
+def _execute_code_options(base: Any, enabled: bool, *methods: str) -> Dict[str, Any]:
+    if enabled is not True:
+        return {}
+    for name in methods:
+        require_execute_code_support(getattr(base, name), base.id)
+    return {'allow_execute_code': True}
+
+
 def _split_exclusions(by_name: dict, exclude_actions: Optional[list]) -> tuple:
     """excludeActions may name BUILT-IN actions (forwarded to the base, which
     validates them) or CUSTOM actions (handled by the wrapper — the base would
@@ -844,9 +843,10 @@ class _ExtendedPreset:
 
     # --- tool surface ---
     def get_tools(self, provider: ToolProvider, *, cache: bool = False,
-                  exclude_actions: Optional[list] = None) -> Dict[str, Any]:
+                  exclude_actions: Optional[list] = None, allow_execute_code: bool = False) -> Dict[str, Any]:
         custom_excluded, builtin_excluded = _split_exclusions(self._by_name, exclude_actions)
         base_kwargs = {'exclude_actions': builtin_excluded} if builtin_excluded else {}
+        base_kwargs.update(_execute_code_options(self._base, allow_execute_code, 'get_tools', 'dispatch', 'dispatch_async'))
         result = self._base.get_tools(provider, cache=cache, **base_kwargs)
         active = [r for r in self._actions if r['name'] not in custom_excluded]
         if not active:
@@ -901,6 +901,7 @@ class _ExtendedPreset:
         invoke_options: Optional[Dict[str, Any]] = None,
         *,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Any:
         action = self._resolve_custom(tool_name, args)
         if action is not None:
@@ -914,7 +915,10 @@ class _ExtendedPreset:
                 )
             return _run_custom_action(self._base, action, document_handle, args, invoke_options,
                                       from_perform_action=tool_name == 'superdoc_perform_action')
-        return self._base.dispatch(document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions)
+        return self._base.dispatch(
+            document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions,
+            **_execute_code_options(self._base, allow_execute_code, 'dispatch'),
+        )
 
     async def dispatch_async(
         self,
@@ -924,6 +928,7 @@ class _ExtendedPreset:
         invoke_options: Optional[Dict[str, Any]] = None,
         *,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Any:
         action = self._resolve_custom(tool_name, args)
         if action is not None:
@@ -935,7 +940,10 @@ class _ExtendedPreset:
                 )
             return await _run_custom_action_async(self._base, action, document_handle, args, invoke_options,
                                                   from_perform_action=tool_name == 'superdoc_perform_action')
-        return await self._base.dispatch_async(document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions)
+        return await self._base.dispatch_async(
+            document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions,
+            **_execute_code_options(self._base, allow_execute_code, 'dispatch_async'),
+        )
 
     def _resolve_custom(self, tool_name: str, args: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         # Advertised surface == dispatchable surface: in standalone mode custom
@@ -996,7 +1004,7 @@ class _ComposedPreset:
     _system_prompt: Optional[str]
 
     def get_tools(self, provider: ToolProvider, *, cache: bool = False,
-                  exclude_actions: Optional[list] = None) -> Dict[str, Any]:
+                  exclude_actions: Optional[list] = None, allow_execute_code: bool = False) -> Dict[str, Any]:
         custom_excluded, builtin_excluded = _split_exclusions(self._by_name, exclude_actions)
         # The allowlist is implemented as a DERIVED exclusion forwarded to the
         # base, so core narrows the enum, the grouped description, AND the
@@ -1005,6 +1013,7 @@ class _ComposedPreset:
         derived = sorted(BUILTIN_ACTION_NAMES - self._include_core) if self._include_core is not None else []
         merged_excludes = sorted({*derived, *(builtin_excluded or [])})
         base_kwargs = {'exclude_actions': merged_excludes} if merged_excludes else {}
+        base_kwargs.update(_execute_code_options(self._base, allow_execute_code, 'get_tools', 'dispatch', 'dispatch_async'))
         result = self._base.get_tools(provider, cache=cache, **base_kwargs)
         tools = list(result.get('tools') or [])
         if self._drop_superdoc_execute_code:
@@ -1094,6 +1103,7 @@ class _ComposedPreset:
         invoke_options: Optional[Dict[str, Any]] = None,
         *,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Any:
         if tool_name == 'superdoc_perform_action' and isinstance(args, dict) and isinstance(args.get('action'), str):
             action = self._by_name.get(args['action'])
@@ -1116,7 +1126,10 @@ class _ComposedPreset:
                     details={'toolName': tool_name, 'action': args['action'], 'excluded': True,
                              'excludedBy': 'includeCoreActions'},
                 )
-        return self._base.dispatch(document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions)
+        return self._base.dispatch(
+            document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions,
+            **_execute_code_options(self._base, allow_execute_code, 'dispatch'),
+        )
 
     async def dispatch_async(
         self,
@@ -1126,6 +1139,7 @@ class _ComposedPreset:
         invoke_options: Optional[Dict[str, Any]] = None,
         *,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Any:
         if tool_name == 'superdoc_perform_action' and isinstance(args, dict) and isinstance(args.get('action'), str):
             action = self._by_name.get(args['action'])
@@ -1145,7 +1159,10 @@ class _ComposedPreset:
                     details={'toolName': tool_name, 'action': args['action'], 'excluded': True,
                              'excludedBy': 'includeCoreActions'},
                 )
-        return await self._base.dispatch_async(document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions)
+        return await self._base.dispatch_async(
+            document_handle, tool_name, args, invoke_options, exclude_actions=exclude_actions,
+            **_execute_code_options(self._base, allow_execute_code, 'dispatch_async'),
+        )
 
 
 def compose_preset(

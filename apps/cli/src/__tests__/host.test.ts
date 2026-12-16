@@ -593,6 +593,7 @@ describe('CLI host mode', () => {
           'core',
           '--tool-name',
           'superdoc_execute_code',
+          '--allowExecuteCode',
           '--args-json',
           JSON.stringify({
             code: `await new Promise((resolve) => setTimeout(resolve, 1200)); doc.create.paragraph({ text: '${marker}' }); return 'late';`,

@@ -18,12 +18,14 @@ import {
   unregisterPreset,
   type CacheStrategy,
   type GetSystemPromptOptions,
+  type PresetDispatchOptions,
   type ToolCatalog,
   type ToolCatalogEntry,
   type ToolCatalogOperation,
   type ToolProvider,
 } from './presets.js';
-import { extendPreset, composePreset, type ActionSpec } from './actions/define.js';
+import { SuperDocCliError } from './runtime/errors.js';
+import { extendPreset, composePreset, toolNameOf, type ActionSpec } from './actions/define.js';
 
 export { DEFAULT_PRESET, getPreset, listPresets, registerPreset, unregisterPreset };
 export type {
@@ -69,7 +71,52 @@ export type ToolChooserInput = {
    * ignore it. Unknown names throw.
    */
   excludeActions?: readonly string[];
+  /** Advertise and enable the core preset code tool. Off by default. */
+  allowExecuteCode?: boolean;
 };
+
+function advertisedToolNames(tools: readonly unknown[]): ReadonlySet<string> {
+  return new Set(tools.map(toolNameOf).filter(Boolean));
+}
+
+function assertExecuteCodeAdvertised(
+  requested: boolean | undefined,
+  tools: readonly unknown[],
+  presetId: string,
+): void {
+  if (requested !== true || advertisedToolNames(tools).has('superdoc_execute_code')) return;
+  throw new SuperDocCliError(`allowExecuteCode is not supported by preset "${presetId}".`, {
+    code: 'INVALID_ARGUMENT',
+    details: { allowExecuteCode: true, preset: presetId },
+  });
+}
+
+function dispatchAdvertisedOnly(
+  tools: readonly unknown[],
+  presetId: string,
+  dispatch: AgentToolkit['dispatch'],
+): AgentToolkit['dispatch'] {
+  const advertised = advertisedToolNames(tools);
+  return async (documentHandle, toolName, args = {}, invokeOptions) => {
+    if (typeof toolName !== 'string' || !advertised.has(toolName)) {
+      const provided = [...advertised].join(', ') || 'no tools';
+      const message =
+        typeof toolName === 'string'
+          ? `Unknown tool: ${toolName}. This toolkit provides: ${provided}.`
+          : `The tool name must be a string. This toolkit provides: ${provided}.`;
+      throw new SuperDocCliError(message, {
+        code: 'TOOL_DISPATCH_NOT_FOUND',
+        details: {
+          toolName: typeof toolName === 'string' ? toolName : null,
+          preset: presetId,
+          availableTools: [...advertised],
+          reason: 'not-advertised',
+        },
+      });
+    }
+    return dispatch(documentHandle, toolName, args, invokeOptions);
+  };
+}
 
 /**
  * Select tools for a specific provider from a preset.
@@ -97,10 +144,13 @@ export async function chooseTools(input: ToolChooserInput): Promise<{
 }> {
   const presetId = input.preset ?? DEFAULT_PRESET;
   const preset = getPreset(presetId);
+  const allowExecuteCode = input.allowExecuteCode === true;
   const { tools, cacheStrategy } = await preset.getTools(input.provider, {
     cache: input.cache === true,
     excludeActions: input.excludeActions,
+    ...(allowExecuteCode ? { allowExecuteCode } : {}),
   });
+  assertExecuteCodeAdvertised(allowExecuteCode, tools, presetId);
   return {
     tools,
     meta: {
@@ -143,6 +193,9 @@ export async function listTools(provider: ToolProvider, preset?: string): Promis
  * The document handle injects session targeting automatically; tool arguments
  * should not contain `doc` or `sessionId`.
  *
+ * Accepts any tool name the preset routes; check model-supplied names against
+ * the tools you sent. Code execution requires `allowExecuteCode: true`.
+ *
  * For preset-aware dispatch — e.g. when comparing two presets — call
  * `getPreset('id').dispatch(...)` directly.
  */
@@ -150,11 +203,7 @@ export async function dispatchSuperDocTool(
   documentHandle: BoundDocApi,
   toolName: string,
   args: Record<string, unknown> = {},
-  invokeOptions?: InvokeOptions & {
-    preset?: string;
-    /** Refuse dispatch of these actions (defense-in-depth for exclusion configs). */
-    excludeActions?: readonly string[];
-  },
+  invokeOptions?: PresetDispatchOptions & { preset?: string },
 ): Promise<unknown> {
   const presetId = invokeOptions?.preset ?? DEFAULT_PRESET;
   const { preset: _p, ...rest } = invokeOptions ?? {};
@@ -220,8 +269,8 @@ export type AgentToolkit = {
   systemPrompt: string;
   /**
    * {@link dispatchSuperDocTool} pre-bound to this toolkit's preset and
-   * exclusions — an excluded action is refused here even if the model
-   * guesses its name.
+   * exclusions. It accepts only the tool names in `tools`: any other name, and
+   * any excluded action, is refused even if the model guesses it.
    */
   dispatch: (
     documentHandle: BoundDocApi,
@@ -244,52 +293,35 @@ export type AgentToolkit = {
 export async function createAgentToolkit(input: CreateAgentToolkitInput): Promise<AgentToolkit> {
   const excludeActions = input.excludeActions ? [...input.excludeActions] : undefined;
 
-  // One-call custom-actions path: define your actions, hand them here, use the
-  // returned toolkit. We build an ephemeral extended/composed preset over
-  // `base` (default 'core') and drive it directly — no global registerPreset,
-  // and nothing for the caller to remember at dispatch time.
-  if ((input.actions && input.actions.length > 0) || input.includeCoreActions != null) {
-    // `preset` doubles as the base to extend here (so `{ preset: 'core', actions }`
-    // reads naturally); `base` wins if both are given. Default base is 'core'.
-    const baseId = input.base ?? input.preset ?? 'core';
-    const actions = input.actions ?? [];
-    const descriptor =
-      input.includeCoreActions != null
-        ? composePreset({
-            id: CUSTOM_TOOLKIT_PRESET_ID,
-            baseId,
-            includeCoreActions: input.includeCoreActions,
-            actions,
-          })
-        : extendPreset(baseId, { id: CUSTOM_TOOLKIT_PRESET_ID, actions });
-    const { tools, cacheStrategy } = await descriptor.getTools(input.provider, {
-      cache: input.cache === true,
-      excludeActions,
-    });
-    const systemPrompt = await descriptor.getSystemPrompt(excludeActions ? { excludeActions } : undefined);
-    const dispatch: AgentToolkit['dispatch'] = (documentHandle, toolName, args = {}, invokeOptions) =>
-      descriptor.dispatch(documentHandle, toolName, args, {
-        ...invokeOptions,
-        ...(excludeActions ? { excludeActions } : {}),
-      });
-    return {
-      tools,
-      meta: { provider: input.provider, preset: descriptor.id, toolCount: tools.length, cacheStrategy },
-      systemPrompt,
-      dispatch,
-    };
-  }
-
-  const presetId = input.preset ?? DEFAULT_PRESET;
-  const { tools, meta } = await chooseTools({ ...input, preset: presetId, excludeActions });
-  const systemPrompt = await getSystemPrompt(presetId, excludeActions ? { excludeActions } : undefined);
-  const dispatch: AgentToolkit['dispatch'] = (documentHandle, toolName, args = {}, invokeOptions) =>
-    dispatchSuperDocTool(documentHandle, toolName, args, {
-      ...invokeOptions,
-      preset: presetId,
+  const allowExecuteCode = input.allowExecuteCode === true;
+  const custom = (input.actions && input.actions.length > 0) || input.includeCoreActions != null;
+  const baseId = input.base ?? input.preset ?? 'core';
+  const actions = input.actions ?? [];
+  const descriptor = !custom
+    ? getPreset(input.preset ?? DEFAULT_PRESET)
+    : input.includeCoreActions != null
+      ? composePreset({ id: CUSTOM_TOOLKIT_PRESET_ID, baseId, includeCoreActions: input.includeCoreActions, actions })
+      : extendPreset(baseId, { id: CUSTOM_TOOLKIT_PRESET_ID, actions });
+  const { tools, cacheStrategy } = await descriptor.getTools(input.provider, {
+    cache: input.cache === true,
+    excludeActions,
+    ...(allowExecuteCode ? { allowExecuteCode } : {}),
+  });
+  assertExecuteCodeAdvertised(allowExecuteCode, tools, descriptor.id);
+  const dispatch = dispatchAdvertisedOnly(tools, descriptor.id, (documentHandle, name, args = {}, options) =>
+    descriptor.dispatch(documentHandle, name, args, {
+      ...options,
       ...(excludeActions ? { excludeActions } : {}),
-    });
-  return { tools, meta, systemPrompt, dispatch };
+      allowExecuteCode,
+    }),
+  );
+  const systemPrompt = await descriptor.getSystemPrompt(excludeActions ? { excludeActions } : undefined);
+  return {
+    tools,
+    meta: { provider: input.provider, preset: descriptor.id, toolCount: tools.length, cacheStrategy },
+    systemPrompt,
+    dispatch,
+  };
 }
 
 export async function getSystemPrompt(

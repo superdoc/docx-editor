@@ -385,6 +385,10 @@ And 30+ additional formatting operations (letter spacing, vertical alignment, sm
 | `client.describe` | List all available CLI operations and contract metadata. |
 | `client.describe_command` | Show detailed metadata for a single CLI operation. |
 
+## Agent tools
+
+Use `create_agent_toolkit` to bind dispatch to the tools offered to the model. The core preset leaves code execution off by default. Only enable it when the host trusts the code to run in its process. Pass `allow_execute_code=True` to the standalone dispatcher or set `"allow_execute_code": True` in the toolkit input.
+
 ## Troubleshooting
 
 ### Custom CLI binary

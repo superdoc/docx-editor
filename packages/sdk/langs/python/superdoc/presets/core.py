@@ -126,6 +126,7 @@ def _core_get_tools(
     *,
     cache: bool = False,
     exclude_actions: Optional[list] = None,
+    allow_execute_code: bool = False,
 ) -> Dict[str, Any]:
     if provider not in ('openai', 'anthropic', 'vercel', 'generic'):
         raise SuperDocError(
@@ -138,6 +139,8 @@ def _core_get_tools(
     # plain string on both the flag and JSON-RPC paths; names contain no commas.
     if exclude_actions:
         payload['excludeActions'] = ','.join(str(name) for name in exclude_actions)
+    if allow_execute_code is True:
+        payload['allowExecuteCode'] = True
     runtime = _stateless_runtime()
     try:
         # We always request cache=False from the host and apply markers locally:
@@ -200,6 +203,7 @@ def _core_dispatch(
     invoke_options: Optional[Dict[str, Any]] = None,
     *,
     exclude_actions: Optional[list] = None,
+    allow_execute_code: bool = False,
 ) -> Any:
     if args is not None and not isinstance(args, dict):
         raise SuperDocError(
@@ -216,6 +220,8 @@ def _core_dispatch(
     # surface can pass the same exclusions so dispatch refuses excluded calls.
     if exclude_actions:
         payload['excludeActions'] = ','.join(str(name) for name in exclude_actions)
+    if allow_execute_code is True:
+        payload['allowExecuteCode'] = True
     runtime = _runtime_from_handle(document_handle)
     invoke_kwargs = dict(invoke_options or {})
     raw = runtime.invoke('doc.preset.dispatch', payload, **invoke_kwargs)
@@ -240,6 +246,7 @@ async def _core_dispatch_async(
     invoke_options: Optional[Dict[str, Any]] = None,
     *,
     exclude_actions: Optional[list] = None,
+    allow_execute_code: bool = False,
 ) -> Any:
     if args is not None and not isinstance(args, dict):
         raise SuperDocError(
@@ -254,6 +261,8 @@ async def _core_dispatch_async(
     }
     if exclude_actions:
         payload['excludeActions'] = ','.join(str(name) for name in exclude_actions)
+    if allow_execute_code is True:
+        payload['allowExecuteCode'] = True
     runtime = _runtime_from_handle(document_handle)
     invoke_kwargs = dict(invoke_options or {})
     raw = runtime.invoke('doc.preset.dispatch', payload, **invoke_kwargs)
@@ -282,8 +291,9 @@ class _CorePreset:
         *,
         cache: bool = False,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Dict[str, Any]:
-        return _core_get_tools(provider, cache=cache, exclude_actions=exclude_actions)
+        return _core_get_tools(provider, cache=cache, exclude_actions=exclude_actions, allow_execute_code=allow_execute_code)
 
     def get_catalog(self) -> Dict[str, Any]:
         return _core_get_catalog()
@@ -306,10 +316,11 @@ class _CorePreset:
         invoke_options: Optional[Dict[str, Any]] = None,
         *,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Any:
         return _core_dispatch(
             document_handle, tool_name, args, invoke_options,
-            exclude_actions=exclude_actions,
+            exclude_actions=exclude_actions, allow_execute_code=allow_execute_code,
         )
 
     def dispatch_async(
@@ -320,10 +331,11 @@ class _CorePreset:
         invoke_options: Optional[Dict[str, Any]] = None,
         *,
         exclude_actions: Optional[list] = None,
+        allow_execute_code: bool = False,
     ) -> Awaitable[Any]:
         return _core_dispatch_async(
             document_handle, tool_name, args, invoke_options,
-            exclude_actions=exclude_actions,
+            exclude_actions=exclude_actions, allow_execute_code=allow_execute_code,
         )
 
 

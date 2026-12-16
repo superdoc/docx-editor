@@ -11,19 +11,7 @@ export const AGENT_TOOL_NAMES = [
   'superdoc_execute_code',
 ] as const;
 
-/**
- * The LLM-facing tool surface — exactly the tools shown to the model in
- * `chooseTools(...)` / `listTools(...)`. All other `AGENT_TOOL_NAMES` remain
- * dispatchable via `dispatchSuperDocTool` for SDK callers but are NOT
- * advertised to the LLM.
- */
-export const PUBLIC_AGENT_TOOL_NAMES = [
-  'superdoc_inspect',
-  'superdoc_perform_action',
-  // superdoc_execute_code is deliberately NOT advertised: code execution is
-  // WIP and will return behind a safety flag. It remains dispatchable for SDK
-  // callers via dispatchSuperDocTool / preset.dispatch.
-] as const;
+export const PUBLIC_AGENT_TOOL_NAMES = ['superdoc_inspect', 'superdoc_perform_action'] as const;
 export type PublicAgentToolName = (typeof PUBLIC_AGENT_TOOL_NAMES)[number];
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];
@@ -541,11 +529,18 @@ export function validateExclusions(options?: ListAgentToolsOptions): {
   return { excludedActions };
 }
 
+export function executeCodeTool(provider: ToolProvider): AgentProviderTool {
+  const definition = AGENT_TOOL_DEFINITIONS.find((entry) => entry.name === 'superdoc_execute_code');
+  if (definition == null) throw new Error('superdoc_execute_code definition missing from agent catalog');
+  return toProviderTool(provider, definition);
+}
+
 /**
  * Tools advertised to the LLM. Only PUBLIC_AGENT_TOOL_NAMES (currently
  * superdoc_inspect + superdoc_perform_action) are returned; the remaining
  * AGENT_TOOL_NAMES (agent_apply, agent_verify, agent_operation,
- * superdoc_execute_code) stay dispatchable but invisible to the model.
+ * superdoc_execute_code) are invisible to the model. The core preset adds
+ * superdoc_execute_code itself when a host opts in with `allowExecuteCode`.
  *
  * `options.excludeActions` narrows the action surface for customers who
  * don't want the model to see certain capabilities.

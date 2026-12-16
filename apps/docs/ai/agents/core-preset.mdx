@@ -5,7 +5,7 @@ description: "Two tools, forty deterministic actions: inspect a document, then e
 keywords: "superdoc core preset, superdoc_perform_action, superdoc_inspect, llm document actions, tracked changes ai, redlining, deterministic document editing"
 ---
 
-The `core` preset is an **actions-only LLM surface**: instead of many low-level tools, the model gets exactly two —
+By default, the `core` preset offers the model two tools.
 
 | Tool | Role |
 | --- | --- |
@@ -358,7 +358,11 @@ The core preset is also available through the SuperDoc MCP server: start it with
 
 ## Experimental: `superdoc_execute_code`
 
-The SDK can dispatch a third tool, `superdoc_execute_code` (model-authored JavaScript against a synchronous in-process Document API). It is **work-in-progress and deliberately not advertised**: it is absent from `chooseTools()` results and from the served system prompt, and its behavior may change. It will ship behind an explicit safety flag in a future release. Don't build on it yet.
+The optional `superdoc_execute_code` tool runs JavaScript in the document host process. Only enable it for code you trust. The core system prompt stays the same.
+
+To advertise the tool and allow your toolkit to dispatch it, select the `core` preset and set `allowExecuteCode: true` in Node.js or `"allow_execute_code": True` in Python. The toolkit accepts only the tool names it advertises.
+
+If you use the standalone dispatcher, pass `allowExecuteCode: true` in Node.js or `allow_execute_code=True` in Python. In the CLI, pass `--preset core --allowExecuteCode` to both `preset get-tools` and `preset dispatch`.
 
 ## Related
 

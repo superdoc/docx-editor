@@ -24,12 +24,14 @@
 import type { DocumentApi } from '@superdoc/document-api';
 import {
   DEFAULT_PRESET,
+  SuperDocCliError,
   getPreset,
   listPresets,
   type CacheStrategy,
   type ToolCatalog,
   type ToolProvider,
 } from '@superdoc-dev/sdk';
+import { CliError } from './errors';
 import type { EditorWithDoc } from './document';
 import { executeCodeWithRollback } from './execute-code-rollback';
 import type { ExecuteCodeResult } from './execute-code';
@@ -52,8 +54,9 @@ export async function runPresetGetTools(
   provider: ToolProvider,
   cache: boolean,
   excludeActions?: readonly string[],
+  allowExecuteCode = false,
 ): Promise<PresetGetToolsResult> {
-  return getPreset(presetId).getTools(provider, { cache, excludeActions });
+  return getPreset(presetId).getTools(provider, { cache, excludeActions, allowExecuteCode });
 }
 
 export async function runPresetGetSystemPrompt(
@@ -117,16 +120,21 @@ export async function runPresetDispatch(
   toolName: string,
   args: Record<string, unknown>,
   editor: EditorWithDoc,
-  exclusions?: { excludeActions?: readonly string[]; executeCodeTimeoutMs?: number },
+  exclusions?: { excludeActions?: readonly string[]; executeCodeTimeoutMs?: number; allowExecuteCode?: boolean },
 ): Promise<unknown> {
   const preset = getPreset(presetId);
   const adapter = makePresetDocAdapter(editor, exclusions?.executeCodeTimeoutMs) as Parameters<
     typeof preset.dispatch
   >[0];
-  // Exclusions ride the invoke-options channel; the core preset's dispatch
-  // guard reads and strips them (defense-in-depth for narrowed surfaces).
-  const invokeOptions = exclusions?.excludeActions?.length
-    ? ({ excludeActions: exclusions.excludeActions } as Parameters<typeof preset.dispatch>[3])
-    : undefined;
-  return preset.dispatch(adapter, toolName, args, invokeOptions);
+  try {
+    return await preset.dispatch(adapter, toolName, args, {
+      excludeActions: exclusions?.excludeActions,
+      allowExecuteCode: exclusions?.allowExecuteCode === true,
+    });
+  } catch (error) {
+    if (error instanceof SuperDocCliError && error.code === 'INVALID_ARGUMENT') {
+      throw new CliError(error.code, error.message, error.details);
+    }
+    throw error;
+  }
 }

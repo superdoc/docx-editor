@@ -100,6 +100,14 @@ describe('executeCodeWithRollback', () => {
 });
 
 describe('preset dispatch superdoc_execute_code (shim parity)', () => {
+  test('the default core preset declines the code tool', async () => {
+    const { editor, getContent } = makeFakeEditor();
+    await expect(
+      runPresetDispatch('core', 'superdoc_execute_code', { code: 'return 1' }, editor),
+    ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT', details: { reason: 'execute-code-not-allowed' } });
+    expect(getContent()).toBe('ORIGINAL');
+  });
+
   test('a crashing script dispatched through the core preset is rolled back', async () => {
     const { editor, getContent } = makeFakeEditor();
     const result = (await runPresetDispatch(
@@ -107,6 +115,7 @@ describe('preset dispatch superdoc_execute_code (shim parity)', () => {
       'superdoc_execute_code',
       { code: "doc.mutate('BROKEN'); throw new Error('boom');" },
       editor,
+      { allowExecuteCode: true },
     )) as { ok?: boolean; rolledBack?: boolean };
     expect(result.ok).toBe(false);
     expect(result.rolledBack).toBe(true);
@@ -121,6 +130,7 @@ describe('preset dispatch superdoc_execute_code (shim parity)', () => {
       'superdoc_execute_code',
       { code: "doc.mutate('CHANGED'); return 'ok';" },
       editor,
+      { allowExecuteCode: true },
     )) as { ok?: boolean };
     expect(result.ok).toBe(true);
     expect(getContent()).toBe('CHANGED');

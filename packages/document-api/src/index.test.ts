@@ -13,7 +13,7 @@ import type { GetNodeAdapter } from './get-node/get-node.js';
 import type { GetAdapter } from './get/get.js';
 import type { TrackChangesAdapter } from './track-changes/track-changes.js';
 import type { WriteAdapter } from './write/write.js';
-import { createDocumentApi, type DocumentApi, type DocumentApiAdapters } from './index.js';
+import { createDocumentApi, DocumentApiValidationError, type DocumentApi, type DocumentApiAdapters } from './index.js';
 import type { CommentInfo, CommentsListQuery, CommentsListResult } from './comments/comments.types.js';
 import type { CreateAdapter } from './create/create.js';
 import type { ListsAdapter } from './lists/lists.js';
@@ -481,6 +481,13 @@ describe('createDocumentApi', () => {
       'getProperties',
       (api: DocumentApi) => api.tables.getProperties({ target: TABLE }),
       [{ target: TABLE }],
+    ],
+    [
+      'tables.getProperties with includeResolved',
+      'tables',
+      'getProperties',
+      (api: DocumentApi) => api.tables.getProperties({ target: TABLE, includeResolved: true }),
+      [{ target: TABLE, includeResolved: true }],
     ],
   ] as const)('sends %s to the %s adapter %s method unchanged', (_member, slot, method, call, request) => {
     const reached = mock(() => ({}));
@@ -3402,6 +3409,40 @@ describe('createDocumentApi', () => {
           preferredWidth: 1200,
         } as any),
       ).toThrow(/preferredWidth must be omitted or 0/);
+    });
+
+    it('accepts a leftIndentPt from -1584 to 1584 points, or null', () => {
+      const api = makeApi();
+      for (const leftIndentPt of [-1584, -18, 0, 36.5, 1584, null]) {
+        expect(() => api.tables.setLayout({ nodeId: 't1', leftIndentPt })).not.toThrow();
+      }
+    });
+
+    it('rejects a leftIndentPt outside -1584 to 1584 points or not a number with INVALID_ARGUMENT', () => {
+      const api = makeApi();
+      const unprintable = Object.assign(Object.create(null), { toString: null });
+      for (const leftIndentPt of [
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        1584.5,
+        -1585,
+        '36',
+        true,
+        { toString: null },
+        unprintable,
+        Symbol('36'),
+      ]) {
+        let thrown: unknown;
+        try {
+          api.tables.setLayout({ nodeId: 't1', leftIndentPt } as any);
+        } catch (error) {
+          thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(DocumentApiValidationError);
+        expect((thrown as DocumentApiValidationError).code).toBe('INVALID_ARGUMENT');
+        expect((thrown as DocumentApiValidationError).message).toContain('from -1584 to 1584, or null');
+        expect((thrown as DocumentApiValidationError).details).toEqual({ field: 'leftIndentPt', value: leftIndentPt });
+      }
     });
 
     it('rejects both target + nodeId for table-locator operations', () => {

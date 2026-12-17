@@ -1,7 +1,7 @@
 {
   "name": "superdoc",
   "type": "module",
-  "version": "2.29.0",
+  "version": "2.41.1",
   "description": "Browser DOCX editor for reviewing, filling, and editing Word documents.",
   "keywords": [
     "docx editor",
@@ -38,6 +38,12 @@
       },
       "import": "./dist/superdoc.es.js",
       "require": "./dist/superdoc.cjs"
+    },
+    "./url": {
+      "types": {
+        "import": "./dist/superdoc/src/public/index.d.ts"
+      },
+      "import": "./dist/url/superdoc.es.js"
     },
     "./ui": {
       "types": {
@@ -112,6 +118,9 @@
   "types": "./dist/superdoc/src/public/index.d.ts",
   "typesVersions": {
     "*": {
+      "url": [
+        "./dist/superdoc/src/public/index.d.ts"
+      ],
       "ui": [
         "./dist/superdoc/src/public/ui.d.ts"
       ],
@@ -168,7 +177,7 @@
     "test": "vp test"
   },
   "dependencies": {
-    "@superdoc/docx-engine": "0.28.0",
+    "@superdoc/docx-engine": "0.40.0",
     "@types/async-lock": "^1.4.2",
     "@types/ws": "catalog:",
     "eventemitter3": "catalog:",

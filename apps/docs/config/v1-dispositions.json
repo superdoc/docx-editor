@@ -3335,7 +3335,8 @@
     },
     {
       "source": "/resources/accessibility",
-      "kind": "archive"
+      "kind": "v2",
+      "destination": "/resources/accessibility/"
     },
     {
       "source": "/resources/docx-engine-license",

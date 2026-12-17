@@ -29,8 +29,8 @@ describe('cdn-entry', () => {
     expect(SuperDoc.prototype.constructor).toBe(SuperDoc);
   });
 
-  it('loads the exact engine version from jsDelivr by default', () => {
-    expect(resolveDocxEngineCdnBaseUrl({}, '0.1.0')).toBe('https://cdn.jsdelivr.net/npm/@superdoc/docx-engine@0.1.0');
+  it('loads the exact engine version from UNPKG by default', () => {
+    expect(resolveDocxEngineCdnBaseUrl({}, '0.1.0')).toBe('https://unpkg.com/@superdoc/docx-engine@0.1.0');
   });
 
   it('accepts a runtime CDN base override', () => {

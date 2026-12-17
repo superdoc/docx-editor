@@ -88,6 +88,12 @@
   letter-spacing: -0.01em;
 }
 
+/* A heading that opens the body sits the same distance below the header as an opening paragraph. */
+.body > :global(h2:first-child),
+.body > :global(h3:first-child) {
+  margin-top: 0;
+}
+
 .body :global(a) {
   text-decoration-color: var(--site-blue-200);
   text-underline-offset: 0.2em;

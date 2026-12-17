@@ -23,6 +23,10 @@ describe('DOCX Engine CDN loader', () => {
     document.head.querySelectorAll('link[rel~="stylesheet"]').forEach((link) => link.remove());
   });
 
+  it('uses the exact engine pin on UNPKG even when the package exceeds the jsDelivr size limit', () => {
+    expect(resolveDocxEngineCdnBaseUrl({}, '0.40.0')).toBe('https://unpkg.com/@superdoc/docx-engine@0.40.0');
+  });
+
   it('accepts self-hosted HTTP and relative base URLs', () => {
     expect(resolveDocxEngineCdnBaseUrl({}, '0.1.0', 'https://cdn.example.test/engine/')).toBe(
       'https://cdn.example.test/engine',

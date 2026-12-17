@@ -5489,9 +5489,9 @@ test('every sidebar section ends with the Resources group without repeating its 
   assert.equal(resources.root, true);
   assert.deepEqual(resources.pages, [
     'how-superdoc-works',
-    'word-compatibility',
     'package-compatibility',
     'security',
+    'accessibility',
     '[Migrate from v1](/editor/migrate-from-v1/overview)',
     'license',
     '[Performance](/editor/performance-and-large-documents)',

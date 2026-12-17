@@ -214,6 +214,11 @@ async function main() {
           await timing.stage('npm/vite-cjs', { parentId: 'npm', command: 'vp build' }, async () =>
             run('pnpm', ['exec', 'vp', 'build'], { env: { ...buildEnv, SUPERDOC_NPM_FORMAT: 'cjs' } }),
           );
+          await timing.stage('npm/vite-url', { parentId: 'npm', command: 'vp build' }, async () =>
+            run('pnpm', ['exec', 'vp', 'build'], {
+              env: { ...buildEnv, SUPERDOC_NPM_FORMAT: 'es', SUPERDOC_NPM_ENTRY: 'url' },
+            }),
+          );
           await timing.stage('npm/collaboration-bridge', { parentId: 'npm' }, async () =>
             run('pnpm', ['run', 'build:collaboration-upgrade-engine'], { env: buildEnv }),
           );

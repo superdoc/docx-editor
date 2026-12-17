@@ -291,15 +291,19 @@ function createPackStage({
 
 export function runPnpmPack({ stageRoot, packDestination, spawn = spawnSync }: PnpmPackOptions): string {
   mkdirSync(packDestination, { recursive: true });
-  const result = spawn('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', packDestination], {
-    cwd: stageRoot,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      npm_config_ignore_scripts: 'true',
-      PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+  const result = spawn(
+    'pnpm',
+    ['--dir', stageRoot, 'pack', '--config.ignore-scripts=true', '--pack-destination', packDestination],
+    {
+      cwd: PACKAGE_ROOT,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        npm_config_ignore_scripts: 'true',
+        PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+      },
     },
-  });
+  );
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;

@@ -172,9 +172,9 @@ test('ends every section sidebar with the Resources group and no section links',
   const page = (path: string) => readFile(new URL(`../out/${path}/index.html`, import.meta.url), 'utf8');
   const resourcesGroup = [
     'How SuperDoc works',
-    'Word compatibility',
     'Package compatibility',
     'Security',
+    'Accessibility',
     'Migrate from v1',
     'License',
     'Performance',
@@ -1705,11 +1705,12 @@ test('exports the Cloudflare Pages configuration', async () => {
   const styleSources = directiveSources('style-src').filter((source) => source.startsWith('https://'));
   const connectSources = directiveSources('connect-src').filter((source) => source.startsWith('https://'));
   const cdnOrigin = stringAt(editorRuntime, 'cdnOrigin');
+  const engineOrigin = at(editorRuntime, 'engineCdnOrigin') ?? cdnOrigin;
   const enginePackage = stringAt(editorRuntime, 'enginePackage');
   const engineVersion = stringAt(editorRuntime, 'engineVersion');
   const runtimeSource = `${cdnOrigin}/${stringAt(editorRuntime, 'runtimePackage')}@${stringAt(editorRuntime, 'runtimeVersion')}/`;
-  const engineSource = `${cdnOrigin}/${enginePackage}@${engineVersion}/dist-cdn/`;
-  const engineWorkerSource = `${cdnOrigin}/${enginePackage}@${engineVersion}/dist-cdn/assets/`;
+  const engineSource = `${engineOrigin}/${enginePackage}@${engineVersion}/dist-cdn/`;
+  const engineWorkerSource = `${engineOrigin}/${enginePackage}@${engineVersion}/dist-cdn/assets/`;
   const externalWorkerSources = workerSources.filter((source) => source.startsWith('https://'));
 
   assert.match(config, /"pages_build_output_dir": "\.\/out"/u);

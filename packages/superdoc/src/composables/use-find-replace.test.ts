@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite-plus/test';
 import { ref, shallowRef, nextTick, type Ref } from 'vue';
 import { useFindReplace, type FindReplaceSearch } from './use-find-replace.js';
+import { createSearchHandle } from '../public/ui/search-handle.js';
 import { loadSuperDocI18n, type SuperDocStringOverrides } from '../core/i18n/create-i18n.js';
 import { normalizeUiConfig } from '../core/config/normalize-ui-config.js';
 import type {
@@ -13,7 +14,23 @@ import type {
   SurfaceHandle,
   SurfaceOutcome,
 } from '../core/types/index.js';
-import type { SearchController, SearchQueryOptions, SearchSnapshot, WorkflowActionResult } from '../public/ui/types.js';
+import type {
+  SearchController,
+  SearchQueryOptions,
+  SearchSnapshot,
+  SnapshotSubscribable,
+  Subscribable,
+  WorkflowActionResult,
+} from '../public/ui/types.js';
+
+async function settleFindReplacePopover(): Promise<void> {
+  if (!process.versions.bun) {
+    await vi.dynamicImportSettled();
+    return;
+  }
+  await import('../components/popovers/FindReplacePopover.vue');
+  await nextTick();
+}
 
 type SurfaceRenderContext = Omit<ExternalSurfaceRenderContext, 'request'>;
 
@@ -28,6 +45,9 @@ type SearchQuery = NonNullable<FindReplaceSearch['search']>;
 
 type SearchStub = {
   getSnapshot: Mock<() => Partial<SearchSnapshot>>;
+  subscribe: Mock<FindReplaceSearch['subscribe']>;
+  publish: (patch: Partial<SearchSnapshot>) => void;
+  listenerCount: () => number;
   next: Mock<SearchController['next']>;
   previous: Mock<SearchController['previous']>;
   clear: Mock<SearchController['clear']>;
@@ -85,8 +105,19 @@ function createSearchStub({
     available,
     includeTrackedDeletions: false,
   };
+  const listeners = new Set<(event: { snapshot: Partial<SearchSnapshot> }) => void>();
   return {
     getSnapshot: vi.fn(() => ({ ...state })),
+    subscribe: vi.fn((listener) => {
+      listeners.add(listener);
+      listener({ snapshot: { ...state } });
+      return () => listeners.delete(listener);
+    }),
+    publish: (patch) => {
+      Object.assign(state, patch);
+      for (const listener of [...listeners]) listener({ snapshot: { ...state } });
+    },
+    listenerCount: () => listeners.size,
     find: vi.fn((query: string, options: SearchQueryOptions = {}) => {
       state.query = query;
       state.total = query ? 2 : 0;
@@ -122,6 +153,9 @@ function createSearchStub({
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const flushMicrotasks = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
 
 describe('useFindReplace', () => {
   let manager: ReturnType<typeof createManagerStub>;
@@ -155,7 +189,7 @@ describe('useFindReplace', () => {
   describe('open()', () => {
     it('calls surfaceManager.open with floating mode', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
@@ -166,7 +200,7 @@ describe('useFindReplace', () => {
 
     it('does not create second surface when already open', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       await findReplace.open();
 
@@ -177,7 +211,7 @@ describe('useFindReplace', () => {
       expect(findReplace.isOpen.value).toBe(false);
 
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(findReplace.isOpen.value).toBe(true);
     });
@@ -207,14 +241,14 @@ describe('useFindReplace', () => {
       const p1 = findReplace.open();
       const p2 = findReplace.open();
       await Promise.all([p1, p2]);
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
     });
 
     it('passes findReplace handle in props', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const call = manager.open.mock.calls[0][0];
       expect(call.props!.findReplace).toBeDefined();
@@ -226,7 +260,7 @@ describe('useFindReplace', () => {
     it('does not open when config is false', async () => {
       configValue = false;
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).not.toHaveBeenCalled();
     });
@@ -234,7 +268,7 @@ describe('useFindReplace', () => {
     it('does not open when config is undefined', async () => {
       configValue = undefined;
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).not.toHaveBeenCalled();
     });
@@ -242,7 +276,7 @@ describe('useFindReplace', () => {
     it('opens when config is an object', async () => {
       configValue = { findPlaceholder: 'Search...' };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
     });
@@ -250,7 +284,7 @@ describe('useFindReplace', () => {
     it('does not open when resolver returns none', async () => {
       configValue = { resolver: () => ({ type: 'none' }) };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).not.toHaveBeenCalled();
     });
@@ -259,7 +293,7 @@ describe('useFindReplace', () => {
       const CustomComponent = { template: '<div />' };
       configValue = { component: CustomComponent };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
@@ -271,7 +305,7 @@ describe('useFindReplace', () => {
       const renderFn = vi.fn();
       configValue = { render: renderFn };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
@@ -286,7 +320,7 @@ describe('useFindReplace', () => {
         resolver: () => ({ type: 'custom', component: ResolverComponent }),
       };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
@@ -300,7 +334,7 @@ describe('useFindReplace', () => {
         resolver: () => null,
       };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
       const call = manager.open.mock.calls[0][0];
@@ -312,7 +346,7 @@ describe('useFindReplace', () => {
         resolver: () => ({ type: 'default' }),
       };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
     });
@@ -328,7 +362,7 @@ describe('useFindReplace', () => {
 
       configValue = true;
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
     });
@@ -343,14 +377,14 @@ describe('useFindReplace', () => {
 
       configValue = true;
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(manager.open).toHaveBeenCalledTimes(1);
     });
 
     it('passes ariaLabel to surface manager', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const call = manager.open.mock.calls[0][0];
       expect(call.ariaLabel).toBe('Find text');
@@ -359,7 +393,7 @@ describe('useFindReplace', () => {
     it('passes custom ariaLabel from text overrides', async () => {
       configValue = { findAriaLabel: 'Search document' };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const call = manager.open.mock.calls[0][0];
       expect(call.ariaLabel).toBe('Search document');
@@ -369,7 +403,7 @@ describe('useFindReplace', () => {
   describe('close()', () => {
     it('calls handle.close', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       findReplace.close();
 
@@ -377,27 +411,174 @@ describe('useFindReplace', () => {
     });
   });
 
-  describe('polling', () => {
-    it('syncs match state from the host search snapshot', async () => {
+  describe('search subscription', () => {
+    it('follows published search snapshots while open and stops after close', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
-      search.getSnapshot.mockReturnValue({ total: 2, activeIndex: 1, canReplace: true, available: true });
-
-      await new Promise((resolve) => setTimeout(resolve, 250));
-
+      search.publish({ total: 2, activeIndex: 1, canReplace: true });
       expect(handle.matchCount.value).toBe(2);
       expect(handle.activeMatchIndex.value).toBe(1);
 
-      findReplace.close();
+      search.publish({ status: 'stale', canReplace: false, canReplaceAll: false });
+      expect(handle.replaceCanMutate.value).toBe(true);
+      expect(handle.canReplace.value).toBe(false);
+      expect(handle.canReplaceAll!.value).toBe(false);
+      handle.replaceCurrent();
+      handle.replaceAll();
+      expect(search.replace).not.toHaveBeenCalled();
+      expect(search.replaceAll).not.toHaveBeenCalled();
+
+      search.publish({ status: 'ready', total: 0, activeIndex: -1, canReplace: true });
+      expect(handle.replaceCanMutate.value).toBe(true);
+      expect(handle.canReplace.value).toBe(false);
+      search.publish({ status: 'ready', total: 2, canReplace: false });
+      expect(handle.replaceCanMutate.value).toBe(false);
+
+      manager.lastHandle!._settle!({ status: 'closed', reason: 'programmatic' });
+      await tick();
+      search.publish({ total: 5, activeIndex: 4 });
+      expect(handle.matchCount.value).toBe(2);
+    });
+
+    it('waits for a stale snapshot to become ready and unsubscribes on destroy', async () => {
+      vi.useFakeTimers();
+      try {
+        search.find!.mockImplementation((query) => ({ query, total: 0, activeIndex: -1, status: 'pending' }));
+        await findReplace.open();
+        await settleFindReplacePopover();
+        const props = manager.open.mock.calls.at(-1)![0].props!;
+        const isSearchSettled = props.isSearchSettled as () => boolean;
+
+        props.findReplace.findQuery.value = 'needle';
+        await nextTick();
+        vi.advanceTimersByTime(150);
+        expect(isSearchSettled()).toBe(false);
+
+        search.publish({ query: 'needle', total: 1, activeIndex: 0, status: 'stale', canReplace: true });
+        expect(props.findReplace.canReplace.value).toBe(false);
+        expect(props.findReplace.canReplaceAll?.value).toBe(false);
+        expect(props.findReplace.matchCount.value).toBe(1);
+        expect(isSearchSettled()).toBe(false);
+
+        search.publish({ status: 'ready' });
+        expect(isSearchSettled()).toBe(true);
+        expect(search.listenerCount()).toBe(1);
+
+        findReplace.destroy();
+        expect(search.listenerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('tells a pending search from one with no matches using only the public snapshot', async () => {
+      vi.useFakeTimers();
+      try {
+        let finishQuery: (result: unknown) => void = () => {};
+        let engineState: unknown = null;
+        const editSearch = {
+          query: vi.fn((input: { query: string }): unknown => {
+            if (input.query === '') return (engineState = null);
+            return new Promise((resolve) => {
+              finishQuery = (result) => resolve((engineState = result));
+            });
+          }),
+          refresh: vi.fn(
+            () =>
+              new Promise((resolve) => {
+                finishQuery = resolve;
+              }),
+          ),
+          getState: vi.fn(() => engineState),
+        };
+        const snapshotHandle = (sub: Subscribable<SearchSnapshot>): SnapshotSubscribable<SearchSnapshot> => ({
+          get: () => sub.get(),
+          getSnapshot: () => sub.get(),
+          observe: (listener) => sub.subscribe(listener),
+          subscribe: (listener) => sub.subscribe((snapshot) => listener({ snapshot })),
+        });
+        const { handle: publicSearch, scheduleRefresh } = createSearchHandle({
+          editCommandSearch: () => editSearch,
+          editCommandState: () => null,
+          snapshotHandle,
+          isDisposed: () => false,
+          onDocumentReset: () => {},
+          onDocumentModeChange: () => {},
+        });
+        const fr = useFindReplace({
+          getSurfaceManager: () => manager,
+          getActiveEditor: () => editor,
+          getFindReplaceConfig: () => true,
+          getSuperDocUI: () => ({ search: publicSearch }),
+        });
+        await fr.open();
+        await settleFindReplacePopover();
+        const props = manager.open.mock.calls.at(-1)![0].props!;
+        const isSearchSettled = props.isSearchSettled as () => boolean;
+        const handle = props.findReplace;
+
+        handle.findQuery.value = 'needle';
+        await nextTick();
+        vi.advanceTimersByTime(150);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(handle.matchCount.value).toBe(0);
+        expect(isSearchSettled()).toBe(false);
+
+        finishQuery({ query: 'needle', total: 3, activeIndex: 0 });
+        await flushMicrotasks();
+        expect(handle.matchCount.value).toBe(3);
+        expect(isSearchSettled()).toBe(true);
+
+        handle.findQuery.value = 'missing';
+        await nextTick();
+        vi.advanceTimersByTime(150);
+        expect(isSearchSettled()).toBe(false);
+
+        finishQuery({ status: 'ok', query: 'missing', total: 0, activeIndex: -1 });
+        engineState = { query: 'missing', total: 0, activeIndex: -1, canReplace: true };
+        await flushMicrotasks();
+        expect(isSearchSettled()).toBe(true);
+        expect(handle.matchCount.value).toBe(0);
+        expect(handle.replaceCanMutate.value).toBe(true);
+        expect(handle.canReplace.value).toBe(false);
+        expect(handle.canReplaceAll!.value).toBe(false);
+
+        scheduleRefresh();
+        vi.advanceTimersByTime(120);
+        expect(editSearch.refresh).toHaveBeenCalledOnce();
+        expect(publicSearch.getSnapshot().status).toBe('stale');
+        expect(handle.replaceCanMutate.value).toBe(true);
+        expect(handle.canReplace.value).toBe(false);
+        expect(handle.canReplaceAll!.value).toBe(false);
+        finishQuery({ status: 'ok', query: 'missing', total: 0, activeIndex: -1 });
+        await flushMicrotasks();
+        expect(publicSearch.getSnapshot().status).toBe('ready');
+        expect(handle.replaceCanMutate.value).toBe(true);
+
+        handle.findQuery.value = 'read-only';
+        await nextTick();
+        vi.advanceTimersByTime(150);
+        finishQuery({ status: 'ok', query: 'read-only', total: 0, activeIndex: -1 });
+        engineState = { query: 'read-only', total: 0, activeIndex: -1, canReplace: false };
+        await flushMicrotasks();
+        expect(handle.replaceCanMutate.value).toBe(false);
+        expect(handle.canReplace.value).toBe(false);
+        expect(handle.matchLabel.value).toBe('No results');
+        expect(vi.getTimerCount()).toBe(0);
+
+        fr.destroy();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
   describe('surface close cleanup', () => {
     it('clears search session when surface settles as replaced', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       manager.lastHandle!._settle!({ status: 'replaced', replacedBy: 'some-other-surface' });
       await tick();
@@ -408,7 +589,7 @@ describe('useFindReplace', () => {
 
     it('tracks the reopened surface after the first one was replaced', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const [firstHandle] = manager.handles;
 
       firstHandle._settle!({ status: 'replaced', replacedBy: 'surface-2' });
@@ -416,7 +597,7 @@ describe('useFindReplace', () => {
       search.clear.mockClear();
 
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const [, secondHandle] = manager.handles;
 
       expect(manager.open).toHaveBeenCalledTimes(2);
@@ -436,7 +617,7 @@ describe('useFindReplace', () => {
   describe('editor switch', () => {
     it('clears previous editor search and closes surface on editor switch', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const newEditor = createEditorStub();
       activeEditorRef.value = newEditor;
@@ -451,7 +632,7 @@ describe('useFindReplace', () => {
   describe('destroy()', () => {
     it('closes open surface and prevents future opens', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const handle = manager.lastHandle;
       findReplace.destroy();
@@ -524,7 +705,7 @@ describe('useFindReplace', () => {
 
     it('returns true when already open (will refocus)', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       expect(findReplace.wouldOpen()).toBe(true);
     });
@@ -534,7 +715,7 @@ describe('useFindReplace', () => {
     it('resolves text overrides from object config', async () => {
       configValue = { findPlaceholder: 'Search...', noResultsLabel: 'Nothing found' };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const handle = manager.open.mock.calls[0][0].props!.findReplace;
       expect(handle.texts.findPlaceholder).toBe('Search...');
@@ -545,7 +726,7 @@ describe('useFindReplace', () => {
     it('replaceEnabled defaults to true', async () => {
       configValue = {};
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const handle = manager.open.mock.calls[0][0].props!.findReplace;
       expect(handle.replaceEnabled).toBe(true);
@@ -554,7 +735,7 @@ describe('useFindReplace', () => {
     it('replaceEnabled: false is reflected in handle', async () => {
       configValue = { replaceEnabled: false };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const handle = manager.open.mock.calls[0][0].props!.findReplace;
       expect(handle.replaceEnabled).toBe(false);
@@ -566,7 +747,7 @@ describe('useFindReplace', () => {
 
     beforeEach(async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       handle = manager.open.mock.calls[0][0].props!.findReplace;
     });
 
@@ -576,7 +757,7 @@ describe('useFindReplace', () => {
 
       configValue = { replaceEnabled: false };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const newHandle = manager.open.mock.calls[1][0].props!.findReplace;
       newHandle.findQuery.value = 'needle';
@@ -594,7 +775,7 @@ describe('useFindReplace', () => {
 
       configValue = { replaceEnabled: false };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const newHandle = manager.open.mock.calls[1][0].props!.findReplace;
       newHandle.findQuery.value = 'needle';
@@ -620,7 +801,7 @@ describe('useFindReplace', () => {
 
     beforeEach(async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       handle = manager.open.mock.calls[0][0].props!.findReplace;
     });
 
@@ -640,7 +821,7 @@ describe('useFindReplace', () => {
 
       configValue = { noResultsLabel: 'Nothing found' };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const newHandle = manager.open.mock.calls[1][0].props!.findReplace;
       newHandle.findQuery.value = 'test';
@@ -662,7 +843,7 @@ describe('useFindReplace', () => {
       await tick();
 
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const newHandle = manager.open.mock.calls[1][0].props!.findReplace;
       expect(newHandle.findQuery.value).toBe('');
@@ -719,7 +900,7 @@ describe('useFindReplace', () => {
 
       expect(fr.wouldOpen()).toBe(true);
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
       handle.findQuery.value = 'needle';
       await new Promise((resolve) => setTimeout(resolve, 180));
@@ -735,7 +916,7 @@ describe('useFindReplace', () => {
     it('routes query and navigation through ui.search', async () => {
       const { fr, search } = makeSession();
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       handle.findQuery.value = 'needle';
@@ -781,7 +962,7 @@ describe('useFindReplace', () => {
       });
 
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       expect(handle.regexSupported.value).toBe(true);
@@ -820,7 +1001,7 @@ describe('useFindReplace', () => {
       });
 
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       handle.findQuery.value = 'needle';
@@ -837,7 +1018,7 @@ describe('useFindReplace', () => {
     it('replaceCurrent / replaceAll mutate through ui.search and refresh state', async () => {
       const { fr, search } = makeSession();
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       handle.findQuery.value = 'needle';
@@ -865,7 +1046,7 @@ describe('useFindReplace', () => {
           }),
       );
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       handle.findQuery.value = 'needle';
@@ -887,7 +1068,7 @@ describe('useFindReplace', () => {
     it('keeps Replace enabled and refuses Replace all for a truncated session', async () => {
       const { fr, search } = makeSession({ canReplace: true, canReplaceAll: false });
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       handle.findQuery.value = 'needle';
@@ -907,7 +1088,7 @@ describe('useFindReplace', () => {
     it('disables replace and hides ignore-diacritics in read-only mode', async () => {
       const { fr, search } = makeSession({ canReplace: false });
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls.at(-1)![0].props!.findReplace;
 
       handle.findQuery.value = 'needle';
@@ -928,7 +1109,7 @@ describe('useFindReplace', () => {
     it('clears the host search session on close', async () => {
       const { fr, search } = makeSession();
       await fr.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       manager.lastHandle!._settle!({ status: 'closed', reason: 'escape' });
       await tick();
@@ -947,7 +1128,7 @@ describe('useFindReplace', () => {
         },
       };
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
 
       const renderFn = manager.open.mock.calls[0][0].render;
       const mockSurfaceCtx: SurfaceRenderContext & { request: object } = {
@@ -994,13 +1175,13 @@ describe('useFindReplace', () => {
         translate: i18n.t,
       });
       await localized.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       return manager.open.mock.calls[0][0].props!.findReplace;
     };
 
     it('keeps the English texts and match count with no translate option', async () => {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       const handle = manager.open.mock.calls[0][0].props!.findReplace;
       expect(handle.texts.findPlaceholder).toBe('Find');
       expect(handle.texts.closeLabel).toBe('Close (Escape)');
@@ -1044,7 +1225,7 @@ describe('useFindReplace', () => {
 
     async function openAndClose() {
       await findReplace.open();
-      await vi.dynamicImportSettled();
+      await settleFindReplacePopover();
       manager.lastHandle!._settle!({ status: 'closed', reason: 'programmatic' });
       await tick();
       return manager.open.mock.calls.at(-1)![0];

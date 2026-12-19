@@ -97,6 +97,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  overflowToolbar: {
+    type: Boolean,
+    default: false,
+  },
   compactSideGroups: {
     type: Boolean,
     default: false,
@@ -308,11 +312,14 @@ const dropdownOptions = (item: ToolbarGroupItem) => {
 
 const rendersOwnMenu = (option: DropdownOption) => option?.type === 'render' && option.rendersMenu === true;
 
-const dropdownMenuRole = (item: ToolbarGroupItem) =>
-  item.nestedOptions?.value?.every(rendersOwnMenu) ? undefined : 'menu';
+const popupRole = (item: ToolbarGroupItem) => (item.name.value === 'table' ? 'dialog' : 'menu');
+const dropdownAttributes = (item: ToolbarGroupItem) =>
+  item.nestedOptions.value.every(rendersOwnMenu)
+    ? {}
+    : { role: popupRole(item), 'aria-label': item.attributes.value.ariaLabel };
 
 const getDropdownAttributes = (option: DropdownOption, item: ToolbarGroupItem) => {
-  if (rendersOwnMenu(option)) return {};
+  if (rendersOwnMenu(option) || popupRole(item) === 'dialog') return {};
   const ariaLabel = option.label
     ? `${item.attributes.value.ariaLabel} - ${option.label}`
     : item.attributes.value.ariaLabel;
@@ -506,7 +513,7 @@ onBeforeUnmount(() => {
       <ToolbarTooltip
         v-if="isFontFamily(item) && hasNestedOptions(item)"
         trigger="hover"
-        :disabled="!item.tooltip?.value"
+        :disabled="!item.tooltip?.value || getExpanded(item)"
         :content-style="{ fontFamily: props.uiFontFamily }"
       >
         <template #trigger>
@@ -529,7 +536,7 @@ onBeforeUnmount(() => {
       <ToolbarTooltip
         v-else-if="isFontSize(item) && hasNestedOptions(item)"
         trigger="hover"
-        :disabled="!item.tooltip?.value"
+        :disabled="!item.tooltip?.value || getExpanded(item)"
         :content-style="{ fontFamily: props.uiFontFamily }"
       >
         <template #trigger>
@@ -562,7 +569,7 @@ onBeforeUnmount(() => {
         :style="item.dropdownStyles.value"
         :menu-props="
           () => ({
-            role: dropdownMenuRole(item),
+            ...dropdownAttributes(item),
             style: { fontFamily: props.uiFontFamily },
             class: ['sd-toolbar-dropdown-menu', { 'high-contrast': isHighContrastMode }],
           })
@@ -579,8 +586,8 @@ onBeforeUnmount(() => {
               <ToolbarButton
                 :toolbar-item="item"
                 :disabled="item.disabled.value"
-                :is-overflow-item="fromOverflow"
-                has-popup
+                :is-overflow-item="fromOverflow && !overflowToolbar"
+                :popup-role="popupRole(item)"
                 :allow-enter-propagation="true"
                 @click="toggle"
                 @textSubmit="handleToolbarButtonTextSubmit(item, $event)"
@@ -604,7 +611,7 @@ onBeforeUnmount(() => {
         <template #trigger>
           <ToolbarButton
             :toolbar-item="item"
-            :is-overflow-item="fromOverflow"
+            :is-overflow-item="fromOverflow && !overflowToolbar"
             @textSubmit="handleToolbarButtonTextSubmit(item, $event)"
             @buttonClick="handleToolbarButtonClick(item)"
           />

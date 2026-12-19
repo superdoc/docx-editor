@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -365,6 +374,50 @@ describe('sealed public packing', () => {
       expect(existsSync(tarball)).toBe(true);
       expect(existsSync(path.join(stageRoot, 'prepack-ran'))).toBe(false);
     } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('packs with the pnpm the public workspace pins, even from a stage outside the repository', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'pnpm-pack-pinned-'));
+    const originalPath = process.env.PATH;
+    try {
+      const stageRoot = path.join(root, 'stage');
+      const destination = path.join(root, 'packed');
+      const bin = path.join(root, 'bin');
+      mkdirSync(stageRoot);
+      mkdirSync(bin);
+      writeJson(path.join(stageRoot, 'package.json'), { name: 'pack-pin-proof', version: '1.0.0' });
+      writeFileSync(
+        path.join(bin, 'pnpm'),
+        [
+          '#!/usr/bin/env node',
+          "const fs = require('node:fs');",
+          "const path = require('node:path');",
+          'let dir = process.cwd();',
+          'let pinned;',
+          'for (;;) {',
+          "  const manifest = path.join(dir, 'package.json');",
+          "  if (fs.existsSync(manifest)) pinned = JSON.parse(fs.readFileSync(manifest, 'utf8')).packageManager;",
+          '  if (pinned || path.dirname(dir) === dir) break;',
+          '  dir = path.dirname(dir);',
+          '}',
+          "if (!pinned) { console.error('Cannot find module pnpm/bin/pnpm.cjs'); process.exit(1); }",
+          'const args = process.argv.slice(2);',
+          "fs.writeFileSync(path.join(args[args.indexOf('--pack-destination') + 1], 'pack-pin-proof-1.0.0.tgz'), pinned);",
+          '',
+        ].join('\n'),
+      );
+      chmodSync(path.join(bin, 'pnpm'), 0o755);
+      process.env.PATH = `${bin}${path.delimiter}${originalPath}`;
+      const tarball = runPnpmPack({ stageRoot, packDestination: destination });
+      const publicManifest: unknown = JSON.parse(
+        readFileSync(path.resolve(import.meta.dirname, '../../../package.json'), 'utf8'),
+      );
+      expect(isObjectRecord(publicManifest) && publicManifest.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/u);
+      expect(readFileSync(tarball, 'utf8')).toBe(isObjectRecord(publicManifest) && publicManifest.packageManager);
+    } finally {
+      process.env.PATH = originalPath;
       rmSync(root, { recursive: true, force: true });
     }
   });

@@ -220,10 +220,16 @@ test('a fresh sync replayed after awareness can download overlapping large edits
       await writer.transact(document => { document.getMap('files').set('second', second); });
       await firstDownload.readAll();
       const checkpoint = join(uploadDirectory(dir), 'download-' + firstDownload.id + '.json');
+      const confirmCompleteDownload = async () => {
+        firstDownload.acknowledge(3 * MB);
+        const reply = await control(reader);
+        assert.deepEqual([readVarUint(reply), readVarString(reply), readVarUint(reply)], [3, firstDownload.id, firstDownload.length]);
+      };
+      await confirmCompleteDownload();
+      const distinguishableActivity = new Date(Date.now() - 1000);
+      await utimes(checkpoint, distinguishableActivity, distinguishableActivity);
       const lastActivity = (await stat(checkpoint)).mtimeMs;
-      firstDownload.acknowledge(3 * MB);
-      const reply = await control(reader);
-      assert.deepEqual([readVarUint(reply), readVarString(reply), readVarUint(reply)], [3, firstDownload.id, firstDownload.length]);
+      await confirmCompleteDownload();
       assert.equal((await stat(checkpoint)).mtimeMs, lastActivity);
       assert.equal(doc.getMap('files').size, 0);
       await firstDownload.finish(doc);

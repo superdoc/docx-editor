@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createPinia, setActivePinia } from 'pinia';
-import { computed, isProxy, markRaw, reactive } from 'vue';
+import { computed, isProxy, markRaw, reactive, toRaw } from 'vue';
 import * as Y from 'yjs';
 import { useCommentsStore } from './comments-store.js';
 import { useSuperdocStore } from './superdoc-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../test-support/v2-review-adapters.js';
 import useComment from '../components/CommentsLayer/use-comment.js';
-import { collectGarbage } from '../test-support/collect-garbage.js';
+import { collectGarbage as collectNodeGarbage } from '../test-support/collect-garbage.js';
+
+async function collectGarbage() {
+  if (!process.versions.bun) return collectNodeGarbage();
+  for (let turn = 0; turn < 5; turn++) {
+    await new Promise<void>((done) => setImmediate(done));
+    (globalThis as typeof globalThis & { Bun: { gc(force: boolean): void } }).Bun.gc(true);
+  }
+}
 import { SuperDoc } from '../core/SuperDoc.js';
 
 const ONE_BY_ONE_PNG =
@@ -379,7 +387,7 @@ describe('comments-store read-only mutation policy (SD-3164)', () => {
     expect(store.commentsList).toHaveLength(1);
     expect(store.commentsList[0].commentText).toBe('Thread body');
     Object.values(commentsAdapter)
-      .filter((value) => vi.isMockFunction(value))
+      .filter((value) => typeof value === 'function' && 'mock' in value)
       .forEach((spy) => expect(spy).not.toHaveBeenCalled());
     expect(superdoc.emit).not.toHaveBeenCalled();
   });
@@ -787,6 +795,37 @@ describe('comments-store allowResolve policy', () => {
   });
 });
 
+describe('resolved ordinary floating comments (SD-10966)', () => {
+  it('floats only the active anchored ordinary root and hides it after the caret leaves', () => {
+    setActivePinia(createPinia());
+    const store = useCommentsStore();
+    store.setV2CommentsAdapter(makeV2CommentsAdapter());
+    store.commentsList = [
+      useComment(makeOpenRow({ commentId: 'open' })),
+      ...['resolved', 'inactive', 'offscreen'].map((commentId) => useComment(makeResolvedRow({ commentId }))),
+      makeTrackedChangeRow({ commentId: 'decided', resolvedTime: 1 }),
+      useComment(
+        makeResolvedRow({ commentId: 'linked', trackedChangeParentId: 'decided', trackedChangeType: 'insert' }),
+      ),
+    ];
+    store.editorCommentPositions = Object.fromEntries(
+      ['open', 'resolved', 'inactive', 'decided', 'linked'].map((id) => [id, { bounds: { top: 1, bottom: 2 } }]),
+    );
+    const floatingIds = () => store.getFloatingComments.map((row) => row.commentId);
+    expect(floatingIds()).toEqual(['open']);
+    store.setActiveCommentFromCaret('doc-1', ['resolved']);
+    expect(store.activeComment).toBe('resolved');
+    expect(floatingIds()).toEqual(['open', 'resolved']);
+    store.setActiveCommentFromCaret('doc-1', []);
+    expect(store.activeComment).toBeNull();
+    expect(floatingIds()).toEqual(['open']);
+    for (const id of ['decided', 'linked', 'offscreen']) {
+      store.setActiveComment(null, id);
+      expect(floatingIds()).toEqual(['open']);
+    }
+  });
+});
+
 describe('comments-store open tracked-change presence', () => {
   let store;
 
@@ -919,7 +958,7 @@ describe('comments-store open tracked-change presence', () => {
       'tc::hf:rId-header::00000029': headerPosition,
     });
 
-    expect(store.editorCommentPositions['00000029']).toStrictEqual(headerPosition);
+    expect(toRaw(useCommentsStore().editorCommentPositions['00000029'])).toStrictEqual(headerPosition);
     expect(store.editorCommentPositions['tc-body-delete']).toBeUndefined();
     expect(store.editorCommentPositions['tc::body::tc-body-delete']).toBeUndefined();
     expect(store.editorCommentPositions['tc::body::00000029']).toBeUndefined();
@@ -1686,7 +1725,7 @@ describe('comments-store v2 tracked-change hydration', () => {
 
     expect(store.commentsList).toHaveLength(1);
     expect(store.commentsList[0].commentId).toBe('tc-first');
-    expect(store.commentsList[0].trackedChangePositionAliases).toEqual(
+    expect(toRaw(useCommentsStore().commentsList[0]?.trackedChangePositionAliases)).toEqual(
       expect.arrayContaining(['tc-second', 'tc-third', 'identity-b']),
     );
   });
@@ -1808,7 +1847,7 @@ describe('comments-store v2 tracked-change hydration', () => {
       });
 
       expect(store.commentsList).toHaveLength(1);
-      expect(store.commentsList[0].trackedChangePositionAliases).toEqual(expect.arrayContaining(['tc-second']));
+      expect(toRaw(useCommentsStore().commentsList[0]?.trackedChangePositionAliases)).toEqual(expect.arrayContaining(['tc-second']));
     });
   }
 
@@ -1843,7 +1882,7 @@ describe('comments-store v2 tracked-change hydration', () => {
 
       const survivor = store.commentsList.find((comment) => comment.trackedChange);
       expect(store.commentsList.map((comment) => comment.commentId)).toEqual(['ordinary-comment', 'tc-first']);
-      expect(survivor?.trackedChangePositionAliases).toEqual(expect.arrayContaining(['tc-second']));
+      expect(toRaw(survivor?.trackedChangePositionAliases)).toEqual(expect.arrayContaining(['tc-second']));
 
       const commentsAdapter = makeV2CommentsAdapter({
         documentId: 'doc-1',
@@ -2521,11 +2560,11 @@ describe('comments-store v2 tracked-change hydration', () => {
       trackedChangeCanonicalId: secondGroupId,
       trackedChangeAnchorKey: `tc::body::${secondGroupId}`,
     });
-    expect(remapped.trackedChangePositionAliases).toEqual(expect.arrayContaining(['1', sourceId]));
+    expect(toRaw(remapped.trackedChangePositionAliases)).toEqual(expect.arrayContaining(['1', sourceId]));
     expect(reply).toMatchObject({ parentCommentId: secondGroupId, trackedChangeThreadParentId: secondGroupId });
     expect(store.activeComment).toBe(secondGroupId);
     expect(store.activeFloatingCommentInstanceId).toBe(secondGroupId);
-    expect(store.editorCommentPositions[secondGroupId]?.bounds).toEqual(secondBounds);
+    expect(toRaw(useCommentsStore().editorCommentPositions[secondGroupId]?.bounds)).toEqual(secondBounds);
     expect(store.getFloatingCommentInstances[0]).toMatchObject({ id: secondGroupId });
   });
 
@@ -2921,7 +2960,18 @@ describe('comments-store v2 tracked-change hydration', () => {
     });
 
     expect(store.commentsList).toHaveLength(1);
-    expect(store.commentsList[0].getValues()).toMatchObject({
+    const readValues = () => {
+      const [comment] = useCommentsStore().commentsList;
+      if (!comment) throw new Error('Expected a hydrated comment');
+      return comment.getValues();
+    };
+    const values = readValues();
+    expect({
+      ...values,
+      trackedChangeDetailLines: toRaw(values.trackedChangeDetailLines),
+      trackedChangeImagePreview: toRaw(values.trackedChangeImagePreview),
+      customAttributes: toRaw(values.customAttributes),
+    }).toMatchObject({
       commentId: 'tc-mixed',
       trackedChangeLabel: 'Changed list formatting (2 items)',
       trackedChangeDetailLines: detailLines,
@@ -2946,7 +2996,7 @@ describe('comments-store v2 tracked-change hydration', () => {
     });
     const updateEvents = superdoc.emit.mock.calls.filter(([name]) => name === 'comments-update');
     expect(updateEvents).toHaveLength(0);
-    expect(store.commentsList[0].getValues().trackedChangeDetailLines).toEqual(detailLines);
+    expect(toRaw(readValues().trackedChangeDetailLines)).toEqual(detailLines);
 
     includeCustomAttributes = false;
     store.reconcileTrackedChangesFromV2({
@@ -2956,7 +3006,7 @@ describe('comments-store v2 tracked-change hydration', () => {
       items: [{ id: 'tc-mixed' }],
       pruneStale: false,
     });
-    expect(store.commentsList[0].getValues().customAttributes).toEqual(customAttributes);
+    expect(toRaw(readValues().customAttributes)).toEqual(customAttributes);
   });
 
   it('leaves label-less hydrated rows without signed vocabulary fields', async () => {

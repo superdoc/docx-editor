@@ -64,7 +64,7 @@ test(traversalTest, { skip: process.platform === 'win32' }, async (t) => {
     delete env.NODE_TEST_CONTEXT;
     try {
       const { stdout } = await promisify(execFile)(
-        process.execPath,
+        process.env.SUPERDOC_NODE_EXECUTABLE ?? process.execPath,
         ['--test', '--test-reporter=tap', '--test-name-pattern', traversalTest, testFile],
         { cwd: checkout, env, uid: 65534, gid: 65534 },
       );

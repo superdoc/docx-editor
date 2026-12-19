@@ -19,7 +19,7 @@ describe('table-autofit-metrics', () => {
   it.each(['auto', 'none'] as const)(
     'uses Word kerning for a cold intrinsic canvas initialized to %s',
     async (initialKerning) => {
-      vi.resetModules();
+      if (!process.versions.bun) vi.resetModules();
       const context = {
         font: '',
         fontKerning: initialKerning,
@@ -29,7 +29,9 @@ describe('table-autofit-metrics', () => {
       } as unknown as CanvasRenderingContext2D;
       const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
       try {
-        const fresh = await import('./table-autofit-metrics.js');
+        const fresh: typeof import('./table-autofit-metrics.js') = !process.versions.bun
+          ? await import('./table-autofit-metrics.js')
+          : await import(`./table-autofit-metrics.ts?cold-kerning=${initialKerning}`);
         const cell: TableCell = {
           id: 'cold-kerning-cell',
           attrs: {

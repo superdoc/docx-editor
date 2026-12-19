@@ -1,6 +1,6 @@
 {
   "name": "@superdoc/vue",
-  "version": "2.2.0",
+  "version": "2.8.0",
   "description": "Vue 3 wrapper for the SuperDoc browser DOCX editor.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -20,11 +20,11 @@
   "scripts": {
     "build": "vp build",
     "dev": "vp build --watch",
-    "test": "vp test run",
+    "test": "node ../../scripts/test-package-command.mts vp test run",
     "pretype-check": "pnpm --prefix ../superdoc run build:es",
-    "type-check": "tsc --noEmit",
+    "type-check": "node ../../scripts/test-package-command.mts tsc --noEmit",
     "pretype-check:consumer": "pnpm --prefix ../superdoc run build:es",
-    "type-check:consumer": "pnpm run build && vue-tsc --noEmit -p test/consumer/tsconfig.json",
+    "type-check:consumer": "node ../../scripts/test-package-command.mts --shell 'pnpm run build && vue-tsc --noEmit -p test/consumer/tsconfig.json'",
     "lint": "pnpm -w exec vp lint packages/vue/src",
     "prepublishOnly": "pnpm run build"
   },

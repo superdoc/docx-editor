@@ -94,6 +94,10 @@ linkText {}
   en:    Link text
   pt-BR: Texto do link
   es:    Texto del vínculo
+addedPageBreak {}
+  en:    Added page break
+  pt-BR: Quebra de página adicionada
+  es:    Salto de página añadido
 deletedPageBreak {}
   en:    Deleted page break
   pt-BR: Quebra de página excluída

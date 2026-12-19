@@ -285,17 +285,14 @@ function setupHandle(
     subscribe: (listener) => inner.subscribe((snapshot) => listener({ snapshot })),
   });
   const demandHeavyDocRead = vi.fn();
-  const settleWorkflowReceipt = vi.fn(
-    (receipt: unknown, fallback: SuperDocUIFailureReceipt): WorkflowReceipt =>
-      receipt === 'applied' ? { success: true } : fallback,
+  const settleWorkflowReceipt = vi.fn((receipt: unknown, fallback: SuperDocUIFailureReceipt): WorkflowReceipt =>
+    receipt === 'applied' ? { success: true } : fallback,
   );
   const apply = vi.fn(() => 'applied');
-  const readSelection = vi.fn(
-    async (input: { view: string }): Promise<unknown> => ({
-      collapsed: false,
-      properties: { bold: { state: 'uniform', value: input.view === 'effective' || input.view === 'direct' } },
-    }),
-  );
+  const readSelection = vi.fn(async (input: { view: string }): Promise<unknown> => ({
+    collapsed: false,
+    properties: { bold: { state: 'uniform', value: input.view === 'effective' || input.view === 'direct' } },
+  }));
   reads.doc.format = { readSelection };
   reads.stylesApi.apply = apply;
   const handle = createStylesHandle({

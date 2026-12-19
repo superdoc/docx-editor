@@ -32,7 +32,7 @@ async function runChild(
   attempt: typeof identity & { generation: string },
 ) {
   const script = fileURLToPath(new URL('./fixtures/file-creation-process.ts', import.meta.url));
-  const child = spawn(process.execPath, ['--import', 'tsx', script, action, directory, room, JSON.stringify(attempt)], {
+  const child = spawn(process.env.SUPERDOC_NODE_EXECUTABLE ?? process.execPath, ['--import', 'tsx', script, action, directory, room, JSON.stringify(attempt)], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     stdio: ['ignore', 'ignore', 'pipe'],
   });

@@ -5,12 +5,12 @@
   "packageManager": "pnpm@11.24.0",
   "scripts": {
     "start": "tsx index.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test compare.test.ts tracked.test.ts",
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit",
+    "test": "node ../../scripts/test-package-command.mts tsx --test compare.test.ts tracked.test.ts",
     "start:tracked": "tsx tracked.ts"
   },
   "dependencies": {
-    "@superdoc/sdk": "2.26.0"
+    "@superdoc/sdk": "2.39.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -176,6 +176,30 @@ describe('ButtonGroup button activation', () => {
 });
 
 describe('ButtonGroup font-family combobox wiring', () => {
+  it.each(['fontFamily', 'fontSize'])('keeps the %s tooltip clear of its open list', async (name) => {
+    const item = makeFontControls().find((control) => control.name.value === name)!;
+    item.tooltip.value = name;
+    const group = mountGroup([item]);
+    const trigger = group.get('.sd-tooltip-trigger');
+    const tooltip = () => document.body.querySelector('.sd-tooltip-content');
+    vi.useFakeTimers();
+    try {
+      await trigger.trigger('mouseenter');
+      await vi.advanceTimersByTimeAsync(150);
+      expect(tooltip()?.textContent).toContain(name);
+
+      item.expand.value = true;
+      await nextTick();
+      expect(document.body.querySelector('[role="listbox"]')).not.toBeNull();
+      expect(tooltip()).toBeNull();
+      await trigger.trigger('mouseenter');
+      await vi.advanceTimersByTimeAsync(150);
+      expect(tooltip()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders the editable combobox for the font-family item', () => {
     mountGroup(makeFontControls());
 
@@ -686,7 +710,7 @@ describe('ButtonGroup toolbar keyboard model', () => {
     expect(listSurface.querySelector('.toolbar-dropdown-option')?.getAttribute('role')).toBe('menuitem');
   });
 
-  it.each(['textAlign', 'list', 'numberedlist'])(
+  it.each(['textAlign', 'list', 'numberedlist', 'color', 'highlight'])(
     'opens the built-in %s options as one menu named after its control, with no menu item inside another',
     async (name) => {
       const toolbar = new BuiltInToolbar({
@@ -905,7 +929,13 @@ describe('ButtonGroup overflow menu keyboard model', () => {
     await wrapper!.get('[aria-label="Overflow items"]').trigger('click');
     await nextTick();
     const fontSize = document.getElementById('inlineTextInput-fontSize')!;
-    expect(fontSize.closest('[role="menu"]')).not.toBeNull();
+    const panel = fontSize.closest('[role="toolbar"]')!;
+    const trigger = wrapper!.get('[aria-label="Overflow items"]');
+    expect(panel.getAttribute('aria-label')).toBe('Overflow items');
+    expect(trigger.attributes('aria-controls')).toBe(panel.id);
+    expect(trigger.attributes('aria-haspopup')).toBeUndefined();
+    expect(panel.querySelector('[role^="menuitem"]')).toBeNull();
+    expect(panel.querySelector('[aria-label="Bold"]')?.getAttribute('role')).toBe('button');
 
     fontSize.focus();
     await new DOMWrapper(fontSize).trigger('keydown', { key: 'Tab' });

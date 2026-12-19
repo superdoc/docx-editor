@@ -38,7 +38,7 @@ catalog:
   '@types/ws': ^8.18.1
   '@vitejs/plugin-react': ^5.1.1
   '@vitejs/plugin-vue': 6.0.8
-  '@vitest/coverage-v8': 4.1.10
+  '@vitest/coverage-v8': 4.1.11
   '@vue/test-utils': ^2.4.6
   vue-tsc: ^2.2.12
   buffer-crc32: ^1.0.0
@@ -107,12 +107,11 @@ catalog:
   unified: 11.0.5
   utif2: ^4.1.0
   use-sync-external-store: ^1.7.0
-  uuid: ^11.1.1
   verdaccio: ^6.1.6
-  vite: npm:@voidzero-dev/vite-plus-core@0.2.7
+  vite: npm:@voidzero-dev/vite-plus-core@0.3.0
   vite-plugin-dts: ~4.5.4
   vite-plugin-node-polyfills: ^0.28.0
-  vitest: 4.1.10
+  vitest: 4.1.11
   vue: 3.5.46
   xml-js: 1.6.11
   ws: ^8.23.0
@@ -120,7 +119,7 @@ catalog:
   y-protocols: ^1.0.6
   y-websocket: ^3.0.0
   yjs: ^13.6.19 # range allows consumers to use newer patch versions
-  vite-plus: 0.2.7
+  vite-plus: 0.3.0
 
 allowBuilds:
   '@parcel/watcher': false
@@ -167,7 +166,7 @@ overrides:
   protobufjs@8: '8.6.4'
   superdoc: 'workspace:*'
   '@superdoc/react': 'workspace:*'
-  '@superdoc/sdk': '2.26.0'
+  '@superdoc/sdk': '2.39.0'
   '@superdoc/common': 'workspace:*'
   '@superdoc/contracts': 'workspace:*'
   '@superdoc/dom-contract': 'workspace:*'
@@ -196,14 +195,14 @@ overrides:
   # miniflare's own ws reaches ^8.23.0.
   'miniflare>ws': '^8.23.1'
   vitest: 'catalog:'
-# Vite+ ships its Vite fork as vite-plus-core 0.2.x under the `vite` alias, so
+# Vite+ ships its Vite fork as vite-plus-core 0.3.x under the `vite` alias, so
 # no plugin's `^7 || ^8` peer range can match it. Pin the exact versions we
 # actually resolve instead of waiving the ranges wholesale, so every other peer
 # mismatch still surfaces at install time.
 peerDependencyRules:
   allowedVersions:
-    vite: 0.2.7
-    vitest: 4.1.10
+    vite: 0.3.0
+    vitest: 4.1.11
 
 # AIDEV-NOTE: Configuration gates run before native system dependencies exist;
 # dependency lifecycle scripts belong to the explicit install step.

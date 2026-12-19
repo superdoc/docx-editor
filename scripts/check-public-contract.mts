@@ -73,6 +73,7 @@ const stages = [
   },
   {
     name: 'public-method-coverage',
+    consumerFixtures: true,
     cwd: REPO_ROOT,
     cmd: 'node',
     args: ['tests/consumer-typecheck/check-public-method-coverage.mts'],
@@ -109,6 +110,7 @@ const stages = [
   },
   {
     name: 'consumer-typecheck-matrix',
+    consumerFixtures: true,
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
     args: consumerMatrixArgs,
@@ -120,6 +122,7 @@ const stages = [
   },
   {
     name: 'collaboration-room-name-runtime',
+    consumerFixtures: true,
     cwd: REPO_ROOT,
     cmd: 'node',
     args: ['--test', 'tests/consumer-typecheck/collaboration-room-name.test.ts'],
@@ -127,6 +130,7 @@ const stages = [
   },
   {
     name: 'deep-type-audit-supported-root',
+    consumerFixtures: true,
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
     args: ['deep-type-audit.mts', '--strict-supported-root'],
@@ -136,6 +140,7 @@ const stages = [
   },
   {
     name: 'package-shape',
+    consumerFixtures: true,
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
     args: ['package-shape-gate.mts'],
@@ -145,6 +150,7 @@ const stages = [
   },
   {
     name: 'export-snapshots',
+    consumerFixtures: true,
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
     args: ['snapshot.mts', '--all', '--check'],
@@ -154,6 +160,7 @@ const stages = [
   },
   {
     name: 'root-classification-closure',
+    consumerFixtures: true,
     cwd: resolve(REPO_ROOT, 'tests/consumer-typecheck'),
     cmd: 'node',
     args: ['check-root-classification-closure.mts'],
@@ -179,7 +186,19 @@ for (const [i, s] of stages.entries()) {
   }
   console.log(s.blurb);
   console.log(HR);
-  const result = spawnSync(s.cmd, s.args, { cwd: s.cwd, stdio: 'inherit' });
+  const result = s.consumerFixtures
+    ? spawnSync(
+        process.execPath,
+        [
+          resolve(REPO_ROOT, 'scripts/test-package-command.mts'),
+          '--scope',
+          'tests/consumer-typecheck/',
+          s.cmd,
+          ...s.args,
+        ],
+        { cwd: s.cwd, stdio: 'inherit' },
+      )
+    : spawnSync(s.cmd, s.args, { cwd: s.cwd, stdio: 'inherit' });
   ranCount += 1;
   if (result.status !== 0) {
     failed = { stage: s.name, status: result.status ?? 1 };

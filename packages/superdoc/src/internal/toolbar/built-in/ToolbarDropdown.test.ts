@@ -121,6 +121,28 @@ const press = (target: EventTarget, key: string, init: KeyboardEventInit = {}) =
   return event;
 };
 
+it.each(['Enter', ' '])('only activates the focused, enabled option with %j', async (key) => {
+  const { selected, state } = await mountOpenMenu([
+    { key: 1, label: '100%' },
+    { key: 2, label: '200%', disabled: true },
+  ]);
+  const [enabled, disabled] = document.querySelectorAll<HTMLElement>('.toolbar-dropdown-option');
+  expect(document.activeElement).toBe(enabled);
+  expect(disabled.getAttribute('aria-disabled')).toBe('true');
+
+  disabled.focus();
+  expect(press(disabled, key).defaultPrevented).toBe(true);
+  await flushPromises();
+  expect(selected).toEqual([]);
+  expect(state.open).toBe(true);
+
+  enabled.focus();
+  expect(press(enabled, key).defaultPrevented).toBe(true);
+  await flushPromises();
+  expect(selected).toEqual([1]);
+  expect(state.open).toBe(false);
+});
+
 it.each([false, true])(
   'closes on Tab from an option and leaves native Tab to continue from the trigger (shift: %s)',
   async (shiftKey) => {
@@ -251,3 +273,24 @@ it.each([false, true])(
     expect(document.activeElement).toBe(wrapper.get('[data-test-trigger]').element);
   },
 );
+
+it('exposes a menu only while its options exist and clears a stale active item', async () => {
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: true,
+      options: [],
+      menuProps: () => ({ role: 'menu', 'aria-label': 'Layouts', 'aria-activedescendant': 'layout' }),
+    },
+    attachTo: document.body,
+  });
+  await flushPromises();
+  const panel = document.querySelector('[aria-label="Layouts"]')!;
+  expect(panel.getAttribute('role')).toBe('group');
+  expect(panel.hasAttribute('aria-activedescendant')).toBe(false);
+  await wrapper.setProps({ options: [{ key: 'layout', label: 'Layout', props: { id: 'layout', role: 'menuitem' } }] });
+  expect(panel.getAttribute('role')).toBe('menu');
+  expect(panel.getAttribute('aria-activedescendant')).toBe(panel.querySelector('[role="menuitem"]')?.id);
+  await wrapper.setProps({ options: [] });
+  expect(panel.getAttribute('role')).toBe('group');
+  expect(panel.hasAttribute('aria-activedescendant')).toBe(false);
+});

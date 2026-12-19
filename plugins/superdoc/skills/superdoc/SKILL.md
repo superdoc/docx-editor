@@ -45,7 +45,7 @@ Use the package manager the project already uses. These npm names belong to Supe
 
 ## Self-host the editor
 
-The script-tag build loads its DOCX engine from jsDelivr unless you serve the engine yourself. Bundler apps
+The script-tag build loads its DOCX engine from UNPKG unless you serve the engine yourself. Bundler apps
 already load the engine from `node_modules` and need none of these steps. To serve every file of a page without a
 build step from the project, for example when a Content Security Policy blocks third-party CDNs:
 
@@ -64,7 +64,8 @@ build step from the project, for example when a Content Security Policy blocks t
    `new URL('vendor/docx-engine/', document.baseURI).href`. Under a policy such as `script-src 'self'`, set it in
    a script file such as `engine-url.js`, not an inline script, and move the editor setup into a script file too.
    `/editor/secure-integration` shows the full setup.
-4. Check the browser's network requests. No request should go to `cdn.jsdelivr.net`.
+4. Check the browser's network requests. Confirm the editor and engine load from your server and make no
+   requests to `cdn.jsdelivr.net` or `unpkg.com`.
 
 ## Rules
 

@@ -1,3 +1,7 @@
+contextMenu.resolveComment
+  en:    Resolve Comment
+  pt-BR: Resolver Comentário
+  es:    Resolver comentario
 contextMenu.acceptChange
   en:    Accept change
   pt-BR: Aceitar Alteração

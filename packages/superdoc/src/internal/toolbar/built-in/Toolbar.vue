@@ -56,7 +56,6 @@ const toolbar = resolveToolbar();
 const i18n = useSuperDocI18n();
 const uiLang = useUiLang();
 provide('sdToolbarOwnerId', getSuperDocUiOwnerId(toolbar.superdoc));
-const emit = defineEmits(['command', 'toggle', 'select']);
 
 let toolbarKey = ref(1);
 const toolbarRoot = ref<HTMLDivElement | null>(null);

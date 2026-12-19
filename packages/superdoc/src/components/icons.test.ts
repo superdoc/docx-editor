@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 import { defineComponent, h } from 'vue';
@@ -15,6 +16,7 @@ import {
   menuIconId,
   normalizeIconOverrides,
   normalizeIconSvg,
+  useIconOverrides,
 } from '@superdoc/common/icons/registry';
 import type { IconId } from '../core/types/index.js';
 
@@ -25,6 +27,15 @@ const FILLED_CHECK = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M
 const withIcons = (icons: Record<string, string>) => ({
   global: { provide: { [iconOverridesKey as symbol]: normalizeIconOverrides(icons) } },
 });
+
+async function importEngineRegistryCopy(): Promise<typeof import('@superdoc/common/icons/registry')> {
+  if (!process.versions.bun) {
+    vi.resetModules();
+    return import('@superdoc/common/icons/registry');
+  }
+  const path = createRequire(import.meta.url).resolve('@superdoc/common/icons/registry');
+  return import(path + '?engine-copy');
+}
 
 describe('icon registry', () => {
   it('keys every built-in glyph by a public icon id', () => {
@@ -37,11 +48,14 @@ describe('icon registry', () => {
   });
 
   it('shares overrides with a separately bundled copy of the registry, as the engine has', async () => {
-    vi.resetModules();
-    const engineCopy = await import('@superdoc/common/icons/registry');
+    const engineCopy = await importEngineRegistryCopy();
+    expect(engineCopy.useIconOverrides).not.toBe(useIconOverrides);
     expect(engineCopy.iconOverridesKey).toBe(iconOverridesKey);
     const EngineConsumer = defineComponent({
-      setup: () => () => h('output', Object.keys(engineCopy.useIconOverrides()).join(',')),
+      setup() {
+        const overrides = engineCopy.useIconOverrides();
+        return () => h('output', Object.keys(overrides).join(','));
+      },
     });
     expect(mount(EngineConsumer, withIcons({ 'merge-cells': FILLED_CHECK })).text()).toBe('merge-cells');
   });

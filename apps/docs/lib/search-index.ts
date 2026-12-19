@@ -83,15 +83,13 @@ function pageResults(db: SearchDatabase, group: PageGroup, highlight: Highlight)
 
   const sections = group.result
     .filter((hit) => hit.document.type !== 'page')
-    .map(
-      (hit): SortedResult => ({
-        id: hit.id,
-        type: sectionType(hit.document.type),
-        content: highlight(hit.document.content),
-        breadcrumbs: hit.document.breadcrumbs,
-        url: hit.document.url,
-      }),
-    );
+    .map((hit): SortedResult => ({
+      id: hit.id,
+      type: sectionType(hit.document.type),
+      content: highlight(hit.document.content),
+      breadcrumbs: hit.document.breadcrumbs,
+      url: hit.document.url,
+    }));
 
   return [
     { id: pageId, type: 'page', content: highlight(page.content), breadcrumbs: page.breadcrumbs, url: page.url },

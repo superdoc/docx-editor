@@ -1189,7 +1189,8 @@ export interface CommentsHandle extends SnapshotSubscribable<CommentsSlice> {
    * when the user submits the composer. Resolves `{ ok: false, reason }` with
    * `range-selection-required` when nothing is selected, `document-readonly`
    * when comments are read-only, `operation-unavailable` when the built-in
-   * comments UI is not mounted, or `not-ready` before an Editor is ready.
+   * comments UI is not mounted, a draft is active, or the selection cannot
+   * be shown, and `not-ready` before an Editor is ready.
    */
   openComposer(): Promise<WorkflowActionResult>;
   /**

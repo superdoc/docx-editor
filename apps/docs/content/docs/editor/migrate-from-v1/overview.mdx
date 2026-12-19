@@ -533,9 +533,10 @@ new SuperDoc({
   version. A worker built with an earlier version does not connect.
 - Upgrade every client that joins the same collaboration room together. Do not mix clients from before and after this
   release in one room.
-- Layout in Node uses the optional native `@napi-rs/canvas` package for text measurement. It installs with
-  `@superdoc/docx-engine` on supported platforms. Without it, Node layout falls back to approximate text metrics, so
-  page breaks can differ from the browser.
+- If your Node application uses the engine directly for layout, run `npm install @napi-rs/canvas@^1.1.0`
+  for native text measurement. You can keep version `0.1.100` if you already use it. Without canvas, Node
+  uses approximate text metrics and page breaks can differ from the browser. Browser editors, the CLI,
+  and the SDK need no extra installation.
 
 ## 7. Verify one DOCX round trip
 

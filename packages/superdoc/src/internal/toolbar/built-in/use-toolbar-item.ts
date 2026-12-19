@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import type { CSSProperties, Ref } from 'vue';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../../../helpers/uuid.js';
 
 const TOOLBAR_ITEM_TYPES = ['button', 'options', 'separator', 'dropdown', 'overflow'] as const;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
-import { defineComponent, h, nextTick, reactive, toRaw } from 'vue';
+import { nextTick, reactive, toRaw } from 'vue';
 import { PERMISSIONS } from '@superdoc/core/collaboration/permissions.js';
 import { fallbackAuthorColor } from '@superdoc/contracts';
 
@@ -15,45 +15,51 @@ vi.mock('@superdoc/composables/useUiFontFamily.js', () => ({
   useUiFontFamily: () => ({ uiFontFamily: 'Test Sans' }),
 }));
 
-vi.mock('@superdoc/components/CommentsLayer/Avatar.vue', () => ({
-  default: defineComponent({
-    name: 'AvatarStub',
-    props: ['user', 'color'],
-    setup(props) {
-      return () => h('div', { class: 'avatar-stub', 'data-color': props.color ?? undefined }, props.user?.name ?? '');
-    },
-  }),
-}));
+vi.mock('@superdoc/components/CommentsLayer/Avatar.vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    default: defineComponent({
+      name: 'AvatarStub',
+      props: ['user', 'color'],
+      setup(props) {
+        return () => h('div', { class: 'avatar-stub', 'data-color': props.color ?? undefined }, props.user?.name ?? '');
+      },
+    }),
+  };
+});
 
-vi.mock('./CommentsDropdown.vue', () => ({
-  default: defineComponent({
-    name: 'CommentsDropdownStub',
-    props: ['options'],
-    emits: ['select'],
-    setup(props, { slots, emit }) {
-      return () =>
-        h('div', { class: 'comments-dropdown-stub' }, [
-          h(
-            'span',
-            { class: 'options-labels' },
-            (props.options ?? []).map((option) =>
-              h(
-                'button',
-                {
-                  type: 'button',
-                  disabled: option.disabled,
-                  ...option.attrs,
-                  onClick: () => emit('select', option.key, option),
-                },
-                option.label,
+vi.mock('./CommentsDropdown.vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    default: defineComponent({
+      name: 'CommentsDropdownStub',
+      props: ['options'],
+      emits: ['select'],
+      setup(props, { slots, emit }) {
+        return () =>
+          h('div', { class: 'comments-dropdown-stub' }, [
+            h(
+              'span',
+              { class: 'options-labels' },
+              (props.options ?? []).map((option) =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    disabled: option.disabled,
+                    ...option.attrs,
+                    onClick: () => emit('select', option.key, option),
+                  },
+                  option.label,
+                ),
               ),
             ),
-          ),
-          slots.default?.({ open: false }),
-        ]);
-    },
-  }),
-}));
+            slots.default?.({ open: false }),
+          ]);
+      },
+    }),
+  };
+});
 
 import CommentHeader from './CommentHeader.vue';
 import { SUPERDOC_I18N_KEY } from '../../composables/use-superdoc-i18n.js';
@@ -87,16 +93,18 @@ const mountHeader = ({
   i18n = ENGLISH_I18N,
   modules,
   resolvePlacement,
+  role = 'editor',
+  useDefaultPermissions = false,
 }) => {
   const permissionResolver = vi.fn(({ permission }) => allowedPermissions.includes(permission));
   const superdoc = {
     interactionConfig,
     uiConfig: resolvePlacement ? { comments: { resolvePlacement } } : undefined,
     config: {
-      role: 'editor',
+      role,
       isInternal: false,
       user: currentUser,
-      permissionResolver,
+      permissionResolver: useDefaultPermissions ? undefined : permissionResolver,
       modules,
     },
   };
@@ -558,6 +566,84 @@ describe('CommentHeader.vue', () => {
 
       expect(wrapper.get('.avatar-stub').attributes('data-color')).toBe(color);
     });
+  });
+
+  describe('resolved ordinary deletion (SD-10966)', () => {
+    const alice = { id: 'alice-id', email: 'shared@example.com', name: 'Alice' };
+    const menuLabels = (wrapper) => wrapper.findAll('.options-labels button').map((button) => button.text());
+
+    it.each([null, 'root'])('offers only Delete for an owned resolved row with parent %s', (parentCommentId) => {
+      allowedPermissions = Object.values(PERMISSIONS);
+      const { wrapper } = mountHeader({
+        currentUser: alice,
+        comment: makeComment({ resolvedTime: 1, parentCommentId }),
+        resolvePlacement: 'menu',
+      });
+      expect(menuLabels(wrapper)).toEqual(['Delete']);
+      expect(wrapper.find('[data-comment-action="resolve"]').exists()).toBe(false);
+    });
+
+    it.each([true, false])('uses OTHER permission for imported name-only resolved replies (allowed=%s)', (allowed) => {
+      allowedPermissions = allowed ? [PERMISSIONS.COMMENTS_DELETE_OTHER] : [PERMISSIONS.COMMENTS_DELETE_OWN];
+      const { wrapper, permissionResolver } = mountHeader({
+        currentUser: { name: 'Alice' },
+        comment: makeComment({
+          creatorId: null,
+          creatorEmail: null,
+          creatorName: 'Alice',
+          origin: 'word',
+          importedAuthor: { name: 'Alice' },
+          resolvedTime: 1,
+          parentCommentId: 'root',
+        }),
+      });
+      expect(menuLabels(wrapper)).toEqual(allowed ? ['Delete'] : []);
+      expect(permissionResolver).toHaveBeenCalledWith(
+        expect.objectContaining({ permission: PERMISSIONS.COMMENTS_DELETE_OTHER }),
+      );
+    });
+
+    it.each([
+      ['editor', true, true],
+      ['editor', false, true],
+      ['suggester', true, true],
+      ['suggester', false, false],
+      ['viewer', true, false],
+      ['viewer', false, false],
+    ])('preserves default %s permissions for a resolved reply (own=%s)', (role, own, allowed) => {
+      const { wrapper } = mountHeader({
+        currentUser: own ? alice : { id: 'bob-id', email: 'bob@example.test', name: 'Bob' },
+        role,
+        useDefaultPermissions: true,
+        comment: makeComment({ resolvedTime: 1, parentCommentId: 'root' }),
+      });
+      expect(menuLabels(wrapper)).toEqual(allowed ? ['Delete'] : []);
+    });
+
+    it.each(['readOnly', 'writeDisabledReason', 'pendingComment', 'isPendingInput', 'trackedChange', 'linked'])(
+      'keeps resolved Delete unavailable for %s',
+      (gate) => {
+        allowedPermissions = Object.values(PERMISSIONS);
+        if (gate === 'pendingComment') commentsStoreStub.pendingComment = {};
+        const { wrapper } = mountHeader({
+          currentUser: alice,
+          config: { readOnly: gate === 'readOnly' },
+          comment: makeComment({
+            resolvedTime: 1,
+            trackedChange: gate === 'trackedChange',
+            trackedChangeThreadParentId: gate === 'linked' ? 'tc' : null,
+          }),
+          extraProps: {
+            writeDisabledReason: gate === 'writeDisabledReason' ? 'host-state:saving' : null,
+            isPendingInput: gate === 'isPendingInput',
+          },
+        });
+        expect(menuLabels(wrapper)).toEqual([]);
+        expect(wrapper.find('[data-comment-action="overflow"]').exists()).toBe(false);
+        expect(wrapper.find('[data-comment-action="resolve"]').exists()).toBe(false);
+        expect(wrapper.find('[data-comment-action="reject"]').exists()).toBe(false);
+      },
+    );
   });
 
   describe('reopen affordance (row 864)', () => {

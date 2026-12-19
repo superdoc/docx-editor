@@ -271,6 +271,12 @@ async function settle(ms = 600): Promise<void> {
   await flushMicrotasks();
 }
 
+async function settleScheduledReads(ms: number): Promise<void> {
+  for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+    await settle(Math.min(100, ms - elapsed));
+  }
+}
+
 const RESERVED_POLICY_KEYS = new Set(['tables', 'sections']);
 
 afterEach(() => {
@@ -617,7 +623,7 @@ describe('public ui — heavy-read policy behavior details', () => {
         snapshots.length = 0;
         failNext = true;
         harness.emitMutation();
-        await settle(2000);
+        await settleScheduledReads(2000);
         expect(snapshots.filter((snapshot) => snapshot.status === 'ready' && snapshot.total === 0)).toEqual([]);
         expect(catalog.mock.calls.length).toBeGreaterThan(before + 1);
         expect(snapshots.at(-1)).toMatchObject({ status: 'ready', total: 1 });
@@ -651,7 +657,7 @@ describe('public ui — heavy-read policy behavior details', () => {
     expect(harness.countFor('contentControls')).toBe(0);
 
     harness.ui.contentControls.list();
-    await settle();
+    await settleScheduledReads(600);
     expect(harness.countFor('contentControls')).toBeGreaterThan(0);
     harness.ui.destroy();
   });

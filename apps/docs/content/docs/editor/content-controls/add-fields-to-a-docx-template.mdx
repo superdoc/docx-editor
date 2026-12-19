@@ -42,6 +42,14 @@ leaves the document and history unchanged. Omit the preset to wrap a supported r
 The example obtains the selection from the Editor-owned UI controller after readiness. The helper needs a current
 selection target, not the selected text alone. Check the creation receipt before treating the field as available.
 
+Tracked `create.contentControl()`, `contentControls.insertBefore()`, and `contentControls.insertAfter()` do not accept
+a per-call `author` or `date`. Such a call rejects with `INVALID_INPUT` before changing the document or its
+pending changes, so the session user is never recorded in place of the requested author. A `create.contentControl` or
+`contentControls.insertAfter` entry in `doc.plan.execute()` follows the same rule: the plan reports that entry as its
+`failure` without applying it. An atomic plan also discards its other entries. To attribute a new field to an agent,
+create it in a session whose startup author is the agent. The operations that accept a per-call author are listed in
+[Attribute one tracked edit](/document-api/tracked-changes#attribute-one-tracked-edit).
+
 ## Replace a selection with a formatted locked value
 
 For an inline replacement or insertion, pass `content`. When `inline` is omitted, the new text inherits the

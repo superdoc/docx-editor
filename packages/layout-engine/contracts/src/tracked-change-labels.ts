@@ -51,6 +51,7 @@ export const TRACKED_CHANGE_ROW_LABELS = {
   addedText: 'Added text',
   deletedText: 'Deleted text',
   linkText: 'Link text',
+  addedPageBreak: 'Added page break',
   deletedPageBreak: 'Deleted page break',
   deletedParagraphBreak: 'Deleted paragraph break',
   addedParagraph: 'Added paragraph',

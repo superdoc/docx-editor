@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vite-plus/test';
 import { DebouncedPassManager, type DebouncedPass } from '../src/debounced-passes';
 
@@ -130,7 +131,8 @@ describe('DebouncedPassManager', () => {
 
       manager.trigger('test');
 
-      await expect(vi.advanceTimersByTimeAsync(100)).resolves.not.toThrow();
+      await assert.doesNotReject(vi.advanceTimersByTimeAsync(100));
+      expect(execute).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -379,7 +381,7 @@ describe('DebouncedPassManager', () => {
     });
 
     it('should handle empty flush', async () => {
-      await expect(manager.flushAll()).resolves.not.toThrow();
+      await assert.doesNotReject(manager.flushAll());
     });
   });
 
@@ -405,11 +407,11 @@ describe('DebouncedPassManager', () => {
     it('should handle flushing non-pending pass', async () => {
       manager.register({ id: 'test', delay: 100, priority: 1, execute: vi.fn() });
 
-      await expect(manager.flush('test')).resolves.not.toThrow();
+      await assert.doesNotReject(manager.flush('test'));
     });
 
     it('should handle flushing unregistered pass', async () => {
-      await expect(manager.flush('nonexistent')).resolves.not.toThrow();
+      await assert.doesNotReject(manager.flush('nonexistent'));
     });
   });
 

@@ -411,13 +411,22 @@ describe('bundleInventoryPlugin', () => {
       dependencies: { uuid: '^11.1.1' },
     });
     const outDir = modulePath('receipts/sbom');
+    writeManifest(modulePath('node_modules/pdfjs-dist'), { name: 'pdfjs-dist', version: '6.5.438' });
     const plugin = bundleInventoryPlugin('npm', {
+      assets: [
+        {
+          fileName: 'chunks/pdf-runtime.mjs',
+          moduleIds: [modulePath('node_modules/pdfjs-dist/build/pdf.min.mjs')],
+          imports: [],
+        },
+      ],
       env: { [BUNDLE_SBOM_DIR_ENV]: outDir },
       packageRoot: modulePath('product'),
     });
     plugin?.generateBundle({ format: 'cjs' }, fixtureBundle());
 
     const sbom = JSON.parse(readFileSync(path.join(outDir, 'npm-cjs.cdx.json'), 'utf8'));
+    expect(sbom.components).toContainEqual(expect.objectContaining({ purl: 'pkg:npm/pdfjs-dist@6.5.438' }));
     expect(sbom.metadata.properties[0]).toEqual({ name: 'superdoc:artifact', value: 'npm-cjs' });
     expect(sbom.components.map((component: { purl: string }) => component.purl)).toContain('pkg:npm/uuid@11.1.1');
   });

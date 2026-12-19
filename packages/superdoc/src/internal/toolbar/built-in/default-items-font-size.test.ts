@@ -1,19 +1,23 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { makeDefaultItems } from './default-items.js';
-import { toolbarIcons } from './toolbarIcons.js';
-import { toolbarTexts } from './toolbarTexts.js';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { createHighContrastMode } from '../../../composables/use-high-contrast-mode.js';
 import { ENGLISH_I18N } from '../../../core/i18n/create-i18n.js';
+import { BuiltInToolbar } from '../built-in-toolbar.js';
+
+let toolbar: BuiltInToolbar | undefined;
+
+afterEach(() => {
+  toolbar?.destroy();
+  toolbar = undefined;
+});
 
 const fontSizeItem = () => {
-  const { defaultItems } = makeDefaultItems({
-    superToolbar: { config: { mode: 'docx' }, ui: {} },
-    toolbarIcons,
-    toolbarTexts,
-    t: ENGLISH_I18N.t,
-    formatNumber: ENGLISH_I18N.formatNumber,
+  toolbar = new BuiltInToolbar({
+    selector: null,
+    highContrastMode: createHighContrastMode(),
+    i18n: ENGLISH_I18N,
     hideButtons: false,
   });
-  const item = defaultItems.find((candidate) => candidate.name.value === 'fontSize');
+  const item = toolbar.getToolbarItemByName('fontSize');
   if (!item) throw new Error('fontSize item missing');
   return item;
 };

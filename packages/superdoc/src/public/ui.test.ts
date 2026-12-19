@@ -22,6 +22,10 @@ import { createHighContrastMode } from '../composables/use-high-contrast-mode.js
 import { bulletStyleButtons, numberedStyleButtons } from '../internal/toolbar/built-in/list-style-buttons.js';
 import { ENGLISH_I18N } from '../core/i18n/create-i18n.js';
 
+async function flushSelectionRead(): Promise<void> {
+  for (let index = 0; index < 4; index += 1) await Promise.resolve();
+}
+
 const SELECTION_TARGET = {
   kind: 'selection',
   start: { kind: 'text', blockId: 'P1', offset: 0 },
@@ -546,6 +550,79 @@ describe('public facade (ui)', () => {
     });
     expect(await ui.toolbar.execute('font-family', 'Arial')).toBe(false);
     expect(fontFamily).not.toHaveBeenCalled();
+  });
+
+  it('shows opening font feedback on disabled font commands before the first selection (SD-9784)', async () => {
+    const pristine = {
+      empty: true,
+      target: null,
+      selectionTarget: null,
+      activeMarks: [] as string[],
+      activeCommentIds: [] as string[],
+      activeChangeIds: [] as string[],
+    };
+    const openingInlineStyle = { fontFamily: 'Carlito', fontSize: '12' };
+    const create = (selection: unknown) => {
+      const fontFamily = vi.fn();
+      const fontSize = vi.fn();
+      const superdoc = {
+        activeEditor: {
+          doc: {
+            comments: {
+              list: () => ({
+                evaluatedRevision: 'r1',
+                total: 0,
+                items: [],
+                page: { limit: 50, offset: 0, returned: 0 },
+              }),
+            },
+            selection: {
+              current: () => pristine,
+              readPresentation: () => ({ selection, inlineStyle: {}, openingInlineStyle }),
+            },
+            trackChanges: {
+              list: () => ({
+                evaluatedRevision: 'r1',
+                total: 0,
+                items: [],
+                page: { limit: 50, offset: 0, returned: 0 },
+              }),
+            },
+            format: { fontFamily, fontSize },
+          },
+        },
+        config: { documentMode: 'editing' },
+        on: vi.fn(),
+        off: vi.fn(),
+      };
+      return { ui: createSuperDocUI({ superdoc }), fontFamily, fontSize };
+    };
+    const { ui, fontFamily, fontSize } = create(pristine);
+    for (const [id, value] of [
+      ['font-family', 'Carlito'],
+      ['setFontFamily', 'Carlito'],
+      ['font-size', '12'],
+      ['setFontSize', '12'],
+    ]) {
+      expect(ui.commands.get(id).getState(), id).toMatchObject({
+        enabled: false,
+        value,
+        reason: SUPERDOC_UI_REASONS.rangeSelectionRequired,
+      });
+    }
+    for (const id of ['grow-font', 'shrink-font']) {
+      const state = ui.commands.get(id).getState();
+      expect(state, id).toMatchObject({ enabled: false, reason: SUPERDOC_UI_REASONS.rangeSelectionRequired });
+      expect(state.value, id).toBeUndefined();
+    }
+    expect(ui.selection.getSnapshot()).toMatchObject({ target: null, selectionTarget: null });
+    expect(await ui.toolbar.execute('font-family', 'Arial')).toBe(false);
+    expect(await ui.commands.get('font-size').executeAsync(14)).toBe(false);
+    expect(fontFamily).not.toHaveBeenCalled();
+    expect(fontSize).not.toHaveBeenCalled();
+    const placed = create(SELECTION_INFO).ui;
+    expect(placed.commands.get('font-family').getState().value).toBeUndefined();
+    expect(placed.commands.get('font-size').getState().value).toBeUndefined();
   });
 
   it('does not route read-only built-in command routes in viewing mode', async () => {
@@ -4589,6 +4666,17 @@ describe('public ui — command reason taxonomy', () => {
     ...extra,
   });
 
+  async function settleFormatPainterWithinSelectionWindow(painted: Promise<boolean>): Promise<boolean | 'pending'> {
+    const windowMs = 200;
+    const stepMs = 8;
+    const deadline = new Promise<'pending'>((resolve) => setTimeout(() => resolve('pending'), windowMs));
+    const result = Promise.race([painted, deadline]);
+    for (let elapsed = 0; elapsed < windowMs; elapsed += stepMs) {
+      await vi.advanceTimersByTimeAsync(stepMs);
+    }
+    return result;
+  }
+
   function makeFormatPainterSuperdoc(
     opts: {
       sourceRange?: { start: number; end: number };
@@ -5456,7 +5544,7 @@ describe('public ui — command reason taxonomy', () => {
       current.mockReturnValue(Promise.resolve(destination));
       presentationReady = true;
       finish(destination);
-      await vi.advanceTimersByTimeAsync(200);
+      const result = await settleFormatPainterWithinSelectionWindow(painted);
       if (scenario === 'settled image destination') {
         const blockId = 'P2';
         expect(fixture.getNode.mock.calls.some(([input]) => input.nodeId === blockId)).toBe(true);
@@ -5469,7 +5557,7 @@ describe('public ui — command reason taxonomy', () => {
         expect(fixture.apply).not.toHaveBeenCalled();
         expect(fixture.setAlignment).not.toHaveBeenCalled();
       }
-      expect(await painted).toBe(scenario === 'settled image destination');
+      expect(result).toBe(scenario === 'settled image destination');
     } finally {
       ui.destroy();
     }
@@ -7274,10 +7362,9 @@ describe('public ui — command reason taxonomy', () => {
 
     expect(await ui.commands.executeAsync('copy-format')).toBe(true);
     setSelection(targetSelection);
-    const painted = ui.formatPainter.notifyPointerUp();
-    await vi.runAllTimersAsync();
+    const painted = await settleFormatPainterWithinSelectionWindow(ui.formatPainter.notifyPointerUp());
     vi.useRealTimers();
-    expect(await painted).toBe(true);
+    expect(painted).toBe(true);
 
     expect(apply).not.toHaveBeenCalled();
     await vi.waitFor(() => {
@@ -9315,6 +9402,7 @@ describe('public ui — track changes workflow parity (row 748)', () => {
       try {
         f.ui.trackChanges.setActive('tc-1');
         const navigation = f.ui.trackChanges.navigatePrevious();
+        await vi.advanceTimersByTimeAsync(0);
         await vi.advanceTimersByTimeAsync(15_001);
         await expect(navigation).resolves.toEqual({ success: false });
         expect(f.scroll).not.toHaveBeenCalled();
@@ -16081,6 +16169,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     foreground = { active: 0, pending: 0 };
     await vi.advanceTimersByTimeAsync(360);
     expect(current).toHaveBeenCalledTimes(1);
+    await flushSelectionRead();
     expect(ui.selection.getSnapshot()).toMatchObject({ status: 'ready', selectionTarget: SELECTION_TARGET });
     expect(observer).toHaveBeenCalled();
     stop();
@@ -16110,6 +16199,7 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
     observer.mockClear();
     resolveSelection(SELECTION_INFO);
     await vi.advanceTimersByTimeAsync(0);
+    await flushSelectionRead();
     expect(ui.selection.getSnapshot()).toMatchObject({ status: 'ready', selectionTarget: SELECTION_TARGET });
     expect(observer).toHaveBeenCalled();
     expect(foreground.active).toBe(1);
@@ -18857,6 +18947,129 @@ describe('public ui — block / paragraph / list / link / create routing (row 74
       release();
       expect(await executing).toBe(false);
       expect(setIndentation).not.toHaveBeenCalled();
+    },
+  );
+
+  it('SD-10611 keeps typing during a pending indent in a separate undo step', async () => {
+    let release = () => {};
+    const read = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const getState = vi.fn(async () => {
+      await read;
+      return { success: true, isListItem: false };
+    });
+    const steps: string[][] = [];
+    let group: string[] | undefined;
+    const record = (edit: string) => {
+      if (group) group.push(edit);
+      else steps.push([edit]);
+    };
+    const host = {
+      async runForegroundInteraction(action: () => Promise<unknown>, _lifetime?: AbortSignal, history = 'group') {
+        if (history === 'independent') return action();
+        group = [];
+        steps.push(group);
+        try {
+          return await action();
+        } finally {
+          group = undefined;
+        }
+      },
+    };
+    const { ui } = ruleIndentUi(
+      {
+        lists: { indent: vi.fn(), outdent: vi.fn(), getState },
+        format: {
+          paragraph: {
+            setIndentation: () => {
+              record('indent');
+              return { success: true };
+            },
+          },
+        },
+      },
+      { mode: 'suggesting', editorExtra: { host } },
+    );
+    try {
+      await vi.waitFor(() => expect(ui.selection.getSnapshot().status).toBe('ready'));
+      const executing = ui.toolbar.executeAsync('indent-increase');
+      await vi.waitFor(() => expect(getState).toHaveBeenCalled());
+      record('XYZ');
+      release();
+      expect(await executing).toMatchObject({ success: true });
+      expect(steps.pop()).toEqual(['indent']);
+      expect(steps.pop()).toEqual(['XYZ']);
+    } finally {
+      release();
+      ui.destroy();
+    }
+  });
+
+  it.each(['indent-increase', 'indent-decrease'] as const)(
+    'SD-10611 keeps the host busy from the %s click until its edit settles',
+    async (command) => {
+      let active = 0;
+      let reading = () => {};
+      const readStarted = new Promise<void>((resolve) => {
+        reading = resolve;
+      });
+      let release = () => {};
+      const listState = new Promise<unknown>((resolve) => {
+        release = () => resolve({ success: true, isListItem: false });
+      });
+      let settleEdit = () => {};
+      const edit = new Promise<unknown>((resolve) => {
+        settleEdit = () => resolve({ success: true });
+      });
+      const setIndentation = vi.fn(() => edit);
+      const { ui } = ruleIndentUi(
+        {
+          lists: {
+            indent: vi.fn(),
+            outdent: vi.fn(),
+            getState: () => {
+              reading();
+              return listState;
+            },
+          },
+          format: { paragraph: { setIndentation } },
+        },
+        {
+          editorExtra: {
+            host: {
+              getForegroundMutationState: () => ({ active, pending: 0 }),
+              async runForegroundInteraction(action: () => Promise<unknown>) {
+                active++;
+                try {
+                  return await action();
+                } finally {
+                  active--;
+                }
+              },
+            },
+          },
+        },
+      );
+      await vi.waitFor(() => expect(ui.selection.getSnapshot().status).toBe('ready'));
+      const executing = ui.toolbar.executeAsync(command);
+      try {
+        expect(active, 'the click must not look idle before its reads start').toBe(1);
+        await readStarted;
+        expect(setIndentation).not.toHaveBeenCalled();
+        expect(active, 'the pending list read must not look idle').toBe(1);
+        release();
+        await vi.waitFor(() => expect(setIndentation).toHaveBeenCalledTimes(1));
+        expect(active, 'the unsettled edit must not look idle').toBe(1);
+        settleEdit();
+        expect(await executing).toMatchObject({ success: true });
+        expect(active).toBe(0);
+      } finally {
+        release();
+        settleEdit();
+        await executing;
+        ui.destroy();
+      }
     },
   );
 

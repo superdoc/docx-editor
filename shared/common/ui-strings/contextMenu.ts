@@ -1,4 +1,5 @@
 export const contextMenu = {
+  resolveComment: 'Resolve Comment',
   acceptChange: 'Accept change',
   rejectChange: 'Reject change',
   comment: 'Comment',

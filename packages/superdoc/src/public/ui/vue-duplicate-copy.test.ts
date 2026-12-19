@@ -1,24 +1,31 @@
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import { compileFunction } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { createApp, defineComponent, h, nextTick, render, version as appVueVersion } from 'vue';
+import { createApp, defineComponent, EffectScope, h, nextTick, render, version as appVueVersion } from 'vue';
 import type { App } from 'vue';
 
 import type { DocumentSlice, SuperDocLike } from './types.js';
 
 type Bindings = typeof import('./vue.js');
+const isVueModule = (file: string): boolean => /[\\/]node_modules[\\/](?:vue|@vue)[\\/]/.test(file);
 
 const apps: App[] = [];
 
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount();
   document.body.innerHTML = '';
-  vi.doUnmock('vue');
-  vi.resetModules();
+  vi.restoreAllMocks();
+  if (!process.versions.bun) {
+    vi.doUnmock('vue');
+    vi.resetModules();
+  }
 });
 
 function evaluateNestedVueCopySharingTheCurrentInstance(): typeof import('vue') {
   const require = createRequire(import.meta.url);
-  const isVueModule = (file: string): boolean => /[\\/]node_modules[\\/](?:vue|@vue)[\\/]/.test(file);
   const cached = Object.entries(require.cache).filter(([file]) => isVueModule(file));
   for (const [file] of cached) delete require.cache[file];
   try {
@@ -29,7 +36,55 @@ function evaluateNestedVueCopySharingTheCurrentInstance(): typeof import('vue') 
   }
 }
 
+function loadVueWithPrivateCache(): typeof import('vue') {
+  const cache = new Map<string, { exports: unknown }>();
+  const load = (file: string): unknown => {
+    const cached = cache.get(file);
+    if (cached) return cached.exports;
+    const module = { exports: {} as unknown };
+    cache.set(file, module);
+    const localRequire = createRequire(file);
+    const requireDependency = (id: string) => {
+      const dependency = localRequire.resolve(id);
+      return isVueModule(dependency) ? load(dependency) : localRequire(id);
+    };
+    const evaluate = compileFunction(
+      readFileSync(file, 'utf8'),
+      ['exports', 'require', 'module', '__filename', '__dirname'],
+      { filename: file },
+    );
+    evaluate(module.exports, requireDependency, module, file, dirname(file));
+    return module.exports;
+  };
+  return load(createRequire(import.meta.url).resolve('vue')) as typeof import('vue');
+}
+
+function loadBunBindingsWithSeparateVue(): Bindings {
+  const separateVue = loadVueWithPrivateCache();
+  expect(separateVue.EffectScope).not.toBe(EffectScope);
+  const bunRuntime = (
+    globalThis as typeof globalThis & {
+      Bun: { resolveSync(specifier: string, from: string): string };
+    }
+  ).Bun;
+  const path = bunRuntime.resolveSync('./vue.ts', dirname(fileURLToPath(import.meta.url)));
+  const require = createRequire(path);
+  const ts = require('typescript') as typeof import('typescript');
+  const { outputText } = ts.transpileModule(readFileSync(path, 'utf8'), {
+    fileName: path,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ESNext },
+  });
+
+  const module = { exports: {} };
+  const requireDependency = (specifier: string) =>
+    specifier === 'vue' ? separateVue : require(bunRuntime.resolveSync(specifier, dirname(path)));
+  const evaluate = compileFunction(outputText, ['exports', 'require', 'module'], { filename: path });
+  evaluate(module.exports, requireDependency, module);
+  return module.exports as Bindings;
+}
+
 async function importBindingsWithSeparateVue(): Promise<Bindings> {
+  if (process.versions.bun) return loadBunBindingsWithSeparateVue();
   const separateVue = evaluateNestedVueCopySharingTheCurrentInstance();
   vi.resetModules();
   vi.doMock('vue', () => separateVue);

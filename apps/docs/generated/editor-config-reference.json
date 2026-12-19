@@ -375,6 +375,14 @@
       "group": "other"
     },
     {
+      "name": "onTrackedChangesRestored",
+      "type": "(params: {\n  documentId: null | string;\n  cause: \"redo\" | \"undo\";\n  changes: SuperDocRestoredTrackedChange[];\n}) => void",
+      "typeName": "(params: SuperDocTrackedChangesRestoredPayload) => void",
+      "required": false,
+      "description": "Callback when a local Undo or Redo brings back one or more tracked changes.",
+      "group": "other"
+    },
+    {
       "name": "diagnostics",
       "type": "{\n  history?: import(\"./diagnostics.js\").InteractionHistoryConfig;\n}",
       "typeName": "DiagnosticsConfig",

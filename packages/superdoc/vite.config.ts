@@ -52,25 +52,45 @@ function stripQuery(id: string): string {
   return queryIndex === -1 ? id : id.slice(0, queryIndex);
 }
 
+const pdfRuntimeImport = 'superdoc-pdfjs-runtime/build/pdf.mjs';
 const pdfWorkerSpecifier = 'superdoc-pdfjs-runtime/build/pdf.worker.min.mjs';
 const pdfWorkerUrlImport = `${pdfWorkerSpecifier}?url`;
 
-interface PdfWorkerAssetEmitContext {
+interface PdfAssetEmitContext {
   emitFile(file: { type: 'asset'; fileName: string; source: string | Uint8Array }): string;
 }
 
-function bundledPdfWorkerAsset() {
-  const worker = readFileSync(fileURLToPath(import.meta.resolve(pdfWorkerSpecifier)));
+function bundledPdfAssets(urlDirectory: string) {
+  const runtimePath = fileURLToPath(import.meta.resolve('superdoc-pdfjs-runtime/build/pdf.min.mjs'));
+  const workerPath = fileURLToPath(import.meta.resolve(pdfWorkerSpecifier));
+  const runtime = readFileSync(runtimePath);
+  const runtimeFile = `pdf-runtime-${createHash('sha256').update(runtime).digest('hex').slice(0, 12)}.mjs`;
+  const worker = readFileSync(workerPath);
   const hash = createHash('sha256').update(worker).digest('hex').slice(0, 12);
   const workerFile = `pdf.worker-${hash}.mjs`;
   const inlineWorkerFile = `pdf-worker-inline-${hash}.mjs`;
   const esmUrlFile = `pdf-worker-url-${hash}.mjs`;
+  const inventoryPath = (file: string) => path.posix.join('chunks', urlDirectory, file);
 
   return {
-    urlPath: `./${esmUrlFile}`,
+    paths: {
+      [pdfRuntimeImport]: `${urlDirectory}${runtimeFile}`,
+      [pdfWorkerUrlImport]: `${urlDirectory}${esmUrlFile}`,
+    },
+    assets: [
+      { fileName: inventoryPath(runtimeFile), moduleIds: [runtimePath], imports: [] },
+      { fileName: inventoryPath(workerFile), moduleIds: [workerPath], imports: [] },
+      { fileName: inventoryPath(inlineWorkerFile), moduleIds: [workerPath], imports: [] },
+    ],
     plugin: {
-      name: 'superdoc-bundled-pdf-worker-asset',
-      generateBundle(this: PdfWorkerAssetEmitContext) {
+      name: 'superdoc-bundled-pdf-assets',
+      generateBundle(this: PdfAssetEmitContext) {
+        this.emitFile({ type: 'asset', fileName: `chunks/${runtimeFile}`, source: runtime });
+        this.emitFile({
+          type: 'asset',
+          fileName: 'pdfjs-LICENSE.txt',
+          source: readFileSync(fileURLToPath(import.meta.resolve('superdoc-pdfjs-runtime/LICENSE'))),
+        });
         this.emitFile({ type: 'asset', fileName: `chunks/${workerFile}`, source: worker });
         this.emitFile({
           type: 'asset',
@@ -82,6 +102,42 @@ function bundledPdfWorkerAsset() {
           fileName: `chunks/${esmUrlFile}`,
           source: `export default new URL(${JSON.stringify(`./${workerFile}`)}, import.meta.url).href;\nexport const loadInlineWorkerSource = () => import(${JSON.stringify(`./${inlineWorkerFile}`)}).then((module) => module.default);\n`,
         });
+      },
+    },
+  };
+}
+
+type NpmEntry = 'url';
+
+function readNpmEntryPass(value: string | undefined, format: NpmFormat | null): NpmEntry | null {
+  if (value === undefined) return null;
+  if (value !== 'url') throw new Error(`SUPERDOC_NPM_ENTRY must be url, got ${value}`);
+  if (format !== 'es') throw new Error('the superdoc/url entry is built only as an ES module');
+  return value;
+}
+
+const bundledEngineImport = "import('@superdoc/docx-engine')";
+const urlEngineImport = "import('@superdoc/docx-engine/url').then((engine) => engine.loadDocxEngine())";
+
+function urlEngineEntryPlugin(): PluginOption {
+  const rootEntry = path.resolve(__dirname, 'src/public/index.ts');
+  return {
+    name: 'superdoc-url-engine-entry',
+    enforce: 'pre',
+    transform(code: string, id: string) {
+      if (stripQuery(id) !== rootEntry) return null;
+      const parts = code.split(bundledEngineImport);
+      if (parts.length !== 2) {
+        throw new Error(`superdoc/url expects src/public/index.ts to contain ${bundledEngineImport} exactly once`);
+      }
+      return { code: parts.join(urlEngineImport), map: null };
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        for (const [fileName, output] of Object.entries(bundle)) {
+          if (output.type === 'asset' && fileName.endsWith('.css')) delete bundle[fileName];
+        }
       },
     },
   };
@@ -170,10 +226,13 @@ export default defineConfig(({ mode, command }): UserConfig => {
       ? v2Resolution.engineInput.surfaceRoots.dist
       : path.resolve(V2_ROOT, 'dist');
   const npmFormatPass = readNpmFormatPass(process.env.SUPERDOC_NPM_FORMAT);
+  const npmEntryPass = readNpmEntryPass(process.env.SUPERDOC_NPM_ENTRY, npmFormatPass);
+  if (npmEntryPass && v2Resolution.mode !== 'package') throw new Error('the superdoc/url entry requires package mode');
   const npmFormats: NpmFormat[] = npmFormatPass ? [npmFormatPass] : internalEsOnly ? ['es'] : ['es', 'cjs'];
   const importsKonvaDependency = !npmFormats.includes('cjs');
-  const skipDts = internalEsOnly || npmFormatPass === 'cjs' || process.env.SUPERDOC_SKIP_DTS === '1';
-  const pdfWorkerAsset = command === 'build' ? bundledPdfWorkerAsset() : null;
+  const skipDts =
+    internalEsOnly || npmFormatPass === 'cjs' || npmEntryPass !== null || process.env.SUPERDOC_SKIP_DTS === '1';
+  const pdfAssets = command === 'build' ? bundledPdfAssets(npmEntryPass === 'url' ? '../../chunks/' : './') : null;
   const plugins: PluginOption[] = [
     {
       name: 'superdoc-interaction-compile-hints',
@@ -212,18 +271,24 @@ export default defineConfig(({ mode, command }): UserConfig => {
     },
     headlessImportGuardPlugin(v2Resolution.mode),
     resolveV2DistRelativeImportsPlugin(engineDistRoot),
+    npmEntryPass === 'url' && urlEngineEntryPlugin(),
     nodeStdlibEntriesPlugin(),
     vue(),
-    layeredCssPlugin(),
+    npmEntryPass !== 'url' && layeredCssPlugin(),
     preserveV2WorkerAssetPlugin(),
-    pdfWorkerAsset?.plugin,
-    englishCatalogPlugin(uiStrings),
-    migrationCatalogPlugin(version),
-    bundleInventoryPlugin('npm'),
+    npmEntryPass !== 'url' && pdfAssets?.plugin,
+    npmEntryPass !== 'url' && englishCatalogPlugin(uiStrings),
+    npmEntryPass !== 'url' && migrationCatalogPlugin(version),
+    bundleInventoryPlugin(npmEntryPass === 'url' ? 'npm-url' : 'npm', { assets: pdfAssets?.assets }),
     !skipDts &&
       dts({
         include: ['src/**/*', '../document-api/src/**/*', ...typeSurface.relocations.flatMap((r) => r.viteIncludes)],
-        exclude: ['src/dev/**', 'src/test-support/**', 'src/components/SuperToolbar/**'],
+        exclude: [
+          'src/helpers/bundled-pdfjs.ts',
+          'src/dev/**',
+          'src/test-support/**',
+          'src/components/SuperToolbar/**',
+        ],
         outDir: npmOutDir,
         logLevel: 'silent',
       }),
@@ -279,7 +344,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
       },
     },
     build: {
-      outDir: npmOutDir,
+      outDir: npmEntryPass === 'url' ? path.join(npmOutDir, 'url') : npmOutDir,
       emptyOutDir: npmFormatPass !== 'cjs',
       target: 'es2022',
       cssCodeSplit: false,
@@ -293,18 +358,19 @@ export default defineConfig(({ mode, command }): UserConfig => {
       reportCompressedSize: process.env.SUPERDOC_EVAL_FAST_BUILD !== '1',
       sourcemap: false,
       rollupOptions: {
-        input: internalEsOnly
-          ? { superdoc: 'src/public/index.ts' }
-          : {
-              superdoc: 'src/public/index.ts',
-              'public/ui': 'src/public/ui.ts',
-              'public/ui-react': 'src/public/ui-react.ts',
-              'public/ui-vue': 'src/public/ui-vue.ts',
-              'public/collaboration-worker': 'src/public/collaboration-worker.ts',
-              'public/collaboration': 'src/public/collaboration.ts',
-            },
+        input:
+          internalEsOnly || npmEntryPass === 'url'
+            ? { superdoc: 'src/public/index.ts' }
+            : {
+                superdoc: 'src/public/index.ts',
+                'public/ui': 'src/public/ui.ts',
+                'public/ui-react': 'src/public/ui-react.ts',
+                'public/ui-vue': 'src/public/ui-vue.ts',
+                'public/collaboration-worker': 'src/public/collaboration-worker.ts',
+                'public/collaboration': 'src/public/collaboration.ts',
+              },
         external: (id) => {
-          if (id === 'superdoc-entry-vue' || (pdfWorkerAsset && id === pdfWorkerUrlImport)) return true;
+          if (id === 'superdoc-entry-vue' || (pdfAssets && id === pdfWorkerUrlImport)) return true;
           if (id === 'vue' && v2Resolution.mode === 'source') return true;
           return [
             ...(v2Resolution.mode === 'package' ? [/^@superdoc\/docx-engine(?:\/.*)?$/] : []),
@@ -315,7 +381,7 @@ export default defineConfig(({ mode, command }): UserConfig => {
             'pdfjs-dist/build/pdf.mjs',
             'pdfjs-dist/legacy/build/pdf.mjs',
             'pdfjs-dist/web/pdf_viewer.mjs',
-            'superdoc-pdfjs-runtime/build/pdf.mjs',
+            pdfRuntimeImport,
             'react',
             'react/jsx-runtime',
             'use-sync-external-store/shim',
@@ -333,14 +399,13 @@ export default defineConfig(({ mode, command }): UserConfig => {
           ...(v2Resolution.mode === 'package' ? { comments: { legal: true, annotation: true, jsdoc: false } } : {}),
           paths: {
             'superdoc-entry-vue': 'vue',
-            ...(pdfWorkerAsset ? { [pdfWorkerUrlImport]: pdfWorkerAsset.urlPath } : {}),
+            ...pdfAssets?.paths,
           },
           entryFileNames: format === 'es' ? '[name].es.js' : '[name].cjs',
           chunkFileNames: format === 'es' ? 'chunks/[name]-[hash].es.js' : 'chunks/[name]-[hash].cjs',
           manualChunks(id) {
             if (id.includes('/node_modules/vue/')) return 'vue';
             if (id.includes('/node_modules/eventemitter3/')) return 'eventemitter3';
-            if (id.includes('/node_modules/uuid/')) return 'uuid';
             if (id.includes('/node_modules/xml-js/')) return 'xml-js';
             if (id.includes('blank.docx')) return 'blank-docx';
           },

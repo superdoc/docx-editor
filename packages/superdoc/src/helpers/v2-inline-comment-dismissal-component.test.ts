@@ -6,6 +6,7 @@ import { EventEmitter } from 'eventemitter3';
 import { DOCX } from '@superdoc/common';
 import type { SelectionInfo } from '@superdoc/document-api';
 import { useSuperdocStore } from '../stores/superdoc-store.js';
+import { makeV2CommentsAdapter } from '../test-support/v2-review-adapters.js';
 import { useCommentsStore } from '../stores/comments-store.js';
 import { normalizeUiConfig } from '../core/config/normalize-ui-config.js';
 import type { CommentsLayout, CommentsLayoutState, EffectiveCommentsLayout } from '../core/types/index.js';
@@ -35,10 +36,13 @@ vi.mock('../core/v2-integration/v2-integration.js', async (importOriginal) => {
 
 const mounted: VueWrapper[] = [];
 const containers: HTMLElement[] = [];
+let restorePlatform: (() => void) | undefined;
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   for (const container of containers.splice(0)) container.remove();
   vi.restoreAllMocks();
+  restorePlatform?.();
+  restorePlatform = undefined;
 });
 
 const caret = (offset = 16, activeCommentIds: string[] = []): SelectionInfo => ({
@@ -93,7 +97,11 @@ const reviewTargetSource = () => {
   };
 };
 
-async function mountShell(layout: CommentsLayout = 'inline', width = 900) {
+async function mountShell(
+  layout: CommentsLayout = 'inline',
+  width = 900,
+  commentsAdapter?: ReturnType<typeof makeV2CommentsAdapter>,
+) {
   const pinia = createPinia();
   const store = useSuperdocStore(pinia);
   store.documents = [
@@ -124,6 +132,7 @@ async function mountShell(layout: CommentsLayout = 'inline', width = 900) {
   const clearReview = vi.fn();
   const activeEditor = {
     editorVersion,
+    v2Comments: commentsAdapter,
     documentId: 'doc-a',
     options: { documentId: 'doc-a' },
     doc: {
@@ -198,6 +207,7 @@ async function mountShell(layout: CommentsLayout = 'inline', width = 900) {
       },
     ],
   });
+  if (commentsAdapter) comments.setV2CommentsAdapter(commentsAdapter);
   const container = document.createElement('div');
   let containerWidth = width;
   Object.defineProperty(container, 'clientWidth', { get: () => containerWidth });
@@ -211,10 +221,12 @@ async function mountShell(layout: CommentsLayout = 'inline', width = 900) {
       stubs: {
         SurfaceHost: true,
         FloatingComments: true,
-        CommentDialog: defineComponent({
-          props: ['comment', 'parent'],
-          setup: () => () => h('textarea', { 'data-reply-input': '' }),
-        }),
+        CommentDialog: commentsAdapter
+          ? false
+          : defineComponent({
+              props: ['comment', 'parent'],
+              setup: () => () => h('textarea', { 'data-reply-input': '' }),
+            }),
       },
     },
   });
@@ -285,6 +297,38 @@ async function mountShell(layout: CommentsLayout = 'inline', width = 900) {
     cardVisible,
   };
 }
+
+describe('reply ownership on document replacement', () => {
+  it.each([
+    { event: insertion({ documentReplaced: true }), replaced: true },
+    { event: { type: 'collaboration:document-replaced' }, replaced: true },
+    { event: remoteChange(), replaced: false },
+  ])('keeps an interrupted reply only in its original file after $event.type', async ({ event, replaced }) => {
+    const adapter = makeV2CommentsAdapter({ documentId: 'doc-a' });
+    const { wrapper, comments, emit } = await mountShell('inline', 900, adapter);
+    const reconcile = async (isResolved: boolean) => {
+      comments.reconcileCommentsFromV2({
+        adapter,
+        documentId: 'doc-a',
+        items: [],
+        preparedInputs: [{ commentId: 'thread-a', fileId: 'doc-a', isResolved }],
+        pruneStale: false,
+      });
+      await flushPromises();
+    };
+    await wrapper.get('.reply-pill').trigger('click');
+    await wrapper.get('.sd-comment-composer textarea').setValue('Only for the first document');
+    await reconcile(true);
+    emit(event);
+    await reconcile(false);
+    comments.setActiveComment(null, 'thread-a');
+    await flushPromises();
+    await wrapper.get('.reply-pill').trigger('click');
+    expect(wrapper.get<HTMLTextAreaElement>('.sd-comment-composer textarea').element.value).toBe(
+      replaced ? '' : 'Only for the first document',
+    );
+  });
+});
 
 describe('inline existing comment dismissal after native document typing', () => {
   it.each(['inline', 'auto'] satisfies ('inline' | 'auto')[])(
@@ -652,6 +696,27 @@ describe('inline existing comment dismissal after native document typing', () =>
     expect(fixture.cardVisible()).toBe(true);
   });
 
+  it('ignores keydown and keyup events without a key on the document input', async () => {
+    const fixture = await mountShell();
+    fixture.input.focus();
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error ?? event.message);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    try {
+      for (const type of ['keydown', 'keyup']) {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        expect(() => fixture.input.dispatchEvent(event)).not.toThrow();
+        expect(event.defaultPrevented).toBe(false);
+      }
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+  });
+
   it('does not read or dismiss a comment scoped to another document', async () => {
     const fixture = await mountShell();
     fixture.comments.init({
@@ -742,7 +807,13 @@ describe('semantic typing intent and membership freshness', () => {
   ] satisfies [string, KeyboardEventInit, boolean][])(
     'fences only admitted native editing on %s %j before commit when admitted=%s',
     async (platform, key, admitted) => {
-      vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform);
+      const navigator = window.navigator;
+      const original = Object.getOwnPropertyDescriptor(navigator, 'platform');
+      Object.defineProperty(navigator, 'platform', { configurable: true, get: () => platform });
+      restorePlatform = () => {
+        if (original) Object.defineProperty(navigator, 'platform', original);
+        else Reflect.deleteProperty(navigator, 'platform');
+      };
       const fixture = await mountShell();
       fixture.input.value = 'Before BRAVOx';
       fixture.input.focus();

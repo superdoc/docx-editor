@@ -281,15 +281,13 @@ export function auditDirectory(dir: string, opts: AuditOptions = {}): AuditResul
     return { ok: false, violations: [`${opts.label ?? dir}: directory does not exist`] };
   }
   const files = walkDir(dir);
-  const entries = files.map(
-    (abs): AuditEntry => ({
-      relPath: path.relative(dir, abs),
-      getContent: () => {
-        const relPath = path.relative(dir, abs).split(path.sep).join('/');
-        return TEXT_SCAN_RE.test(relPath) ? readFileSync(abs, 'utf8') : readFileSync(abs);
-      },
-    }),
-  );
+  const entries = files.map((abs): AuditEntry => ({
+    relPath: path.relative(dir, abs),
+    getContent: () => {
+      const relPath = path.relative(dir, abs).split(path.sep).join('/');
+      return TEXT_SCAN_RE.test(relPath) ? readFileSync(abs, 'utf8') : readFileSync(abs);
+    },
+  }));
   return auditEntries(entries, opts);
 }
 
@@ -331,12 +329,10 @@ export function auditTarball(tarballPath: string, opts: AuditOptions = {}): Audi
     return { ok: false, violations: [`${opts.label ?? tarballPath}: tarball does not exist`] };
   }
   const rawEntries = listTarballEntries(tarballPath).filter((e) => !e.endsWith('/'));
-  const entries = rawEntries.map(
-    (entry): AuditEntry => ({
-      relPath: entry.replace(/^package\//, ''),
-      getContent: () => readTarballEntry(tarballPath, entry),
-    }),
-  );
+  const entries = rawEntries.map((entry): AuditEntry => ({
+    relPath: entry.replace(/^package\//, ''),
+    getContent: () => readTarballEntry(tarballPath, entry),
+  }));
   return auditEntries(entries, opts);
 }
 
@@ -360,12 +356,10 @@ export function auditWheel(wheelPath: string, opts: AuditOptions = {}): AuditRes
   }
   const entries = listWheelEntries(wheelPath)
     .filter((e) => !e.endsWith('/'))
-    .map(
-      (entry): AuditEntry => ({
-        relPath: entry,
-        getContent: () => readWheelEntry(wheelPath, entry),
-      }),
-    );
+    .map((entry): AuditEntry => ({
+      relPath: entry,
+      getContent: () => readWheelEntry(wheelPath, entry),
+    }));
   return auditEntries(entries, opts);
 }
 

@@ -401,6 +401,401 @@ describe('CommentDialog', () => {
     }
   });
 
+  it.each([
+    { state: 'caret', end: 2, direction: 'none' },
+    { state: 'backward selection', end: 8, direction: 'backward' },
+    { state: 'focus elsewhere', end: 2, direction: 'none' },
+    { state: 'composer active from Reply', end: 2, direction: 'none', action: '.reply-btn-primary' },
+    { state: 'composer active from Cancel', end: 2, direction: 'none', action: '.reply-btn-cancel' },
+  ] as const)('keeps the reply $state when reflow relocates the thread (SD-11186)', async (scenario) => {
+    const { state, end, direction } = scenario;
+    installReviewAdapters();
+    const comment = useComment({ commentId: 'reply-thread', fileId: 'doc-1', commentText: 'Review' });
+    commentsStore.commentsList = [comment];
+    commentsStore.activeComment = comment.commentId;
+    const layout = ref('sidebar');
+    const wrapper = mountComments(
+      { setup: () => () => h('div', [h('button', 'Outside'), h(CommentDialog, { key: layout.value, comment })]) },
+      {},
+      { CommentInput: false },
+    );
+    try {
+      await wrapper.get('.reply-pill').trigger('click');
+      const reply = wrapper.get<HTMLTextAreaElement>('textarea');
+      await reply.setValue('An unsent reply');
+      expect(document.activeElement).toBe(reply.element);
+      reply.element.setSelectionRange(2, end, direction);
+      const outside = wrapper.get<HTMLButtonElement>('button').element;
+      if (state === 'focus elsewhere') outside.focus();
+      if ('action' in scenario) {
+        const button = wrapper.get<HTMLButtonElement>(scenario.action).element;
+        button.focus();
+        expect(document.activeElement).toBe(button);
+      }
+
+      layout.value = 'inline';
+      await flushPromises();
+
+      const relocated = wrapper.get<HTMLTextAreaElement>('textarea').element;
+      expect(relocated).not.toBe(reply.element);
+      expect(relocated.value).toBe('An unsent reply');
+      expect(document.activeElement).toBe(state === 'focus elsewhere' ? outside : relocated);
+      if (state !== 'focus elsewhere') {
+        const expected = 'action' in scenario ? [relocated.value.length, relocated.value.length] : [2, end];
+        expect([relocated.selectionStart, relocated.selectionEnd]).toEqual(expected);
+        expect(relocated.selectionDirection).toBe(direction);
+      }
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  describe('interrupted replies (SD-11186)', () => {
+    const root = { commentId: 'thread', fileId: 'doc-1', commentText: 'Review', isInternal: false };
+    const prepare = (hideResolved = false) => {
+      const { commentsAdapter } = installReviewAdapters({
+        comments: {
+          resolve: () => ({ ok: true, items: [{ ...root, isResolved: true }] }),
+          reply: () => ({ ok: true, items: [root] }),
+        },
+      });
+      const comment = useComment(root);
+      commentsStore.commentsList = [comment];
+      commentsStore.activeComment = comment.commentId;
+      const wrapper = mountComments(
+        {
+          setup: () => () =>
+            h('div', [
+              h('button', 'Outside'),
+              ...commentsStore.commentsList
+                .filter((row) => !hideResolved || !row.isResolved)
+                .map((row) => h(CommentDialog, { key: row.commentId, comment: row })),
+            ]),
+        },
+        {},
+        { CommentInput: false },
+      );
+      const reconcile = async (isResolved: boolean) => {
+        commentsStore.reconcileCommentsFromV2({
+          adapter: commentsAdapter,
+          documentId: root.fileId,
+          items: [{ ...root, isResolved }],
+          pruneStale: false,
+        });
+        await flushPromises();
+      };
+      return { wrapper, reconcile, commentsAdapter };
+    };
+
+    it.each([
+      { hideResolved: false, end: 2, direction: 'none' },
+      { hideResolved: true, end: 8, direction: 'backward' },
+    ] as const)('recovers the draft only on explicit Reply (hide resolved: $hideResolved)', async (scenario) => {
+      const reviewer = { id: 'reviewer', name: 'Reviewer', email: 'reviewer@example.test' };
+      superdocStub.users = [reviewer];
+      const { wrapper, reconcile, commentsAdapter } = prepare(scenario.hideResolved);
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        const reply = wrapper.get<HTMLTextAreaElement>('textarea');
+        await reply.setValue('An unsent reply @Rev');
+        await reply.trigger('keydown', { key: 'Enter' });
+        expect(reply.element.value).toBe('An unsent reply @Reviewer');
+        reply.element.setSelectionRange(2, scenario.end, scenario.direction);
+        await reconcile(true);
+        expect(wrapper.find('textarea').exists()).toBe(false);
+        expect(commentsStore.activeComment).toBeNull();
+        expect(commentsStore.hasCommentDraft).toBe(false);
+
+        const outside = wrapper.get<HTMLButtonElement>('button').element;
+        outside.focus();
+        await reconcile(false);
+        commentsStore.activeComment = root.commentId;
+        await flushPromises();
+        expect(document.activeElement).toBe(outside);
+        expect(wrapper.find('textarea').exists()).toBe(false);
+
+        await wrapper.get('.reply-pill').trigger('click');
+        const restored = wrapper.get<HTMLTextAreaElement>('textarea').element;
+        expect(restored.value).toBe('An unsent reply @Reviewer');
+        expect(commentsStore.currentCommentMentions).toEqual([reviewer]);
+        expect(document.activeElement).toBe(restored);
+        expect([restored.selectionStart, restored.selectionEnd, restored.selectionDirection]).toEqual([
+          2,
+          scenario.end,
+          scenario.direction,
+        ]);
+
+        if (scenario.hideResolved) {
+          await wrapper.get('.reply-btn-primary').trigger('click');
+          await flushPromises();
+          expect(commentsAdapter.reply).toHaveBeenCalledExactlyOnceWith({
+            parentCommentId: root.commentId,
+            text: 'An unsent reply @Reviewer',
+            mentions: [reviewer],
+          });
+        } else {
+          await wrapper.get('.reply-btn-cancel').trigger('click');
+        }
+        await wrapper.get('.reply-pill').trigger('click');
+        expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('');
+        expect(commentsStore.currentCommentMentions).toEqual([]);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it.each(['before interruption', 'after interruption'])('isolates same-name comment accounts %s', async (when) => {
+      superdocStore.user = { name: 'Reviewer', commentIdentity: { providerId: 'AD', userId: 'first' } };
+      const { wrapper, reconcile } = prepare();
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        await wrapper.get('textarea').setValue('Private reply');
+        if (when === 'after interruption') await reconcile(true);
+        superdocStore.user.commentIdentity.userId = 'second';
+        await flushPromises();
+        if (when === 'before interruption') {
+          expect(wrapper.find('textarea').exists()).toBe(false);
+          await reconcile(true);
+        }
+        await reconcile(false);
+        commentsStore.activeComment = root.commentId;
+        await flushPromises();
+        await wrapper.get('.reply-pill').trigger('click');
+        expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('');
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it.each(['lost', 'outside', 'textarea'])(
+      'restores only lost Reply button focus after rejection (%s)',
+      async (focus) => {
+        const { wrapper, commentsAdapter } = prepare();
+        const pending = Promise.withResolvers<{ ok: false; code: string }>();
+        commentsAdapter.reply.mockReturnValueOnce(pending.promise);
+        try {
+          await wrapper.get('.reply-pill').trigger('click');
+          const input = wrapper.get<HTMLTextAreaElement>('textarea');
+          await input.setValue('Keep this draft');
+          const submit = wrapper.get<HTMLButtonElement>('.reply-btn-primary').element;
+          submit.focus();
+          submit.click();
+          // SD-11186: Chromium blurs the disabled Reply button while Happy DOM keeps it focused.
+          submit.blur();
+          await flushPromises();
+          expect(submit.disabled).toBe(true);
+          expect(document.activeElement).toBe(document.body);
+          const outside = wrapper.get<HTMLButtonElement>('button').element;
+          if (focus === 'outside') outside.focus();
+          if (focus === 'textarea') input.element.focus();
+
+          pending.resolve({ ok: false, code: 'PERMISSION_DENIED' });
+          await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).not.toBe(''));
+          expect(submit.disabled).toBe(false);
+          expect(input.element.value).toBe('Keep this draft');
+          expect(document.activeElement).toBe(
+            focus === 'outside' ? outside : focus === 'textarea' ? input.element : submit,
+          );
+        } finally {
+          pending.resolve({ ok: false, code: 'PERMISSION_DENIED' });
+          wrapper.unmount();
+        }
+      },
+    );
+
+    it('recovers a reply superseded while the application decides whether to post it', async () => {
+      const decision = Promise.withResolvers<{ status: 'allow' }>();
+      const onAction = vi.fn(() => decision.promise);
+      superdocStub.config.ui = { comments: { onAction } };
+      const { wrapper, reconcile, commentsAdapter } = prepare(true);
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        await wrapper.get('textarea').setValue('Still unsent');
+        await wrapper.get('.reply-btn-primary').trigger('click');
+        await vi.waitFor(() => expect(onAction).toHaveBeenCalledOnce());
+        await reconcile(true);
+        decision.resolve({ status: 'allow' });
+        await flushPromises();
+        expect(commentsAdapter.reply).not.toHaveBeenCalled();
+        await reconcile(false);
+        commentsStore.activeComment = root.commentId;
+        await flushPromises();
+        expect(wrapper.find('textarea').exists()).toBe(false);
+        await wrapper.get('.reply-pill').trigger('click');
+        expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('Still unsent');
+        expect(wrapper.get('.reply-btn-primary').attributes('disabled')).toBeUndefined();
+      } finally {
+        decision.resolve({ status: 'allow' });
+        wrapper.unmount();
+      }
+    });
+
+    it.each([
+      { newText: '', posted: true, hideResolved: false },
+      { newText: 'Newer draft', posted: true, hideResolved: false },
+      { newText: '', posted: false, hideResolved: false },
+      { newText: 'Newer draft', posted: false, hideResolved: false },
+      { newText: 'Newer draft', posted: false, hideResolved: true },
+    ])('settles an interrupted post after explicit Reply ($posted, $newText, $hideResolved)', async (scenario) => {
+      const { newText, posted, hideResolved } = scenario;
+      const { wrapper, reconcile, commentsAdapter } = prepare(hideResolved);
+      const pending = Promise.withResolvers<{ ok: true; items: (typeof root)[] } | { ok: false; code: string }>();
+      commentsAdapter.reply.mockReturnValueOnce(pending.promise);
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        await wrapper.get('textarea').setValue('Pending post');
+        await wrapper.get('.reply-btn-primary').trigger('click');
+        await reconcile(true);
+        await reconcile(false);
+        commentsStore.activeComment = root.commentId;
+        await flushPromises();
+        await wrapper.get('.reply-pill').trigger('click');
+        expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('Pending post');
+        expect(wrapper.get('.reply-btn-primary').attributes('disabled')).toBeDefined();
+        if (newText) await wrapper.get('textarea').setValue(newText);
+        await flushPromises();
+        const dialog = wrapper.findComponent(CommentDialog);
+        const resizeCount = () => dialog.emitted('resize')?.length ?? 0;
+        const beforeFailure = resizeCount();
+        pending.resolve(posted ? { ok: true, items: [root] } : { ok: false, code: 'PERMISSION_DENIED' });
+        await flushPromises();
+        const expectedText = posted ? newText : newText || 'Pending post';
+        await vi.waitFor(() => expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe(expectedText));
+        expect(commentsAdapter.reply).toHaveBeenCalledOnce();
+        if (posted) {
+          expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        } else {
+          await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).not.toBe(''));
+          expect(resizeCount()).toBe(beforeFailure + 1);
+          await wrapper.get('.reply-btn-primary').trigger('click');
+          await flushPromises();
+          expect(commentsAdapter.reply).toHaveBeenLastCalledWith({
+            parentCommentId: root.commentId,
+            text: expectedText,
+          });
+          expect(commentsAdapter.reply).toHaveBeenCalledTimes(2);
+          expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        }
+      } finally {
+        pending.resolve({ ok: true, items: [root] });
+        wrapper.unmount();
+      }
+    });
+
+    it.each(['', 'New unsent text'])('recovers only edits made after submitting a reply (%s)', async (newText) => {
+      const { wrapper, reconcile, commentsAdapter } = prepare();
+      const pending = Promise.withResolvers<{ ok: true; items: (typeof root)[] }>();
+      commentsAdapter.reply.mockReturnValueOnce(pending.promise);
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        await wrapper.get('textarea').setValue('Submitted reply');
+        await wrapper.get('.reply-btn-primary').trigger('click');
+        expect(commentsAdapter.reply).toHaveBeenCalledOnce();
+        if (newText) await wrapper.get('textarea').setValue(newText);
+        await reconcile(true);
+        pending.resolve({ ok: true, items: [root] });
+        await flushPromises();
+        await reconcile(false);
+        commentsStore.activeComment = root.commentId;
+        await flushPromises();
+        await wrapper.get('.reply-pill').trigger('click');
+        expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe(newText);
+      } finally {
+        pending.resolve({ ok: true, items: [root] });
+        wrapper.unmount();
+      }
+    });
+
+    it.each(['local resolve', 'dismiss', 'document replacement', 'user change', 'reused thread ID', 'other reply'])(
+      'does not revive a reply after %s',
+      async (action) => {
+        const { wrapper, reconcile } = prepare();
+        try {
+          await wrapper.get('.reply-pill').trigger('click');
+          await wrapper.get('textarea').setValue('Private reply');
+          if (action === 'local resolve') {
+            wrapper.getComponent({ name: 'CommentHeader' }).vm.$emit('resolve');
+            await flushPromises();
+          } else if (action === 'dismiss') {
+            commentsStore.activeComment = null;
+            await flushPromises();
+          } else {
+            await reconcile(true);
+            if (action === 'document replacement') superdocStub.activeEditor.doc = {};
+            if (action === 'user change') superdocStore.user.id = 'another-user';
+            if (action === 'reused thread ID') commentsStore.commentsList = [useComment(root)];
+            if (action === 'other reply') {
+              commentsStore.commentsList.push(useComment({ ...root, commentId: 'other' }));
+              commentsStore.activeComment = 'other';
+              await flushPromises();
+              await wrapper.get('.reply-pill').trigger('click');
+              expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('');
+              await wrapper.get('.reply-btn-cancel').trigger('click');
+            }
+          }
+          await reconcile(false);
+          commentsStore.activeComment = root.commentId;
+          await flushPromises();
+          await wrapper.get('.reply-pill').trigger('click');
+          expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('');
+        } finally {
+          wrapper.unmount();
+        }
+      },
+    );
+  });
+
+  it.each(['reply', 'shadow sibling', 'document button'])(
+    'keeps focus on the %s when a shadow-root reply remounts (SD-11186)',
+    async (focusTarget) => {
+      installReviewAdapters();
+      const comment = useComment({ commentId: 'shadow-thread', fileId: 'doc-1', commentText: 'Review' });
+      commentsStore.commentsList = [comment];
+      commentsStore.activeComment = comment.commentId;
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' });
+      const sibling = root.appendChild(document.createElement('button'));
+      const outside = document.body.appendChild(document.createElement('button'));
+      const mountInShadow = () => {
+        const dialog = mountDialog(comment, { CommentInput: false });
+        root.append(dialog.element);
+        return dialog;
+      };
+      let wrapper = mountInShadow();
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        const reply = wrapper.get<HTMLTextAreaElement>('textarea');
+        await reply.setValue('An unsent reply');
+        expect(document.activeElement).toBe(host);
+        expect(root.activeElement).toBe(reply.element);
+        reply.element.setSelectionRange(2, 8, 'backward');
+
+        wrapper.unmount();
+        if (focusTarget === 'shadow sibling') sibling.focus();
+        if (focusTarget === 'document button') outside.focus();
+        wrapper = mountInShadow();
+        await flushPromises();
+
+        const relocated = wrapper.get<HTMLTextAreaElement>('textarea').element;
+        expect(relocated.value).toBe('An unsent reply');
+        if (focusTarget === 'document button') expect(document.activeElement).toBe(outside);
+        else if (focusTarget === 'shadow sibling') expect(root.activeElement).toBe(sibling);
+        else {
+          expect(root.activeElement).toBe(relocated);
+          expect([relocated.selectionStart, relocated.selectionEnd, relocated.selectionDirection]).toEqual([
+            2,
+            8,
+            'backward',
+          ]);
+        }
+      } finally {
+        wrapper.unmount();
+        host.remove();
+        outside.remove();
+      }
+    },
+  );
+
   it('keeps one application edit pending across dialog relocation', async () => {
     const rootInput = { commentId: 'app-layout-root', fileId: 'doc-1', commentText: 'Before relocation' };
     const document = makeHeldCommentDocument([rootInput]);
@@ -1049,6 +1444,425 @@ describe('CommentDialog', () => {
         wrapper.unmount();
       }
     });
+  });
+
+  describe('v2 resolve anchor selection', () => {
+    const held = () => {
+      let settle: (value: unknown) => void;
+      const promise = new Promise<unknown>((resolve) => {
+        settle = resolve;
+      });
+      return { promise, settle: (value: unknown) => settle(value) };
+    };
+    const anchor = {
+      kind: 'text',
+      coordinateSpace: 'tracked',
+      segments: [{ blockId: 'paragraph-1', range: { start: 6, end: 19 } }],
+    };
+    const selectionFor = (target) => ({
+      kind: 'selection',
+      coordinateSpace: target.coordinateSpace,
+      start: {
+        kind: 'text',
+        blockId: target.segments[0].blockId,
+        offset: target.segments[0].range.start,
+        ...(target.story ? { story: target.story } : {}),
+      },
+      end: {
+        kind: 'text',
+        blockId: target.segments.at(-1).blockId,
+        offset: target.segments.at(-1).range.end,
+        ...(target.story ? { story: target.story } : {}),
+      },
+      ...(target.story ? { story: target.story } : {}),
+    });
+    const prepare = () => {
+      commentsStore.init({ readOnly: false, allowResolve: true });
+      const mutation = held();
+      installReviewAdapters({ comments: { resolve: () => mutation.promise } });
+      const get = vi.fn().mockResolvedValue({ target: anchor });
+      let selection = { start: 12, end: 12 };
+      const setSelectionTarget = vi.fn(async ({ target }) => {
+        selection = { start: target.start.offset, end: target.end.offset };
+        return { ok: true };
+      });
+      const editor = superdocStub.activeEditor;
+      editor.doc = { comments: { get } };
+      editor.authoring = { setSelectionTarget };
+      const comment = useComment({ commentId: 'resolve-root', fileId: 'doc-1', commentText: 'Synthetic comment' });
+      commentsStore.commentsList = [comment];
+      commentsStore.activeComment = comment.commentId;
+      const wrapper = mountDialog(comment);
+      const start = () => wrapper.findComponent({ name: 'CommentHeader' }).vm.$emit('resolve');
+      return { mutation, get, setSelectionTarget, editor, wrapper, start, selection: () => selection };
+    };
+
+    it.each([
+      ['single paragraph', anchor],
+      [
+        'multiple paragraphs in a story',
+        {
+          ...anchor,
+          story: { kind: 'story', storyType: 'footnote', noteId: 'note-1' },
+          segments: [...anchor.segments, { blockId: 'paragraph-2', range: { start: 0, end: 8 } }],
+        },
+      ],
+    ])('selects the current canonical anchor after resolving %s', async (_name, target) => {
+      const state = prepare();
+      const read = held();
+      const apply = held();
+      state.get.mockReturnValue(read.promise);
+      state.setSelectionTarget.mockReturnValue(apply.promise);
+      try {
+        state.start();
+        await flushPromises();
+        expect(state.selection()).toEqual({ start: 12, end: 12 });
+        expect(state.get).not.toHaveBeenCalled();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        expect(state.get).toHaveBeenCalledWith({ commentId: 'resolve-root' });
+        expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        read.settle({ target });
+        await flushPromises();
+        expect(state.setSelectionTarget).toHaveBeenCalledWith({ target: selectionFor(target), focus: false });
+        expect(superdocStub.focus).not.toHaveBeenCalled();
+        apply.settle({ ok: true });
+        await flushPromises();
+        expect(commentsStore.activeComment).toBeNull();
+        expect(superdocStub.focus).toHaveBeenCalledWith({ preventScroll: true });
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it.each(['empty', 'text and mentions'])('completes when Resolve closes its own %s reply draft', async (draft) => {
+      const state = prepare();
+      try {
+        await state.wrapper.find('.reply-pill').trigger('click');
+        if (draft === 'text and mentions') {
+          commentsStore.currentCommentText = 'Synthetic unsent reply';
+          commentsStore.currentCommentMentions = [{ name: 'Peer', email: 'peer@example.test' }];
+        }
+        expect(state.wrapper.find('.reply-expanded').exists()).toBe(true);
+        state.start();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        expect(state.selection()).toEqual({ start: 6, end: 19 });
+        expect(superdocStub.focus).toHaveBeenCalledWith({ preventScroll: true });
+        expect(state.wrapper.find('.reply-expanded').exists()).toBe(false);
+        expect(commentsStore.currentCommentText).toBe('');
+        expect(commentsStore.currentCommentMentions).toEqual([]);
+        expect(commentsStore.replyingCommentId).toBeNull();
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it.each(
+      ['resolve', 'read'].flatMap((stage) =>
+        ['text', 'mention', 'activation'].map((interaction) => ({ stage, interaction })),
+      ),
+    )(
+      'yields to a newer $interaction interaction during $stage with its reply composer open',
+      async ({ stage, interaction }) => {
+        const state = prepare();
+        const read = held();
+        state.get.mockReturnValue(read.promise);
+        try {
+          await state.wrapper.find('.reply-pill').trigger('click');
+          commentsStore.currentCommentText = 'Original draft';
+          state.start();
+          if (stage === 'read') {
+            state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+            await flushPromises();
+            expect(state.get).toHaveBeenCalledOnce();
+          }
+          if (interaction === 'text') commentsStore.currentCommentText = 'Newer draft';
+          if (interaction === 'mention')
+            commentsStore.currentCommentMentions.push({ name: 'Peer', email: 'peer@example.test' });
+          if (interaction === 'activation') commentsStore.setActiveComment(superdocStub, 'resolve-root');
+          state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+          read.settle({ target: anchor });
+          await flushPromises();
+          expect(commentsStore.commentsList[0].isResolved).toBe(true);
+          if (stage === 'resolve') expect(state.get).not.toHaveBeenCalled();
+          expect(state.setSelectionTarget).not.toHaveBeenCalled();
+          expect(superdocStub.focus).not.toHaveBeenCalled();
+        } finally {
+          state.wrapper.unmount();
+        }
+      },
+    );
+
+    it.each(['resolve', 'read', 'selection', 'focus'])(
+      'preserves a newer thread interaction during %s',
+      async (stage) => {
+        const state = prepare();
+        const read = held();
+        const apply = held();
+        state.get.mockReturnValue(read.promise);
+        state.setSelectionTarget.mockReturnValue(apply.promise);
+        const activateAnotherThread = () => {
+          commentsStore.beginExplicitCommentActivation();
+          commentsStore.activeComment = 'newer-thread';
+        };
+        if (stage === 'focus') {
+          void apply.promise.then(() => queueMicrotask(activateAnotherThread));
+        }
+        try {
+          state.start();
+          await flushPromises();
+          if (stage !== 'resolve') {
+            state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+            await flushPromises();
+          }
+          if (stage === 'selection' || stage === 'focus') {
+            read.settle({ target: anchor });
+            await flushPromises();
+          }
+          if (stage !== 'focus') activateAnotherThread();
+          state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+          read.settle({ target: anchor });
+          apply.settle({ ok: true });
+          await flushPromises();
+          expect(commentsStore.commentsList[0].isResolved).toBe(true);
+          expect(commentsStore.activeComment).toBe('newer-thread');
+          if (stage === 'resolve') expect(state.get).not.toHaveBeenCalled();
+          if (stage === 'resolve' || stage === 'read') expect(state.setSelectionTarget).not.toHaveBeenCalled();
+          expect(superdocStub.focus).not.toHaveBeenCalled();
+        } finally {
+          state.wrapper.unmount();
+        }
+      },
+    );
+
+    it('preserves dismissal of the active card while resolution is pending', async () => {
+      const state = prepare();
+      try {
+        state.start();
+        commentsStore.activeComment = null;
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        expect(commentsStore.commentsList[0].isResolved).toBe(true);
+        expect(state.get).not.toHaveBeenCalled();
+        expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        expect(superdocStub.focus).not.toHaveBeenCalled();
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it('preserves an activation followed by dismissal while reading the anchor', async () => {
+      const state = prepare();
+      const read = held();
+      state.get.mockReturnValue(read.promise);
+      try {
+        state.start();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        commentsStore.setActiveComment(superdocStub, 'another-thread');
+        commentsStore.setActiveComment(superdocStub, null);
+        read.settle({ target: anchor });
+        await flushPromises();
+        expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        expect(superdocStub.focus).not.toHaveBeenCalled();
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it.each(['read', 'selection', 'focus'])('ignores an in-place document replacement during %s', async (stage) => {
+      const listeners = new Set<() => void>();
+      superdocStub.on = vi.fn((name, listener) => {
+        if (name === 'document-replaced') listeners.add(listener);
+      });
+      superdocStub.off = vi.fn((name, listener) => {
+        if (name === 'document-replaced') listeners.delete(listener);
+      });
+      const state = prepare();
+      const read = held();
+      const apply = held();
+      state.get.mockReturnValue(read.promise);
+      state.setSelectionTarget.mockReturnValue(apply.promise);
+      const replaceDocument = () => {
+        for (const listener of listeners) listener();
+      };
+      if (stage === 'focus') void apply.promise.then(() => queueMicrotask(replaceDocument));
+      try {
+        state.start();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        if (stage !== 'read') {
+          read.settle({ target: anchor });
+          await flushPromises();
+        }
+        if (stage !== 'focus') replaceDocument();
+        read.settle({ target: anchor });
+        apply.settle({ ok: true });
+        await flushPromises();
+        expect(commentsStore.activeComment).toBeNull();
+        if (stage === 'read') expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        expect(superdocStub.focus).not.toHaveBeenCalled();
+        expect(listeners.size).toBe(0);
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it.each([
+      [],
+      [{ blockId: 'paragraph-1', range: { start: 0.5, end: 19 } }],
+      [{ blockId: 'paragraph-1', range: { start: 19, end: 6 } }],
+    ])('ignores an anchor without addressable segments: %j', async (...segments) => {
+      const state = prepare();
+      state.get.mockResolvedValue({ target: { ...anchor, segments } });
+      try {
+        state.start();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        expect(commentsStore.commentsList[0].isResolved).toBe(true);
+        expect(superdocStub.focus).toHaveBeenCalledWith({ preventScroll: true });
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it('moves the collapsed caret to the full commented range', async () => {
+      const state = prepare();
+      try {
+        state.start();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        expect(state.selection()).toEqual({ start: 6, end: 19 });
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it.each(
+      ['editor', 'document', 'adapter', 'app'].flatMap((owner) =>
+        ['resolve', 'read', 'selection'].map((stage) => ({ owner, stage })),
+      ),
+    )('cancels completion when $owner changes during $stage', async ({ owner, stage }) => {
+      const state = prepare();
+      const read = held();
+      const apply = held();
+      const originalApp = superdocStub;
+      state.get.mockReturnValue(read.promise);
+      state.setSelectionTarget.mockReturnValue(apply.promise);
+      try {
+        state.start();
+        await flushPromises();
+        if (stage !== 'resolve') {
+          state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+          await flushPromises();
+        }
+        if (stage === 'selection') {
+          read.settle({ target: anchor });
+          await flushPromises();
+        }
+        if (owner === 'editor') originalApp.activeEditor = { editorVersion: 2 };
+        if (owner === 'document') state.editor.doc = {};
+        if (owner === 'adapter') state.editor.v2Comments = {};
+        if (owner === 'app') {
+          state.wrapper.vm.$.appContext.config.globalProperties.$superdoc = { ...originalApp, focus: vi.fn() };
+        }
+        commentsStore.activeComment = 'replacement-active';
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        read.settle({ target: anchor });
+        apply.settle({ ok: true });
+        await flushPromises();
+        if (stage === 'resolve') expect(state.get).not.toHaveBeenCalled();
+        if (stage !== 'selection') expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        expect(originalApp.focus).not.toHaveBeenCalled();
+        expect(commentsStore.activeComment).toBe('replacement-active');
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it('guards the queued focus when its document is replaced on the next microtask', async () => {
+      const state = prepare();
+      const apply = held();
+      state.setSelectionTarget.mockReturnValue(apply.promise);
+      void apply.promise.then(() =>
+        queueMicrotask(() => {
+          state.editor.doc = {};
+          commentsStore.activeComment = 'replacement-active';
+        }),
+      );
+      try {
+        state.start();
+        state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+        await flushPromises();
+        expect(state.setSelectionTarget).toHaveBeenCalledOnce();
+        apply.settle({ ok: true });
+        await flushPromises();
+        expect(superdocStub.focus).not.toHaveBeenCalled();
+        expect(commentsStore.activeComment).toBe('replacement-active');
+      } finally {
+        state.wrapper.unmount();
+      }
+    });
+
+    it('completes for the original editor after its resolved row unmounts', async () => {
+      const state = prepare();
+      const read = held();
+      state.get.mockReturnValue(read.promise);
+      state.start();
+      state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+      await flushPromises();
+      state.wrapper.unmount();
+      read.settle({ target: anchor });
+      await flushPromises();
+      expect(state.setSelectionTarget).toHaveBeenCalledWith({ target: selectionFor(anchor), focus: false });
+      expect(superdocStub.focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
+    it.each(['refused', 'thrown', 'read-only', 'disabled'])(
+      'preserves selection and active state when resolution is %s',
+      async (failure) => {
+        const state = prepare();
+        if (failure === 'read-only') commentsStore.init({ readOnly: true, allowResolve: true });
+        if (failure === 'disabled') commentsStore.init({ readOnly: false, allowResolve: false });
+        if (failure === 'thrown')
+          state.editor.v2Comments.resolve.mockRejectedValue(new Error('Synthetic mutation failure'));
+        try {
+          state.start();
+          state.mutation.settle({ ok: false, code: 'PERMISSION_DENIED' });
+          await flushPromises();
+          expect(state.get).not.toHaveBeenCalled();
+          expect(state.setSelectionTarget).not.toHaveBeenCalled();
+          expect(superdocStub.focus).not.toHaveBeenCalled();
+          expect(commentsStore.activeComment).toBe('resolve-root');
+        } finally {
+          state.wrapper.unmount();
+        }
+      },
+    );
+
+    it.each(['missing', 'read failure', 'selection refused', 'selection threw'])(
+      'keeps successful resolution when the anchor has %s',
+      async (failure) => {
+        const state = prepare();
+        if (failure === 'missing') state.get.mockResolvedValue({ target: null });
+        if (failure === 'read failure') state.get.mockRejectedValue(new Error('Comment no longer exists'));
+        if (failure === 'selection refused') state.setSelectionTarget.mockResolvedValue({ ok: false });
+        if (failure === 'selection threw') state.setSelectionTarget.mockRejectedValue(new Error('Host closed'));
+        try {
+          state.start();
+          state.mutation.settle({ ok: true, threadLifecycle: { commentId: 'resolve-root', status: 'resolved' } });
+          await flushPromises();
+          expect(state.wrapper.find('[role="alert"]').exists()).toBe(false);
+          expect(commentsStore.activeComment).toBeNull();
+          if (failure === 'missing' || failure === 'read failure')
+            expect(state.setSelectionTarget).not.toHaveBeenCalled();
+        } finally {
+          state.wrapper.unmount();
+        }
+      },
+    );
   });
 
   describe('v2 edit completion ownership', () => {
@@ -1909,19 +2723,23 @@ describe('CommentDialog', () => {
       locale: 'pt-BR',
       ...(override ? { translations: { 'pt-BR': { 'comments.actionEditUnconfirmed': recovery } } } : {}),
     });
-    const edit = vi.spyOn(commentsStore, 'editCommentV2').mockResolvedValue({
+    const originalEdit = commentsStore.editCommentV2;
+    const edit = vi.fn().mockResolvedValue({
       ok: false,
       committed: true,
       reason: 'server-comment-edit-unconfirmed',
       noticeKey: 'comments.actionEditUnconfirmed',
     });
+    commentsStore.editCommentV2 = edit;
     const dialog = mountComments(CommentDialog, { comment: root }, {}, undefined, i18n);
     try {
       dialog.findComponent({ name: 'CommentHeader' }).vm.$emit('overflow-select', 'edit');
       await flushPromises();
       commentsStore.currentCommentText = 'Rascunho aprovado pelo aplicativo';
       await flushPromises();
-      await dialog.find('button.reply-btn-primary').trigger('click');
+      const submit = dialog.get<HTMLButtonElement>('button.reply-btn-primary');
+      expect(submit.element.disabled).toBe(false);
+      await submit.trigger('click');
       await flushPromises();
       expect(edit).toHaveBeenCalledOnce();
       expect(dialog.find('[role="alert"]').text()).toContain(
@@ -1930,7 +2748,7 @@ describe('CommentDialog', () => {
       expect(dialog.find('[role="alert"]').text()).toContain('Seu rascunho foi mantido.');
       expect(commentsStore.currentCommentText).toBe('Rascunho aprovado pelo aplicativo');
     } finally {
-      edit.mockRestore();
+      commentsStore.editCommentV2 = originalEdit;
       dialog.unmount();
     }
   });
@@ -2478,6 +3296,243 @@ describe('CommentDialog', () => {
       await flushPromises();
     };
 
+    it('deletes a resolved imported reply through its rendered menu while preserving the root (SD-10966)', async () => {
+      prepare('editing');
+      const root = useComment({
+        commentId: 'resolved-root',
+        fileId: 'doc-1',
+        commentText: 'Root',
+        resolvedTime: 1234,
+        origin: 'word',
+        creatorName: 'Synthetic Reviewer',
+      });
+      const reply = useComment({
+        commentId: 'resolved-reply',
+        parentCommentId: 'resolved-root',
+        fileId: 'doc-1',
+        commentText: 'Reply',
+        resolvedTime: 1234,
+        origin: 'word',
+        creatorName: 'Synthetic Other Reviewer',
+      });
+      commentsStore.commentsList = [root, reply];
+      commentsStore.activeComment = root.commentId;
+      let selected = { start: 12, end: 12 };
+      const adapter = superdocStub.activeEditor.v2Comments;
+      adapter.focusComment.mockImplementation(async (_root, options) => {
+        if (options?.selectRange) selected = { start: 6, end: 19 };
+        return {
+          ok: true,
+          isSelectionCurrent: () => (options?.isCurrent?.() ?? true) && selected.start === 6 && selected.end === 19,
+        };
+      });
+      adapter.delete.mockImplementation(async ({ commentId }) => {
+        expect(selected).toEqual({ start: 6, end: 19 });
+        return { ok: true, removedCommentIds: [commentId] };
+      });
+      const before = root.getValues();
+      const wrapper = mountDialog(root, { CommentHeader: false });
+      try {
+        await flushPromises();
+        expect(wrapper.findAll('.conversation-item')).toHaveLength(2);
+        expect(wrapper.find('.reply-pill, .reply-expanded').exists()).toBe(false);
+        await selectOverflow(wrapper, 'Delete', 1);
+        expect(adapter.focusComment).toHaveBeenCalledWith(
+          root,
+          expect.objectContaining({ selectRange: true, isCurrent: expect.any(Function) }),
+        );
+        expect(selected).toEqual({ start: 6, end: 19 });
+        expect(commentsStore.commentsList.map((row) => row.commentId)).toEqual(['resolved-root']);
+        expect(commentsStore.commentsList[0].getValues()).toEqual(before);
+        expect(commentsStore.activeComment).toBe('resolved-root');
+        expect(wrapper.findAll('.conversation-item')).toHaveLength(1);
+        expect(wrapper.find('.reply-pill, .reply-expanded').exists()).toBe(false);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    const prepareResolvedReply = () => {
+      const prepared = prepare('editing');
+      const root = useComment({ commentId: 'resolved-root', fileId: 'doc-1', commentText: 'Root', resolvedTime: 1234 });
+      const reply = useComment({
+        commentId: 'resolved-reply',
+        parentCommentId: 'resolved-root',
+        fileId: 'doc-1',
+        commentText: 'Reply',
+        resolvedTime: 1234,
+      });
+      commentsStore.commentsList = [root, reply];
+      commentsStore.activeComment = root.commentId;
+      return { ...prepared, root, reply };
+    };
+
+    it.each([null, 'resolved-root'])(
+      'keeps resolved directory rows out of the overflow menu with active thread %s (SD-10966)',
+      async (activeThread) => {
+        const { root, reply, commentsAdapter } = prepareResolvedReply();
+        const directoryRoot = useComment(root.getValues());
+        const directoryReply = useComment(reply.getValues());
+        commentsStore.activeComment = activeThread;
+        const wrapper = mountComments(
+          CommentDialog,
+          { comment: directoryRoot, threadComments: [directoryRoot, directoryReply], inCommentsList: true },
+          { CommentHeader: false },
+        );
+        try {
+          await flushPromises();
+          expect(commentsStore.commentsList.includes(directoryRoot)).toBe(false);
+          expect(commentsStore.commentsList.includes(directoryReply)).toBe(false);
+          expect(wrapper.findAll('.conversation-item')).toHaveLength(2);
+          expect(wrapper.find('[data-comment-action="overflow"]').exists()).toBe(false);
+          expect(commentsAdapter.delete).not.toHaveBeenCalled();
+
+          directoryRoot.resolvedTime = null;
+          directoryReply.resolvedTime = null;
+          await flushPromises();
+          expect(wrapper.findAll('[data-comment-action="overflow"]')).toHaveLength(2);
+        } finally {
+          wrapper.unmount();
+        }
+      },
+    );
+
+    it('reports a stale resolved reply deletion before selecting its range (SD-10966)', async () => {
+      const { root, commentsAdapter } = prepareResolvedReply();
+      const wrapper = mountDialog(root, { CommentHeader: false });
+      try {
+        await flushPromises();
+        commentsStore.activeComment = 'different-root';
+        wrapper.findAllComponents({ name: 'CommentHeader' })[1].vm.$emit('overflow-select', 'delete');
+        await flushPromises();
+        expect(commentsAdapter.focusComment).not.toHaveBeenCalled();
+        expect(commentsAdapter.delete).not.toHaveBeenCalled();
+        expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+        expect(commentsStore.commentsList.map((row) => row.commentId)).toEqual(['resolved-root', 'resolved-reply']);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it('confirms a handled resolved reply deletion after its own reconciliation and selection change (SD-10966 R1)', async () => {
+      const { root, reply, commentsAdapter } = prepareResolvedReply();
+      const before = root.getValues();
+      const selected = { start: 6, end: 19 };
+      let snapshot = selected;
+      const lifetime = new AbortController();
+      commentsAdapter.focusComment.mockImplementation(async (_root, options) => ({
+        ok: true,
+        isSelectionCurrent: () => !lifetime.signal.aborted && snapshot === selected && options.isCurrent(),
+      }));
+      const get = vi.fn(({ commentId }) => (commentId === root.commentId ? root.getValues() : null));
+      const canonicalDelete = vi.fn(async ({ commentId }) => {
+        expect(commentId).toBe(reply.commentId);
+        commentsStore.reconcileCommentsFromV2({
+          superdoc: superdocStub,
+          adapter: commentsAdapter,
+          documentId: 'doc-1',
+          items: [root.getValues()],
+          pruneStale: true,
+        });
+        snapshot = { ...selected };
+        lifetime.abort();
+        await flushPromises();
+        return { success: true, txId: 'synthetic-handled-delete' };
+      });
+      superdocStub.activeEditor.doc = { comments: { get, delete: canonicalDelete } };
+      const onAction = vi.fn(async (action) => {
+        await superdocStub.activeEditor.doc.comments.delete({ commentId: action.commentId });
+        expect(commentsStore.commentsList.map((row) => row.commentId)).toEqual(['resolved-root']);
+        return { status: 'handled', commentId: action.commentId };
+      });
+      superdocStub.config.ui = { comments: { onAction } };
+      const completed = new Promise<void>((resolve) => {
+        superdocStub.emit.mockImplementation((event) => {
+          if (event === 'comments-update') resolve();
+        });
+      });
+      const wrapper = mountDialog(root, { CommentHeader: false });
+      try {
+        await selectOverflow(wrapper, 'Delete', 1);
+        await completed;
+        await flushPromises();
+        expect(onAction).toHaveBeenCalledTimes(1);
+        expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'delete', commentId: reply.commentId }));
+        expect(canonicalDelete).toHaveBeenCalledTimes(1);
+        expect(commentsAdapter.delete).not.toHaveBeenCalled();
+        expect(get).toHaveBeenCalledWith({ commentId: reply.commentId });
+        expect(commentsStore.commentsList.map((row) => row.commentId)).toEqual(['resolved-root']);
+        expect(commentsStore.commentsList[0].getValues()).toEqual(before);
+        expect(commentsStore.activeComment).toBe(root.commentId);
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+        expect(commentsUpdateEvents().some((event) => event.rejected)).toBe(false);
+      } finally {
+        wrapper.unmount();
+      }
+    });
+
+    it.each(['allow', 'cancel', 'caret superseded'])(
+      'retains the existing onAction decision for resolved reply Delete: %s (SD-10966)',
+      async (decision) => {
+        const { root, commentsAdapter } = prepareResolvedReply();
+        let selectionCurrent = true;
+        commentsAdapter.focusComment.mockResolvedValue({ ok: true, isSelectionCurrent: () => selectionCurrent });
+        const pending = Promise.withResolvers();
+        const onAction = vi.fn(() => pending.promise);
+        superdocStub.config.ui = { comments: { onAction } };
+        const wrapper = mountDialog(root, { CommentHeader: false });
+        try {
+          await selectOverflow(wrapper, 'Delete', 1);
+          expect(onAction).toHaveBeenCalledTimes(1);
+          expect(onAction).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'delete', commentId: 'resolved-reply' }),
+          );
+          expect(commentsAdapter.delete).not.toHaveBeenCalled();
+          if (decision === 'caret superseded') selectionCurrent = false;
+          pending.resolve({ status: decision === 'cancel' ? 'cancel' : 'allow' });
+          await flushPromises();
+          expect(commentsAdapter.delete).toHaveBeenCalledTimes(decision === 'allow' ? 1 : 0);
+          expect(commentsStore.commentsList.map((row) => row.commentId)).toEqual(
+            decision === 'allow' ? ['resolved-root'] : ['resolved-root', 'resolved-reply'],
+          );
+        } finally {
+          wrapper.unmount();
+        }
+      },
+    );
+
+    it.each(['editor', 'thread', 'mode', 'readOnly', 'reply removed', 'permission', 'refusal', 'throw'])(
+      'does not delete after resolved reply preselection loses %s (SD-10966)',
+      async (change) => {
+        const { root, commentsAdapter } = prepareResolvedReply();
+        const pending = Promise.withResolvers();
+        commentsAdapter.focusComment.mockImplementation(() => pending.promise);
+        const wrapper = mountDialog(root, { CommentHeader: false });
+        try {
+          await selectOverflow(wrapper, 'Delete', 1);
+          expect(commentsAdapter.delete).not.toHaveBeenCalled();
+          expect(wrapper.find('[data-comment-action="overflow"]').exists()).toBe(false);
+          wrapper.findAllComponents({ name: 'CommentHeader' })[1].vm.$emit('overflow-select', 'delete');
+          expect(commentsAdapter.focusComment).toHaveBeenCalledTimes(1);
+          if (change === 'editor') superdocStub.activeEditor = { ...superdocStub.activeEditor };
+          if (change === 'thread') commentsStore.activeComment = 'different-root';
+          if (change === 'mode') commentsStore.setViewingVisibility({ documentMode: 'viewing' });
+          if (change === 'readOnly') commentsStore.init({ readOnly: true });
+          if (change === 'reply removed') commentsStore.commentsList = [root];
+          if (change === 'permission') superdocStub.config.permissionResolver = () => false;
+          if (change === 'throw') pending.reject(new Error('Selection failed'));
+          else pending.resolve({ ok: change !== 'refusal', isSelectionCurrent: () => true });
+          await flushPromises();
+          expect(commentsAdapter.delete).not.toHaveBeenCalled();
+          expect(commentsStore.commentsList.map((row) => row.commentId)).toEqual(
+            change === 'reply removed' ? ['resolved-root'] : ['resolved-root', 'resolved-reply'],
+          );
+        } finally {
+          wrapper.unmount();
+        }
+      },
+    );
+
     it.each(['editing', 'viewing'])('records one reply to the existing thread in %s mode', async (mode) => {
       pinClock();
       const { comment, calls } = prepare(mode);
@@ -2793,6 +3848,125 @@ describe('CommentDialog', () => {
     });
   });
 
+  describe('Ctrl+Enter replies (SD-10952)', () => {
+    const prepare = (canWrite = () => true) => {
+      const rootInput = { commentId: 'shortcut-root', fileId: 'doc-1', commentText: 'Original comment' };
+      const document = makeHeldCommentDocument([rootInput]);
+      const adapters = installReviewAdapters({ comments: document.comments, canWrite });
+      const root = useComment({ ...rootInput, isInternal: false });
+      commentsStore.commentsList = [root];
+      commentsStore.activeComment = root.commentId;
+      const wrapper = mountDialog(root, { CommentInput: false });
+      return { document, wrapper, ...adapters };
+    };
+    const ctrlEnter = (textarea, extra = {}) => textarea.trigger('keydown', { key: 'Enter', ctrlKey: true, ...extra });
+
+    it('posts one stored and rendered reply while repeated shortcuts cannot duplicate an in-flight write', async () => {
+      const { document, wrapper, commentsAdapter } = prepare();
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        const textarea = wrapper.get('textarea');
+        await textarea.setValue('A new reply.\nSecond line.');
+        await ctrlEnter(textarea);
+        await ctrlEnter(textarea);
+        await ctrlEnter(textarea, { repeat: true });
+        expect(commentsAdapter.reply).toHaveBeenCalledExactlyOnceWith({
+          parentCommentId: 'shortcut-root',
+          text: 'A new reply.\nSecond line.',
+        });
+        expect(wrapper.get('button.reply-btn-primary').attributes('disabled')).toBeDefined();
+        expect(commentsStore.commentsList).toHaveLength(1);
+
+        document.commit();
+        await flushPromises();
+        expect(
+          commentsStore.commentsList.map(({ commentId, parentCommentId, commentText }) => [
+            commentId,
+            parentCommentId,
+            commentText,
+          ]),
+        ).toEqual([
+          ['shortcut-root', undefined, 'Original comment'],
+          ['reply-1', 'shortcut-root', 'A new reply.\nSecond line.'],
+        ]);
+        expect(wrapper.text()).toContain('A new reply.');
+        expect(wrapper.text()).toContain('Second line.');
+        expect(wrapper.find('textarea').exists()).toBe(false);
+        expect(commentsStore.currentCommentText).toBe('');
+      } finally {
+        document.settleAll();
+        wrapper.unmount();
+      }
+    });
+
+    it('blocks empty drafts and a write capability lost while the composer is open', async () => {
+      const writable = ref(true);
+      const { document, wrapper, commentsAdapter } = prepare(() => writable.value);
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        const textarea = wrapper.get('textarea');
+        await ctrlEnter(textarea);
+        await textarea.setValue('  \n  ');
+        await ctrlEnter(textarea);
+        await textarea.setValue('Keep this draft');
+        writable.value = false;
+        await flushPromises();
+        expect(wrapper.find('textarea').exists()).toBe(false);
+        expect(wrapper.get('.reply-pill').attributes('disabled')).toBeDefined();
+        await ctrlEnter(textarea);
+        expect(commentsAdapter.reply).not.toHaveBeenCalled();
+        expect(commentsStore.commentsList).toHaveLength(1);
+        expect(textarea.element.value).toBe('Keep this draft');
+      } finally {
+        document.settleAll();
+        wrapper.unmount();
+      }
+    });
+
+    it('selects a mention before posting and preserves the draft and mentions through refusal and retry', async () => {
+      const reviewer = { id: 'reviewer', name: 'Synthetic Reviewer', email: 'reviewer@example.com' };
+      superdocStub.users = [reviewer];
+      const { document, wrapper, commentsAdapter } = prepare();
+      try {
+        await wrapper.get('.reply-pill').trigger('click');
+        const textarea = wrapper.get('textarea');
+        await textarea.setValue('@Syn');
+        textarea.element.setSelectionRange(4, 4);
+        await textarea.trigger('input');
+        expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+        await ctrlEnter(textarea);
+        expect(commentsAdapter.reply).not.toHaveBeenCalled();
+        expect(textarea.element.value).toBe('@Synthetic Reviewer');
+        expect(commentsStore.currentCommentMentions).toEqual([reviewer]);
+        expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+        await ctrlEnter(textarea);
+        expect(commentsAdapter.reply).toHaveBeenCalledExactlyOnceWith({
+          parentCommentId: 'shortcut-root',
+          text: '@Synthetic Reviewer',
+          mentions: [reviewer],
+        });
+        document.refuse(0, { code: 'PERMISSION_DENIED' });
+        await flushPromises();
+        expect(wrapper.get('[role="alert"]').text()).not.toBe('');
+        expect(commentsStore.commentsList).toHaveLength(1);
+        expect(textarea.element.value).toBe('@Synthetic Reviewer');
+        expect(commentsStore.currentCommentMentions).toEqual([reviewer]);
+        await ctrlEnter(textarea);
+        expect(commentsAdapter.reply).toHaveBeenCalledTimes(2);
+        expect(commentsAdapter.reply.mock.calls[1]).toEqual(commentsAdapter.reply.mock.calls[0]);
+        document.commit(1);
+        await flushPromises();
+        expect(commentsStore.commentsList).toHaveLength(2);
+        expect(wrapper.text()).toContain('@Synthetic Reviewer');
+        expect(wrapper.find('textarea').exists()).toBe(false);
+        expect(commentsStore.currentCommentMentions).toEqual([]);
+      } finally {
+        document.settleAll();
+        wrapper.unmount();
+      }
+    });
+  });
+
   it('records rapid v2 reply clicks coalescing into one write (SD-3867)', async () => {
     pinClock();
     const parentInput = { commentId: 'comment-delayed-reply', fileId: 'doc-1', commentText: 'Delayed reply parent' };
@@ -3018,6 +4192,17 @@ describe('CommentDialog', () => {
     commentsStore.currentCommentText = draft;
     return { pendingDraft, ...adapters };
   };
+
+  it('focuses a new pending comment when the dialog first mounts', async () => {
+    const { pendingDraft } = preparePendingComment('pending-focus', '');
+    const wrapper = mountDialog(pendingDraft, { CommentInput: false });
+    try {
+      await flushPromises();
+      expect(document.activeElement).toBe(wrapper.get('textarea').element);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
   it('records rapid new-comment clicks coalescing into one write', async () => {
     pinClock();

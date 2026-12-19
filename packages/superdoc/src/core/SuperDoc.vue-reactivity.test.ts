@@ -36,6 +36,7 @@ afterEach(() => {
   }
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('SuperDoc kept in Vue reactive state reaches its private fields', { timeout: 60_000 }, () => {
@@ -49,6 +50,16 @@ describe('SuperDoc kept in Vue reactive state reaches its private fields', { tim
 
   it('exports and downloads when the application keeps it in a deep ref', async () => {
     const instance = await createInstance();
+    const objectUrl = 'blob:http://localhost:3000/export';
+    const createObjectURL = vi.fn(() => objectUrl);
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = createObjectURL;
+        static revokeObjectURL = revokeObjectURL;
+      },
+    );
     const editor = {
       editorVersion: 2,
       exportDocx: vi.fn().mockResolvedValue(new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], { type: DOCX })),
@@ -60,9 +71,12 @@ describe('SuperDoc kept in Vue reactive state reaches its private fields', { tim
     const state = ref<SuperDoc | null>(null);
     state.value = instance;
 
-    await expect(state.value!.export({ exportedName: 'x', triggerDownload: true })).resolves.toBeInstanceOf(Blob);
+    const exported = await state.value!.export({ exportedName: 'x', triggerDownload: true });
+    expect(exported).toBeInstanceOf(Blob);
+    expect(createObjectURL).toHaveBeenCalledWith(exported);
     expect(editor.exportDocx).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalledWith(objectUrl));
   });
 
   it('subscribes and unsubscribes through a reactive object', async () => {

@@ -3848,6 +3848,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return commandIsActive(descriptor, selection);
   };
 
+  const openingInlineValue = (
+    descriptor: CommandDescriptor,
+    doc: LooseRecord | null,
+    selection: SelectionSlice,
+  ): string | undefined => {
+    const key = descriptor.inline?.key;
+    if ((key !== 'fontFamily' && key !== 'fontSize') || descriptor.fontStep || doc !== getDoc()) return undefined;
+    if (selection.target || selection.selectionTarget || selection.tableSelection) return undefined;
+    const presentation = readSelectionPresentation();
+    if (!presentation || normalizeSelectionInfo(presentation.selection)?.target) return undefined;
+    const value = isPlainObject(presentation.openingInlineStyle) ? presentation.openingInlineStyle[key] : undefined;
+    if (typeof value !== 'string' || !value) return undefined;
+    return key === 'fontFamily' ? normalizeLayoutFontFamily(value) : value;
+  };
+
   const routedCommandValue = (
     descriptor: CommandDescriptor,
     doc: LooseRecord | null,
@@ -3861,6 +3876,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (projected !== undefined) return projected;
       const cached = optimisticInlineValues.get(descriptor.inline.key);
       if (cached && cached.selectionSignature === selectionInlineValueSignature(selection)) return cached.value;
+      const opening = openingInlineValue(descriptor, doc, selection);
+      if (opening !== undefined) return opening;
     }
     if (descriptor.id === 'linked-style') {
       const { style: active } = styleReads.activeParagraphStyle(selection);
@@ -6061,7 +6078,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (blockIds.length < 2 || !route.startsWith('format.paragraph.')) return writePerBlock();
     const firstBlockId = blockIds[0];
     if (firstBlockId === undefined || !buildInput(firstBlockId)?.target) return false;
-    const commandIsCurrent = isCurrent ?? captureCommandOwnerIsCurrent();
+    const commandIsCurrent = isCurrent ?? captureCommandOwner().isCurrent;
     const generation = selectionRequestGeneration();
     const available = paragraphBatchAvailability(doc);
     if (available === false) return commandIsCurrent() ? writePerBlock() : false;
@@ -6573,7 +6590,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     mutate: typeof callEditorMutation;
   };
 
-  function captureCommandOwnerIsCurrent(checkMountedHandle = false): () => boolean {
+  function captureCommandOwner(checkMountedHandle = false) {
     const editor = getEditor(),
       sourceDoc = editor?.doc,
       host = editor?.host;
@@ -6583,7 +6600,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       : undefined;
     const rawLifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
     const lifetime = hasAbortedFlag(rawLifetime) ? rawLifetime : undefined;
-    return () =>
+    const isCurrent = () =>
       !disposed &&
       !lifetime?.aborted &&
       getEditor() === editor &&
@@ -6591,6 +6608,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       editor?.host === host &&
       readDocumentMode() === mode &&
       (!checkMountedHandle || safeCall<unknown>(() => hostMethod(host, 'getMountedHandle')?.(), undefined) === mount);
+    return { host, lifetime: rawLifetime, isCurrent };
   }
 
   const executeCellParagraphCommand = (
@@ -6603,7 +6621,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const scope = selectionCellParagraphScope(selection);
     if (!scope) return false;
     const doc = getDoc();
-    const ownerIsCurrent = captureCommandOwnerIsCurrent(true);
+    const { isCurrent: ownerIsCurrent } = captureCommandOwner(true);
     const sourceToken = contentToken(),
       epoch = selectionEpoch;
     const generation = selectionRequestGeneration();
@@ -6685,7 +6703,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const targetStory = context ? selectionCellParagraphScope(selection)?.story : selectionStoryLocator(selection);
     const story = readRecord(targetStory) ?? selectionStory(selection);
 
-    const ownerIsCurrent = captureCommandOwnerIsCurrent();
+    const { host, lifetime, isCurrent: ownerIsCurrent } = captureCommandOwner();
     const selectionAddressKey = () => {
       const target: unknown = state.selection?.selectionTarget ?? state.selection?.target;
       if (!isPlainObject(target)) return selectionKey(state.selection);
@@ -6767,6 +6785,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           blockIds,
           cell: context != null,
           settleMutation,
+          groupMutations: async (write) => {
+            const runForeground = hostMethod(host, 'runForegroundInteraction');
+            if (!runForeground) return write();
+            let result: CommandExecutionResult = false;
+            await runForeground(async () => {
+              result = await write();
+            }, lifetime);
+            return result;
+          },
           firstAttempt,
           readAttempt,
           contentToken,
@@ -7731,7 +7758,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const executeCopyFormat = async (): Promise<boolean> => {
     const commandDoc = firstPartyCommandDoc ?? null;
-    const isCurrent = captureCommandOwnerIsCurrent();
+    const { isCurrent } = captureCommandOwner();
     const visibleActiveMarksAtClick = ['bold', 'italic', 'underline', 'strikethrough'].filter(
       (id) => state.toolbar.commands[id]?.active === true,
     );
@@ -8298,8 +8325,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : null;
     let rawSelection: unknown;
     const needsSelection = !!reader || commandNeedsFreshSelection(id, payload);
+    const listMode = customCommands.has(id) ? undefined : getCommandDescriptor(id)?.list?.mode;
+    // SD-10611: indent reads the paragraph before it edits, so the host must count it as active from the click.
+    const readsBeforeEditing = listMode === 'indent' || listMode === 'outdent';
     const needsForeground =
-      needsSelection || ((id === 'copy-format' || id === 'apply-format') && !customCommands.has(id));
+      needsSelection ||
+      readsBeforeEditing ||
+      ((id === 'copy-format' || id === 'apply-format') && !customCommands.has(id));
     const selectionGeneration = needsSelection ? selectionRequestGeneration() : undefined;
     const selectionConfirmation =
       needsSelection && selectionRequestGate() !== 'open' ? whenSelectionRequestSettled() : null;
@@ -8355,7 +8387,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const lifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
     const settlement =
       needsForeground && runForeground
-        ? (Promise.resolve(runForeground(execute, lifetime)) as Promise<CommandExecutionResult>)
+        ? (Promise.resolve(
+            runForeground(
+              execute,
+              lifetime,
+              readsBeforeEditing ? 'independent' : undefined,
+              readsBeforeEditing && !needsSelection ? 'current-selection' : undefined,
+            ),
+          ) as Promise<CommandExecutionResult>)
         : Promise.resolve(execute());
     if (getCommandDescriptor(id)?.inline?.kind === 'toggle') {
       lastInlineToggleCommandSettlement = settlement;

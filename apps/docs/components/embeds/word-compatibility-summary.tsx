@@ -136,7 +136,7 @@ export function WordCompatibilitySummary({
           <div>
             <p className='sd-wordcompat-summary-lead'>of Word feature ratings are Full or Partial</p>
             <p className='sd-wordcompat-summary-detail'>
-              {count(features)} Word features are each rated four ways (
+              {count(features)} Word features are each rated three ways (
               {ratingColumns.map((column) => column.label).join(', ')})
             </p>
           </div>

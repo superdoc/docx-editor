@@ -1,19 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { createApp, defineComponent, h, inject } from 'vue';
+import { createApp } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCommentsStore } from '../../../stores/comments-store.js';
 import { useSuperdocStore } from '../../../stores/superdoc-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../../../test-support/v2-review-adapters.js';
 
-vi.mock('./commentsList.vue', () => ({
-  default: defineComponent({
-    name: 'CommentsListStub',
-    setup() {
-      const theme = inject('theme', 'no-theme');
-      return () => h('div', { class: 'comments-list-stub' }, theme);
-    },
-  }),
-}));
+vi.mock('./commentsList.vue', async () => {
+  const { defineComponent, h, inject } = await import('vue');
+  return {
+    default: defineComponent({
+      name: 'CommentsListStub',
+      setup() {
+        const theme = inject('theme', 'no-theme');
+        return () => h('div', { class: 'comments-list-stub' }, theme);
+      },
+    }),
+  };
+});
 
 vi.mock('@superdoc/common', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -50,17 +53,39 @@ describe('SuperComments', () => {
     expect(instance.app.config.globalProperties.$superdoc).toBe(superdocStub);
   });
 
-  it('reuses the parent SuperDoc pinia instance when available', () => {
+  it('reuses the parent SuperDoc pinia instance its host provides', () => {
     const pinia = createPinia();
-    const instance = new SuperComments({ element }, { ...superdocStub, vuePinia: pinia });
+    const instance = new SuperComments({ element }, superdocStub, { getPinia: () => pinia });
     expect(instance.app.config.globalProperties.$pinia).toBe(pinia);
   });
 
-  it('inherits parent app provides when mounting inside an existing SuperDoc app', () => {
+  it('inherits parent app provides from the app its host provides', () => {
     const parentApp = createApp({}).provide('theme', 'shared-theme');
-    new SuperComments({ element }, { ...superdocStub, app: parentApp });
+    new SuperComments({ element }, superdocStub, { getParentApp: () => parentApp });
 
     expect(element.querySelector('.comments-list-stub')?.textContent).toBe('shared-theme');
+  });
+
+  it('reads the comments store, app and pinia only from its host, never from SuperDoc fields', () => {
+    const pinia = createPinia();
+    const parentApp = createApp({}).provide('theme', 'shared-theme');
+    const store = { setReviewDirectoryFromV2: vi.fn(), clearReviewDirectory: vi.fn() };
+    const superdoc = { ...superdocStub, vuePinia: pinia, app: parentApp, commentsStore: store };
+
+    const instance = new SuperComments({ element }, superdoc);
+    expect(instance.app.config.globalProperties.$pinia).toBeUndefined();
+    expect(element.querySelector('.comments-list-stub')?.textContent).toBe('no-theme');
+    instance.close();
+    expect(store.clearReviewDirectory).not.toHaveBeenCalled();
+  });
+
+  it('reads the host comments store when it acts, not when it is constructed', () => {
+    let store = null;
+    const instance = new SuperComments({ element }, superdocStub, { getCommentsStore: () => store });
+    store = { setReviewDirectoryFromV2: vi.fn(), clearReviewDirectory: vi.fn() };
+    instance.close();
+    expect(store.clearReviewDirectory).toHaveBeenCalledTimes(1);
+    expect(store.isReviewDirectoryActive).toBe(false);
   });
 
   it('resolves element via selector when no element is provided', () => {
@@ -96,8 +121,6 @@ describe('SuperComments', () => {
     });
     const superdoc = {
       ...superdocStub,
-      vuePinia: pinia,
-      commentsStore,
       activeEditor: {
         documentId: 'doc-1',
         v2Comments: makeV2CommentsAdapter({
@@ -114,7 +137,10 @@ describe('SuperComments', () => {
     };
     const directoryIds = () => commentsStore.reviewDirectoryList.map((row) => row.commentId);
 
-    const instance = new SuperComments({ element }, superdoc);
+    const instance = new SuperComments({ element }, superdoc, {
+      getCommentsStore: () => commentsStore,
+      getPinia: () => pinia,
+    });
 
     expect(commentsStore.isReviewDirectoryActive).toBe(true);
     expect(commentsStore.isReviewDirectoryLoading).toBe(false);

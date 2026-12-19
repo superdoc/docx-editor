@@ -154,3 +154,6 @@ It observes `superdoc.ui.trackChanges` rather than maintaining a second list of 
 Accept All and Reject All can leave changes undecided when `permissionResolver` allows only some decisions.
 The [review workflow guide](/editor/review-workflow#report-partial-bulk-decisions) shows how to report those results
 through `onTrackedChangesBulkDecision`, without confusing a review decision with a saved file.
+
+When Undo or Redo brings back accepted or rejected changes, or suggestions that Undo removed, `onTrackedChangesRestored` reports their IDs. See
+[Reconcile Undo and Redo](/editor/review-workflow#reconcile-undo-and-redo).

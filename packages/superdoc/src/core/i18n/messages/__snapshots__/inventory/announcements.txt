@@ -1,3 +1,11 @@
+announcements.commentResolved
+  en:    Comment resolved
+  pt-BR: Comentário resolvido
+  es:    Comentario resuelto
+announcements.commentResolveFailed
+  en:    Could not resolve this comment.
+  pt-BR: Não foi possível resolver este comentário.
+  es:    No se pudo resolver este comentario.
 announcements.boldOn
   en:    Bold on
   pt-BR: Com negrito

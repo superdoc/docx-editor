@@ -40,9 +40,9 @@
   ],
   "scripts": {
     "build": "tsc --project tsconfig.json --emitDeclarationOnly",
-    "test": "bun test",
-    "test:watch": "bun test --watch",
-    "typecheck": "tsc --noEmit"
+    "test": "node ../../scripts/test-package-command.mts bun test",
+    "test:watch": "node ../../scripts/test-package-command.mts bun test --watch",
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "catalog:",

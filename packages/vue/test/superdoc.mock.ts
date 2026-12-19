@@ -1,3 +1,5 @@
+export { getSuperDocMessage } from '../../superdoc/src/core/i18n/create-i18n.js';
+
 type SuperDocConfig = {
   selector?: unknown;
   toolbar?: unknown;

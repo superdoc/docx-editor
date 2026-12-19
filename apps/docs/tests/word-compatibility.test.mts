@@ -77,7 +77,7 @@ function countButtons(markup: string): { label: string; pressed: boolean; disabl
 }
 
 test('each summary tile offers one filter per rating, pressed when the table filters on it and disabled when no feature has it', () => {
-  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { ui: 'Not yet' };
+  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { api: 'Not yet' };
   const markup = renderToStaticMarkup(createElement(WordCompatibilitySummary, { filters, onToggle: () => {} }));
   const buttons = countButtons(markup);
   assert.equal(buttons.length, ratingColumns.length * ratings.length);
@@ -101,7 +101,7 @@ test('each summary tile offers one filter per rating, pressed when the table fil
 });
 
 test('a count button names its count as a total over all features, because other table filters can narrow the result', () => {
-  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { ui: 'Not yet' };
+  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { api: 'Not yet' };
   const markup = renderToStaticMarkup(createElement(WordCompatibilitySummary, { filters, onToggle: () => {} }));
   const titles = [...markup.matchAll(/<button\b[^>]*\stitle="([^"]*)"/gu)].map(([, title]) => title);
   assert.equal(titles.length, ratingColumns.length * ratings.length);
@@ -154,6 +154,22 @@ test('the Markdown copy of the Word compatibility page carries the same summary 
     assert.match(markdown, new RegExp(`^- \\*\\*${column.label}:\\*\\* \\S`, 'mu'));
   }
   assert.ok(markdown.includes('[Document API](/document-api/reference)'));
+});
+
+test('Built-in UI is a Yes or No beside the notes and has no part in the summary', async () => {
+  const rows = await sourceRows();
+  assert.ok(!ratingColumns.some((column) => /built-in ui/iu.test(column.label)));
+
+  const markup = renderToStaticMarkup(createElement(WordCompatibilitySummary, { filters: {}, onToggle: () => {} }));
+  assert.ok(!/built-in ui/iu.test(markup.replace(/<a\b.*?<\/a>/gsu, '')));
+
+  const markdown = renderWordCompatibilityMarkdown();
+  for (const row of rows) {
+    const answer = row.ui === 'Full' || row.ui === 'Partial' ? 'Yes' : 'No';
+    const line = markdown.split('\n').find((candidate) => candidate.startsWith(`| ${String(row.feature)} |`));
+    assert.ok(line?.endsWith(`| ${answer} |`), `${String(row.id)} should say ${answer}: ${line}`);
+  }
+  assert.ok(markdown.includes('| Notes | Built-in UI |'));
 });
 
 function tokens(css: string, selector: string): Map<string, string> {

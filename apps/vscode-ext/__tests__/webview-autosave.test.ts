@@ -29,10 +29,9 @@ class FakeSuperDoc {
   }
 }
 
-vi.mock('superdoc', () => ({ SuperDoc: FakeSuperDoc }));
-
 const WEBVIEW_ORIGIN = 'vscode-webview://test';
 const postMessage = vi.fn();
+const originalWindowOrigin = Object.getOwnPropertyDescriptor(window, 'origin');
 
 function postedTypes(): string[] {
   return postMessage.mock.calls.map(([message]) => message.type);
@@ -40,22 +39,34 @@ function postedTypes(): string[] {
 
 async function openDocument(): Promise<FakeSuperDoc> {
   window.dispatchEvent(
-    new MessageEvent('message', { origin: WEBVIEW_ORIGIN, data: { type: 'update', content: { data: [80, 75] } } }),
+    new window.MessageEvent('message', {
+      origin: WEBVIEW_ORIGIN,
+      data: { type: 'update', content: { data: [80, 75] } },
+    }),
   );
   const superdoc = instances.at(-1);
-  if (!superdoc) throw new Error('webview did not create SuperDoc');
+  if (!superdoc) {
+    const messages = postMessage.mock.calls.map(([message]) => message.message).filter(Boolean);
+    throw new Error(`webview did not create SuperDoc\n${messages.join('\n')}`);
+  }
   return superdoc;
 }
 
 describe('webview autosave', () => {
   beforeAll(async () => {
     document.body.innerHTML = '<div id="superdoc-toolbar"></div><div id="superdoc"></div>';
-    vi.stubGlobal('origin', WEBVIEW_ORIGIN);
+    Object.defineProperty(window, 'origin', { configurable: true, value: WEBVIEW_ORIGIN });
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage }));
+    vi.doMock('superdoc', () => ({ SuperDoc: FakeSuperDoc }));
+    if (process.versions.bun) {
+      vi.doMock('superdoc/style.css', () => ({ default: '' }));
+    }
     await import('../webview/main.ts');
   });
 
   afterAll(() => {
+    if (originalWindowOrigin) Object.defineProperty(window, 'origin', originalWindowOrigin);
+    else Reflect.deleteProperty(window, 'origin');
     vi.unstubAllGlobals();
   });
 

@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "pretypecheck": "node sync-docs-snippets.mts",
-    "typecheck": "tsc --noEmit",
-    "typecheck:matrix": "node typecheck-matrix.mts"
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit",
+    "typecheck:matrix": "node ../../scripts/test-package-command.mts node typecheck-matrix.mts"
   },
   "dependencies": {
     "@superdoc/document-api": "file:../../packages/document-api",

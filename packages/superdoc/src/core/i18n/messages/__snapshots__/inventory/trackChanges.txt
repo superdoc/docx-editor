@@ -94,6 +94,10 @@ trackChanges.linkText
   en:    Link text
   pt-BR: Texto do link
   es:    Texto del vínculo
+trackChanges.addedPageBreak
+  en:    Added page break
+  pt-BR: Quebra de página adicionada
+  es:    Salto de página añadido
 trackChanges.deletedPageBreak
   en:    Deleted page break
   pt-BR: Quebra de página excluída

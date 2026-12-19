@@ -219,9 +219,9 @@ product updates in the [changelog](https://www.superdoc.dev/changelog).
 Community contributions start with an
 [issue](https://github.com/superdoc/docx-editor/issues/new/choose). Bug reports,
 feature requests, and technical investigations are welcome. Pull requests are
-limited to repository collaborators. Read the
-[contributing guide](CONTRIBUTING.md) and the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+limited to repository collaborators. Read the [contributing guide](CONTRIBUTING.md),
+the [Code of Conduct](CODE_OF_CONDUCT.md), and the
+[accessibility statement](ACCESSIBILITY.md), which says how to report a barrier.
 
 ## Contributors
 

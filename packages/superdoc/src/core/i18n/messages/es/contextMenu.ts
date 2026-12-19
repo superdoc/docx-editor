@@ -1,6 +1,7 @@
 import type { contextMenu as english } from '@superdoc/common/ui-strings/contextMenu';
 
 export const contextMenu = {
+  resolveComment: 'Resolver comentario',
   acceptChange: 'Aceptar cambio',
   rejectChange: 'Rechazar cambio',
   comment: 'Comentario',

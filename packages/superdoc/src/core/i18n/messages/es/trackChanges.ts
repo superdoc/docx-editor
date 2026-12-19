@@ -25,6 +25,7 @@ export const trackChanges = {
   addedText: 'Texto insertado',
   deletedText: 'Texto eliminado',
   linkText: 'Texto del vínculo',
+  addedPageBreak: 'Salto de página añadido',
   deletedPageBreak: 'Salto de página eliminado',
   deletedParagraphBreak: 'Marca de párrafo eliminada',
   addedParagraph: 'Párrafo insertado',

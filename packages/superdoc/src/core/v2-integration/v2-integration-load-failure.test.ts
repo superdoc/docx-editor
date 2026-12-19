@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
 
+let integrationInstance = 0;
+async function loadFreshIntegration(): Promise<typeof import('./v2-integration.js')> {
+  if (process.versions.bun) return import(`./v2-integration.ts?case=${++integrationInstance}`);
+  vi.resetModules();
+  return import('./v2-integration.js');
+}
+
 describe('loadDefaultV2IntegrationOrFallback', () => {
   it('allows entry registration after an unconfigured load fails', async () => {
-    vi.resetModules();
-    const integration = await import('./v2-integration.js');
+    const integration = await loadFreshIntegration();
     await expect(integration.loadDefaultV2Integration()).rejects.toThrow('loader has not been configured');
     integration.configureDefaultV2IntegrationLoader(async () => ({
       createSuperDocV2Integration: () => ({ version: 2, EditorComponent: {} }),
@@ -14,8 +20,7 @@ describe('loadDefaultV2IntegrationOrFallback', () => {
   });
 
   it('shares one deferred engine load between concurrent callers', async () => {
-    vi.resetModules();
-    const integration = await import('./v2-integration.js');
+    const integration = await loadFreshIntegration();
     const loader = vi.fn(async () => ({
       createSuperDocV2Integration: () => ({ version: 2, EditorComponent: {} }),
     }));
@@ -36,8 +41,7 @@ describe('loadDefaultV2IntegrationOrFallback', () => {
   });
 
   it('keeps the fail-closed stub available when the engine cannot load', async () => {
-    vi.resetModules();
-    const integrationModule = await import('./v2-integration.js');
+    const integrationModule = await loadFreshIntegration();
     const loadError = new Error('engine unavailable');
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -54,8 +58,7 @@ describe('loadDefaultV2IntegrationOrFallback', () => {
   });
 
   it('retries the engine loader after a transient failure', async () => {
-    vi.resetModules();
-    const integrationModule = await import('./v2-integration.js');
+    const integrationModule = await loadFreshIntegration();
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const loader = vi
       .fn()

@@ -15,7 +15,7 @@ import {
 } from 'vue';
 import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER, TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD } from './toolbar-focus-helpers.js';
 import type { CSSProperties, PropType } from 'vue';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../../../helpers/uuid.js';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { usePortalTarget } from '../../../core/theme/theme-scope.js';
@@ -103,6 +103,10 @@ const computedMenuProps = computed((): DropdownMenuProps => {
 
 const computedMenuAttrs = computed(() => {
   const { class: _class, style: _style, ...rest } = computedMenuProps.value;
+  if (rest.role === 'menu' && !hasCustomMenu.value && !props.options.length) {
+    delete rest['aria-activedescendant'];
+    return { ...rest, role: 'group' };
+  }
   return rest;
 });
 
@@ -200,7 +204,7 @@ const getNodeProps = (option: DropdownOption) => {
 };
 
 const onOptionClick = (option: DropdownOption) => {
-  if (option?.disabled) return;
+  if (!isOpen.value || option?.disabled) return;
   if (option?.type === 'render') return;
   emit('select', option?.key, option);
   close();
@@ -278,16 +282,6 @@ const moveKeyboardIndex = (direction: number) => {
 
   const nextPosition = (currentPosition + direction + navigableIndexes.length) % navigableIndexes.length;
   keyboardIndex.value = navigableIndexes[nextPosition];
-};
-
-const selectKeyboardOption = () => {
-  let option: MaybeOption = props.options[keyboardIndex.value];
-  if (!isOptionNavigable(option)) {
-    const firstIndex = getNavigableIndexes()[0];
-    option = firstIndex === undefined ? null : props.options[firstIndex];
-  }
-  if (!option) return;
-  onOptionClick(option);
 };
 
 const RenderOption = defineComponent({
@@ -388,9 +382,6 @@ const handleKeyDown = (event: KeyboardEvent) => {
   if (!isOpen.value) return;
 
   const { key } = event;
-  const supportedKeys = ['Escape', 'ArrowDown', 'ArrowUp', 'Enter'];
-  if (!supportedKeys.includes(key)) return;
-
   if (key === 'Escape') {
     if (!props.closeOnEscape) return;
     event.preventDefault();
@@ -403,23 +394,10 @@ const handleKeyDown = (event: KeyboardEvent) => {
 
   if (hasRenderOptions.value || hasCustomMenu.value) return;
 
+  if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
   event.preventDefault();
-
-  if (key === 'ArrowDown') {
-    moveKeyboardIndex(1);
-    focusKeyboardIndex();
-    return;
-  }
-
-  if (key === 'ArrowUp') {
-    moveKeyboardIndex(-1);
-    focusKeyboardIndex();
-    return;
-  }
-
-  if (key === 'Enter') {
-    selectKeyboardOption();
-  }
+  moveKeyboardIndex(key === 'ArrowDown' ? 1 : -1);
+  focusKeyboardIndex();
 };
 
 const MENU_FOCUS_SELECTOR = '[role^="menuitem"], [role="option"], [role="menu"], .toolbar-dropdown-option';
@@ -525,7 +503,9 @@ onBeforeUnmount(() => {
             ]"
             tabindex="-1"
             @click="onOptionClick(option)"
+            @keydown.enter.space.self.prevent="onOptionClick(option)"
             v-bind="{ ...option.props, ...getNodeProps(option) }"
+            :aria-disabled="option.disabled || undefined"
             :aria-describedby="
               option.description && !isRenderOption(option) ? `${descriptionIdPrefix}-${index}` : undefined
             "
@@ -632,7 +612,7 @@ onBeforeUnmount(() => {
   height: 12px;
 }
 
-.toolbar-dropdown-option:hover {
+.toolbar-dropdown-option:not(.sd-disabled):hover {
   background: var(--sd-ui-dropdown-hover-bg, #d8dee5);
   color: var(--sd-ui-dropdown-hover-text, #47484a);
 }
@@ -647,7 +627,7 @@ onBeforeUnmount(() => {
   color: var(--sd-ui-dropdown-selected-text, #47484a);
 }
 
-.toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render):hover {
+.toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render, .sd-disabled):hover {
   background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
   color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
@@ -658,7 +638,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-dropdown-option.sd-disabled {
-  opacity: 0.5;
+  color: var(--sd-ui-text-muted, #666666);
   cursor: not-allowed;
 }
 

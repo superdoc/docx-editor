@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import ts from 'typescript';
@@ -63,7 +63,14 @@ describe('tsconfig.test.json', () => {
 
   it('checks tests with vue-tsc against the package Vue config', () => {
     const { scripts } = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
-    expect(scripts['check:test-types']).toBe('vue-tsc --noEmit -p tsconfig.test.json');
+    const command = 'vue-tsc --noEmit -p tsconfig.test.json';
+    const wrapped = `node ../../scripts/test-package-command.mts ${command}`;
+    const inOrbit = existsSync(path.resolve(packageRoot, '../../../test-suites/suite-homes.json'));
+    if (inOrbit) {
+      expect(scripts['check:test-types']).toBe(wrapped);
+    } else {
+      expect([wrapped, command]).toContain(scripts['check:test-types']);
+    }
     expect(config.extends).toBe('./tsconfig.vue.json');
   });
 

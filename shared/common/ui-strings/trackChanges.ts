@@ -23,6 +23,7 @@ export const trackChanges = {
   addedText: 'Added text',
   deletedText: 'Deleted text',
   linkText: 'Link text',
+  addedPageBreak: 'Added page break',
   deletedPageBreak: 'Deleted page break',
   deletedParagraphBreak: 'Deleted paragraph break',
   addedParagraph: 'Added paragraph',

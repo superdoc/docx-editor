@@ -186,9 +186,12 @@ export type WhiteboardPageInit = {
   pageIndex: number;
   enabled: boolean;
   Renderer?: WhiteboardPageRenderer;
+  lazyRenderer?: { load: () => Promise<WhiteboardPageRenderer>; onError: (error: unknown) => void };
   onChange?: () => void;
   onToolChange?: (tool: string) => void;
 };
+
+type PendingMount = { container: HTMLDivElement; ready: Promise<void>; cancel: () => void; size?: WhiteboardPageSize };
 
 type WhiteboardTextGeometry = { x?: number; y?: number; width?: number | null; fontSize?: number };
 
@@ -208,6 +211,10 @@ export class WhiteboardPage {
   originalSize: { width: number | null; height: number | null } | null = null;
 
   #Renderer: WhiteboardPageRenderer | undefined;
+
+  #lazyRenderer: WhiteboardPageInit['lazyRenderer'];
+
+  #pendingMount: PendingMount | null = null;
 
   #stage: WhiteboardStageNode | null = null;
 
@@ -245,6 +252,7 @@ export class WhiteboardPage {
 
   constructor(props: WhiteboardPageInit) {
     this.#Renderer = props.Renderer;
+    this.#lazyRenderer = props.lazyRenderer;
     this.#enabled = props.enabled;
     this.pageIndex = props.pageIndex;
 
@@ -392,13 +400,18 @@ export class WhiteboardPage {
   }
 
   resize(width: number, height: number): void {
+    if (this.#pendingMount) this.#pendingMount.size = { width, height };
     if (!this.#stage) return;
     this.#stage.size({ width, height });
     this.#applyPixelRatio();
     this.render();
   }
 
-  mount(container: HTMLDivElement): void {
+  /**
+   * Configured whiteboards mount synchronously. When whiteboard is omitted or false,
+   * await mount before reading the canvas. A failed or canceled lazy mount rejects.
+   */
+  mount(container: HTMLDivElement): void | Promise<void> {
     if (!container) {
       return;
     }
@@ -410,13 +423,41 @@ export class WhiteboardPage {
       this.destroy();
     }
 
-    const Renderer = this.#Renderer;
-    if (!Renderer) {
-      throw new Error('WhiteboardPage.mount requires a Renderer');
+    if (this.#Renderer) {
+      this.#mountStage(this.#Renderer, container);
+      return;
     }
+    const lazy = this.#lazyRenderer;
+    if (!lazy) throw new Error('WhiteboardPage.mount requires a Renderer');
+    if (this.#pendingMount?.container === container) return this.#pendingMount.ready;
 
-    const width = this.size?.width || container.clientWidth || 1;
-    const height = this.size?.height || container.clientHeight || 1;
+    this.#pendingMount?.cancel();
+    let cancel!: () => void;
+    const canceled = new Promise<null>((resolve) => {
+      cancel = () => resolve(null);
+    });
+    const pending: PendingMount = {
+      container,
+      cancel,
+      ready: Promise.race([lazy.load(), canceled]).then((Renderer) => {
+        if (!Renderer || this.#pendingMount !== pending) throw new Error('Whiteboard mount canceled');
+        this.#Renderer = Renderer;
+        this.#mountStage(Renderer, container, pending.size);
+        this.#pendingMount = null;
+      }),
+    };
+    this.#pendingMount = pending;
+    void pending.ready.catch((error: unknown) => {
+      if (this.#pendingMount !== pending) return;
+      this.destroy();
+      lazy.onError(error);
+    });
+    return pending.ready;
+  }
+
+  #mountStage(Renderer: WhiteboardPageRenderer, container: HTMLDivElement, resized?: WhiteboardPageSize) {
+    const width = resized?.width ?? (this.size?.width || container.clientWidth || 1);
+    const height = resized?.height ?? (this.size?.height || container.clientHeight || 1);
 
     this.#containerEl = container;
     this.#stage = new Renderer.Stage({ container, width, height });
@@ -672,20 +713,21 @@ export class WhiteboardPage {
 
   destroy(): void {
     if (this.#stage) {
+      window.removeEventListener('keydown', this.#handleKeydown);
       this.#stage.destroy();
     }
 
     this.#stage = null;
     this.#layer = null;
     this.#strokesLayer = null;
+    this.#pendingMount?.cancel();
+    this.#pendingMount = null;
     this.#containerEl = null;
     this.#isDrawing = false;
     this.#currentLine = null;
     this.#currentPoints = [];
     this.#selectedNode = null;
     this.#transformer = null;
-
-    window.removeEventListener('keydown', this.#handleKeydown);
   }
 
   toJSON(): WhiteboardSerializedPage {

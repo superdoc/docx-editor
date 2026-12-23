@@ -733,6 +733,8 @@ export type SliceStatus = 'ready' | 'pending' | 'stale';
 
 /** Selection state slice. */
 export interface SelectionSlice {
+  /** The clicked picture’s opaque, document-scoped `sdImageId`; `null` when no picture is selected. */
+  selectedImage?: { readonly sdImageId: string } | null;
   /**
    * Readiness of the underlying async selection read. `ready` once the browser
    * selection read has settled; `pending` before the first settle; `stale`
@@ -1097,6 +1099,8 @@ export interface ViewportRectResult {
 
 /** Selection handle. */
 export interface SelectionHandle extends SnapshotSubscribable<SelectionSlice> {
+  /** Keep the image selected during interaction with this element; returns an idempotent disposer. */
+  registerExternalToolbar(element: HTMLElement): () => void;
   /** Read the current selection snapshot. */
   getSnapshot(): SelectionSlice;
   /**
@@ -1166,15 +1170,15 @@ export interface CommentsHandle extends SnapshotSubscribable<CommentsSlice> {
   /**
    * Create a comment from a frozen selection capture.
    *
-   * A capture carrying neither `target` nor `selectionTarget` fails closed with
-   * the same `NO_SELECTION` receipt {@link createFromSelection} mints for an
-   * empty selection, because both describe the same user-visible mistake:
-   * commenting with nothing selected. A capture that *has* a target which no
-   * longer resolves is a different failure, and keeps the Document API's own
-   * receipt so the reason stays specific.
+   * A capture with neither `target` nor `selectionTarget` returns `NO_SELECTION`.
+   * If the editor cannot verify a captured target, it can return
+   * `PRECONDITION_FAILED` even when the paragraph has been deleted.
    *
-   * `capturedAt` is provenance for the consumer, not an expiry. A capture stays
-   * usable while its target resolves; elapsed time alone never invalidates it.
+   * Moving focus or waiting does not invalidate a capture. In a shared
+   * document, this editor can accept a single-paragraph capture after edits
+   * elsewhere when it can verify that the original paragraph is unchanged.
+   * On `PRECONDITION_FAILED`, keep the draft and ask the reviewer to confirm
+   * a fresh selection before submitting again.
    */
   createFromCapture(capture: CommentAnchorCapture, input: { text: string }): WorkflowReceipt;
   /**
@@ -1189,7 +1193,8 @@ export interface CommentsHandle extends SnapshotSubscribable<CommentsSlice> {
    * when the user submits the composer. Resolves `{ ok: false, reason }` with
    * `range-selection-required` when nothing is selected, `document-readonly`
    * when comments are read-only, `operation-unavailable` when the built-in
-   * comments UI is not mounted, or `not-ready` before an Editor is ready.
+   * comments UI is not mounted, a draft is active, or the selection cannot
+   * be shown, and `not-ready` before an Editor is ready.
    */
   openComposer(): Promise<WorkflowActionResult>;
   /**

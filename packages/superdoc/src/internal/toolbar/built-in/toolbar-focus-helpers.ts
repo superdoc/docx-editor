@@ -1,7 +1,11 @@
 import type { InjectionKey, Ref } from 'vue';
 
-/** Moves focus back to the control that opens the enclosing toolbar dropdown. */
-export const TOOLBAR_DROPDOWN_FOCUS_TRIGGER: InjectionKey<() => void> = Symbol('toolbarDropdownFocusTrigger');
+export const toolbarControlMarker = (control?: Element | null) =>
+  control?.getAttribute('data-item') ?? control?.querySelector('[data-item]')?.getAttribute('data-item');
+
+/** A resize can replace every enclosing trigger before the dropdown returns focus. */
+export const TOOLBAR_DROPDOWN_FOCUS_TRIGGER: InjectionKey<(marker?: string | null) => void> =
+  Symbol('toolbarDropdownFocusTrigger');
 
 /**
  * Whether the enclosing toolbar dropdown opened while focus was on its trigger, as it is after a

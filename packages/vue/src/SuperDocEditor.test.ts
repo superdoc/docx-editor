@@ -113,6 +113,110 @@ describe('SuperDocEditor', () => {
     expect(editor.style.display).not.toBe('none');
   });
 
+  it.each([
+    ['pt-BR', undefined, 'Não foi possível carregar o editor. Consulte o console para obter detalhes.'],
+    ['es', undefined, 'No se pudo cargar el editor. Consulte la consola para obtener más detalles.'],
+    [undefined, undefined, 'Failed to load editor. Check console for details.'],
+    ['zz', undefined, 'Failed to load editor. Check console for details.'],
+    [
+      'pt-BR',
+      { 'pt-BR': { 'common.editorLoadFailed': 'Não foi possível abrir este editor.' } },
+      'Não foi possível abrir este editor.',
+    ],
+    [undefined, { en: { 'common.editorLoadFailed': '⟦Editor unavailable⟧' } }, '⟦Editor unavailable⟧'],
+  ])('localizes pre-instance startup errors for %s with overrides %j', async (locale, translations, expected) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { el, getExposed } = mount({ document: 'not-a-valid-doc', locale, translations });
+    await vi.waitFor(() => expect(el.querySelector('.superdoc-error-container')?.textContent).toBe(expected));
+    expect(getExposed()?.getInstance()).toBeNull();
+  });
+
+  it('shows the fallback while localization is pending, then replaces it', async () => {
+    const runtime = await import('superdoc');
+    let finish!: (message: string) => void;
+    const lookup = vi.spyOn(runtime, 'getSuperDocMessage').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { el } = mount({ document: 'not-a-valid-doc', locale: 'pt-BR' }, { slots: { loading: () => 'Loading' } });
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(1));
+    try {
+      expect(el.querySelector('.superdoc-error-container')?.textContent).toBe(
+        'Failed to load editor. Check console for details.',
+      );
+      expect(el.querySelector('.superdoc-loading-container')).toBeNull();
+    } finally {
+      finish('Localized failure');
+    }
+    await vi.waitFor(() =>
+      expect(el.querySelector('.superdoc-error-container')?.textContent).toBe('Localized failure'),
+    );
+  });
+
+  it('falls back safely when message lookup rejects', async () => {
+    const runtime = await import('superdoc');
+    vi.spyOn(runtime, 'getSuperDocMessage').mockRejectedValue(new Error('Pack unavailable'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { el } = mount({ document: 'not-a-valid-doc', locale: 'pt-BR' });
+    await vi.waitFor(() =>
+      expect(el.querySelector('.superdoc-error-container')?.textContent).toBe(
+        'Failed to load editor. Check console for details.',
+      ),
+    );
+  });
+
+  it('ignores a stale localized failure after rebuilding a healthy editor', async () => {
+    const runtime = await import('superdoc');
+    let finish!: (message: string) => void;
+    const lookup = vi.spyOn(runtime, 'getSuperDocMessage').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { el, props, getExposed } = mount({ document: 'not-a-valid-doc', locale: 'pt-BR' });
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(1));
+    props.document = 'test.docx';
+    await settle();
+    const current = getExposed()?.getInstance();
+    expect(current).not.toBeNull();
+    finish('stale failure');
+    await settle();
+    expect(el.querySelector('.superdoc-error-container')).toBeNull();
+    expect(getExposed()?.getInstance()).toBe(current);
+  });
+
+  it('keeps the failed mount language while a lookup is pending', async () => {
+    const runtime = await import('superdoc');
+    const original = runtime.getSuperDocMessage;
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const lookup = vi.spyOn(runtime, 'getSuperDocMessage').mockImplementationOnce(async (key, options) => {
+      await gate;
+      return original(key, options);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { el, props } = mount({ document: 'not-a-valid-doc', locale: 'pt-BR' });
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(1));
+    props.locale = 'es';
+    await nextTick();
+    finish();
+    await vi.waitFor(() =>
+      expect(el.querySelector('.superdoc-error-container')?.textContent).toBe(
+        'Não foi possível carregar o editor. Consulte o console para obter detalhes.',
+      ),
+    );
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the error slot with the failure when bootstrap throws', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { el } = mount(

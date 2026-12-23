@@ -1,7 +1,13 @@
 import { DocumentApiValidationError } from '../errors.js';
 import { isRecord } from '../object-guards.js';
 import type { ValueSchema, StylesChannel, StylesScope } from './registry.js';
-import { ALLOWED_KEYS_BY_CHANNEL, EXCLUDED_KEYS_BY_SCOPE, SCOPE_LABEL, getPropertyDefinition } from './registry.js';
+import {
+  ALLOWED_KEYS_BY_CHANNEL,
+  EXCLUDED_KEYS_BY_SCOPE,
+  SCOPE_LABEL,
+  THEME_FONT_KEYS,
+  getPropertyDefinition,
+} from './registry.js';
 
 const EXCLUSION_REASON_CODE: Record<StylesScope, string> = {
   docDefaults: 'excluded_docdefaults_key',
@@ -79,7 +85,12 @@ export function validateValue(path: string, value: unknown, schema: ValueSchema)
   }
 }
 
-function validateObjectValue(path: string, value: unknown, children: Record<string, ValueSchema>): void {
+function validateObjectValue(
+  path: string,
+  value: unknown,
+  children: Record<string, ValueSchema>,
+  nullableKeys: ReadonlySet<string> = new Set(),
+): void {
   if (!isRecord(value)) {
     throw new DocumentApiValidationError('INVALID_INPUT', `${path} must be a non-null object, got ${typeof value}.`, {
       field: path,
@@ -104,7 +115,21 @@ function validateObjectValue(path: string, value: unknown, children: Record<stri
         { field: path, key },
       );
     }
-    validateValue(`${path}.${key}`, value[key], children[key]);
+    const child = value[key];
+    if (nullableKeys.has(key)) {
+      if (child === null) continue;
+      if (typeof child === 'string' && child.trim().length === 0) {
+        throw new DocumentApiValidationError(
+          'INVALID_INPUT',
+          `${path}.${key} must contain a non-whitespace character.`,
+          {
+            field: `${path}.${key}`,
+            value: child,
+          },
+        );
+      }
+    }
+    validateValue(`${path}.${key}`, child, children[key]);
   }
 }
 
@@ -324,7 +349,9 @@ export function validatePatchObject(
 
     if (patch[key] === null && options.allowNull) continue;
     const def = getPropertyDefinition(key, channel);
-    if (def) validateValue(`${field}.${key}`, patch[key], def.schema);
+    if (def && scope === 'docDefaults' && channel === 'run' && key === 'fontFamily' && def.schema.kind === 'object') {
+      validateObjectValue(`${field}.${key}`, patch[key], def.schema.children, THEME_FONT_KEYS);
+    } else if (def) validateValue(`${field}.${key}`, patch[key], def.schema);
   }
 }
 

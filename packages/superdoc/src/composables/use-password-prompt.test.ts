@@ -1,3 +1,4 @@
+import { flushPromises } from '@vue/test-utils';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import { reactive, ref } from 'vue';
 import { usePasswordPrompt, type PasswordPromptDocument } from './use-password-prompt.js';
@@ -16,6 +17,11 @@ type PasswordPromptDialogRequest = Omit<DirectSurfaceRequest, 'props' | 'render'
   props?: Record<string, unknown> & { passwordPrompt: PasswordPromptHandle };
   render?: (ctx: SurfaceRenderContext) => { destroy?: () => void } | void;
 };
+
+async function settlePasswordDialog() {
+  await import('../components/dialogs/PasswordPromptDialog.vue');
+  await flushPromises();
+}
 
 const makeDoc = (id = 'doc-1'): PasswordPromptDocument =>
   reactive({
@@ -79,7 +85,7 @@ describe('usePasswordPrompt', () => {
     const doc = makeDoc();
     expect(prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED')).toBe(true);
 
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
     const request = manager.open.mock.calls[0][0];
@@ -92,7 +98,7 @@ describe('usePasswordPrompt', () => {
   it('opens a surface dialog on DOCX_PASSWORD_INVALID', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_INVALID');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
   });
@@ -101,7 +107,7 @@ describe('usePasswordPrompt', () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
   });
@@ -109,7 +115,7 @@ describe('usePasswordPrompt', () => {
   it('resolves pending signal on handleEditorReady', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const attemptPassword = manager.open.mock.calls[0][0].props!.passwordPrompt.attemptPassword;
     const resultPromise = attemptPassword('secret');
@@ -126,7 +132,7 @@ describe('usePasswordPrompt', () => {
   it('resolves pending signal with failure on re-entrant encryption error', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const attemptPassword = manager.open.mock.calls[0][0].props!.passwordPrompt.attemptPassword;
     const resultPromise = attemptPassword('wrong');
@@ -145,7 +151,7 @@ describe('usePasswordPrompt', () => {
 
     prompt.handleEncryptionError(doc1, 'DOCX_PASSWORD_REQUIRED');
     prompt.handleEncryptionError(doc2, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
 
@@ -159,7 +165,7 @@ describe('usePasswordPrompt', () => {
 
     manager.settle({ status: 'closed', reason: 'user-cancelled' });
 
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(2);
@@ -168,7 +174,7 @@ describe('usePasswordPrompt', () => {
   it('attemptPassword sets doc.password and increments nonce', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const attemptPassword = manager.open.mock.calls[0][0].props!.passwordPrompt.attemptPassword;
     const promise = attemptPassword('my-pass');
@@ -183,7 +189,7 @@ describe('usePasswordPrompt', () => {
   it('drains queue on cancel (closed outcome)', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
 
@@ -191,7 +197,7 @@ describe('usePasswordPrompt', () => {
     await new Promise((r) => setTimeout(r, 0));
 
     prompt.handleEncryptionError(makeDoc('doc-2'), 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(2);
@@ -200,7 +206,7 @@ describe('usePasswordPrompt', () => {
   it('resolves all pending signals and clears queue on destroy', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const attemptPassword = manager.open.mock.calls[0][0].props!.passwordPrompt.attemptPassword;
     const resultPromise = attemptPassword('test');
@@ -227,7 +233,7 @@ describe('usePasswordPrompt', () => {
 
     prompt.handleEncryptionError(doc1, 'DOCX_PASSWORD_REQUIRED');
     prompt.handleEncryptionError(doc2, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(callCount).toBe(2);
@@ -245,7 +251,7 @@ describe('usePasswordPrompt', () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(consoleSpy).toHaveBeenCalledWith(
@@ -273,7 +279,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const request = manager.open.mock.calls[0][0];
     const pwHandle = request.props!.passwordPrompt;
@@ -286,7 +292,7 @@ describe('usePasswordPrompt', () => {
   it('resolves all 11 text fields with defaults', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const texts = manager.open.mock.calls[0][0].props!.passwordPrompt.texts;
     expect(texts.title).toBe('Password Required');
@@ -316,7 +322,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const texts = manager.open.mock.calls[0][0].props!.passwordPrompt.texts;
     expect(texts.description).toBe('Custom desc');
@@ -328,7 +334,7 @@ describe('usePasswordPrompt', () => {
   it('passwordPrompt handle has correct shape', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const pwHandle = manager.open.mock.calls[0][0].props!.passwordPrompt;
     expect(pwHandle.documentId).toBe('doc-1');
@@ -341,7 +347,7 @@ describe('usePasswordPrompt', () => {
   it('built-in path uses ariaLabelledBy pointing to the component heading', async () => {
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const request = manager.open.mock.calls[0][0];
     expect(request.ariaLabelledBy).toBe(`sd-password-prompt-heading-${request.id}`);
@@ -360,7 +366,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     const request = manager.open.mock.calls[0][0];
@@ -380,7 +386,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).not.toHaveBeenCalled();
@@ -398,7 +404,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
     expect(manager.open.mock.calls[0][0].component).toBeDefined();
@@ -416,7 +422,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     expect(manager.open).toHaveBeenCalledTimes(1);
     expect(manager.open.mock.calls[0][0].component).toBeDefined();
@@ -435,7 +441,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(1);
@@ -458,7 +464,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(1);
@@ -501,7 +507,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(1);
@@ -523,7 +529,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).not.toHaveBeenCalled();
@@ -548,7 +554,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     const request = manager.open.mock.calls[0][0];
@@ -572,7 +578,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(1);
@@ -595,7 +601,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).toHaveBeenCalledTimes(1);
@@ -622,7 +628,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     const request = manager.open.mock.calls[0][0];
@@ -646,7 +652,7 @@ describe('usePasswordPrompt', () => {
     const originalError = new Error('password required');
     const originalEditor = { id: 'editor-1' };
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED', { error: originalError, editor: originalEditor });
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(manager.open).not.toHaveBeenCalled();
@@ -674,7 +680,7 @@ describe('usePasswordPrompt', () => {
     const originalError = new Error('password required');
 
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED', { error: originalError, editor: null });
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(onUnhandled).toHaveBeenCalledWith(doc, 'DOCX_PASSWORD_REQUIRED', { error: originalError, editor: null });
@@ -700,7 +706,7 @@ describe('usePasswordPrompt', () => {
     const originalError = new Error('password required');
 
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED', { error: originalError, editor: null });
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
     await new Promise((r) => setTimeout(r, 0));
 
     expect(onUnhandled).toHaveBeenCalledWith(doc, 'DOCX_PASSWORD_REQUIRED', { error: originalError, editor: null });
@@ -722,7 +728,7 @@ describe('usePasswordPrompt', () => {
 
     const doc = makeDoc();
     prompt.handleEncryptionError(doc, 'DOCX_PASSWORD_REQUIRED');
-    await vi.dynamicImportSettled();
+    await settlePasswordDialog();
 
     const texts = manager.open.mock.calls[0][0].props!.passwordPrompt.texts;
     expect(texts.description).toBe('');
@@ -751,7 +757,7 @@ describe('usePasswordPrompt Vue component deprecation', () => {
     });
     for (const id of ['doc-1', 'doc-2']) {
       prompt.handleEncryptionError(makeDoc(id), 'DOCX_PASSWORD_REQUIRED');
-      await vi.dynamicImportSettled();
+      await settlePasswordDialog();
       await new Promise((r) => setTimeout(r, 0));
       manager.settle({ status: 'closed' });
       await new Promise((r) => setTimeout(r, 0));

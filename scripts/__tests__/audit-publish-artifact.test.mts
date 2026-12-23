@@ -34,6 +34,28 @@ test('publish artifact audit scans no-extension native binaries in bin directori
   });
 });
 
+test('publish artifact audit rejects install lifecycle hooks', () => {
+  withTempDir((dir) => {
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: 'superdoc',
+        scripts: {
+          preinstall: 'node preinstall.js',
+          install: 'node install.js',
+          postinstall: 'node postinstall.js',
+        },
+      }),
+    );
+
+    const result = auditArtifact(dir);
+    assert.equal(result.ok, false);
+    for (const hook of ['preinstall', 'install', 'postinstall']) {
+      assert.ok(result.violations.includes(`package.json: scripts.${hook} executes during installation`));
+    }
+  });
+});
+
 test('native binary audit permits known Bun toolchain build paths', () => {
   withTempDir((dir) => {
     const binary = path.join(dir, 'superdoc');

@@ -59,7 +59,7 @@ const drifted = Object.keys(expected).filter((key) => expected[key] !== config[k
 
 function retargetHeaders(headers: string): string {
   const runtime = `${String(expected.cdnOrigin)}/${String(expected.runtimePackage)}@`;
-  const engine = `${String(expected.cdnOrigin)}/${String(expected.enginePackage)}@`;
+  const engine = `${String(expected.engineCdnOrigin ?? expected.cdnOrigin)}/${String(expected.enginePackage)}@`;
   return headers
     .replaceAll(new RegExp(`${escapeForRegExp(runtime)}[^/\\s]+`, 'gu'), `${runtime}${String(expected.runtimeVersion)}`)
     .replaceAll(new RegExp(`${escapeForRegExp(engine)}[^/\\s]+`, 'gu'), `${engine}${String(expected.engineVersion)}`);

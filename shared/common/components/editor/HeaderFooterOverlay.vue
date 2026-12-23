@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { createUiTranslator } from '../../helpers/ui-text';
 import { v2UiLang, type V2UiI18n } from '../../helpers/ui-i18n';
 import { editor } from '../../ui-strings/editor';
@@ -42,6 +42,13 @@ const emit = defineEmits<{
 
 const headerFromTop = defineModel<string | number>('headerFromTop', { required: true });
 const footerFromBottom = defineModel<string | number>('footerFromBottom', { required: true });
+
+const optionsButton = ref<InstanceType<typeof FormButton> | null>(null);
+async function restoreOptionsFocus(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  await nextTick();
+  if (!props.optionsOpen) optionsButton.value?.$el.focus({ preventScroll: true });
+}
 
 const OPTIONS_MARKER = ' ▾';
 const CLOSE_GLYPH = '×';
@@ -132,9 +139,12 @@ const uiLang = computed(() => v2UiLang(props.i18n));
           variant="text"
           class="sd-header-footer-options-btn v2-hf-options-btn"
           :class="{ 'sd-header-footer-options-btn--open v2-hf-options-btn--open': optionsOpen }"
+          ref="optionsButton"
           data-sd-hf-options
+          :aria-expanded="optionsOpen"
           :title="t.string('optionsTitle')"
           @pointerdown.stop.prevent="emit('toggle-options')"
+          @click.stop="$event.detail === 0 && emit('toggle-options')"
         >
           <span>{{ t.string('options') }}</span
           >{{ OPTIONS_MARKER }}
@@ -144,7 +154,9 @@ const uiLang = computed(() => v2UiLang(props.i18n));
           class="sd-header-footer-exit v2-hf-exit"
           data-sd-hf-exit
           :title="t.string('close')"
+          :aria-label="t.string('close')"
           @pointerdown.stop.prevent="emit('exit')"
+          @click.stop="$event.detail === 0 && emit('exit')"
         >
           {{ CLOSE_GLYPH }}
         </FormButton>
@@ -155,6 +167,7 @@ const uiLang = computed(() => v2UiLang(props.i18n));
         data-sd-hf-options-panel
         :style="{ left: `${optionsPosition.x}px`, top: `${optionsPosition.y}px` }"
         @pointerdown.stop
+        @keydown.esc="restoreOptionsFocus"
       >
         <label class="sd-header-footer-option v2-hf-option" data-sd-hf-option="different-first-page">
           <FormNativeCheckbox
@@ -288,6 +301,14 @@ const uiLang = computed(() => v2UiLang(props.i18n));
   pointer-events: auto;
   z-index: 60;
 }
+.sd-header-footer-label button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.sd-header-footer-options-panel input:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 1px;
+}
 .sd-header-footer-label--continuation {
   pointer-events: none;
 }
@@ -295,8 +316,8 @@ const uiLang = computed(() => v2UiLang(props.i18n));
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: var(--sd-ui-header-footer-exit-radius, 2px);
@@ -313,7 +334,7 @@ const uiLang = computed(() => v2UiLang(props.i18n));
 .sd-header-footer-options-btn {
   display: inline-flex;
   align-items: center;
-  height: 16px;
+  height: 24px;
   padding: 0 5px;
   border: 1px solid transparent;
   border-radius: var(--sd-ui-header-footer-options-button-radius, 2px);
@@ -353,6 +374,8 @@ const uiLang = computed(() => v2UiLang(props.i18n));
   white-space: nowrap;
 }
 .sd-header-footer-option input {
+  width: 24px;
+  height: 24px;
   margin: 0;
 }
 .sd-header-footer-options-divider {
@@ -369,6 +392,7 @@ const uiLang = computed(() => v2UiLang(props.i18n));
 }
 .sd-header-footer-distance input {
   width: 56px;
+  min-height: 24px;
   margin: 0 0 0 auto;
   padding: 1px 4px;
   font-size: var(--sd-ui-header-footer-input-font-size, 12px);

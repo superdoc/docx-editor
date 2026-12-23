@@ -64,6 +64,30 @@ The payload contains `documentId`, `decision`, `requestedCount`, `successfulCoun
 `requestedCount` equals `successfulCount + permissionDeniedCount`. These counts describe permission-filtered decisions,
 not a save confirmation. The same payload is available through the `tracked-changes:bulk-decision` event.
 
+## Reconcile Undo and Redo
+
+Undo and Redo can bring back a proposal that was already accepted or rejected, including every proposal decided by one
+Accept All, and Redo can bring back a suggestion that Undo removed. A panel that follows
+`superdoc.ui.trackChanges.observe()` already lists the restored proposals. Use `onTrackedChangesRestored` when your
+application must also react to the restoration, for example to reopen a review task it closed:
+
+```ts
+import type { Config } from 'superdoc';
+
+export const reopenRestoredChanges: NonNullable<Config['onTrackedChangesRestored']> = ({ cause, changes }) => {
+  for (const { id, story } of changes) console.info(`${cause} restored ${id}`, story);
+};
+```
+
+The payload contains `documentId`, `cause` (`'undo'` or `'redo'`), and `changes`, a non-empty list of `{ id, story }`.
+The `id` matches `doc.trackChanges.list()` and `ui.trackChanges` items, and you can pass `{ id, story }` to
+`ui.trackChanges.acceptAsync()` or `rejectAsync()`. The callback runs only in the editor that ran Undo or Redo, once per
+history step. Typing, accepting, rejecting, and other collaborators' edits do not trigger it. The same payload is
+available through the `tracked-changes:restored` event.
+
+SuperDoc 1 reported tracked changes through `comments-update`. SuperDoc 2 does not: use
+`superdoc.ui.trackChanges.observe()` for the current set and `onTrackedChangesRestored` for history restorations.
+
 ## Hand off the reviewed document
 
 Decide the intended proposals, then export through your existing [load and save flow](/editor/load-and-save-documents).

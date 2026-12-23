@@ -637,6 +637,12 @@
       "--sd-ui-button-primary-text": "var(--sd-ui-password-prompt-submit-color, var(--sd-ui-action-text, #fff))",
       "--sd-ui-button-primary-hover-bg": "var(--sd-ui-password-prompt-submit-hover-bg, var(--sd-ui-action-hover))"
     },
+    "packages/superdoc/src/components/dialogs/PasswordPromptDialog.vue @media (max-height: 300px) .sd-password-prompt": {
+      "--sd-ui-dialog-header-padding": "6px 12px",
+      "--sd-ui-dialog-body-padding": "8px 12px",
+      "--sd-ui-dialog-body-gap": "min(var(--sd-ui-password-prompt-gap, 12px), 6px)",
+      "--sd-ui-dialog-footer-padding": "6px 12px"
+    },
     "packages/superdoc/src/internal/toolbar/built-in/TableActions.vue .toolbar-table-actions": {
       "--sd-ui-menu-item-spacing": "6px",
       "--sd-ui-menu-item-padding": "4px 10px",
@@ -781,11 +787,13 @@
       "packages/superdoc/src/components/popovers/FindReplacePopover.vue .sd-find-replace__field:focus-within { box-shadow }: color-mix(in srgb, #1355ff 15%, transparent)"
     ],
     "--sd-ui-focus-ring": [
+      "packages/superdoc/src/SuperDoc.vue .superdoc__layers:focus-visible::after, .superdoc__right-sidebar:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/assets/styles/layout/global.css .sd-button:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/CommentCardBody.vue .show-more-toggle:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/CommentCollapsedReplies.vue .collapsed-replies:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/CommentDialog.vue .comments-dialog:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/components/CommentsLayer/InternalDropdown.vue .sd-comment-option:focus-visible { outline }: #1355ff",
+      "packages/superdoc/src/components/PdfViewer/PdfViewerPage.vue .sd-pdf-viewer-page:focus-visible::after { outline }: #1355ff",
       "packages/superdoc/src/components/surfaces/SurfaceDialog.vue .sd-surface-dialog :deep(.sd-dialog-close:focus-visible) { outline }: #1355ff",
       "packages/superdoc/src/internal/toolbar/built-in/AlignmentButtons.vue .alignment-buttons .sd-button-icon &:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/internal/toolbar/built-in/LinkedStyle.vue .style-name:focus-visible { outline }: #1355ff",
@@ -796,14 +804,18 @@
       "packages/superdoc/src/internal/toolbar/built-in/ToolbarComboBox.vue .sd-font-combobox__option.sd-active { outline }: #1355ff",
       "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-option:focus-visible { outline }: #1355ff",
       "packages/superdoc/src/internal/toolbar/built-in/ToolbarInsertTableGrid.vue .toolbar-table-grid-wrapper .toolbar-table-grid__item:focus-visible { outline }: #1355ff",
+      "shared/common/components/editor/HeaderFooterOverlay.vue .sd-header-footer-options-panel input:focus-visible { outline }: #1355ff",
+      "shared/common/components/editor/Ruler.vue .sd-page-ruler__settings:focus-visible, .sd-page-ruler__form :focus-visible { outline }: #1355ff",
       "shared/common/components/menu/Menu.vue .sd-menu .sd-menu__item--highlighted { outline }: #1355ff",
       "shared/common/components/menu/Menu.vue .sd-menu:focus-visible:not([aria-activedescendant]) { outline }: #1355ff",
       "shared/common/components/pickers/ColorPicker.vue .sd-color-picker__swatch:focus-visible { outline }: #1355ff",
+      "shared/common/components/pickers/InsertTableGrid.vue .sd-insert-table-grid:focus-visible [aria-selected='true'] .sd-insert-table-grid__cell { outline }: #1355ff",
       "shared/common/components/pickers/InsertTableGrid.vue .sd-insert-table-grid:focus-visible { outline }: #1355ff",
       "shared/common/components/popovers/LinkPopover.vue .sd-link-popover__open:focus-visible { outline }: #1355ff",
       "shared/common/components/ui/FormButton.vue .sd-form-button:focus-visible { outline }: #1355ff",
       "shared/common/components/ui/FormCheckbox.vue .sd-form-checkbox__input:focus-visible { outline }: #1355ff",
-      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option:focus-visible { outline }: #1355ff"
+      "shared/common/components/ui/FormSegmented.vue .sd-form-segmented__option:focus-visible { outline }: #1355ff",
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(:where(.sd-form-field__input[readonly])):focus-within { outline }: #1355ff"
     ],
     "--sd-ui-input-bg": [
       "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input) { background }: #ffffff",
@@ -813,8 +825,7 @@
     "--sd-ui-input-border": [
       "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input) { border }: #848c99",
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control { border }: #848c99",
-      "shared/common/components/ui/FormTextInput.vue .sd-form-field { border }: #848c99",
-      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input[readonly]):focus-within { border-color }: #848c99"
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field { border }: #848c99"
     ],
     "--sd-ui-input-disabled-bg": [
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control:disabled { background }: #f5f6f8",
@@ -822,7 +833,7 @@
     ],
     "--sd-ui-input-disabled-text": [
       "shared/common/components/ui/FormSelect.vue .sd-form-select__control:disabled { color }: #98a2b3",
-      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input:disabled), .sd-form-field:has(.sd-form-field__input[readonly]) { color }: #98a2b3"
+      "shared/common/components/ui/FormTextInput.vue .sd-form-field:has(.sd-form-field__input:disabled) { color }: #98a2b3"
     ],
     "--sd-ui-input-focus-border": [
       "shared/common/components/popovers/CommentPopover.vue :deep(.sd-comment-popover__input .sd-comment-mention-input:focus-visible) { border-color }: #1355ff",
@@ -997,7 +1008,7 @@
     "packages/superdoc/src/internal/toolbar/built-in/ToolbarComboBox.vue .sd-font-combobox__option.sd-selected { background }: --sd-ui-dropdown-active-bg falls back to #d8dee5, declared #c8d0d8",
     "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-menu { border }: --sd-ui-dropdown-border falls back to #e4e6eb, declared #dbdbdb",
     "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-option.sd-selected { background }: --sd-ui-dropdown-active-bg falls back to #d8dee5, declared #c8d0d8",
-    "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-option:hover { background }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
+    "packages/superdoc/src/internal/toolbar/built-in/ToolbarDropdown.vue .toolbar-dropdown-option:not(.sd-disabled):hover { background }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
     "packages/superdoc/src/internal/toolbar/built-in/ToolbarInsertTableGrid.vue .toolbar-table-grid-wrapper .toolbar-table-grid__item.sd-selected { background-color }: --sd-ui-dropdown-hover-bg falls back to #d8dee5, declared #dbdbdb",
     "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog { --sd-ui-dialog-subtitle-text }: --sd-ui-text-muted falls back to #667085, declared #666666",
     "shared/common/components/dialogs/BookmarkDialog.vue .sd-bookmark-dialog { --sd-ui-input-text }: --sd-ui-text falls back to #212121, declared #47484a",

@@ -10,8 +10,13 @@ const FLAG_ENV_VARS = [
   'SD_DEBUG_LAYOUT_VERSION',
 ] as const;
 
-const loadFlags = async (env: Partial<Record<(typeof FLAG_ENV_VARS)[number], string>> = {}) => {
+let flagModuleInstance = 0;
+
+const loadFlags = async (
+  env: Partial<Record<(typeof FLAG_ENV_VARS)[number], string>> = {},
+): Promise<typeof import('../src/featureFlags')> => {
   for (const name of FLAG_ENV_VARS) vi.stubEnv(name, env[name]);
+  if (process.versions.bun) return import(`../src/featureFlags.ts?test=${++flagModuleInstance}`);
   vi.resetModules();
   return import('../src/featureFlags');
 };
@@ -19,7 +24,7 @@ const loadFlags = async (env: Partial<Record<(typeof FLAG_ENV_VARS)[number], str
 describe('Feature Flags', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
-    vi.resetModules();
+    if (!process.versions.bun) vi.resetModules();
   });
 
   it('enables production flags and disables debug flags when no variable is set', async () => {

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'eventemitter3';
-import { setActivePinia } from 'pinia';
+import { setActivePinia, type Pinia } from 'pinia';
 import type { App, Component, ComponentPublicInstance } from 'vue';
 
 import { vClickOutside } from '@superdoc/common';
@@ -46,17 +46,17 @@ const isReviewDirectoryStore = (value: unknown): value is ReviewDirectoryStore =
   typeof value.setReviewDirectoryFromV2 === 'function' &&
   typeof value.clearReviewDirectory === 'function';
 
-const readCommentsStore = (superdoc: SuperDoc): ReviewDirectoryStore | undefined => {
-  const store: unknown = superdoc?.['commentsStore'];
-  return isReviewDirectoryStore(store) ? store : undefined;
-};
-
 type SuperCommentsConfig = {
   comments: unknown[];
   element: Element | string | null | undefined;
-  commentsStore: unknown;
   selector?: string;
   [key: string]: unknown;
+};
+
+type SuperCommentsDeps = {
+  getCommentsStore?: () => unknown;
+  getParentApp?: () => App | null | undefined;
+  getPinia?: () => Pinia | null | undefined;
 };
 
 type SuperCommentsOptions = Partial<SuperCommentsConfig>;
@@ -67,11 +67,11 @@ export class SuperComments extends EventEmitter {
   config: SuperCommentsConfig = {
     comments: [],
     element: null,
-    commentsStore: null,
   };
 
   app: App | null;
   superdoc: SuperDoc;
+  deps: SuperCommentsDeps;
   container: ComponentPublicInstance | null | undefined;
   stopDirectoryObservers: Array<() => void>;
   directorySnapshots: DirectoryItems;
@@ -79,12 +79,13 @@ export class SuperComments extends EventEmitter {
   directoryReady: DirectoryReadiness;
   directoryGeneration: number;
 
-  constructor(options: SuperCommentsOptions | undefined, superdoc: SuperDoc) {
+  constructor(options: SuperCommentsOptions | undefined, superdoc: SuperDoc, deps: SuperCommentsDeps = {}) {
     super();
     this.config = { ...this.config, ...options };
     this.element = this.config.element;
     this.app = null;
     this.superdoc = superdoc;
+    this.deps = deps;
     this.stopDirectoryObservers = [];
     this.directorySnapshots = { comments: null, trackChanges: null };
     this.directoryItemRefs = { comments: null, trackChanges: null };
@@ -93,8 +94,13 @@ export class SuperComments extends EventEmitter {
     this.open();
   }
 
+  readCommentsStore(): ReviewDirectoryStore | undefined {
+    const store = this.deps.getCommentsStore?.();
+    return isReviewDirectoryStore(store) ? store : undefined;
+  }
+
   syncDirectory() {
-    const store = readCommentsStore(this.superdoc);
+    const store = this.readCommentsStore();
     if (!store) return;
     const comments = this.directorySnapshots.comments;
     const trackChanges = this.directorySnapshots.trackChanges;
@@ -121,7 +127,7 @@ export class SuperComments extends EventEmitter {
         if (generation !== this.directoryGeneration) return;
         const ready = isReady(snapshot);
         this.directoryReady[family] = ready;
-        const store = readCommentsStore(this.superdoc);
+        const store = this.readCommentsStore();
         if (store && family === 'trackChanges')
           store.reviewAnalysisProgress = ready ? null : reviewAnalysisOf(snapshot);
         if (ready) showItems(snapshot);
@@ -140,7 +146,7 @@ export class SuperComments extends EventEmitter {
     };
     const ui = this.superdoc?.ui;
     if (!ui) return;
-    const store = readCommentsStore(this.superdoc);
+    const store = this.readCommentsStore();
     if (store) {
       store.isReviewDirectoryActive = true;
       store.isReviewDirectoryLoading = true;
@@ -150,11 +156,11 @@ export class SuperComments extends EventEmitter {
 
   createVueApp() {
     this.app = createVueApp(CommentsList as Component);
-    const parentProvides = this.superdoc?.['app']?._context?.provides;
+    const parentProvides = this.deps.getParentApp?.()?._context?.provides;
     if (parentProvides && this.app?._context?.provides) {
       Object.setPrototypeOf(this.app._context.provides, parentProvides);
     }
-    const pinia = this.superdoc?.['vuePinia'];
+    const pinia = this.deps.getPinia?.();
     if (pinia) {
       setActivePinia(pinia);
       this.app.use(pinia);
@@ -177,7 +183,7 @@ export class SuperComments extends EventEmitter {
     this.directorySnapshots = { comments: null, trackChanges: null };
     this.directoryItemRefs = { comments: null, trackChanges: null };
     this.directoryReady = { comments: false, trackChanges: false };
-    const store = readCommentsStore(this.superdoc);
+    const store = this.readCommentsStore();
     if (store) {
       store.clearReviewDirectory();
       store.isReviewDirectoryActive = false;

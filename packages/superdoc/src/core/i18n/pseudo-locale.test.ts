@@ -14,6 +14,8 @@ import { localizedPasswordPromptTexts } from '../../composables/use-password-pro
 import { useSuperdocStore } from '../../stores/superdoc-store.js';
 import { useCommentsStore } from '../../stores/comments-store.js';
 import useComment from '../../components/CommentsLayer/use-comment.js';
+import PdfViewer from '../../components/PdfViewer/PdfViewer.vue';
+import Ruler from '@superdoc/common/components/editor/Ruler.vue';
 import CommentDialog from '../../components/CommentsLayer/CommentDialog.vue';
 import FindReplacePopover from '../../components/popovers/FindReplacePopover.vue';
 import WatermarkDialog from '../../components/dialogs/WatermarkDialog.vue';
@@ -133,6 +135,83 @@ function watermarkModel(state: Partial<WatermarkDialogSnapshot>): WatermarkDialo
 }
 
 describe('pseudo-locale: every built-in surface shows only catalog text', () => {
+  it('PDF file and page loading', async () => {
+    const page = {
+      pageNumber: 1,
+      getViewport: () => ({ width: 200, height: 300 }),
+      render: () => ({ promise: new Promise(() => {}), cancel: vi.fn() }),
+      cleanup: vi.fn(),
+    };
+    const pdfLib = {
+      TextLayer: undefined,
+      getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }) }),
+    };
+    const wrapper = mount(PdfViewer, {
+      props: { file: new Blob(['PDF']), config: { pdfLib } },
+      global: { provide: { [SUPERDOC_I18N_KEY]: pseudo } },
+    });
+    wrappers.push(wrapper);
+    expect(wrapper.text()).toContain(pseudo.t('common.pdfLoading'));
+    expect(checked(wrapper.element, 'PDF file')).toEqual([]);
+    await vi.waitFor(() => expect(wrapper.text()).toContain(pseudo.t('common.pdfPageLoading')));
+    expect(wrapper.get('[data-pdf-page]').attributes('aria-label')).toBe(
+      pseudo.t('common.pdfPage', { page: 1, total: 1 }),
+    );
+    expect(checked(wrapper.element, 'PDF page')).toEqual([]);
+  });
+
+  it('ruler margin and indent settings', async () => {
+    const wrapper = mount(Ruler, {
+      props: {
+        i18n: pseudo,
+        pageLayout: {
+          getActiveRulerContext: () => ({
+            sectionId: 's',
+            sectionIndex: 0,
+            pageIndex: 0,
+            renderEpoch: 1,
+            zoom: { scale: 1 },
+            editable: true,
+            paragraph: {
+              firstParagraphId: 'p',
+              lastParagraphId: 'p',
+              count: 1,
+              leftPx: 48,
+              rightPx: 0,
+              firstLinePx: 0,
+              hangingPx: 0,
+              insetStartPx: 0,
+              insetEndPx: 0,
+              editable: true,
+            },
+            base: {
+              widthPx: 816,
+              heightPx: 1056,
+              marginLeftPx: 96,
+              marginRightPx: 96,
+              marginTopPx: 96,
+              marginBottomPx: 96,
+            },
+          }),
+          setMargins: vi.fn(),
+          setParagraphIndent: vi.fn(),
+          listSections: () => [],
+          subscribeActiveRulerContext: () => () => {},
+        },
+      },
+    });
+    wrappers.push(wrapper);
+    await nextTick();
+    await wrapper.get('button').trigger('click');
+    await nextTick();
+    expect(wrapper.get('select').text()).toContain(pseudo.lookup('editor.rulerLeftMargin'));
+    expect(checked(wrapper.element, 'ruler settings')).toEqual([]);
+    await wrapper.get('select').setValue('indent-first-line');
+    expect(wrapper.get('input').attributes('aria-label')).toContain(pseudo.lookup('editor.rulerFirstLinePosition'));
+    expect(wrapper.text()).toContain(pseudo.lookup('editor.rulerPositionOrigin'));
+    expect(checked(wrapper.element, 'ruler indent settings')).toEqual([]);
+  });
+
   it('toolbar, its tooltips and dropdowns', async () => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(4000);
     const host = document.body.appendChild(document.createElement('div'));

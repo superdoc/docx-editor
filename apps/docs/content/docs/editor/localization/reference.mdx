@@ -74,6 +74,25 @@ A watermark preset inserts the text its button shows, so a `translations` value 
 `watermark.presetConfidential`, or `watermark.presetDoNotCopy` also changes the text the preset inserts. See
 [Watermarks](/editor/built-in-ui/watermarks).
 
+## Messages before startup
+
+React and Vue show a localized default error when editor startup fails before an instance exists.
+Override it with `translations[locale]['common.editorLoadFailed']`; Vue's `error` slot still takes precedence.
+If the editor module itself cannot load, the wrappers show the English fallback.
+
+Custom integrations can resolve a message before creating an editor:
+
+```ts
+import { getSuperDocMessage } from 'superdoc';
+
+const message = await getSuperDocMessage('common.editorLoadFailed', {
+  locale: 'pt-BR',
+  translations: { 'pt-BR': { 'common.editorLoadFailed': 'Editor indisponível.' } },
+});
+```
+
+The async helper uses the same language matching, overrides, and English fallback as the editor.
+
 ## Invalid entries
 
 At runtime, SuperDoc ignores a `translations` entry whose outer key is not a valid language tag and logs a warning.

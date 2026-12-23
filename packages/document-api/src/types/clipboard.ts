@@ -118,7 +118,7 @@ export interface SDPasteComment {
 }
 
 export interface SDPasteParagraphProperties {
-  alignment?: 'left' | 'center' | 'right' | 'justify';
+  alignment?: 'left' | 'center' | 'right' | 'justify' | 'distributed';
   indent?: {
     start?: number;
     end?: number;

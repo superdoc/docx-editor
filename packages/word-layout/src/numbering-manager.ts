@@ -26,15 +26,27 @@ interface NumberingCursorPayload {
   readonly state: CompactNumberingState;
 }
 
-type PersistentTrieNode<Value> = PersistentTrieBranch<Value> | PersistentTrieLeaf<Value>;
+type PersistentTrieNode<Value> =
+  | PersistentTrieBranch<Value>
+  | PersistentTrieLeaf<Value>
+  | PersistentTrieCollision<Value>;
 
 interface PersistentTrieBranch<Value> {
   readonly kind: 'branch';
-  readonly children: ReadonlyArray<PersistentTrieNode<Value> | undefined>;
+  readonly bitmap: number;
+  readonly children: ReadonlyArray<PersistentTrieNode<Value>>;
 }
 
 interface PersistentTrieLeaf<Value> {
   readonly kind: 'leaf';
+  readonly hash: number;
+  readonly key: string;
+  readonly value: Value;
+}
+
+interface PersistentTrieCollision<Value> {
+  readonly kind: 'collision';
+  readonly hash: number;
   readonly entries: ReadonlyArray<readonly [string, Value]>;
 }
 
@@ -45,7 +57,6 @@ interface PersistentTrieUpdate<Value> {
 
 const PERSISTENT_TRIE_BITS = 4;
 const PERSISTENT_TRIE_MASK = (1 << PERSISTENT_TRIE_BITS) - 1;
-const PERSISTENT_TRIE_DEPTH = 32 / PERSISTENT_TRIE_BITS;
 
 function persistentTrieHash(key: string): number {
   let hash = 0x811c9dc5;
@@ -56,16 +67,55 @@ function persistentTrieHash(key: string): number {
   return hash >>> 0;
 }
 
+function persistentTrieBit(hash: number, depth: number): number {
+  return 1 << ((hash >>> (depth * PERSISTENT_TRIE_BITS)) & PERSISTENT_TRIE_MASK);
+}
+
+function persistentTrieIndex(bitmap: number, bit: number): number {
+  let bits = bitmap & (bit - 1);
+  bits -= (bits >>> 1) & 0x55555555;
+  bits = (bits & 0x33333333) + ((bits >>> 2) & 0x33333333);
+  return (((bits + (bits >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
 function persistentTrieGet<Value>(root: PersistentTrieNode<Value> | null, key: string): Value | undefined {
   if (!root) return undefined;
   const hash = persistentTrieHash(key);
-  let node: PersistentTrieNode<Value> | undefined = root;
-  for (let depth = 0; depth < PERSISTENT_TRIE_DEPTH; depth += 1) {
-    if (!node || node.kind !== 'branch') return undefined;
-    node = node.children[(hash >>> (depth * PERSISTENT_TRIE_BITS)) & PERSISTENT_TRIE_MASK];
+  let node: PersistentTrieNode<Value> = root;
+  for (let depth = 0; ; depth += 1) {
+    if (node.kind === 'leaf') return node.hash === hash && node.key === key ? node.value : undefined;
+    if (node.kind === 'collision') {
+      return node.hash === hash ? node.entries.find(([entryKey]) => entryKey === key)?.[1] : undefined;
+    }
+    const bit = persistentTrieBit(hash, depth);
+    const child = (node.bitmap & bit) === 0 ? undefined : node.children[persistentTrieIndex(node.bitmap, bit)];
+    if (!child) return undefined;
+    node = child;
   }
-  if (!node || node.kind !== 'leaf') return undefined;
-  return node.entries.find(([entryKey]) => entryKey === key)?.[1];
+}
+
+function persistentTrieSplit<Value>(
+  existing: PersistentTrieLeaf<Value> | PersistentTrieCollision<Value>,
+  added: PersistentTrieLeaf<Value>,
+  depth: number,
+): PersistentTrieUpdate<Value> {
+  const existingBit = persistentTrieBit(existing.hash, depth);
+  const addedBit = persistentTrieBit(added.hash, depth);
+  if (existingBit === addedBit) {
+    const child = persistentTrieSplit(existing, added, depth + 1);
+    return {
+      root: { kind: 'branch', bitmap: existingBit, children: [child.root] },
+      allocatedNodes: child.allocatedNodes + 1,
+    };
+  }
+  return {
+    root: {
+      kind: 'branch',
+      bitmap: existingBit | addedBit,
+      children: existingBit < addedBit ? [existing, added] : [added, existing],
+    },
+    allocatedNodes: 1,
+  };
 }
 
 function persistentTrieSet<Value>(
@@ -74,24 +124,50 @@ function persistentTrieSet<Value>(
   value: Value,
 ): PersistentTrieUpdate<Value> {
   const hash = persistentTrieHash(key);
+  const leaf = (): PersistentTrieLeaf<Value> => ({ kind: 'leaf', hash, key, value });
 
   function update(node: PersistentTrieNode<Value> | undefined, depth: number): PersistentTrieUpdate<Value> {
-    if (depth === PERSISTENT_TRIE_DEPTH) {
-      const entries = node?.kind === 'leaf' ? [...node.entries] : [];
-      const existingIndex = entries.findIndex(([entryKey]) => entryKey === key);
-      if (existingIndex >= 0) entries[existingIndex] = [key, value];
-      else entries.push([key, value]);
-      return { root: { kind: 'leaf', entries }, allocatedNodes: 1 };
+    if (!node) return { root: leaf(), allocatedNodes: 1 };
+    if (node.kind === 'branch') {
+      const bit = persistentTrieBit(hash, depth);
+      const index = persistentTrieIndex(node.bitmap, bit);
+      const children = node.children.slice();
+      if (node.bitmap & bit) {
+        const child = update(children[index], depth + 1);
+        children[index] = child.root;
+        return { root: { kind: 'branch', bitmap: node.bitmap, children }, allocatedNodes: child.allocatedNodes + 1 };
+      }
+      children.splice(index, 0, leaf());
+      return { root: { kind: 'branch', bitmap: node.bitmap | bit, children }, allocatedNodes: 2 };
     }
-
-    const childIndex = (hash >>> (depth * PERSISTENT_TRIE_BITS)) & PERSISTENT_TRIE_MASK;
-    const children = node?.kind === 'branch' ? [...node.children] : [];
-    const child = update(children[childIndex], depth + 1);
-    children[childIndex] = child.root;
-    return {
-      root: { kind: 'branch', children },
-      allocatedNodes: child.allocatedNodes + 1,
-    };
+    if (node.hash !== hash) {
+      const split = persistentTrieSplit(node, leaf(), depth);
+      return { root: split.root, allocatedNodes: split.allocatedNodes + 1 };
+    }
+    if (node.kind === 'leaf') {
+      const storedKey = node.key;
+      if (storedKey === key) return { root: { kind: 'leaf', hash, key: storedKey, value }, allocatedNodes: 1 };
+      return {
+        root: {
+          kind: 'collision',
+          hash,
+          entries: [
+            [node.key, node.value],
+            [key, value],
+          ],
+        },
+        allocatedNodes: 1,
+      };
+    }
+    let replaced = false;
+    const entries = node.entries.map((entry): readonly [string, Value] => {
+      const [storedKey] = entry;
+      if (storedKey !== key) return entry;
+      replaced = true;
+      return [storedKey, value];
+    });
+    if (!replaced) entries.push([key, value]);
+    return { root: { kind: 'collision', hash, entries }, allocatedNodes: 1 };
   }
 
   return update(root ?? undefined, 0);
@@ -102,12 +178,14 @@ function* persistentTrieEntries<Value>(
 ): IterableIterator<readonly [string, Value]> {
   if (!root) return;
   if (root.kind === 'leaf') {
+    yield [root.key, root.value];
+    return;
+  }
+  if (root.kind === 'collision') {
     yield* root.entries;
     return;
   }
-  for (const child of root.children) {
-    if (child) yield* persistentTrieEntries(child);
-  }
+  for (const child of root.children) yield* persistentTrieEntries(child);
 }
 
 interface CompactNumberingState {

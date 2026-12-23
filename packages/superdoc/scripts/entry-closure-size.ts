@@ -20,6 +20,7 @@ export interface EntryGzipBudget {
 }
 
 export interface BudgetReport {
+  closures: ClosureSize[];
   failures: string[];
   summaries: string[];
 }
@@ -154,6 +155,7 @@ export function checkEntryBudget(size: ClosureSize, limitBytes: number): string 
 export function auditEntryGzipBudgets(root: string, budgets: readonly EntryGzipBudget[]): BudgetReport {
   const failures: string[] = [];
   const summaries: string[] = [];
+  const closures: ClosureSize[] = [];
   for (const budget of budgets) {
     let size: ClosureSize;
     try {
@@ -164,6 +166,7 @@ export function auditEntryGzipBudgets(root: string, budgets: readonly EntryGzipB
       );
       continue;
     }
+    closures.push(size);
     const failure = checkEntryBudget(size, budget.limitBytes);
     if (failure !== null) failures.push(failure);
     else {
@@ -173,5 +176,5 @@ export function auditEntryGzipBudgets(root: string, budgets: readonly EntryGzipB
       );
     }
   }
-  return { failures, summaries };
+  return { closures, failures, summaries };
 }

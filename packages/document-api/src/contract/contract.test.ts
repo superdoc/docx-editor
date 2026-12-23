@@ -990,6 +990,12 @@ describe('metadata.get and metadata.resolve with the physical control', () => {
   );
 });
 
+it('requires a non-empty placeholder label or null in the patch schema', () => {
+  expect(buildInternalContractSchemas().operations['contentControls.patch'].input).toMatchObject({
+    properties: { placeholder: { oneOf: [{ type: 'string', minLength: 1 }, { type: 'null' }] } },
+  });
+});
+
 it('SD-8438 indexless row insertion exposes optional table edges without overlapping indexed or row targets', () => {
   const input = buildInternalContractSchemas().operations['tables.insertRow'].input as ContractTestSchemaShape;
   const branches = input.oneOf!;

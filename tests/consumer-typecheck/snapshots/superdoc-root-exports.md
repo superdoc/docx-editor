@@ -1,17 +1,17 @@
 # superdoc root export inventory (SD-3212 PR A0)
 
-Generated: 2026-12-03T09:47:15.902Z
+Generated: 2026-12-17T14:00:59.335Z
 Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 
 ## Counts
 
 | Source | Path | Count |
 |---|---|---|
-| types.import | `./dist/superdoc/src/public/index.d.ts` | 355 |
-| types.require | `./dist/superdoc/src/public/index.d.cts` | 355 |
-| import | `./dist/superdoc.es.js` | 14 |
-| require | `./dist/superdoc.cjs` | 14 |
-| **union** |  | **355** |
+| types.import | `./dist/superdoc/src/public/index.d.ts` | 356 |
+| types.require | `./dist/superdoc/src/public/index.d.cts` | 356 |
+| import | `./dist/superdoc.es.js` | 15 |
+| require | `./dist/superdoc.cjs` | 15 |
+| **union** |  | **356** |
 
 ## Divergences
 
@@ -404,7 +404,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `CommentsLayoutState` | ✓ | ✓ |   |   | 0 |   | 0 | 0 | 0 |
 | `CommentsResponsiveConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `CommentsType` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Config` | ✓ | ✓ |   |   | 51 |   | 19 | 2 | 0 |
+| `Config` | ✓ | ✓ |   |   | 56 |   | 21 | 2 | 0 |
 | `ContentControlActiveChangePayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlBlockBoxOptions` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContentControlClickPayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -423,7 +423,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ContextMenuSelectContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ContextMenuSelectPayload` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `ContextMenuSelectReadiness` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `DOCX` | ✓ | ✓ | ✓ | ✓ | 1 |   | 513 | 105 | 2 |
+| `DOCX` | ✓ | ✓ | ✓ | ✓ | 1 |   | 536 | 60 | 2 |
 | `DiagnosticsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `DiffApplyEligibility` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `DiffApplyEligibilityBlocker` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -435,7 +435,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `DiffPayload` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `DirectSurfaceRequest` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `DocRange` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `Document` | ✓ | ✓ |   |   | 3 |   | 182 | 44 | 6 |
+| `Document` | ✓ | ✓ |   |   | 3 |   | 204 | 43 | 6 |
 | `DocumentApi` | ✓ | ✓ |   |   | 11 |   | 2 | 0 | 0 |
 | `DocumentCollaborationConfig` | ✓ | ✓ |   |   | 6 |   | 14 | 0 | 0 |
 | `DocumentDataSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -458,7 +458,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ExternalSurfaceRenderContext` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `FindReplaceConfig` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `FindReplaceContext` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
-| `FindReplaceHandle` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
+| `FindReplaceHandle` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
 | `FindReplaceRenderContext` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `FindReplaceResolution` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `FlowBlock` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -469,7 +469,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `FontsChangedSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `FontsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `FontsResolvedPayload` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `HTML` | ✓ | ✓ | ✓ | ✓ | 1 |   | 70 | 0 | 0 |
+| `HTML` | ✓ | ✓ | ✓ | ✓ | 1 |   | 71 | 0 | 0 |
 | `HyperlinkActivationContext` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkActivationHandler` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `HyperlinkActivationResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
@@ -484,7 +484,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `InteractionHistorySnapshot` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `KeyboardShortcutsConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `KnownThemeToken` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `Layout` | ✓ | ✓ |   |   | 2 |   | 10 | 0 | 0 |
+| `Layout` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
 | `LayoutEngineOptions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `LayoutFragment` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `LayoutMetrics` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -496,7 +496,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `LinkPopoverResolver` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `Modules` | ✓ | ✓ |   |   | 3 |   | 0 | 0 | 0 |
 | `NavigableAddress` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `PDF` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |
+| `PDF` | ✓ | ✓ | ✓ | ✓ | 1 |   | 4 | 0 | 0 |
 | `PageBodyTarget` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `PageMetricsHandle` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `PageMetricsPage` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -540,7 +540,7 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `SetEditingRestrictionInput` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `StoryLocator` | ✓ | ✓ |   |   | 1 |   | 4 | 0 | 0 |
 | `StructuredDocumentSource` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 54 |   | 595 | 80 | 6 |
+| `SuperDoc` | ✓ | ✓ | ✓ | ✓ | 58 |   | 672 | 76 | 6 |
 | `SuperDocActiveEditorExtensions` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsCommands` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
 | `SuperDocActiveEditorExtensionsDiagnostics` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
@@ -661,12 +661,12 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `TextAddress` | ✓ | ✓ |   |   | 2 |   | 9 | 0 | 0 |
 | `TextSegment` | ✓ | ✓ |   |   | 1 |   | 1 | 0 | 0 |
 | `TextTarget` | ✓ | ✓ |   |   | 1 |   | 12 | 0 | 0 |
-| `ThemeAppearance` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
+| `ThemeAppearance` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeBuildOptions` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeColors` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 1 | 0 | 0 |
+| `ThemeConfig` | ✓ | ✓ |   |   | 2 |   | 2 | 0 | 0 |
 | `ThemeResult` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `ThemeScopeConfig` | ✓ | ✓ |   |   | 1 |   | 0 | 0 | 0 |
+| `ThemeScopeConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ThemeVariableOverrides` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ToolbarCommandId` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ToolbarConfig` | ✓ | ✓ |   |   | 4 |   | 1 | 0 | 0 |
@@ -717,11 +717,12 @@ Source: packed and installed `tests/consumer-typecheck/node_modules/superdoc`
 | `ViewingTrackedChangesMode` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `ViewingVisibilityConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
 | `WritingAssistanceConfig` | ✓ | ✓ |   |   | 2 |   | 0 | 0 | 0 |
-| `buildTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 5 | 0 | 0 |
+| `buildTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 11 | 0 | 0 |
 | `compareVersions` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
-| `createTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 8 | 0 | 0 |
+| `createTheme` | ✓ | ✓ | ✓ | ✓ | 2 |   | 30 | 0 | 0 |
 | `defineSuperDocExtension` | ✓ | ✓ | ✓ | ✓ | 1 |   | 5 | 0 | 0 |
 | `getBuiltInKeyboardShortcuts` | ✓ | ✓ | ✓ | ✓ | 1 |   | 4 | 0 | 0 |
 | `getFileObject` | ✓ | ✓ | ✓ | ✓ | 1 |   | 1 | 0 | 0 |
+| `getSuperDocMessage` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |
 | `listPermissionRangeEditors` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |
 | `resolvePermissionRangeEditor` | ✓ | ✓ | ✓ | ✓ | 1 |   | 3 | 0 | 0 |

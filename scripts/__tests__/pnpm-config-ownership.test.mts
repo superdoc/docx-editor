@@ -173,7 +173,6 @@ const MIGRATED = Object.freeze({
     '@playwright/browser-chromium=false',
     '@swc/core=false',
     '@vscode/vsce-sign=true',
-    'better-sqlite3=true',
     'canvas=true',
     'esbuild=true',
     'keytar=true',
@@ -182,10 +181,7 @@ const MIGRATED = Object.freeze({
     'msw=false',
     'onnxruntime-node=false',
     'protobufjs=false',
-    'puppeteer=true',
     'sharp=true',
-    'unrs-resolver=true',
-    'vue-demi=true',
   ]),
   overrides: Object.freeze([
     'canvas=3.2.3',
@@ -267,6 +263,72 @@ function unquote(value: string): string {
 test('the docs collaboration runtime may install its platform binary', () => {
   const workspace = readFileSync(resolve(REPO_ROOT, 'pnpm-workspace.yaml'), 'utf8');
   assert.ok(readSectionEntries(workspace, 'allowBuilds')?.includes('workerd=true'));
+});
+
+function lockedPackages(contents: string): Set<string> {
+  const lines = contents.split(/\r?\n/u);
+  const start = lines.indexOf('packages:');
+  assert.notEqual(start, -1, 'pnpm-lock.yaml is missing packages');
+  const packages = new Set<string>();
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/u.test(line)) break;
+    const entry = /^  (\S.*?):(?:\s|$)/u.exec(line);
+    if (!entry) continue;
+    const key = unquote(entry[1]);
+    packages.add(key);
+    const at = key.indexOf('@', 1);
+    if (at > 0) packages.add(key.slice(0, at));
+  }
+  return packages;
+}
+
+function allowanceIsLocked(selector: string, packages: ReadonlySet<string>): boolean {
+  const at = selector.indexOf('@', 1);
+  if (at === -1) return packages.has(selector);
+  const name = selector.slice(0, at);
+  const versions = selector.slice(at + 1).split('||');
+  return versions.every((version) => packages.has(`${name}@${version.trim()}`));
+}
+
+test('install-script allowances only name packages in the locked graph', () => {
+  const packages = lockedPackages(readFileSync(resolve(REPO_ROOT, 'pnpm-lock.yaml'), 'utf8'));
+  const allowances: unknown = JSON.parse(
+    execFileSync('pnpm', ['config', 'get', 'allowBuilds', '--location=project', '--json'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    }),
+  );
+  assert.ok(isRecord(allowances), 'pnpm-workspace.yaml is missing allowBuilds');
+  for (const [selector, allowed] of Object.entries(allowances)) {
+    if (allowed !== true) continue;
+    assert.ok(
+      allowanceIsLocked(selector, packages),
+      `${selector} permits install scripts for a package or version absent from the public lockfile`,
+    );
+  }
+});
+
+test('install-script allowance guard accepts only locked package versions', () => {
+  const packages = lockedPackages(
+    [
+      'importers:',
+      '  other@1.0.0:',
+      'packages:',
+      '  canvas@3.2.3:',
+      '  canvas@3.2.4:',
+      "  '@napi-rs/canvas@0.1.100':",
+      'snapshots:',
+      '  other@1.0.0:',
+    ].join('\r\n'),
+  );
+  assert.ok(allowanceIsLocked('canvas', packages));
+  assert.ok(allowanceIsLocked('canvas@3.2.3', packages));
+  assert.ok(allowanceIsLocked('canvas@3.2.3 || 3.2.4', packages));
+  assert.ok(allowanceIsLocked('@napi-rs/canvas', packages));
+  assert.ok(allowanceIsLocked('@napi-rs/canvas@0.1.100', packages));
+  assert.equal(allowanceIsLocked('canvas@3.2.3 || 3.2.5', packages), false);
+  assert.equal(allowanceIsLocked('@napi-rs/canvas@0.1.101', packages), false);
+  assert.equal(allowanceIsLocked('other', packages), false);
 });
 
 test('readSectionEntries reads exact keys with their values, not substrings', () => {

@@ -3,7 +3,7 @@ import { assertNoUnknownFields } from '../validation-primitives.js';
 import { isRecord } from '../object-guards.js';
 import type { ReceiptFailure } from '../types/receipt.js';
 import type { SDHighlightColor } from '../types/sd-props.js';
-import type { StylesParagraphPatch, StylesRunPatch, StylesStateMap } from './apply.js';
+import type { StylesFontFamilyPatch, StylesParagraphPatch, StylesRunPatch, StylesStateMap } from './apply.js';
 import { validatePatchObject } from './validation.js';
 
 /**
@@ -14,7 +14,8 @@ import { validatePatchObject } from './validation.js';
  * else. `rtl` in particular is the property that makes a run right-to-left, so
  * without it no right-to-left style could be authored through this API.
  */
-export interface StyleRunPatch extends StylesRunPatch {
+export interface StyleRunPatch extends Omit<StylesRunPatch, 'fontFamily'> {
+  fontFamily?: StylesFontFamilyPatch;
   /** `w:cs` — treat the run as complex-script. */
   cs?: boolean;
   /** `w:rtl` — right-to-left run. */

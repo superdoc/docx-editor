@@ -14,6 +14,8 @@ import {
 } from 'react';
 import {
   allSectionsIcon,
+  builtInUiColumn,
+  builtInUiText,
   columnIcons,
   compatibilityRows,
   compatibilitySections,
@@ -38,7 +40,7 @@ import { WordCompatibilityTestDocDialog } from './word-compatibility-test-doc-di
 type Sort = 'ascending' | 'descending' | null;
 type RatingFilters = Partial<Record<RatingKey, Rating>>;
 
-const columnCount = 6 + ratingColumns.length;
+const columnCount = 7 + ratingColumns.length;
 const HOVER_PRELOAD_DELAY_MS = 150;
 const FIRST_ROW_IDLE_TIMEOUT_MS = 2000;
 const firstComparableRowId = compatibilitySections
@@ -253,6 +255,7 @@ function FeatureRow({ row, testDocument }: { row: CompatibilityRow; testDocument
         </td>
       ))}
       <td className='sd-wordcompat-note'>{row.note}</td>
+      <td>{builtInUiText(row)}</td>
       <td>
         <LinkList code={false} links={row.docs} />
       </td>
@@ -502,6 +505,7 @@ export function WordCompatibilityTable() {
                 />
               ))}
               <PlainHeader icon='notes' label='Notes' />
+              <PlainHeader description={builtInUiColumn.description} icon='builtInUi' label={builtInUiColumn.label} />
               <PlainHeader icon='docs' label='Docs' />
               <PlainHeader icon='demos' label='Demos' />
               <PlainHeader icon='apiRefs' label='Document API' />

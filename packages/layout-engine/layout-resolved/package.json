@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean --tsconfig tsconfig.build.json",
-    "test": "vp test run"
+    "test": "node ../../../scripts/test-package-command.mts vp test run"
   },
   "dependencies": {
     "@superdoc/common": "workspace:*",

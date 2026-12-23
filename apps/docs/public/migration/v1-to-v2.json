@@ -1,6 +1,6 @@
 {
   "v1Version": "1.45.0",
-  "v2Version": "2.29.0",
+  "v2Version": "2.43.0",
   "dispositions": {
     "mechanical": "A direct substitution with equivalent behavior. Safe to apply mechanically, and required to be backed by a compiled fixture before it carries this label.",
     "redesign": "A replacement exists, but the semantics differ. Read the replacement and re-verify the behavior; do not apply it as a find-and-replace.",
@@ -831,6 +831,17 @@
       "symptom": "Present on some rows and absent on others. Rows without it render `undefined` as a color, and nothing errors.",
       "notes": "Conditional rather than removed. The row projection passes the v2 tracked-changes facade fields through, so `list()` returns `authorColor` for rows whose host supplies one. It is not declared on `TrackChangeInfo`, so it is not part of the typed public surface and reading it means asserting the shape yourself. `trackChanges.authors` is flattened to `readonly string[]` and drops the per-author color the facade returns, so it is not the fallback either. Keep an application-owned default rather than assuming the field is there, and do not mutate the readonly slice arrays to add one.",
       "docsPath": "/editor/custom-ui/tracked-changes"
+    },
+    {
+      "id": "runtime.commentsUpdate.trackedChanges",
+      "v1": "superdoc.on('comments-update', ...)",
+      "v2": "superdoc.ui.trackChanges.observe",
+      "disposition": "redesign",
+      "failureMode": "runtime",
+      "surface": "custom-ui",
+      "symptom": "Nothing errors. A handler that relied on it for tracked changes never receives them, so a tracked-change list it maintains goes stale after edits, decisions, Undo, and Redo.",
+      "notes": "SuperDoc 2 sends `comments-update` for comments only. Observe the current tracked-change set with `superdoc.ui.trackChanges.observe()`. To react when Undo or Redo brings tracked changes back, use `onTrackedChangesRestored` or the `tracked-changes:restored` event.",
+      "docsPath": "/editor/review-workflow"
     },
     {
       "id": "runtime.view.domPaste",

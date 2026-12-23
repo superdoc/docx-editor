@@ -33,6 +33,8 @@ const props = defineProps({
 const dropdown = ref<InstanceType<typeof ToolbarDropdown> | null>(null);
 const overflowGroup = ref<InstanceType<typeof ButtonGroup> | null>(null);
 const isOverflowMenuOpened = computed(() => props.toolbarItem.expand.value);
+const containsFields = computed(() => props.overflowItems.some((item) => item.inlineTextInputVisible.value));
+const panelId = computed(() => `sd-overflow-${props.toolbarItem.id.value}`);
 const hasOpenDropdown = computed(() =>
   props.overflowItems.some((item) => item.type === 'dropdown' && unref(item.expand)),
 );
@@ -89,14 +91,22 @@ const handleCommand = ({ item, argument, option }: ToolbarGroupCommand) => {
     @update:show="setOverflowMenuOpen"
     :menu-props="
       () => ({
-        role: 'menu',
+        role: containsFields ? 'toolbar' : 'menu',
+        id: panelId,
         'aria-label': props.toolbarItem.attributes.value.ariaLabel,
         class: ['overflow-menu_items', 'sd-toolbar-overflow-menu'],
       })
     "
   >
     <template #trigger="{ toggle }">
-      <ToolbarButton :toolbar-item="overflowToolbarItem" has-popup :allow-enter-propagation="true" @click="toggle" />
+      <ToolbarButton
+        :toolbar-item="overflowToolbarItem"
+        :popup-role="containsFields ? undefined : 'menu'"
+        :aria-expanded="isOverflowMenuOpened"
+        :aria-controls="isOverflowMenuOpened ? panelId : undefined"
+        :allow-enter-propagation="true"
+        @click="toggle"
+      />
     </template>
     <template #menu>
       <ButtonGroup
@@ -105,6 +115,7 @@ const handleCommand = ({ item, argument, option }: ToolbarGroupCommand) => {
         :toolbar-items="overflowItems"
         :ui-font-family="props.uiFontFamily"
         from-overflow
+        :overflow-toolbar="containsFields"
         @mousedown="preventEditorFocusTransfer"
         @command="handleCommand"
         @leave-menu="leaveMenu"

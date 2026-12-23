@@ -1,4 +1,5 @@
 import { Session } from 'node:inspector';
+import { setTimeout as onTimer } from 'node:timers';
 import { setImmediate } from 'node:timers/promises';
 import { afterEach, expect, it } from 'vite-plus/test';
 import type { FlowBlock, ParagraphBlock, ParagraphMeasure } from '@superdoc/contracts';
@@ -91,14 +92,22 @@ it('releases replaced cold and intermediate measurements while the current plane
     };
   })();
   measureCache.clear();
-  const session = new Session();
-  session.connect();
+  const session = !process.versions.bun ? new Session() : null;
+  session?.connect();
   try {
     for (let turn = 0; turn < 5; turn += 1) {
       await setImmediate();
-      await new Promise<void>((resolve, reject) => {
-        session.post('HeapProfiler.collectGarbage', (error) => (error ? reject(error) : resolve()));
-      });
+      if (session)
+        await new Promise<void>((resolve, reject) => {
+          session.post('HeapProfiler.collectGarbage', (error) => (error ? reject(error) : resolve()));
+        });
+      else
+        await new Promise<void>((resolve) => {
+          onTimer(() => {
+            (globalThis as typeof globalThis & { Bun: { gc(force: boolean): void } }).Bun.gc(true);
+            resolve();
+          });
+        });
     }
     expect(retained.collectibleControl.deref()).toBeUndefined();
     expect(retained.intermediate.deref()).toBeUndefined();
@@ -106,7 +115,7 @@ it('releases replaced cold and intermediate measurements while the current plane
     expect(retained.current.measures[0]?.kind).toBe('paragraph');
     expect(retained.current.measures).toHaveLength(3);
   } finally {
-    session.disconnect();
+    session?.disconnect();
   }
 });
 

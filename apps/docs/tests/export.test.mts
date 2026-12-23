@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { isDraftPageSource } from '../lib/draft-pages.ts';
 import { collectDocumentationRoutes } from '../scripts/redirects.mts';
 
 function at(value: unknown, ...keys: string[]): unknown {
@@ -172,9 +173,9 @@ test('ends every section sidebar with the Resources group and no section links',
   const page = (path: string) => readFile(new URL(`../out/${path}/index.html`, import.meta.url), 'utf8');
   const resourcesGroup = [
     'How SuperDoc works',
-    'Word compatibility',
     'Package compatibility',
     'Security',
+    'Accessibility',
     'Migrate from v1',
     'License',
     'Performance',
@@ -416,6 +417,30 @@ test('exports a sitemap covering every live documentation route', async () => {
     const path = url.replace('https://docs.superdoc.dev', '');
     assert.match(url, /\/$/u, `sitemap entry must be the served URL: ${url}`);
     assert.ok(!redirectSources.has(path), `sitemap must not list a redirect source: ${path}`);
+  }
+});
+
+test('leaves every draft page out of the exported site', async () => {
+  const contentRoot = new URL('../content/docs/', import.meta.url);
+  const drafts: string[] = [];
+  for (const path of await readdir(contentRoot, { recursive: true })) {
+    if (!/\.mdx?$/u.test(path)) continue;
+    if (!isDraftPageSource(await readFile(new URL(path, contentRoot), 'utf8'))) continue;
+    drafts.push(path.replace(/(?:\/index)?\.mdx?$/u, ''));
+  }
+
+  const listings = await Promise.all(
+    ['sitemap.xml', 'llms.txt', 'api/pages.json', 'api/search.json'].map(async (file) => ({
+      file,
+      contents: await readFile(new URL(`../out/${file}`, import.meta.url), 'utf8'),
+    })),
+  );
+  for (const draft of drafts) {
+    await assert.rejects(stat(new URL(`../out/${draft}/index.html`, import.meta.url)), { code: 'ENOENT' });
+    await assert.rejects(stat(new URL(`../out/md/${draft}.md`, import.meta.url)), { code: 'ENOENT' });
+    for (const { file, contents } of listings) {
+      assert.ok(!contents.includes(`/${draft}`), `${file} must not list the draft page /${draft}/`);
+    }
   }
 });
 
@@ -1290,7 +1315,7 @@ test('exports the redistributed Editor guidance as clean Markdown', async () => 
   assert.match(corpus, /document\.documentElement\.classList\.add\(themeClass\)/);
   assert.match(corpus, /map: \{[\s\S]*Aptos: 'Inter'/);
   assert.match(corpus, /If the provider uses a network, document text leaves the browser/);
-  assert.match(corpus, /Accessibility remains a shared responsibility/);
+  assert.match(corpus, /Your application owns the rest of the page/);
   assert.match(corpus, /client code a trusted authorization boundary/);
   assert.doesNotMatch(corpus, /<include>/);
 });
@@ -1705,11 +1730,12 @@ test('exports the Cloudflare Pages configuration', async () => {
   const styleSources = directiveSources('style-src').filter((source) => source.startsWith('https://'));
   const connectSources = directiveSources('connect-src').filter((source) => source.startsWith('https://'));
   const cdnOrigin = stringAt(editorRuntime, 'cdnOrigin');
+  const engineOrigin = at(editorRuntime, 'engineCdnOrigin') ?? cdnOrigin;
   const enginePackage = stringAt(editorRuntime, 'enginePackage');
   const engineVersion = stringAt(editorRuntime, 'engineVersion');
   const runtimeSource = `${cdnOrigin}/${stringAt(editorRuntime, 'runtimePackage')}@${stringAt(editorRuntime, 'runtimeVersion')}/`;
-  const engineSource = `${cdnOrigin}/${enginePackage}@${engineVersion}/dist-cdn/`;
-  const engineWorkerSource = `${cdnOrigin}/${enginePackage}@${engineVersion}/dist-cdn/assets/`;
+  const engineSource = `${engineOrigin}/${enginePackage}@${engineVersion}/dist-cdn/`;
+  const engineWorkerSource = `${engineOrigin}/${enginePackage}@${engineVersion}/dist-cdn/assets/`;
   const externalWorkerSources = workerSources.filter((source) => source.startsWith('https://'));
 
   assert.match(config, /"pages_build_output_dir": "\.\/out"/u);

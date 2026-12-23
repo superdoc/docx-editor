@@ -102,7 +102,7 @@ const boundValue = computed(() => (isEditing.value ? inputDisplay.value : applie
 const listboxId = computed(() => `sd-${itemName.value || 'combobox'}-listbox-${props.item.id?.value ?? 'default'}`);
 const optionId = (index: number) => `${listboxId.value}-option-${index}`;
 const activeDescendant = computed(() =>
-  isOpen.value && activeIndex.value >= 0 ? optionId(activeIndex.value) : undefined,
+  isOpen.value && options.value[activeIndex.value] ? optionId(activeIndex.value) : undefined,
 );
 
 const caretIcon = computed(() => (isOpen.value ? toolbarIcons.dropdownCaretUp : toolbarIcons.dropdownCaretDown));
@@ -232,13 +232,17 @@ const resetToApplied = () => {
   inputDisplay.value = appliedLabel.value;
 };
 
-const onFocus = () => {
-  if (disabled.value) return;
-  if (!isOpen.value) emit('item-clicked');
+const selectAppliedLabel = () => {
   isEditing.value = true;
   query.value = '';
   inputDisplay.value = appliedLabel.value;
   nextTick(() => setSelectionRange(0, inputDisplay.value.length));
+};
+
+const onFocus = () => {
+  if (disabled.value) return;
+  if (!isOpen.value) emit('item-clicked');
+  selectAppliedLabel();
 };
 
 const onInputMousedown = (event: MouseEvent) => {
@@ -378,8 +382,13 @@ const onKeydown = (event: KeyboardEvent) => {
       break;
     case 'Enter':
       event.preventDefault();
-      if (applySelection()) emit('editor-handoff');
-      inputRef.value?.blur();
+      if (applySelection()) {
+        emit('editor-handoff');
+        inputRef.value?.blur();
+      } else {
+        closeList();
+        selectAppliedLabel();
+      }
       break;
     case 'Tab':
       event.preventDefault();
@@ -419,6 +428,7 @@ const onOptionMousedown = (event: MouseEvent, option: ComboBoxOption) => {
 };
 
 const onOptionMouseenter = (index: number) => {
+  if (popupRef.value?.querySelector(':focus')) return;
   activeIndex.value = index;
 };
 
@@ -545,7 +555,7 @@ watch(
         :disabled="disabled"
         :aria-label="ariaLabel"
         :aria-expanded="isOpen ? 'true' : 'false'"
-        :aria-controls="listboxId"
+        :aria-controls="isOpen ? listboxId : undefined"
         :aria-activedescendant="activeDescendant"
         aria-haspopup="listbox"
         aria-autocomplete="both"

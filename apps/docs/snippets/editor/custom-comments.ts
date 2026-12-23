@@ -12,6 +12,7 @@ function getElement<T extends Element>(selector: string): T {
 const startComment = getElement<HTMLButtonElement>('#start-comment');
 const toolbar = getElement<HTMLDivElement>('#toolbar');
 const composer = getElement<HTMLFormElement>('#comment-composer');
+const quote = getElement<HTMLQuoteElement>('#comment-quote');
 const commentText = getElement<HTMLTextAreaElement>('#comment-text');
 const addComment = getElement<HTMLButtonElement>('#add-comment');
 const cancelComment = getElement<HTMLButtonElement>('#cancel-comment');
@@ -55,6 +56,7 @@ const superdoc = new SuperDoc({
 
     const closeComposer = () => {
       capture = null;
+      startComment.textContent = 'Comment on selection';
       commentText.value = '';
       composer.hidden = true;
       startComment.disabled = selectionIsEmpty;
@@ -117,6 +119,8 @@ const superdoc = new SuperDoc({
         commentsStatus.textContent = 'Select text before starting a comment.';
         return;
       }
+      quote.textContent = capture.quotedText;
+      commentsStatus.textContent = 'Check the selected passage before submitting.';
       composer.hidden = false;
       startComment.disabled = true;
       commentText.focus();
@@ -131,8 +135,23 @@ const superdoc = new SuperDoc({
       const receipt = await ui.comments.createFromCapture(pendingCapture, { text: commentText.value.trim() });
       const stillCurrent = capture === pendingCapture;
       pendingCapture = null;
-      if (report(receipt, 'Comment added.') && stillCurrent) closeComposer();
-      else updateComposer();
+      if (!stillCurrent) return;
+      if (receipt.success) {
+        commentsStatus.textContent = 'Comment added.';
+        closeComposer();
+        return;
+      }
+      if (receipt.failure.code === 'PRECONDITION_FAILED' || receipt.failure.code === 'TARGET_NOT_FOUND') {
+        capture = null;
+        composer.hidden = true;
+        startComment.textContent = 'Resume comment';
+        startComment.disabled = selectionIsEmpty;
+        commentsStatus.textContent = 'Your draft is still here. Reselect the passage, then choose Resume comment.';
+        readySuperDoc.focus();
+      } else {
+        commentsStatus.textContent = receipt.failure.message;
+      }
+      updateComposer();
     };
 
     renderSelection(ui.selection.getSnapshot());

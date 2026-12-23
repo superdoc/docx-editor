@@ -57,7 +57,8 @@ test('access results stay visible in the collapsed mobile demo', async ({ page, 
 test.beforeEach(async ({ context }) => {
   const engineDirectory = process.env.DOCS_COLLABORATION_ENGINE_DIR;
   if (!engineDirectory) return;
-  await context.route('https://cdn.jsdelivr.net/npm/@superdoc/docx-engine@*/dist-cdn/**', async (route) => {
+  const engineUrl = /^https:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/@superdoc\/docx-engine@[^/]+\/dist-cdn\//u;
+  await context.route(engineUrl, async (route) => {
     const asset = new URL(route.request().url()).pathname.split('/dist-cdn/')[1];
     const body = await readFile(path.join(engineDirectory, asset));
     const contentType = asset.endsWith('.json')

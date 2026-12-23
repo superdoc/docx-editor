@@ -5,9 +5,9 @@
   "packageManager": "pnpm@11.24.0",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit",
     "build": "vite build",
-    "test": "playwright test",
+    "test": "node ../../scripts/test-package-command.mts playwright test",
     "browsers": "playwright install chromium",
     "preview": "vite preview"
   },

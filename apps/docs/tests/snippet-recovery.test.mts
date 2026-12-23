@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test, type TestContext } from 'node:test';
-import { Window } from 'happy-dom';
+import { Blob as BrowserBlob, Window } from 'happy-dom';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { isRecord } from '../lib/object-guards.ts';
@@ -414,7 +414,7 @@ test('export guide examples select download, bytes, independent policies, and pa
       return result;
     },
   };
-  setGlobals(t, { superdoc });
+  setGlobals(t, { superdoc, Blob: BrowserBlob });
   const loaded: SnippetExports[] = [];
   for (const name of examples) loaded.push(await importWithFakes(editorSnippet(`${name}.ts`)));
   assert.equal(calls.length, 4);

@@ -69,6 +69,7 @@ describe('defineSuperDocExtension', () => {
   });
 
   it('exposes the advanced mutation receipt field on the public event type', () => {
-    expectTypeOf<SuperDocMutationEvent>().toHaveProperty('receipt').toEqualTypeOf<SuperDocReceiptSuccess | undefined>();
+    expectTypeOf<SuperDocMutationEvent>().toHaveProperty('receipt');
+    expectTypeOf<SuperDocMutationEvent['receipt']>().toEqualTypeOf<SuperDocReceiptSuccess | undefined>();
   });
 });

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { fork, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
@@ -16,7 +17,13 @@ import { freePort, waitFor } from './helpers.ts';
 const ROOM = 'sd2/v2.1/process-room';
 
 async function start(filename: string, gatedAuth = false) {
-  const child = fork(new URL('./fixtures/storage-process.ts', import.meta.url), [filename, '0', gatedAuth ? 'gated-auth' : ''], { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+  const child = fork(new URL('./fixtures/storage-process.ts', import.meta.url), [filename, '0', gatedAuth ? 'gated-auth' : ''], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    execPath: process.env.SUPERDOC_NODE_EXECUTABLE ?? (process.versions.bun ? 'node' : process.execPath),
+    serialization: 'json',
+    execArgv: ['--import', 'tsx'],
+    stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+  });
   const result: unknown[] = [];
   child.on('message', value => { result.push(value); });
   await waitFor(() => result.length > 0 || child.exitCode !== null, 'the separate server process to start');

@@ -117,12 +117,14 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['is-secondary', '.sd-table-properties-dialog .sd-dialog-secondary'],
     ['is-active', '.sd-table-properties-dialog__alignment-option--active'],
     ['is-table', '.sd-table-properties-dialog__preview-grid--table'],
-    ...['h-left', 'h-center', 'h-right', 'v-top', 'v-center', 'v-bottom'].map(
-      (glyph): DeprecatedClassAlias => [glyph, `.sd-table-properties-dialog__alignment-glyph--${glyph}`],
-    ),
-    ...TABLE_PROPERTIES_PARTS.map(
-      (part): DeprecatedClassAlias => [`table-properties-dialog__${part}`, `.sd-table-properties-dialog__${part}`],
-    ),
+    ...['h-left', 'h-center', 'h-right', 'v-top', 'v-center', 'v-bottom'].map((glyph): DeprecatedClassAlias => [
+      glyph,
+      `.sd-table-properties-dialog__alignment-glyph--${glyph}`,
+    ]),
+    ...TABLE_PROPERTIES_PARTS.map((part): DeprecatedClassAlias => [
+      `table-properties-dialog__${part}`,
+      `.sd-table-properties-dialog__${part}`,
+    ]),
   ],
   'shared/common/components/dialogs/BookmarkDialog.vue': [
     ['bookmark-panel', '.sd-bookmark-dialog'],
@@ -147,9 +149,10 @@ export const DEPRECATED_CLASS_ALIASES: Readonly<Record<string, readonly Deprecat
     ['v2-document-loading-overlay', '.sd-document-loading-overlay'],
     ['v2-document-loading-overlay--*', '[class*="sd-document-loading-overlay--"]'],
     ['v2-document-loading-overlay--failed', '.sd-document-loading-overlay--failed'],
-    ...LOADING_OVERLAY_PARTS.map(
-      (part): DeprecatedClassAlias => [`v2-document-loading-overlay__${part}`, `.sd-document-loading-overlay__${part}`],
-    ),
+    ...LOADING_OVERLAY_PARTS.map((part): DeprecatedClassAlias => [
+      `v2-document-loading-overlay__${part}`,
+      `.sd-document-loading-overlay__${part}`,
+    ]),
   ],
   'shared/common/components/editor/HeaderFooterOverlay.vue': [
     ['v2-hf-overlay', '.sd-header-footer-overlay'],

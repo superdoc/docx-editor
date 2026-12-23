@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, reactive, ref, shallowRef, toRaw, watch, type CSSProperties } from 'vue';
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  shallowRef,
+  toRaw,
+  watch,
+  type CSSProperties,
+} from 'vue';
 import {
   generateRulerDefinitionFromPx,
   clampHandlePosition,
@@ -7,8 +18,11 @@ import {
 } from '../../helpers/ruler-core';
 import type { RulerDefinition, RulerTick } from '../../helpers/ruler-core';
 import { createUiTranslator } from '../../helpers/ui-text';
-import type { V2UiI18n } from '../../helpers/ui-i18n';
+import { v2UiNumberLocale, type V2UiI18n } from '../../helpers/ui-i18n';
 import { editor } from '../../ui-strings/editor';
+import FormButton from '../ui/FormButton.vue';
+import FormNativeSelect from '../ui/FormNativeSelect.vue';
+import FormNumberInput from '../ui/FormNumberInput.vue';
 import type {
   PageMarginSide,
   PageMarginsChangePayload,
@@ -180,14 +194,17 @@ const snapIndent = (px: number) => {
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
-const proposeIndentValues = (drag: IndentDrag, clientX: number, unsnapped: boolean): IndentValues | null => {
+const proposeIndentValues = (
+  drag: Pick<IndentDrag, 'kind' | 'paragraph' | 'start'>,
+  x: number,
+  unsnapped: boolean,
+): IndentValues | null => {
   const base = context.value?.base;
   if (!base) return null;
   const snap = (px: number) => (unsnapped ? px : snapIndent(px));
   const { paragraph, start } = drag;
   const { contentLeft, contentRight } = contentEdges(base, paragraph);
   const pageRight = base.widthPx;
-  const x = horizontalBasePosition(clientX) - drag.grabOffset;
   const rightX = contentRight - start.right;
   const leftX = contentLeft + start.left;
   const firstX = leftX + start.offset;
@@ -256,7 +273,7 @@ const handleIndentMouseMove = (event: MouseEvent) => {
     indentPreview.value = null;
     return;
   }
-  const values = proposeIndentValues(drag, event.clientX, event.altKey);
+  const values = proposeIndentValues(drag, horizontalBasePosition(event.clientX) - drag.grabOffset, event.altKey);
   if (values) indentPreview.value = { firstParagraphId: drag.paragraph.firstParagraphId, values };
 };
 
@@ -281,14 +298,19 @@ const handleIndentMouseUp = async (event: MouseEvent) => {
     indentPreview.value = null;
     return;
   }
-  const { paragraph } = drag;
+  await commitIndent(drag.paragraph, drag.kind, markerPosition(drag.kind, preview.values));
+};
+
+const commitIndent = async (paragraph: RulerParagraph, kind: IndentMarkerKind, position: number) => {
+  const layout = toRaw(props.pageLayout);
+  if (!layout.setParagraphIndent) return;
   isCommittingIndent.value = true;
   try {
     const result = await layout.setParagraphIndent({
       firstParagraphId: paragraph.firstParagraphId,
       lastParagraphId: paragraph.lastParagraphId,
-      marker: drag.kind,
-      positionTwips: toTwips(markerPosition(drag.kind, preview.values)),
+      marker: kind,
+      positionTwips: toTwips(position),
     });
     if (result?.status !== 'committed') console.warn('[SuperDoc][v2] ruler indent commit rejected', result);
   } catch (err) {
@@ -446,7 +468,6 @@ const getTickStyle = (tick: RulerTick): CSSProperties => ({
   bottom: '0',
   width: '1px',
   height: tick.height,
-  backgroundColor: 'var(--sd-ui-ruler-text, #666)',
   pointerEvents: 'none',
 });
 
@@ -609,10 +630,16 @@ const handleMouseUp = async (event: MouseEvent) => {
     return;
   }
 
+  await commitMargin(handle, ctx, drag?.page);
+};
+
+const commitMargin = async (handle: MarginHandle, ctx: RulerContext, viewedPage?: RulerViewedPage) => {
+  const layout = props.pageLayout;
+  const axis = axisForSide(handle.side);
   const inchesValue = calculateMarginFromHandle(
     handle.position,
     startEndSide(handle.side),
-    drag ? ctx.base.heightPx : baseWidthPx.value,
+    viewedPage ? ctx.base.heightPx : baseWidthPx.value,
     PPI,
   );
 
@@ -624,7 +651,7 @@ const handleMouseUp = async (event: MouseEvent) => {
     sectionId: ctx.sectionId,
     sectionIndex: ctx.sectionIndex,
     renderEpoch: null,
-    ...(drag ? { viewedPage: drag.page } : {}),
+    ...(viewedPage ? { viewedPage } : {}),
   };
   isCommitting.value = true;
   try {
@@ -636,8 +663,8 @@ const handleMouseUp = async (event: MouseEvent) => {
     if (result?.status === 'committed') {
       const pending = pendingCommittedHandle.value;
       if (pending) pending.renderEpoch = result.renderEpoch;
-      const postCommit = drag ? null : (layout.getActiveRulerContext?.() ?? null);
-      if (!drag) updateFromContext(postCommit);
+      const postCommit = viewedPage ? null : (layout.getActiveRulerContext?.() ?? null);
+      if (!viewedPage) updateFromContext(postCommit);
       const base =
         postCommit &&
         (result.sectionId != null
@@ -646,10 +673,10 @@ const handleMouseUp = async (event: MouseEvent) => {
           ? postCommit.base
           : ctx.base;
       const pxToInches = (v: number | undefined) => (typeof v === 'number' ? v / PPI : undefined);
-      const committedMargins = drag
+      const committedMargins = viewedPage
         ? layout.listSections().find((section) => section.sectionId === result.sectionId)?.margins
         : null;
-      const value = drag ? (result.applied[handle.side] ?? inchesValue) : inchesValue;
+      const value = viewedPage ? (result.applied[handle.side] ?? inchesValue) : inchesValue;
       const pageMargins = {
         left: committedMargins?.left ?? pxToInches(base.marginLeftPx),
         right: committedMargins?.right ?? pxToInches(base.marginRightPx),
@@ -676,6 +703,167 @@ const handleMouseUp = async (event: MouseEvent) => {
     reseatFromContext(axis);
   }
 };
+
+interface RulerSetting {
+  id: string;
+  target: (string | number | null)[];
+  description?: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  apply: (px: number) => Promise<void>;
+}
+
+const settingsForm = ref<HTMLFormElement | null>(null);
+const settingsTop = ref(0);
+const draft = ref<string | number>();
+const editing = ref(false);
+const busy = computed(() =>
+  Boolean(isDragging.value || indentDrag.value || isCommitting.value || isCommittingIndent.value),
+);
+const selected = ref('');
+const unit = computed(() =>
+  editorStrings.value.string(props.measurementUnit === 'cm' ? 'unitCentimeters' : 'unitInches'),
+);
+const pixelsPerUnit = computed(() => (props.measurementUnit === 'cm' ? PPI / 2.54 : PPI));
+const inUnits = (px: number) => Math.round((px / pixelsPerUnit.value) * 100) / 100;
+const marginLabels = {
+  left: 'rulerLeftMargin',
+  right: 'rulerRightMargin',
+  top: 'rulerTopMargin',
+  bottom: 'rulerBottomMargin',
+} as const;
+
+const numberFormat = computed(() => new Intl.NumberFormat(v2UiNumberLocale(props.i18n), { maximumFractionDigits: 2 }));
+const marginLabel = (side: PageMarginSide) => {
+  const size = axisForSide(side) === 'vertical' ? props.viewedPage?.context.base.heightPx : baseWidthPx.value;
+  if (!size) return undefined;
+  const position = handleForSide(side).position;
+  const px = startEndSide(side) === 'left' ? position : size - position;
+  const value = numberFormat.value.format(inUnits(px));
+  const key = props.measurementUnit === 'cm' ? 'measurementCentimeters' : 'measurementInches';
+  return [editorStrings.value.string(marginLabels[side]), editorStrings.value.string(key, { value })].join(' ');
+};
+
+const showTickNumber = (tick: RulerTick): tick is RulerTick & { label: number } => {
+  if (tick.label === undefined) return false;
+  const offset = (handle: MarginHandle) => (handle.position - tick.x) * zoomScale.value;
+  const end = tick.label >= 10 ? 14 : 8;
+  return [leftHandle, rightHandle].every((handle) => offset(handle) < -5 || offset(handle) > end);
+};
+
+const settings = computed(() => {
+  const options: RulerSetting[] = [];
+  if (!editing.value) return options;
+  for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+    const page = axisForSide(side) === 'vertical' ? props.viewedPage : null;
+    const ctx = axisForSide(side) === 'vertical' ? page?.context : context.value;
+    if (!ctx?.editable) continue;
+    const handle = handleForSide(side);
+    const size = page ? ctx.base.heightPx : ctx.base.widthPx;
+    const fromStart = startEndSide(side) === 'left';
+    const value = fromStart ? handle.position : size - handle.position;
+    const opposite = handleForSide(oppositeSide(side)).position;
+    const limit = (fromStart ? opposite : size - opposite) - MIN_CONTENT_SIZE_PX;
+    options.push({
+      id: 'margin-' + side,
+      target: page ? [page.mountId, page.pageId, ctx.sectionId, ctx.sectionIndex] : [ctx.sectionId, ctx.sectionIndex],
+      label: editorStrings.value.string(marginLabels[side]),
+      min: 0,
+      max: Math.max(value, limit),
+      value,
+      apply: async (px) => {
+        if (page && !sameVerticalDragTarget(page, props.pageLayout.getViewedRulerPage?.())) return;
+        handle.position = fromStart ? px : size - px;
+        await commitMargin(handle, ctx, page ?? undefined);
+      },
+    });
+  }
+  const paragraph = activeParagraph.value;
+  const base = context.value?.base;
+  if (paragraph?.editable && props.pageLayout.setParagraphIndent && base) {
+    const start = indentValuesOf(paragraph);
+    for (const kind of ['first-line', 'hanging', 'left', 'right'] as const) {
+      const atEdge = (x: number) => {
+        const values = proposeIndentValues({ paragraph, start, kind }, x, true);
+        return markerPosition(kind, values ?? start);
+      };
+      const left = atEdge(0);
+      const right = atEdge(base.widthPx);
+      const positionKey =
+        kind === 'first-line' ? 'rulerFirstLinePosition' : kind === 'hanging' ? 'rulerOtherLinesPosition' : null;
+      options.push({
+        id: 'indent-' + kind,
+        target: [paragraph.firstParagraphId, paragraph.lastParagraphId],
+        label: positionKey ? editorStrings.value.string(positionKey) : indentMarkerLabel(kind),
+        description: positionKey ? editorStrings.value.string('rulerPositionOrigin') : undefined,
+        min: Math.min(left, right),
+        max: Math.max(left, right),
+        value: markerPosition(kind, start),
+        apply: (px) => commitIndent(paragraph, kind, px),
+      });
+    }
+  }
+  return options;
+});
+
+const setting = computed(() => settings.value.find((option) => option.id === selected.value));
+
+const closeSettings = () => {
+  editing.value = false;
+  ruler.value?.querySelector<HTMLButtonElement>('.sd-page-ruler__settings')?.focus();
+};
+
+const toggleSettings = async () => {
+  if (busy.value) return;
+  if (editing.value) return closeSettings();
+  settingsTop.value = ruler.value?.getBoundingClientRect().bottom ?? 0;
+  editing.value = true;
+  selected.value = settings.value[0]?.id ?? '';
+  await nextTick();
+  const form = settingsForm.value;
+  if (!form) return;
+  form.showPopover?.();
+  form.querySelector('select')?.focus();
+};
+
+watch(editing, (open, _, onCleanup) => {
+  if (!open) return;
+  const dismissOutside = (event: Event) => {
+    if (!ruler.value || !event.composedPath().includes(ruler.value)) editing.value = false;
+  };
+  document.addEventListener('pointerdown', dismissOutside, true);
+  document.addEventListener('focusin', dismissOutside, true);
+  onCleanup(() => {
+    document.removeEventListener('pointerdown', dismissOutside, true);
+    document.removeEventListener('focusin', dismissOutside, true);
+  });
+});
+
+watch([selected, editing], () => {
+  draft.value = undefined;
+});
+
+const applySetting = () => {
+  const option = setting.value;
+  if (!option || busy.value) return;
+  const current = inUnits(option.value);
+  const value = Number(draft.value ?? current);
+  if (draft.value === '' || !Number.isFinite(value)) return;
+  closeSettings();
+  if (value === current) return;
+  void option.apply(clamp(value * pixelsPerUnit.value, option.min, option.max));
+};
+
+watch([() => props.pageLayout, () => props.measurementUnit], () => {
+  if (editing.value) closeSettings();
+});
+
+watch(setting, (next, previous) => {
+  if (!editing.value || !previous || previous.id !== selected.value) return;
+  if (!next || previous.target.some((id, index) => id !== next.target[index])) closeSettings();
+});
 
 watch(
   () => props.viewedPage,
@@ -746,11 +934,56 @@ watch(
     :style="[wrapperStyle, styleVars]"
   >
     <div class="sd-page-ruler v2-ruler" ref="ruler" :style="innerStyle">
+      <FormButton
+        v-if="isEditable || isVerticalEditable || (isIndentEditable && pageLayout.setParagraphIndent)"
+        variant="text"
+        class="sd-page-ruler__settings"
+        :aria-label="editorStrings.string('rulerSettings')"
+        :title="editorStrings.string('rulerSettings')"
+        :aria-expanded="editing"
+        :aria-disabled="busy"
+        @click="toggleSettings"
+        @keydown.esc.prevent="closeSettings"
+      />
+      <form
+        v-if="setting"
+        ref="settingsForm"
+        class="sd-page-ruler__form"
+        popover="manual"
+        :aria-label="editorStrings.string('rulerSettings')"
+        :style="{ '--ruler-top': settingsTop + 'px' }"
+        @keydown.esc.stop.prevent="closeSettings"
+        @submit.prevent="applySetting"
+      >
+        <FormNativeSelect v-model="selected" :aria-label="editorStrings.string('rulerSettings')">
+          <option v-for="option in settings" :key="option.id" :value="option.id">{{ option.label }}</option>
+        </FormNativeSelect>
+        <FormNumberInput
+          :model-value="draft ?? inUnits(setting.value)"
+          @update:model-value="draft = $event"
+          :aria-label="setting.label + ' (' + unit + ')'"
+          :aria-description="setting.description"
+          :unit="unit"
+          :i18n="i18n"
+          required
+          step="0.01"
+          :min="inUnits(setting.min)"
+          :max="inUnits(setting.max)"
+        />
+        <span v-if="setting.description">{{ setting.description }}</span>
+        <div>
+          <FormButton @click="closeSettings">{{ editorStrings.string('rulerCancel') }}</FormButton>
+          <FormButton variant="primary" type="submit">{{ editorStrings.string('rulerApply') }}</FormButton>
+        </div>
+      </form>
       <div
         class="sd-page-ruler__margin-handle v2-ruler__margin-handle sd-page-ruler__margin-handle--left v2-ruler__margin-handle--left"
         :class="{ 'sd-page-ruler__margin-handle--display-only v2-ruler__margin-handle--display-only': !isEditable }"
         id="v2-ruler-left-handle"
         data-superdoc-v2-ruler-handle="left"
+        :title="marginLabel('left')"
+        role="img"
+        :aria-label="marginLabel('left')"
         @mousedown="(event) => handleMouseDown(event, 'left')"
         :style="getHorizontalHandlePosition('left')"
       ></div>
@@ -759,6 +992,9 @@ watch(
         :class="{ 'sd-page-ruler__margin-handle--display-only v2-ruler__margin-handle--display-only': !isEditable }"
         id="v2-ruler-right-handle"
         data-superdoc-v2-ruler-handle="right"
+        :title="marginLabel('right')"
+        role="img"
+        :aria-label="marginLabel('right')"
         @mousedown="(event) => handleMouseDown(event, 'right')"
         :style="getHorizontalHandlePosition('right')"
       ></div>
@@ -804,6 +1040,7 @@ watch(
         <div
           v-for="(tick, index) in rulerDefinition.ticks"
           :key="index"
+          aria-hidden="true"
           :class="[
             'sd-page-ruler__tick v2-ruler__tick',
             `sd-page-ruler__tick--${tick.size} v2-ruler__tick--${tick.size}`,
@@ -811,13 +1048,13 @@ watch(
           :style="getTickStyle(tick)"
         >
           <span
-            v-if="tick.label !== undefined"
+            v-if="showTickNumber(tick)"
             :class="[
               'sd-page-ruler__numbering v2-ruler__numbering',
               { 'sd-page-ruler__numbering--edge-start v2-ruler__numbering--edge-start': tick.x === 0 },
             ]"
           >
-            {{ tick.label }}
+            {{ numberFormat.format(tick.label) }}
           </span>
         </div>
       </template>
@@ -829,6 +1066,9 @@ watch(
           'sd-page-ruler__margin-handle--display-only v2-ruler__margin-handle--display-only': !isVerticalEditable,
         }"
         data-superdoc-v2-ruler-handle="top"
+        :title="marginLabel('top')"
+        role="img"
+        :aria-label="marginLabel('top')"
         @mousedown="(event) => handleMouseDown(event, 'top')"
         :style="getVerticalHandlePosition('top')"
       ></div>
@@ -838,6 +1078,9 @@ watch(
           'sd-page-ruler__margin-handle--display-only v2-ruler__margin-handle--display-only': !isVerticalEditable,
         }"
         data-superdoc-v2-ruler-handle="bottom"
+        :title="marginLabel('bottom')"
+        role="img"
+        :aria-label="marginLabel('bottom')"
         @mousedown="(event) => handleMouseDown(event, 'bottom')"
         :style="getVerticalHandlePosition('bottom')"
       ></div>
@@ -852,6 +1095,64 @@ watch(
   box-sizing: border-box;
   position: relative;
   color: var(--sd-ui-ruler-text, #666);
+}
+
+.sd-page-ruler__settings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sd-page-ruler__settings:focus-visible,
+.sd-page-ruler__form :focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 2px;
+}
+
+.sd-page-ruler__settings:focus-visible {
+  outline-offset: -2px;
+}
+
+.sd-page-ruler__form {
+  position: fixed;
+  inset: clamp(4px, var(--ruler-top), calc(100vh - 200px)) 0 auto;
+  margin: 4px auto;
+  box-sizing: border-box;
+  padding: 12px;
+  width: min(300px, 95vw);
+  max-height: calc(100vh - 12px);
+  overflow: auto;
+  border: 1px solid var(--sd-ui-field-border, #848c99);
+  border-radius: var(--sd-ui-surface-radius, 8px);
+  background: var(--sd-ui-bg, #fff);
+  color: var(--sd-ui-text, #47484a);
+  box-shadow: var(--sd-ui-shadow);
+  font: inherit;
+}
+
+.sd-page-ruler__form select {
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 12px;
+  padding: 4px 8px;
+  border-radius: var(--sd-ui-input-radius, 6px);
+  border: 1px solid var(--sd-ui-field-border, #848c99);
+  background: var(--sd-ui-bg, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.sd-page-ruler__form > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .sd-page-ruler__drag-indicator {
@@ -980,6 +1281,7 @@ watch(
 }
 
 .sd-page-ruler__tick {
+  background-color: var(--sd-ui-ruler-text, #666);
   pointer-events: none;
   user-select: none;
 }
@@ -995,5 +1297,29 @@ watch(
 
 .sd-page-ruler__numbering--edge-start {
   left: 0;
+}
+
+@media (forced-colors: active) {
+  .sd-page-ruler__tick,
+  .sd-page-ruler__margin-handle,
+  .sd-page-ruler__drag-indicator {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background-color: CanvasText;
+    transition: none;
+  }
+
+  .sd-ruler__indent {
+    forced-color-adjust: none;
+    --ruler-indent-color: CanvasText;
+  }
+
+  .sd-page-ruler__margin-handle {
+    --ruler-handle-active-color: Highlight;
+  }
+
+  .sd-ruler__indent--active {
+    --ruler-indent-color: Highlight;
+  }
 }
 </style>

@@ -4,7 +4,8 @@ import type { EditorRuntime, EditorRuntimeUser } from './editor-runtime/index.js
 import type { Config, RuntimeDocument, User } from './types/index.js';
 import { BLANK_USER_NAME_WARNING } from './helpers/normalize-user.js';
 
-vi.mock('./v2-integration/v2-integration.js', () => ({
+vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./v2-integration/v2-integration.js')>()),
   loadDefaultV2IntegrationOrFallback: () => new Promise(() => {}),
 }));
 

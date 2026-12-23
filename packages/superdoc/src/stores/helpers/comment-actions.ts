@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../../helpers/uuid.js';
 import type {
   BrowserDocumentApi,
   CommentAction,
@@ -78,7 +78,7 @@ export function createCommentActions() {
     adapter: V2CommentsAdapter,
     proposal: ActionProposal,
     operation: () => Promise<V2CommentMutationOutcome>,
-    isCurrent: () => boolean,
+    isCurrent: (phase?: 'confirm-handled') => boolean,
     draft?: object | null,
   ): Promise<V2CommentMutationOutcome> {
     const editor = owner?.activeEditor;
@@ -86,13 +86,13 @@ export function createCommentActions() {
     const author = asAuthor(owner?.user);
     const authorIdentity = JSON.stringify(author);
     const documentId = adapter.documentId == null ? null : String(adapter.documentId);
-    const current = () =>
+    const current = (phase?: 'confirm-handled') =>
       Boolean(
         editor &&
         owner?.activeEditor === editor &&
         editor.doc === document &&
         JSON.stringify(asAuthor(owner?.user)) === authorIdentity &&
-        isCurrent(),
+        isCurrent(phase),
       );
     if (!current()) return { ok: false, reason: 'comment-action-superseded' };
     const key = JSON.stringify([documentId, author, proposal]);
@@ -148,9 +148,10 @@ export function createCommentActions() {
         attempt.handledId = id;
       }
       const id = attempt.handledId;
+      const confirmationPhase = proposal.type === 'delete' ? 'confirm-handled' : undefined;
       const deadline = performance.now() + 5_000;
       do {
-        if (!current()) return { ok: false, committed: true, reason: 'comment-action-superseded' };
+        if (!current(confirmationPhase)) return { ok: false, committed: true, reason: 'comment-action-superseded' };
         if (!document?.comments?.get) return { ok: false, committed: true, reason: 'server-comment-read-unavailable' };
         let comment = null;
         try {
@@ -158,14 +159,14 @@ export function createCommentActions() {
         } catch (error) {
           if (!(error instanceof Error) || Reflect.get(error, 'code') !== 'TARGET_NOT_FOUND') throw error;
         }
-        if (!current()) return { ok: false, committed: true, reason: 'comment-action-superseded' };
+        if (!current(confirmationPhase)) return { ok: false, committed: true, reason: 'comment-action-superseded' };
         if (proposal.type === 'delete' && !comment) {
           attempts.delete(key);
           return { ok: true, items: [], complete: false, removedCommentIds: [id] };
         }
         if (proposal.type !== 'delete' && comment?.text === proposal.text) {
           const visible = await adapter.selectVisibleReviewComments?.({ targetIds: [id] });
-          if (!current()) return { ok: false, committed: true, reason: 'comment-action-superseded' };
+          if (!current(confirmationPhase)) return { ok: false, committed: true, reason: 'comment-action-superseded' };
           if (visible?.ok && visible.items?.length && !visible.unresolvedIds?.includes(id)) {
             attempts.delete(key);
             return { ...visible, ok: true, complete: false, createdCommentId: id };

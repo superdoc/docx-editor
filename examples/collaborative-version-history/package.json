@@ -8,15 +8,15 @@
     "start": "tsx server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
-    "test": "pnpm run test:server && pnpm run test:browser",
-    "test:server": "tsx --test --test-force-exit test/*.test.ts",
-    "test:browser": "playwright test",
+    "typecheck": "node ../../scripts/test-package-command.mts --shell 'tsc --noEmit && tsc --noEmit -p tsconfig.client.json'",
+    "test": "node ../../scripts/test-package-command.mts --shell 'pnpm run test:server && pnpm run test:browser'",
+    "test:server": "node ../../scripts/test-package-command.mts --shell 'tsx --test --test-force-exit test/*.test.ts'",
+    "test:browser": "node ../../scripts/test-package-command.mts playwright test",
     "browsers": "playwright install chromium"
   },
   "dependencies": {
     "@hocuspocus/server": "2.15.3",
-    "@superdoc/sdk": "2.26.0",
+    "@superdoc/sdk": "2.40.0",
     "superdoc": "^2.24.0",
     "yjs": "13.6.31"
   },

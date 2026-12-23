@@ -1,3 +1,7 @@
+<script lang="ts">
+let gridCount = 0;
+</script>
+
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { contextMenu } from '../../ui-strings/contextMenu';
@@ -15,6 +19,8 @@ const emit = defineEmits<{
   (e: 'cancel'): void;
 }>();
 
+const gridId = `sd-table-grid-${++gridCount}`;
+const cellId = (row: number, column: number) => `${gridId}-${row}-${column}`;
 const rows = ref(1);
 const cols = ref(1);
 const root = ref<HTMLElement | null>(null);
@@ -40,6 +46,7 @@ function onKeydown(event: KeyboardEvent): void {
     case 'ArrowUp':
       rows.value = Math.max(1, rows.value - 1);
       break;
+    case ' ':
     case 'Enter':
       if (event.target !== event.currentTarget) {
         event.stopPropagation();
@@ -67,28 +74,40 @@ onMounted(() => root.value?.focus());
     tabindex="0"
     role="grid"
     :aria-label="label"
+    :aria-activedescendant="cellId(rows, cols)"
     data-sd-context-menu-panel="table-grid"
     @keydown="onKeydown"
   >
     <div class="sd-insert-table-grid__cells v2-table-grid__cells">
-      <template v-for="r in 5" :key="r">
-        <FormButton
-          v-for="c in 5"
-          :key="`${r}-${c}`"
-          variant="text"
-          class="sd-insert-table-grid__cell v2-table-grid__cell"
-          :class="{
-            'sd-insert-table-grid__cell--on': r <= rows && c <= cols,
-            'v2-table-grid__cell--on': r <= rows && c <= cols,
-          }"
-          :data-sd-table-cell="`${r}x${c}`"
+      <div v-for="r in SIZE" :key="r" role="row">
+        <div
+          v-for="c in SIZE"
+          :id="cellId(r, c)"
+          :key="c"
+          role="gridcell"
           :aria-label="`${r} × ${c}`"
-          @mouseenter="preview(r, c)"
-          @click.stop.prevent="submit(r, c)"
-        />
-      </template>
+          :aria-selected="r === rows && c === cols"
+        >
+          <FormButton
+            variant="text"
+            tabindex="-1"
+            class="sd-insert-table-grid__cell v2-table-grid__cell"
+            :class="{
+              'sd-insert-table-grid__cell--on': r <= rows && c <= cols,
+              'v2-table-grid__cell--on': r <= rows && c <= cols,
+            }"
+            :data-sd-table-cell="`${r}x${c}`"
+            :aria-label="`${r} × ${c}`"
+            @mousedown.prevent
+            @mouseenter="preview(r, c)"
+            @click.stop.prevent="submit(r, c)"
+          />
+        </div>
+      </div>
     </div>
-    <div class="sd-insert-table-grid__label v2-table-grid__label" data-sd-table-size>{{ rows }} × {{ cols }}</div>
+    <div class="sd-insert-table-grid__label v2-table-grid__label" data-sd-table-size aria-hidden="true">
+      {{ rows }} × {{ cols }}
+    </div>
   </div>
 </template>
 
@@ -103,10 +122,15 @@ onMounted(() => root.value?.focus());
 }
 .sd-insert-table-grid__cells {
   display: grid;
+  gap: 3px;
+}
+.sd-insert-table-grid__cells > [role='row'] {
+  display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 3px;
 }
 .sd-insert-table-grid__cell {
+  display: block;
   box-sizing: border-box;
   width: 24px;
   height: 24px;
@@ -122,6 +146,10 @@ onMounted(() => root.value?.focus());
 .sd-insert-table-grid__cell--on {
   background: var(--sd-ui-menu-item-hover-bg, #e1ebff);
   border-color: var(--sd-ui-menu-item-hover-border, #5a95e5);
+}
+.sd-insert-table-grid:focus-visible [aria-selected='true'] .sd-insert-table-grid__cell {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: -2px;
 }
 .sd-insert-table-grid__label {
   margin-top: 7px;

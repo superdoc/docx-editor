@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { useSuperDocI18n } from '../../../composables/use-superdoc-i18n.js';
-const emit = defineEmits(['command']);
 const props = defineProps({
   active: {
     type: Boolean,

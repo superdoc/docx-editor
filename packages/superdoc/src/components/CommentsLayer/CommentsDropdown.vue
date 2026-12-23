@@ -77,6 +77,15 @@ const focusTrigger = () => {
   if (trigger?.isConnected) trigger.focus({ preventScroll: true });
 };
 
+const deepActiveElement = (element: HTMLElement): Element | null => {
+  const root = element.getRootNode();
+  const win = element.ownerDocument.defaultView;
+  let active: Element | null =
+    win && root instanceof win.ShadowRoot ? root.activeElement : element.ownerDocument.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+};
+
 const dismiss = () => {
   close();
   focusTrigger();
@@ -126,21 +135,13 @@ const sections = computed<MenuSection[]>(() => [
   },
 ]);
 
-const onOptionSelect = async ({ id }: { id: string }) => {
+const onOptionSelect = ({ id }: { id: string }) => {
   const option = props.options.find((candidate) => candidate.key === id);
   if (!option || option.disabled) return;
-  const focusWasInMenu = Boolean(menuEl.value?.contains(document.activeElement));
-  emit('select', option.key, option);
+  const focusWasInMenu = Boolean(menuEl.value && menuEl.value.contains(deepActiveElement(menuEl.value)));
   close();
-  if (!focusWasInMenu) return;
-  await nextTick();
-  restoreFocusDroppedByClosedMenu();
-};
-
-const restoreFocusDroppedByClosedMenu = () => {
-  const active = document.activeElement;
-  const focusMovedByHandler = Boolean(active && active !== document.body && active.isConnected);
-  if (!focusMovedByHandler) focusTrigger();
+  if (focusWasInMenu) focusTrigger();
+  emit('select', option.key, option);
 };
 
 const hasIcon = (option: CommentsDropdownOption) => Boolean(option?.iconString) || Boolean(option?.icon);

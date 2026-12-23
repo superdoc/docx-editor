@@ -2,6 +2,8 @@
 
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
+| `announcements.commentResolved` | Comment resolved |  |  |
+| `announcements.commentResolveFailed` | Could not resolve this comment. |  |  |
 | `announcements.boldOn` | Bold on |  |  |
 | `announcements.boldOff` | Bold off |  |  |
 | `announcements.italicOn` | Italic on |  |  |
@@ -174,6 +176,10 @@
 
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
+| `common.editorLoadFailed` | Failed to load editor. Check console for details. |  |  |
+| `common.pdfLoading` | Loading PDF… |  |  |
+| `common.pdfPageLoading` | Loading page… |  |  |
+| `common.pdfPage` | Page {page} of {total} | `{page}`, `{total}` |  |
 | `common.cancel` | Cancel |  |  |
 | `common.increase` | Increase |  |  |
 | `common.decrease` | Decrease |  |  |
@@ -188,6 +194,21 @@
 
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
+| `contextMenu.acceptInsertion` | Accept Insertion |  |  |
+| `contextMenu.rejectInsertion` | Reject Insertion |  |  |
+| `contextMenu.acceptDeletion` | Accept Deletion |  |  |
+| `contextMenu.rejectDeletion` | Reject Deletion |  |  |
+| `contextMenu.acceptFormatChange` | Accept Format Change |  |  |
+| `contextMenu.rejectFormatChange` | Reject Format Change |  |  |
+| `contextMenu.acceptMove` | Accept Move |  |  |
+| `contextMenu.rejectMove` | Reject Move |  |  |
+| `contextMenu.acceptRevision` | Accept Change |  |  |
+| `contextMenu.rejectRevision` | Reject Change |  |  |
+| `contextMenu.trackChanges` | Track Changes |  |  |
+| `contextMenu.followMove` | Follow Move |  |  |
+| `contextMenu.link` | Link |  |  |
+| `contextMenu.newComment` | New Comment |  |  |
+| `contextMenu.resolveComment` | Resolve Comment |  |  |
 | `contextMenu.acceptChange` | Accept change |  |  |
 | `contextMenu.rejectChange` | Reject change |  |  |
 | `contextMenu.comment` | Comment |  |  |
@@ -257,6 +278,7 @@
 | Key | English | Placeholders | Plural |
 | --- | --- | --- | --- |
 | `editor.sectionBreak` | Section Break |  |  |
+| `editor.addedPageBreak` | Added page break |  |  |
 | `editor.deletedPageBreak` | Deleted page break |  |  |
 | `editor.inlineContent` | Inline content |  |  |
 | `editor.structuredContent` | Structured content |  |  |
@@ -297,6 +319,16 @@
 | `editor.unitInches` | in |  |  |
 | `editor.unitCentimeters` | cm |  |  |
 | `editor.moveTable` | Move table |  |  |
+| `editor.rulerSettings` | Adjust margins and indents |  |  |
+| `editor.rulerLeftMargin` | Left margin |  |  |
+| `editor.rulerRightMargin` | Right margin |  |  |
+| `editor.rulerTopMargin` | Top margin |  |  |
+| `editor.rulerBottomMargin` | Bottom margin |  |  |
+| `editor.rulerApply` | Apply |  |  |
+| `editor.rulerCancel` | Cancel |  |  |
+| `editor.rulerFirstLinePosition` | First line position |  |  |
+| `editor.rulerOtherLinesPosition` | Other lines position |  |  |
+| `editor.rulerPositionOrigin` | Measured from the left edge of the text area. |  |  |
 | `editor.rulerFirstLineIndent` | First Line Indent |  |  |
 | `editor.rulerHangingIndent` | Hanging Indent |  |  |
 | `editor.rulerLeftIndent` | Left Indent |  |  |
@@ -778,6 +810,10 @@
 | `trackChanges.deletedField` | Deleted field |  |  |
 | `trackChanges.addedLink` | Added link |  |  |
 | `trackChanges.deletedLink` | Deleted link |  |  |
+| `trackChanges.addedHeader` | Added header |  |  |
+| `trackChanges.deletedHeader` | Deleted header |  |  |
+| `trackChanges.addedFooter` | Added footer |  |  |
+| `trackChanges.deletedFooter` | Deleted footer |  |  |
 | `trackChanges.addedFootnote` | Added footnote |  |  |
 | `trackChanges.deletedFootnote` | Deleted footnote |  |  |
 | `trackChanges.addedEndnote` | Added endnote |  |  |
@@ -796,6 +832,7 @@
 | `trackChanges.addedText` | Added text |  |  |
 | `trackChanges.deletedText` | Deleted text |  |  |
 | `trackChanges.linkText` | Link text |  |  |
+| `trackChanges.addedPageBreak` | Added page break |  |  |
 | `trackChanges.deletedPageBreak` | Deleted page break |  |  |
 | `trackChanges.deletedParagraphBreak` | Deleted paragraph break |  |  |
 | `trackChanges.addedParagraph` | Added paragraph |  |  |

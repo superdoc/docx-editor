@@ -189,17 +189,15 @@ const shouldShowResolvedComments = computed(() => {
 });
 
 const resolvedCommentDisplayItems = computed(() =>
-  groupedComments.value.resolvedComments.map(
-    (comment): ReviewDirectoryItem => ({
-      id: comment.commentId,
-      comment,
-      floatingInstanceId: null,
-      floatingPageIndex: null,
-      floatingPositionEntry: null,
-      isFloatingInstanceActive: undefined,
-      threadComments: threadCommentsFor(comment),
-    }),
-  ),
+  groupedComments.value.resolvedComments.map((comment): ReviewDirectoryItem => ({
+    id: comment.commentId,
+    comment,
+    floatingInstanceId: null,
+    floatingPageIndex: null,
+    floatingPositionEntry: null,
+    isFloatingInstanceActive: undefined,
+    threadComments: threadCommentsFor(comment),
+  })),
 );
 
 const displayedMainCount = computed(() => (props.showMainComments ? parentCommentDisplayItems.value.length : 0));
@@ -241,15 +239,21 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    v-if="reviewAnalysisLabel"
+    class="review-analysis"
+    :lang="uiLang.surface"
+    role="status"
+    data-testid="review-analysis-progress"
+  >
+    {{ reviewAnalysisLabel }}
+  </div>
+  <div
     ref="listRoot"
     class="comments-list sd-comments-list"
     :lang="uiLang.surface"
-    role="list"
+    :role="totalDisplayItems ? 'list' : undefined"
     :aria-busy="isReviewDirectoryActive && isReviewDirectoryLoading ? 'true' : 'false'"
   >
-    <div v-if="reviewAnalysisLabel" class="review-analysis" role="status" data-testid="review-analysis-progress">
-      {{ reviewAnalysisLabel }}
-    </div>
     <div v-if="showMainComments">
       <ReviewDirectoryListItem
         v-for="(item, index) in parentCommentDisplayItems"

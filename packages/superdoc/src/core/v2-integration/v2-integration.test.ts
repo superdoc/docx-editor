@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vite-plus/test';
 import '../../public/index.js';
+import '@superdoc/docx-engine';
 import {
   createDefaultV2Integration,
   loadDefaultV2Integration,

@@ -10,8 +10,50 @@ import { fixedCommentsLayout } from '../test-support/comments-layout.js';
 import useComment from '../components/CommentsLayer/use-comment.js';
 import SuperDoc from '../SuperDoc.vue';
 
-vi.mock('../components/CommentsLayer/FloatingComments.vue', () => {
-  throw new Error('Synthetic sidebar chunk unavailable');
+vi.mock('../components/CommentsLayer/FloatingComments.vue', async (importOriginal) => {
+  if (!process.versions.bun) throw new Error('Synthetic sidebar chunk unavailable');
+  const { plugin } = (
+    globalThis as typeof globalThis & {
+      Bun: {
+        plugin(options: {
+          name: string;
+          setup(builder: {
+            onResolve(
+              options: { filter: RegExp; namespace?: string },
+              callback: () => { path: string; namespace: string },
+            ): void;
+            onLoad(
+              options: { filter: RegExp; namespace?: string },
+              callback: () => { contents: string; loader: string },
+            ): void;
+          }): void;
+        }): void;
+      };
+    }
+  ).Bun;
+  plugin({
+    name: 'Reject the deferred sidebar import',
+    setup(builder: {
+      onResolve(
+        options: { filter: RegExp; namespace?: string },
+        callback: () => { path: string; namespace: string },
+      ): void;
+      onLoad(
+        options: { filter: RegExp; namespace?: string },
+        callback: () => { contents: string; loader: string },
+      ): void;
+    }) {
+      builder.onResolve({ filter: /^\.\/components\/CommentsLayer\/FloatingComments\.vue$/ }, () => ({
+        path: 'floating-comments',
+        namespace: 'sidebar-load-failure-test',
+      }));
+      builder.onLoad({ filter: /^floating-comments$/, namespace: 'sidebar-load-failure-test' }, () => ({
+        contents: 'throw new Error("Synthetic sidebar chunk unavailable");',
+        loader: 'js',
+      }));
+    },
+  });
+  return importOriginal<typeof import('../components/CommentsLayer/FloatingComments.vue')>();
 });
 
 let wrapper: VueWrapper | null = null;
@@ -65,7 +107,7 @@ it('keeps a pending sidebar comment available and dismissible after its renderer
       stubs: { SurfaceHost: true, PdfViewer: true, CommentDialog: true },
     },
   });
-  await vi.dynamicImportSettled();
+  await vi.waitFor(() => expect(exception).toHaveBeenCalledTimes(1));
   await flushPromises();
   expect(exception).toHaveBeenCalledTimes(1);
   expect(wrapper.find('.superdoc__compact-comment-popover').exists()).toBe(true);

@@ -1,30 +1,7 @@
 import { formatUiMessage } from '@superdoc/common/helpers/format-ui-message';
+import { trackedChangeListLabels } from '@superdoc/common/ui-strings/trackChanges';
 
-export const TRACKED_CHANGE_LIST_LABELS = {
-  mergedListItems: 'Merged list items',
-  splitListItem: 'Split list item',
-  addedToList: 'Added to list',
-  addedItemsToList: '{count, plural, one {Added # item to a list} other {Added # items to a list}}',
-  removedFromList: 'Removed from list',
-  removedItemsFromList: '{count, plural, one {Removed # item from list} other {Removed # items from list}}',
-  indentedItem: 'Indented item',
-  indentedItems: '{count, plural, one {Indented # item} other {Indented # items}}',
-  outdentedItem: 'Outdented item',
-  outdentedItems: '{count, plural, one {Outdented # item} other {Outdented # items}}',
-  changedListLevel: 'Changed list level',
-  changedListStyle: 'Changed list style',
-  changedListStyleFromTo: 'Changed list style: {from} → {to}',
-  listStyleBullets: 'bullets',
-  listStyleNumbers: 'numbers',
-  listStyleLetters: 'letters',
-  listStyleRomanNumerals: 'roman numerals',
-  listStyleOther: 'list',
-  restartedNumbering: 'Restarted numbering',
-  restartedNumberingAt: 'Restarted numbering at {start}',
-  changedIndent: 'Changed indent',
-  changedFormatting: 'Changed formatting',
-  changedListFormattingItems: 'Changed list formatting ({count, plural, one {# item} other {# items}})',
-} as const;
+export const TRACKED_CHANGE_LIST_LABELS = trackedChangeListLabels;
 
 export const TRACKED_CHANGE_ROW_LABELS = {
   addedSectionBreak: 'Added section break',
@@ -33,6 +10,10 @@ export const TRACKED_CHANGE_ROW_LABELS = {
   deletedField: 'Deleted field',
   addedLink: 'Added link',
   deletedLink: 'Deleted link',
+  addedHeader: 'Added header',
+  deletedHeader: 'Deleted header',
+  addedFooter: 'Added footer',
+  deletedFooter: 'Deleted footer',
   addedFootnote: 'Added footnote',
   deletedFootnote: 'Deleted footnote',
   addedEndnote: 'Added endnote',
@@ -51,6 +32,7 @@ export const TRACKED_CHANGE_ROW_LABELS = {
   addedText: 'Added text',
   deletedText: 'Deleted text',
   linkText: 'Link text',
+  addedPageBreak: 'Added page break',
   deletedPageBreak: 'Deleted page break',
   deletedParagraphBreak: 'Deleted paragraph break',
   addedParagraph: 'Added paragraph',

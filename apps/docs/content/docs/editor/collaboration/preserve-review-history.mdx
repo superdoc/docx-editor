@@ -1,0 +1,75 @@
+---
+title: Preserve a reviewer's Undo and Redo
+navTitle: Preserve review history
+description: Commit authenticated suggestion history with accepted room state and recover explicitly from refused native history.
+---
+
+A validating provider must keep the originating writer and the accepted room in agreement. The local result of
+`history.undo()` or `history.redo()` does not confirm server admission. SuperDoc supplies the classifier and
+provider APIs. Your application supplies authorization and storage.
+
+## Commit the existing history evidence
+
+The executable adapter in `examples/collaboration-server/src/agent/suggestion-history.ts`
+uses the public `superdoc/collaboration-validation` types. It stores the accepted Yjs snapshot, immutable
+creation owners, suggestion history and Undo inverses as one record. Its storage callback must replace that
+record atomically and return `undefined` synchronously. An async callback is rejected. A failed write leaves its live metadata unchanged. Run one serialized writer per room,
+or fence the transaction against the room's previous storage revision.
+
+1. Authenticate the connection and verify its client ID, subject, claim and permissions. Classify against the
+   current accepted room with `includeOperations: true`.
+2. Supply `suggestionOwner`, `suggestionHistory` and `undoneSuggestion` from the committed authority record.
+   Never read an inverse from a client request. Native bold creation can return `historyEvidence`; commit it
+   with the update, including the displaced peer actor evidence.
+3. For an authorized Undo, commit the returned `inverse` and the candidate room snapshot together. Keep the
+   creation owner. Remove the old creation history.
+4. For authorized Redo, commit the restored snapshot, consume the inverse and retain any new `historyEvidence`.
+   Preserve the original revision, author and span. A peer's disjoint edit must survive.
+5. Apply and broadcast only the bytes whose snapshot and metadata committed. After a restart, load both from
+   the same saved record. On acceptance, rejection, withdrawal or a reset, retire obsolete history and inverses.
+
+The adapter covers native bold in the main story. It fails explicitly on another story or a tracked-text
+continuation. Those operations need their own story keys and evidence handling. It does not grant permissions:
+verify the actor and role before calling it, including the separate Editor permission for accept and reject.
+Do not add restored formatting a second time through `format.apply`; use the native Redo update and its committed inverse.
+
+## Providers that authorize terminal withdrawal only
+
+Without `undoneSuggestion`, the classifier can recognize native bold Undo as `review/own-suggestion-withdrawn`.
+That decision is terminal. Native Redo then returns `unsupported/unexpected-effect` at the provider even though
+it applied locally. Silently dropping that update leaves the writer with an unsaved suggestion; subsequent
+updates can fail with `unverifiable/pending-structs`. A client cannot detect a silent drop.
+
+On refusal, keep the accepted document unchanged and signal failure through the provider's supported transport.
+For a custom y-websocket provider, use an application close code in the 4000–4999 range and a short refusal reason.
+The executable `examples/collaboration-server/src/agent/confirmed-history.ts` helper runs native Redo and separates local dispatch errors from receipt refusals. Use the SDK's `document.collaboration.waitForServerReceipt()` after the native operation. A receipt confirms a
+transport boundary, not authorization or durable storage. Treat an explicit provider refusal as failed work.
+Close the rejected local session with discard, rejoin from the accepted room using a fresh document, and show
+that the rejected Redo was not saved. The SDK can release the old session and still throw a close acknowledgment
+error with `details.sessionReleased === true`. Supply a strict `isSessionReleased` callback for that SDK outcome. The helper
+keeps the original refusal in `error` and returns the close diagnostic in `closeError`. Other close failures
+propagate without a fresh join because release is unproven. A failed fresh join also propagates. Retry the user's next valid suggestion explicitly in that fresh session;
+do not replay the refused bytes. Do not automatically discard the session after an unknown timeout or error.
+Older clients without confirmation support need application-managed failure UI and a fresh open.
+
+For the SDK caller, wire its release proof explicitly. Keep your existing `isRefusal` and fresh `rejoin` functions:
+
+```ts
+import { SuperDocCliError } from '@superdoc/sdk';
+
+const result = await redoWithReceipt(document, {
+  timeoutMs: 3000,
+  isRefusal,
+  rejoin,
+  isSessionReleased: (error) =>
+    error instanceof SuperDocCliError &&
+    error.details != null &&
+    typeof error.details === 'object' &&
+    'sessionReleased' in error.details &&
+    error.details.sessionReleased === true,
+});
+```
+
+This recovery does not turn a rejected Redo into a saved one. To support native Undo and Redo without replacing
+the session, implement the committed-history path above. The [provider recovery guide](/editor/collaboration/deploy-a-server#refusal-and-recovery)
+explains the transport and client responsibilities.

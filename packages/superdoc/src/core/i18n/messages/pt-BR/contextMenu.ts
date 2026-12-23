@@ -1,6 +1,22 @@
 import type { contextMenu as english } from '@superdoc/common/ui-strings/contextMenu';
 
 export const contextMenu = {
+  acceptInsertion: 'Aceitar Inserção',
+  rejectInsertion: 'Rejeitar Inserção',
+  acceptDeletion: 'Aceitar Exclusão',
+  rejectDeletion: 'Rejeitar Exclusão',
+  acceptFormatChange: 'Aceitar Alteração de Formatação',
+  rejectFormatChange: 'Rejeitar Alteração de Formatação',
+  acceptMove: 'Aceitar Movimentação',
+  rejectMove: 'Rejeitar Movimentação',
+  acceptRevision: 'Aceitar Alteração',
+  rejectRevision: 'Rejeitar Alteração',
+  trackChanges: 'Controlar Alterações',
+  followMove: 'Seguir Movimentação',
+  link: 'Link',
+  newComment: 'Novo Comentário',
+
+  resolveComment: 'Resolver Comentário',
   acceptChange: 'Aceitar Alteração',
   rejectChange: 'Rejeitar Alteração',
   comment: 'Comentar',

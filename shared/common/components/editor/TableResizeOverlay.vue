@@ -34,7 +34,11 @@ const emit = defineEmits<{
         :style="{ left: `${h.left}px`, top: `${h.top}px`, width: `${h.width}px`, height: `${h.height}px` }"
         @pointerdown="(e: PointerEvent) => emit('handle-pointerdown', e, table.key, i)"
       >
-        <span class="sd-table-resize-handle__line v2-table-resize-handle__line" aria-hidden="true"></span>
+        <span
+          class="sd-table-resize-handle__line v2-table-resize-handle__line"
+          :style="h.guideLeft === undefined ? undefined : { position: 'absolute', left: `${h.guideLeft}px` }"
+          aria-hidden="true"
+        ></span>
       </div>
     </template>
     <div

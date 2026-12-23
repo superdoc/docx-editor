@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { defineComponent, h, nextTick, shallowRef } from 'vue';
@@ -14,14 +14,67 @@ import useComment from '../components/CommentsLayer/use-comment.js';
 const sidebarLoad = vi.hoisted(() => ({ pending: Promise.resolve(), finish: () => {} }));
 
 vi.mock('../components/CommentsLayer/FloatingComments.vue', async (importOriginal) => {
+  if (process.versions.bun) {
+    const { plugin } = (
+      globalThis as typeof globalThis & {
+        Bun: {
+          plugin(options: {
+            name: string;
+            setup(builder: {
+              onResolve(
+                options: { filter: RegExp; namespace?: string },
+                callback: () => { path: string; namespace: string },
+              ): void;
+              onLoad(
+                options: { filter: RegExp; namespace?: string },
+                callback: () => { contents: string; loader: string },
+              ): void;
+            }): void;
+          }): void;
+        };
+      }
+    ).Bun;
+    const component = import.meta.resolve('../components/CommentsLayer/FloatingComments.vue');
+    const gate = 'superdoc.test.sidebar-toggle.floating-comments-load';
+    Reflect.set(globalThis, Symbol.for(gate), sidebarLoad);
+    afterAll(() => Reflect.deleteProperty(globalThis, Symbol.for(gate)));
+    plugin({
+      name: 'Deferred FloatingComments test fixture',
+      setup(builder: {
+        onResolve(
+          options: { filter: RegExp; namespace?: string },
+          callback: () => { path: string; namespace: string },
+        ): void;
+        onLoad(
+          options: { filter: RegExp; namespace?: string },
+          callback: () => { contents: string; loader: string },
+        ): void;
+      }) {
+        builder.onResolve({ filter: /^\.\/components\/CommentsLayer\/FloatingComments\.vue$/ }, () => ({
+          path: 'floating-comments',
+          namespace: 'sidebar-toggle-test',
+        }));
+        builder.onLoad({ filter: /^floating-comments$/, namespace: 'sidebar-toggle-test' }, () => ({
+          contents: `export { default } from ${JSON.stringify(component)};
+await globalThis[Symbol.for(${JSON.stringify(gate)})].pending;`,
+          loader: 'js',
+        }));
+      },
+    });
+    return importOriginal<typeof import('../components/CommentsLayer/FloatingComments.vue')>();
+  }
+
   await sidebarLoad.pending;
   return importOriginal<typeof import('../components/CommentsLayer/FloatingComments.vue')>();
 });
 
-vi.mock('@superdoc/v2-browser-shell/vue', () => ({
-  V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
-  Ruler: defineComponent({ setup: () => () => h('div') }),
-}));
+vi.mock('@superdoc/v2-browser-shell/vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
+    Ruler: defineComponent({ setup: () => () => h('div') }),
+  };
+});
 
 vi.mock('../core/v2-integration/v2-integration.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../core/v2-integration/v2-integration.js')>();
@@ -120,7 +173,8 @@ async function mountShell({ realFloating = false, realDialog = false, inline = f
   const setPendingComment = async (comment: { commentId: string; documentId: string } | null) => {
     commentsStore.pendingComment = comment;
     await flushPromises();
-    await vi.dynamicImportSettled();
+    await import('../components/CommentsLayer/FloatingComments.vue');
+    await flushPromises();
   };
   return { broadcastSidebarToggle, setPendingComment, wrapper, commentsStore, store, layout };
 }
@@ -187,8 +241,11 @@ it('preserves a submitting reply through the first deferred sidebar load', async
   const submission = new Promise<{ ok: boolean }>((resolve) => {
     settle = resolve;
   });
-  const submit = vi.spyOn(commentsStore, 'replyCommentV2').mockReturnValueOnce(submission);
-  await original.get('button.reply-btn-primary').trigger('click');
+  const submit = vi.fn<typeof commentsStore.replyCommentV2>().mockReturnValueOnce(submission);
+  commentsStore.replyCommentV2 = submit;
+  const submitButton = original.get('button.reply-btn-primary');
+  expect(submitButton.attributes('disabled')).toBeUndefined();
+  await submitButton.trigger('click');
   expect(submit).toHaveBeenCalledTimes(1);
   try {
     layout.value = { requested: 'sidebar', effective: 'sidebar' };
@@ -251,8 +308,8 @@ describe('sidebar-toggle broadcast', () => {
 it('keeps a committed comment mounted across geometry refresh while removing absent cards and closed contexts', async () => {
   const { wrapper, commentsStore, store } = await mountShell({ realFloating: true });
   showSavedComment({ commentsStore, store });
+  await import('../components/CommentsLayer/FloatingComments.vue');
   await flushPromises();
-  await vi.dynamicImportSettled();
   const sidebar = wrapper.findComponent({ name: 'FloatingComments' });
   expect(sidebar.exists()).toBe(true);
   const mountedSidebar = sidebar.element;

@@ -6888,7 +6888,8 @@
     "default": "var(--sd-popover-radius, var(--sd-radius-200))",
     "deprecated": null,
     "readBy": [
-      "package"
+      "package",
+      "shared"
     ]
   },
   {

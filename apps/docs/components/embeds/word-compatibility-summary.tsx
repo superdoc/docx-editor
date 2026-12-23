@@ -66,8 +66,8 @@ function ColumnTile({
         {column.label}
       </p>
       <p className='sd-wordcompat-summary-tile-value'>
-        <strong>{summary.supportedPercent}%</strong>
-        <span>Full or Partial</span>
+        <strong>{summary.fullPercent}%</strong>
+        <span>Full support</span>
       </p>
       <div aria-hidden='true' className='sd-wordcompat-summary-bar'>
         {chartedRatings
@@ -132,11 +132,11 @@ export function WordCompatibilitySummary({
     <section aria-label='Compatibility summary' className='sd-wordcompat-summary'>
       <div className='sd-wordcompat-summary-overall'>
         <div className='sd-wordcompat-summary-headline'>
-          <p className='sd-wordcompat-summary-figure'>{overall.supportedPercent}%</p>
+          <p className='sd-wordcompat-summary-figure'>{overall.fullPercent}%</p>
           <div>
-            <p className='sd-wordcompat-summary-lead'>of Word feature ratings are Full or Partial</p>
+            <p className='sd-wordcompat-summary-lead'>of Word feature ratings are Full</p>
             <p className='sd-wordcompat-summary-detail'>
-              {count(features)} Word features are each rated four ways (
+              {count(features)} Word features are each rated three ways (
               {ratingColumns.map((column) => column.label).join(', ')})
             </p>
           </div>

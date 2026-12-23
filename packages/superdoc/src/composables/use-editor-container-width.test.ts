@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { defineComponent, h, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { useEditorContainerWidth } from './use-editor-container-width.js';
 
 const observers: Array<{ callback: () => void; observed: Element[]; disconnected: boolean }> = [];
+const originalResizeObserver = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
 
 class ResizeObserverStub {
   private readonly record: { callback: () => void; observed: Element[]; disconnected: boolean };
@@ -20,6 +21,10 @@ class ResizeObserverStub {
   disconnect(): void {
     this.record.disconnected = true;
   }
+}
+
+function stubResizeObserver(value: typeof ResizeObserverStub | undefined) {
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, writable: true, value });
 }
 
 const resize = (element: HTMLElement, width: number) => {
@@ -56,13 +61,14 @@ const buildTree = () => {
 
 afterEach(() => {
   observers.splice(0);
-  vi.unstubAllGlobals();
+  if (originalResizeObserver) Object.defineProperty(window, 'ResizeObserver', originalResizeObserver);
+  else Reflect.deleteProperty(window, 'ResizeObserver');
   document.body.innerHTML = '';
 });
 
 describe('useEditorContainerWidth', () => {
   it('measures and observes the element the editor is mounted in', () => {
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    stubResizeObserver(ResizeObserverStub);
     const { shell, host, root } = buildTree();
     resize(shell, 1300);
     resize(host, 640);
@@ -76,7 +82,7 @@ describe('useEditorContainerWidth', () => {
   });
 
   it('follows the host when it resizes and keeps the last width while it has none', () => {
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    stubResizeObserver(ResizeObserverStub);
     const { host, root } = buildTree();
     resize(host, 640);
     const { wrapper, width } = mountWidth(root);
@@ -90,7 +96,7 @@ describe('useEditorContainerWidth', () => {
   });
 
   it('measures a host that was hidden at mount once it is shown, inside a shell that keeps its size', () => {
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    stubResizeObserver(ResizeObserverStub);
     const { shell, host, root } = buildTree();
     resize(shell, 1300);
     host.style.display = 'none';
@@ -107,7 +113,7 @@ describe('useEditorContainerWidth', () => {
   });
 
   it('leaves out the host padding', () => {
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    stubResizeObserver(ResizeObserverStub);
     const { host, root } = buildTree();
     host.style.padding = '0 32px';
     resize(host, 704);
@@ -119,7 +125,7 @@ describe('useEditorContainerWidth', () => {
   });
 
   it('moves to the parent when the host stops generating a box, and back when it generates one again', () => {
-    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    stubResizeObserver(ResizeObserverStub);
     const { shell, host, root } = buildTree();
     resize(shell, 1000);
     resize(host, 1000);
@@ -143,7 +149,7 @@ describe('useEditorContainerWidth', () => {
   });
 
   it('measures once without ResizeObserver and stays at zero without a root', () => {
-    vi.stubGlobal('ResizeObserver', undefined);
+    stubResizeObserver(undefined);
     const { host, root } = buildTree();
     resize(host, 640);
 

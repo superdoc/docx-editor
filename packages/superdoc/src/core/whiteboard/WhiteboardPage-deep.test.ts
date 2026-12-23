@@ -102,7 +102,7 @@ const mountPage = (opts = {}) => {
   page.setSize({ width: 100, height: 100 });
   const container = document.createElement('div');
   document.body.appendChild(container);
-  page.mount(container);
+  expect(page.mount(container)).toBeUndefined();
   mountedPages.push(page);
   mountedContainers.push(container);
   return { page, renderer, container };

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { mount, flushPromises } from '@vue/test-utils';
-import { defineComponent, h, nextTick } from 'vue';
+import { h, nextTick } from 'vue';
 
 let adapterGetDocument;
 let adapterGetPages;
@@ -19,8 +19,8 @@ vi.mock('../../core/pdf/helpers/read-file', () => ({
   readFileAsArrayBuffer: vi.fn(async (file) => file?.buffer ?? new ArrayBuffer(8)),
 }));
 
-vi.mock('./PdfViewerDocument.vue', () => ({
-  default: defineComponent({
+vi.mock('./PdfViewerDocument.vue', async () => ({
+  default: (await import('vue')).defineComponent({
     name: 'PdfViewerDocumentStub',
     props: ['pdf', 'pages', 'scale', 'config', 'hasTextLayer', 'outputScale'],
     emits: ['page-rendered', 'selection-raw', 'bypass-selection'],
@@ -70,6 +70,37 @@ describe('PdfViewer.vue', () => {
     expect(wrapper.find('.pdf-document-stub').exists()).toBe(true);
   });
 
+  it('keeps the current file busy until its pages load and ignores stale responses', async () => {
+    let finishFirst;
+    let finishPages;
+    adapterGetDocument.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishFirst = resolve;
+        }),
+    );
+    adapterGetPages.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishPages = resolve;
+        }),
+    );
+    const wrapper = mountViewer();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Loading PDF…');
+    await wrapper.setProps({ file: makeFile('second.pdf') });
+    await flushPromises();
+    finishFirst({ numPages: 10 });
+    await flushPromises();
+    expect(wrapper.emitted('document-loaded')).toHaveLength(1);
+    expect(wrapper.get('.sd-pdf-viewer__main').attributes('aria-busy')).toBe('true');
+    finishPages([{ pageNumber: 1 }]);
+    await flushPromises();
+    expect(wrapper.get('.sd-pdf-viewer__main').attributes('aria-busy')).toBe('false');
+    expect(wrapper.text()).not.toContain('Loading PDF…');
+    expect(wrapper.emitted('pages-loaded')).toHaveLength(1);
+  });
+
   it('loads the document and emits document-loaded', async () => {
     const wrapper = mountViewer();
     await flushPromises();
@@ -94,6 +125,7 @@ describe('PdfViewer.vue', () => {
     const wrapper = mountViewer();
     await flushPromises();
     expect(wrapper.emitted('document-error')).toBeTruthy();
+    expect(wrapper.text()).not.toContain('Loading PDF…');
     errSpy.mockRestore();
   });
 
@@ -105,6 +137,7 @@ describe('PdfViewer.vue', () => {
     const wrapper = mountViewer();
     await flushPromises();
     expect(wrapper.emitted('document-error')).toBeTruthy();
+    expect(wrapper.text()).not.toContain('Loading PDF…');
     errSpy.mockRestore();
   });
 

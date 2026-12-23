@@ -1,43 +1,106 @@
 ---
 title: Build accessible Editor experiences
 navTitle: Accessibility
-description: Preserve keyboard access, names, focus, status announcements, and application-owned accessibility around SuperDoc.
+description: Keep SuperDoc's keyboard access, names, and focus working, turn on high contrast, add alt text, and test your page.
 ---
 
-The built-in toolbar and surfaces provide keyboard and ARIA behavior, but the complete experience includes the application shell, custom controls, dialogs, validation, and save state. Accessibility remains a shared responsibility.
+SuperDoc's built-in UI handles keyboard access, names, focus, and announcements. Your application owns the rest of the page: its layout, custom controls, dialogs, and save state. For SuperDoc's status and known limitations, see the [accessibility statement](/resources/accessibility).
+
+To try the keyboard path, Tab from the demo's buttons into the toolbar, move along it with the arrow keys, Tab into the document, and press Escape to leave it.
+
+<AccessibilityPlayground />
 
 ## Preserve the built-in contract
 
-- Keep visible labels or accessible names when replacing toolbar text and icons.
-- Screen readers announce the document as "Document editor", or "Document viewer" in viewing mode, in the interface language. To use the document's own name, set `'editor.documentEditor'` and `'editor.documentViewer'` in `translations`.
-- Do not remove focus outlines without an equally visible replacement.
+- Keep a visible label or an accessible name when you replace toolbar text or icons.
+- Keep focus outlines, or replace them with something just as visible.
 - Give dialogs and floating surfaces a title, `ariaLabel`, or `ariaLabelledBy`.
-- Keep Escape and focus behavior predictable. Do not trap focus in a non-modal floating tool.
-- Let fit-to-width respond to zoom and container changes without preventing browser zoom.
+- Do not trap focus in a floating tool that is not modal.
+- Let fit-to-width follow zoom and container changes, and do not block browser zoom.
+- Screen readers call the document "Document editor", or "Document viewer" in viewing mode. To use the document's own name, set `'editor.documentEditor'` and `'editor.documentViewer'` in `translations`.
 
 ## Select a whole table from the keyboard
 
-As in Word for Windows, Alt+5 on the numeric keypad with Num Lock off selects the whole table that holds the caret. Browsers report that key as Clear, so the `select-table` binding is Alt+Clear. Firefox on Linux reports it as Unidentified on keypad 5, which SuperDoc also accepts. The result is the same selection as a click on the table's move handle: keyboard Cut and Paste then move the table. Screen readers hear "Table selected" in the interface language. The table's selection outline and move handle are local. With collaboration presence on, collaborators see the selected range like any other selection.
+As in Word for Windows, Alt+5 on the numeric keypad, with Num Lock off, selects the table that holds the caret. Cut and Paste then move the table, and screen readers hear "Table selected". The binding is `select-table`. Browsers report that key as Clear, so it is bound to Alt+Clear.
 
-Word for Mac has no default shortcut to select a table, so `select-table-mac` is unbound. Bind it in `keyboardShortcuts.bindings` to give macOS users a key.
+Word for Mac has no shortcut for this, so `select-table-mac` is unbound. Bind it in `keyboardShortcuts.bindings` to give macOS users a key.
 
 ## Leave and return to the document
 
-Tab and Shift+Tab keep their Word behavior inside the document: they indent, insert a tab character, or move between table cells. Keyboard users leave the document text with these keys:
+Inside the document, Tab and Shift+Tab work as in Word: they indent, insert a tab character, or move between table cells. To leave the text:
 
-| Key             | What it does                                                                                                                                                                                                                                                                                                                             |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Escape          | Closes an open menu or popup, leaves header or footer editing, or collapses a selection when you bind `collapse-selection` to it. When there is nothing left to close, it moves focus from the document text to the document frame. Tab and Shift+Tab then move to the next or previous control on the page, such as the comments panel. |
-| Mod+Alt+Shift+M | Moves focus to the built-in toolbar. Without a toolbar, it moves focus to the document frame, like Escape. Mod is Command on macOS and Ctrl on Windows and Linux.                                                                                                                                                                        |
+- **Escape** closes an open menu or popup, or leaves header or footer editing. If you bind `collapse-selection` to Escape, it first collapses a text selection. With nothing left to close or collapse, it moves focus to the document frame. Tab and Shift+Tab then move to the next or previous control on the page.
+- **Mod+Alt+Shift+M** moves focus to the built-in toolbar, or to the document frame when there is no toolbar. Mod is Cmd on macOS and Ctrl on Windows and Linux.
 
-When focus leaves the document text, screen readers hear "Left the document. Press Tab to move on, or type to return." in the interface language. The editor lists both keys in `aria-keyshortcuts` and describes Escape in a hint linked with `aria-describedby`. To return, click the document, type while the document frame has focus, or Tab back into the document. Focus is local to each user, so collaborators' edits never move it back into the text.
+Screen readers then hear "Left the document. Press Tab to move on, or type to return." To return, click the document, Tab back into it, or type while the document frame has focus.
 
-If you rebind or disable `toolbar-focus`, `aria-keyshortcuts` follows your configuration. Escape cannot be rebound, because it is the standard way to leave a keyboard trap.
+Both keys are listed in `aria-keyshortcuts`, which follows your configuration if you rebind or disable `toolbar-focus`. Escape cannot be rebound.
+
+## Turn on high contrast mode
+
+High contrast mode restyles the built-in toolbar and its menus, black on white by default. This example mounts the toolbar in `<div id="toolbar"></div>` and follows the reader's [`prefers-contrast`](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-contrast) setting. Pass `true` to turn it on for everyone.
+
+<include>../../../snippets/editor/accessibility-high-contrast.ts#example</include>
+
+- Make the first call in `onReady`. A call made before the Editor is ready does nothing.
+- It does not restyle the context menu or the comments.
+- To change the colors, set the `--sd-ui-toolbar-high-contrast-bg`, `-text`, `-border`, `-active-bg`, and `-active-text` tokens. See [Theming](/editor/theming).
+
+## Reflow at narrow widths
+
+The default page layout keeps its printed width, so it does not reflow at narrow widths or high zoom. To reflow the text, turn on [web layout](/editor/built-in-ui/responsive-layout#reflow-document-content).
+
+## Add image descriptions (alt text)
+
+The built-in UI has no alt text control, but your application can add one with the Document API. This example asks the author about each image that has neither a description nor a decorative mark. `askAuthor` stands for your own dialog.
+
+<include>../../../snippets/editor/accessibility-document-api.ts#alt-text</include>
+
+- [`images.list`](/document-api/reference/images/list) reports each image's description and decorative mark.
+- [`images.setAltText`](/document-api/reference/images/set-alt-text) sets a description and clears the decorative mark. [`images.setDecorative`](/document-api/reference/images/set-decorative) sets the mark.
+- For a table's title and description, use [`tables.setAltText`](/document-api/reference/tables/set-alt-text).
 
 ## Own custom UI semantics
 
-Use native buttons, inputs, and selects whenever possible. Mirror command `active` with `aria-pressed`, disable unavailable actions, and announce async save or mutation outcomes through a polite live region. Return focus to the document when a temporary control closes and preserve the selection when a composer takes focus.
+- Use native buttons, inputs, and selects where you can.
+- Mirror a command's `active` state with `aria-pressed`, and disable actions that are not available.
+- Announce save results and other async outcomes in a polite live region.
+- When a temporary control closes, return focus to the document. Keep the selection when a composer takes focus.
+- Keyboard shortcut metadata does not install a listener. Bind shortcuts yourself, avoid keys that browsers and screen readers use, and run each one through the same command as its visible control.
 
-Keyboard shortcut metadata does not install a listener. The application must bind shortcuts, prevent conflicts with browser and assistive-technology commands, and route every shortcut through the same command handle as its visible control.
+## Test your implementation
 
-Test keyboard-only navigation, high contrast, 200% browser zoom, reduced motion, and at least one screen reader on supported browsers. Automated checks catch markup defects but do not prove that document editing is understandable.
+SuperDoc is responsible for the Editor; the page around it is yours. Test it three ways.
+
+**1. By hand.** Turn on high contrast mode and log where focus lands:
+
+<include>../../../snippets/editor/accessibility-testing.ts#example</include>
+
+Then put the mouse away. Tab into the toolbar, use the arrow keys, press Escape in the document, and check that focus is always visible and never stuck. Do not set `tabindex` on the toolbar; it manages its own Tab stop.
+
+**2. With an automated scan.** This Playwright test runs [`@axe-core/playwright`](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) with the WCAG 2.2 Level A and AA rules. It waits for a `data-editor-ready` attribute that your `onReady` callback sets:
+
+```ts
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+test('the editor page has no WCAG violations that axe can detect', async ({ page }) => {
+  await page.goto('/your-editor-page');
+  await page.locator('html[data-editor-ready]').waitFor();
+
+  const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+  expect(results.violations).toEqual([]);
+});
+```
+
+Run it again with forced colors and reduced motion:
+
+```ts
+await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+```
+
+A scan catches markup problems, not whether editing makes sense. [Accessibility testing](https://playwright.dev/docs/accessibility-testing) in the Playwright docs has more options.
+
+**3. With zoom and a screen reader.** Check the page at 200% and 400% browser zoom, and with at least one screen reader.

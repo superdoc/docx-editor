@@ -1,13 +1,13 @@
 import type * as PageTree from 'fumadocs-core/page-tree';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, extname, join, relative } from 'node:path';
+import { basename, dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { test, type TestContext } from 'node:test';
 import ts from 'typescript';
-import { loader, type MetaData, type VirtualFile } from 'fumadocs-core/source';
+import { loader, type MetaData, type PageData, type VirtualFile } from 'fumadocs-core/source';
 import type { ReactNode } from 'react';
 import type { PermissionResolverParams, ProofingSegment, SuperDocMutationAffect } from 'superdoc';
 import type { SelectionSlice, SelectionTarget, SliceStatus } from 'superdoc/ui';
@@ -192,21 +192,26 @@ function resolverParams(permission: string): PermissionResolverParams {
 const appRoot = fileURLToPath(new URL('../', import.meta.url));
 const contentRoot = new URL('../content/docs/', import.meta.url);
 const changelogRoot = new URL('../content/changelog/', import.meta.url);
-const RAW_TEXT = { serializers: [(value: string) => value] };
-const recording = (name: string) => fileURLToPath(new URL(`__snapshots__/content/${name}.txt`, import.meta.url));
+const nodeExecutable = process.env.SUPERDOC_NODE_EXECUTABLE ?? process.execPath;
 
-test('config, interface string, icon, and styling hook references regenerate to the committed files', () => {
+async function assertRecordedExample(actual: string, name: string) {
+  const file = new URL(`__snapshots__/content/${name}.txt`, import.meta.url);
+  assert.equal(actual, await readFile(file, 'utf8'), `Recorded example: ${name}`);
+}
+
+test('config, interface string, icon, and styling hook references regenerate to the committed files', async () => {
+  const docsWorkspace = dirname(await realpath(new URL('../package.json', import.meta.url)));
   for (const script of [
     'generate:config-reference',
     'generate:interface-strings',
     'generate:icon-gallery',
     'generate:styling-hooks',
   ]) {
-    const generate = spawnSync('pnpm', ['run', script], { cwd: appRoot, encoding: 'utf8' });
+    const generate = spawnSync('pnpm', ['run', script], { cwd: docsWorkspace, encoding: 'utf8' });
     assert.equal(generate.status, 0, generate.stderr);
   }
   const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'generated'], {
-    cwd: appRoot,
+    cwd: docsWorkspace,
     encoding: 'utf8',
   });
   assert.equal(status.status, 0, status.stderr);
@@ -673,6 +678,9 @@ const surfaceLifecycleDemoUrl = new URL('../components/embeds/surface-lifecycle-
 const externalSurfaceExampleUrl = new URL('../snippets/editor/external-surface.ts', import.meta.url);
 const localizationPageUrl = new URL('../content/docs/editor/localization/index.mdx', import.meta.url);
 const localizationPlaygroundUrl = new URL('../components/embeds/localization-playground.tsx', import.meta.url);
+const accessibilityStatementUrl = new URL('../content/docs/resources/accessibility.mdx', import.meta.url);
+const accessibilityGuideUrl = new URL('../content/docs/editor/accessibility.mdx', import.meta.url);
+const accessibilityPlaygroundUrl = new URL('../components/embeds/accessibility-playground.tsx', import.meta.url);
 const themingPageUrl = new URL('../content/docs/editor/theming.mdx', import.meta.url);
 const themePlaygroundUrl = new URL('../components/embeds/theme-playground.tsx', import.meta.url);
 const themeExampleUrl = new URL('../snippets/editor/theme.ts', import.meta.url);
@@ -808,6 +816,7 @@ function createReviewFindingsCapture() {
 }
 
 const registeredComponents = new Set([
+  'AccessibilityPlayground',
   'Card',
   'Cards',
   'Callout',
@@ -2380,6 +2389,39 @@ test('the theming guide turns on the opt-in cascade with library-neutral token n
   );
   assert.match(page, /\[let every surface follow the core\]\(#let-every-surface-follow-the-core\)/u);
   assert.doesNotMatch(page, /^#+ .*(?:shadcn|MUI|Chakra)/imu);
+});
+
+test('the accessibility statement has no code, and the Editor guide holds the examples and the live demo', async () => {
+  const [statement, guide, demo] = await Promise.all(
+    [accessibilityStatementUrl, accessibilityGuideUrl, accessibilityPlaygroundUrl].map((url) => readFile(url, 'utf8')),
+  );
+
+  assert.doesNotMatch(statement, /```|<include>/u);
+  assert.match(statement, /\(\/editor\/accessibility#turn-on-high-contrast-mode\)/u);
+  assert.match(statement, /\(\/editor\/accessibility#add-image-descriptions-alt-text\)/u);
+  assert.match(statement, /\(\/editor\/built-in-ui\/responsive-layout#reflow-document-content\)/u);
+
+  for (const snippet of [
+    'accessibility-high-contrast.ts',
+    'accessibility-document-api.ts',
+    'accessibility-testing.ts',
+  ]) {
+    assert.ok(guide.includes(`snippets/editor/${snippet}`), `the Editor guide includes ${snippet}`);
+  }
+  const keyboardHint = guide.indexOf("Tab from the demo's buttons into the toolbar");
+  assert.ok(
+    keyboardHint >= 0 && keyboardHint < guide.indexOf('<AccessibilityPlayground />'),
+    'the keyboard hint comes before the demo',
+  );
+  assert.ok(
+    guide.includes('<div id="toolbar"></div>'),
+    'the guide adds the toolbar mount the high contrast example uses',
+  );
+
+  assert.match(demo, /setHighContrastMode\(next\)/u);
+  assert.match(demo, /viewOptions: \{ layout: 'web' \}/u);
+  assert.match(demo, /aria-pressed=\{highContrast\}/u);
+  assert.match(demo, /aria-pressed=\{width === option\.id\}/u);
 });
 
 test('the localization guide opens with a live language playground', async () => {
@@ -5054,7 +5096,7 @@ test('the Context menu configuration explorer renders valid canonical examples',
   assert.doesNotMatch(markdown, /customItems|includeDefaultItems/u);
 });
 
-test('the Search configuration explorer renders valid nested examples', async (t) => {
+test('the Search configuration explorer renders valid nested examples', async () => {
   const { searchConfigExplorer } = await import('../lib/search-config-explorer.ts');
   const { configFieldTemplate, renderConfigReferenceMarkdown } = await import('../lib/config-explorer.ts');
   const names = searchConfigExplorer.fields.map((field) => field.name);
@@ -5081,7 +5123,7 @@ test('the Search configuration explorer renders valid nested examples', async (t
   assert.equal(field('strings.noResults')?.default, "'No results'");
 
   const positionExample = configFieldTemplate(searchConfigExplorer, group('position'), field('floating.placement'));
-  t.assert.fileSnapshot(positionExample, recording('search-floating-placement'), RAW_TEXT);
+  await assertRecordedExample(positionExample, 'search-floating-placement');
   const textExample = configFieldTemplate(searchConfigExplorer, group('text'), field('strings.noResults'));
   assert.match(textExample, /strings: \{\n\s+noResults: 'No matches'/u);
   assert.doesNotMatch(textExample, /noResultsLabel/u);
@@ -5093,7 +5135,7 @@ test('the Search configuration explorer renders valid nested examples', async (t
   assert.doesNotMatch(markdown, /replaceEnabled|includeDeletedText|noResultsLabel/u);
 });
 
-test('the Toolbar configuration explorer covers every canonical option', async (t) => {
+test('the Toolbar configuration explorer covers every canonical option', async () => {
   const generatedToolbarConfig = await readConfigReference(generatedToolbarConfigUrl);
   const { toolbarConfigExplorer } = await import('../lib/toolbar-config-explorer.ts');
   const { configFieldTemplate, renderConfigReferenceMarkdown } = await import('../lib/config-explorer.ts');
@@ -5141,11 +5183,7 @@ test('the Toolbar configuration explorer covers every canonical option', async (
   const items = field('items');
   const controls = group('controls');
   assert.ok(items && controls);
-  t.assert.fileSnapshot(
-    configFieldTemplate(toolbarConfigExplorer, controls, items),
-    recording('toolbar-items'),
-    RAW_TEXT,
-  );
+  await assertRecordedExample(configFieldTemplate(toolbarConfigExplorer, controls, items), 'toolbar-items');
 
   const markdown = renderConfigReferenceMarkdown(toolbarConfigExplorer);
   assert.match(markdown, /\| `items` \|/u);
@@ -5157,7 +5195,7 @@ test('the Toolbar configuration explorer covers every canonical option', async (
   );
 });
 
-test('the Comments configuration explorer keeps layout and actions in their canonical namespaces', async (t) => {
+test('the Comments configuration explorer keeps layout and actions in their canonical namespaces', async () => {
   const [
     generatedCommentsConfig,
     generatedCommentsResponsiveConfig,
@@ -5232,10 +5270,9 @@ test('the Comments configuration explorer keeps layout and actions in their cano
   const level = field('interaction.comments.level');
   const actions = group('actions');
   assert.ok(level && actions);
-  t.assert.fileSnapshot(
+  await assertRecordedExample(
     configFieldTemplate(commentsConfigExplorer, actions, level),
-    recording('comments-interaction-level'),
-    RAW_TEXT,
+    'comments-interaction-level',
   );
 
   const markdown = renderConfigReferenceMarkdown(commentsConfigExplorer);
@@ -5481,6 +5518,26 @@ test('every meta.json page entry resolves to real content', async () => {
   assert.deepEqual(unresolved, []);
 });
 
+test('a draft page is served by the local dev server and left out of the deployed site and its sidebar', async () => {
+  const { withoutDraftPages } = await import('../lib/draft-pages.ts');
+  type DraftAware = { pageData: PageData & { draft?: boolean }; metaData: MetaData };
+  const files: VirtualFile<DraftAware>[] = [
+    { type: 'page', path: 'published.mdx', data: { title: 'Published' } },
+    { type: 'page', path: 'unfinished.mdx', data: { title: 'Unfinished', draft: true } },
+    { type: 'meta', path: 'meta.json', data: { pages: ['published', 'unfinished'] } },
+  ];
+  const site = (includeDrafts: boolean) => {
+    const built = loader({ baseUrl: '/', source: withoutDraftPages({ files }, includeDrafts) });
+    return {
+      pages: built.getPages().map((page) => page.url),
+      sidebar: built.pageTree.children.map((node) => node.name),
+    };
+  };
+
+  assert.deepEqual(site(true), { pages: ['/published', '/unfinished'], sidebar: ['Published', 'Unfinished'] });
+  assert.deepEqual(site(false), { pages: ['/published'], sidebar: ['Published'] });
+});
+
 test('every sidebar section ends with the Resources group without repeating its own pages, and the section picker always lists Resources', async () => {
   const layout = await readFile(layoutUrl, 'utf8');
   assert.doesNotMatch(layout, /links:/u);
@@ -5489,9 +5546,9 @@ test('every sidebar section ends with the Resources group without repeating its 
   assert.equal(resources.root, true);
   assert.deepEqual(resources.pages, [
     'how-superdoc-works',
-    'word-compatibility',
     'package-compatibility',
     'security',
+    'accessibility',
     '[Migrate from v1](/editor/migrate-from-v1/overview)',
     'license',
     '[Performance](/editor/performance-and-large-documents)',
@@ -6000,7 +6057,7 @@ globalThis.fetch = async (url) =>
 `,
   );
   const compare = (...versions: string[]) =>
-    spawnSync(process.execPath, ['--import', pathToFileURL(fetchStubPath).href, scriptPath, ...versions], {
+    spawnSync(nodeExecutable, ['--import', pathToFileURL(fetchStubPath).href, scriptPath, ...versions], {
       encoding: 'utf8',
     });
 
@@ -6036,7 +6093,7 @@ test('included code resolves inside a typechecked source directory', async () =>
       includedSnippets.add(examplePath);
 
       if (/\.(?:js|mjs|cjs)$/u.test(examplePath)) {
-        const syntax = spawnSync(process.execPath, ['--check', examplePath], { encoding: 'utf8' });
+        const syntax = spawnSync(nodeExecutable, ['--check', examplePath], { encoding: 'utf8' });
         if (syntax.status !== 0) invalidIncludes.push(`${file.pathname}: ${syntax.stderr.trim()}`);
       }
     }

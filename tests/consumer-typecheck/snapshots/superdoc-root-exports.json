@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T09:47:15.902Z",
+  "generatedAt": "2026-12-17T14:00:59.335Z",
   "ticket": "SD-3212 PR A0",
   "package": "superdoc",
   "rootExport": {
@@ -367,6 +367,7 @@
         "defineSuperDocExtension",
         "getBuiltInKeyboardShortcuts",
         "getFileObject",
+        "getSuperDocMessage",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
       ],
@@ -728,6 +729,7 @@
         "defineSuperDocExtension",
         "getBuiltInKeyboardShortcuts",
         "getFileObject",
+        "getSuperDocMessage",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
       ],
@@ -748,6 +750,7 @@
         "defineSuperDocExtension",
         "getBuiltInKeyboardShortcuts",
         "getFileObject",
+        "getSuperDocMessage",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
       ],
@@ -768,6 +771,7 @@
         "defineSuperDocExtension",
         "getBuiltInKeyboardShortcuts",
         "getFileObject",
+        "getSuperDocMessage",
         "listPermissionRangeEditors",
         "resolvePermissionRangeEditor"
       ],
@@ -775,11 +779,11 @@
     }
   },
   "counts": {
-    "types.import": 355,
-    "types.require": 355,
-    "import": 14,
-    "require": 14,
-    "union": 355
+    "types.import": 356,
+    "types.require": 356,
+    "import": 15,
+    "require": 15,
+    "union": 356
   },
   "divergences": {
     "typesImportVsRequire": {

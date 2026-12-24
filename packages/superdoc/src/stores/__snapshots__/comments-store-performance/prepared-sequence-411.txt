@@ -53,7 +53,11 @@ version 1: apply prepared rows prepared-13 prepared-14 prepared-15 prepared-16 p
   pending: null
   text: ""
   mentions: []
-  selectionPosition: null
+  selectionPosition.left: 0
+  selectionPosition.top: 0
+  selectionPosition.width: 0
+  selectionPosition.height: 0
+  selectionPosition.source: null
   presentations.doc-1.epoch: "epoch-1"
   presentations.doc-1.baseVersion: 0
   presentations.doc-1.version: 1

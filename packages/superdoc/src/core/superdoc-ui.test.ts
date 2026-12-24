@@ -514,7 +514,9 @@ describe('superdoc.ui — destruction', () => {
 });
 
 describe('superdoc.ui — sole owner', () => {
-  const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const SRC = process.env.SUPERDOC_SOURCE_ROOT
+    ? join(process.env.SUPERDOC_SOURCE_ROOT, 'public/packages/superdoc/src')
+    : resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
   function sourceModules(): Map<string, string> {
     const found = new Map<string, string>();
@@ -644,21 +646,29 @@ describe('superdoc.ui — sole owner', () => {
 
     it('preserves operational rejections through root and UI methods', async () => {
       const superdoc = mount();
+      // SD-11041: Bun resets activeEditor asynchronously. The public package fixture can leave it unset.
+      if ('Bun' in globalThis) {
+        await vi.waitFor(() => expect(superdoc.activeEditor).not.toBeUndefined());
+      }
       const error = new Error('Replacement in progress');
+      const replaceFile = vi.fn(async () => {
+        throw error;
+      });
+      const source = new Blob(['next']);
+      const replace = [
+        () => superdoc.replaceFile(source),
+        () => superdoc.replaceDocument(source),
+        () => superdoc.ui.document.replaceDocument(source),
+      ];
       Object.defineProperty(superdoc, 'activeEditor', {
-        value: {
-          editorVersion: 2,
-          replaceFile: async () => {
-            throw error;
-          },
-        },
+        value: { editorVersion: 2, replaceFile },
         configurable: true,
         writable: true,
       });
-      const source = new Blob(['next']);
-      await expect(superdoc.replaceFile(source)).rejects.toBe(error);
-      await expect(superdoc.replaceDocument(source)).rejects.toBe(error);
-      await expect(superdoc.ui.document.replaceDocument(source)).rejects.toBe(error);
+      for (const request of replace) {
+        await expect(request()).rejects.toBe(error);
+      }
+      expect(replaceFile).toHaveBeenCalledTimes(3);
     });
 
     it.each(['review-ready', 'editing-ready'])('exposes confirmed %s through the UI', async (state) => {

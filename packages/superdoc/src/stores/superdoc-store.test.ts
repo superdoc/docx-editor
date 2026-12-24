@@ -7,7 +7,15 @@ import { DOCX, PDF, HTML, getFileObject } from '@superdoc/common';
 import { normalizeDocumentEntry } from '../core/helpers/file.js';
 import { DocumentLoadError } from '../core/helpers/document-load.js';
 import type { Document, InternalConfig, RuntimeDocument, SuperDocExceptionPayload } from '../core/types/index.js';
-import { collectGarbage } from '../test-support/collect-garbage.js';
+import { collectGarbage as collectNodeGarbage } from '../test-support/collect-garbage.js';
+
+async function collectGarbage() {
+  if (!process.versions.bun) return collectNodeGarbage();
+  for (let turn = 0; turn < 5; turn++) {
+    await new Promise<void>((done) => setImmediate(done));
+    (globalThis as typeof globalThis & { Bun: { gc(force: boolean): void } }).Bun.gc(true);
+  }
+}
 
 vi.mock('@superdoc/common', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@superdoc/common')>();

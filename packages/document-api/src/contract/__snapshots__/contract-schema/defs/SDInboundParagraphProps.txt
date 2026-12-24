@@ -6,7 +6,8 @@
         "left",
         "center",
         "right",
-        "justify"
+        "justify",
+        "distributed"
       ]
     },
     "indent": {

@@ -197,6 +197,13 @@ void metadata.getRect({ id: 'cite-001' });
 void metadata.scrollIntoView({ id: 'cite-001' });
 
 const selection: SelectionHandle = ui.selection;
+const releaseImageToolbar: () => void = selection.registerExternalToolbar(globalThis.document.createElement('div'));
+const selectedImageId: string | undefined = selection.getSnapshot().selectedImage?.sdImageId;
+selection.observe(({ selectedImage }) => {
+  selectedImage?.sdImageId satisfies string | undefined;
+});
+releaseImageToolbar();
+void selectedImageId;
 const _selectionCurrent: AssertEqual<ReturnType<SelectionHandle['current']>, SelectionInfo | null> = true;
 const _selectionApplyAndWaitInput: AssertEqual<
   Parameters<SelectionHandle['applyAndWait']>,

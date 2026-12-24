@@ -480,32 +480,33 @@ describe('FloatingComments sidebar continuity', () => {
     await settleLayout();
   };
 
+  const committedInstance = (id: string, top: number, anchorTop: number, isOffscreenReviewCard: boolean) => ({
+    id,
+    rowId: id,
+    threadId: id,
+    version: 1,
+    pageIndex: 0,
+    positionKey: id,
+    positionEntry: makePosition(id, anchorTop),
+    anchorTop,
+    anchorBottom: anchorTop + 20,
+    top,
+    height: 110,
+    isPrimary: true,
+    isOffscreenReviewCard,
+    mount: true,
+  });
+
   it.each([-6, 6])(
     'keeps committed offscreen cards at their worker positions after a %ipx alignment request',
     async (offset) => {
-      const instance = (id, top, anchorTop, isOffscreenReviewCard) => ({
-        id,
-        rowId: id,
-        threadId: id,
-        version: 1,
-        pageIndex: 0,
-        positionKey: id,
-        positionEntry: makePosition(id, anchorTop),
-        anchorTop,
-        anchorBottom: anchorTop + 20,
-        top,
-        height: 110,
-        isPrimary: true,
-        isOffscreenReviewCard,
-        mount: true,
-      });
       commentsStore.committedReviewPresentations = {
         'doc-1': {
           rowVersions: { 'tc-a': 1, 'tc-b': 1 },
           threads: {},
           groupOrder: { open: ['tc-a', 'tc-b'], resolved: [] },
           updateContext: vi.fn(),
-          instances: [instance('tc-a', 333, 333, false), instance('tc-b', -111, -30, true)],
+          instances: [committedInstance('tc-a', 333, 333, false), committedInstance('tc-b', -111, -30, true)],
         },
       };
       const wrapper = await mountSidebar([
@@ -991,6 +992,161 @@ describe('FloatingComments sidebar continuity', () => {
       wrapper.unmount();
     }
   });
+
+  it('mounts an already active comment with an ID matching an object property', async () => {
+    const id = 'constructor';
+    commentsStore.activeComment = id;
+    const wrapper = await mountSidebar([{ id, top: 100 }], { tracked: false });
+    try {
+      expect(wrapper.get('.comment-placeholder').attributes('data-comment-id')).toBe(id);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps the next card in place when focus leaves a reply in a translated sidebar', async () => {
+    const wrapper = await mountSidebar(
+      [
+        { id: 'reply', top: 100 },
+        { id: 'next', top: 535 },
+      ],
+      {
+        tracked: false,
+        commentDialogStub: { template: '<div class="comments-dialog"><button>Resolve</button></div>' },
+      },
+    );
+    try {
+      await activateAt('reply', 106);
+      commentsStore.replyingCommentId = 'reply';
+      const [first, next] = wrapper.findAll<HTMLButtonElement>('button').map((button) => button.element);
+      first.focus();
+      outerScrollTop = 140;
+      window.dispatchEvent(new Event('scroll'));
+      await settleLayout();
+      const before = next.getBoundingClientRect().top;
+      expect(before).toBeLessThan(parent.getBoundingClientRect().bottom);
+      next.focus();
+      await settleLayout();
+      expect(document.activeElement).toBe(next);
+      expect(next.getBoundingClientRect().top).toBe(before);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it('keeps adjacent cards packed while focus moves from an offscreen reply through the sidebar', async () => {
+    const wrapper = await mountSidebar(
+      [
+        { id: 'reply', top: 100 },
+        { id: 'next', top: 185 },
+        { id: 'last', top: 210 },
+      ],
+      {
+        tracked: false,
+        commentDialogStub: { template: '<div class="comments-dialog"><button>Resolve</button></div>' },
+      },
+    );
+    try {
+      await activateAt('reply', 100);
+      commentsStore.replyingCommentId = 'reply';
+      const [reply, next, last] = wrapper.findAll<HTMLButtonElement>('button').map((button) => button.element);
+      reply.focus();
+      outerScrollTop = 200;
+      window.dispatchEvent(new Event('scroll'));
+      await settleLayout();
+
+      const tops = () => [next, last].map((button) => button.getBoundingClientRect().top);
+      const packed = tops();
+      expect(packed[0]).toBeGreaterThan(0);
+      expect(packed[0]).toBeGreaterThan(reply.getBoundingClientRect().bottom);
+      expect(packed[1]).toBeGreaterThan(next.getBoundingClientRect().bottom);
+      for (const button of [next, last, next]) {
+        button.focus();
+        await settleLayout();
+        expect(document.activeElement).toBe(button);
+        expect(tops()).toEqual(packed);
+      }
+
+      const outside = parent.appendChild(document.createElement('button'));
+      outside.focus();
+      await settleLayout();
+      expect(document.activeElement).toBe(outside);
+      expect(reply.getBoundingClientRect().bottom).toBeLessThan(0);
+      expect(next.getBoundingClientRect().top).toBe(185 - outerScrollTop);
+
+      const released = tops();
+      last.focus();
+      await settleLayout();
+      expect(tops()).toEqual(released);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each(['committed', 'local'])(
+    'keeps a focused card at its anchor while its controls are visible (%s)',
+    async (layout) => {
+      const id = 'reply';
+      const publish = (top: number, isOffscreenReviewCard: boolean) => {
+        if (layout === 'committed') {
+          commentsStore.committedReviewPresentations = {
+            'doc-1': {
+              rowVersions: { [id]: 1, next: 1 },
+              threads: {},
+              groupOrder: { open: [id, 'next'], resolved: [] },
+              updateContext: vi.fn(),
+              instances: [
+                committedInstance(id, top, 100, isOffscreenReviewCard),
+                committedInstance('next', 225, 150, false),
+              ],
+            },
+          };
+        }
+      };
+      publish(100, false);
+      const wrapper = await mountSidebar(
+        [
+          { id, top: 100 },
+          { id: 'next', top: 150 },
+        ],
+        {
+          tracked: false,
+          commentDialogStub: {
+            template: '<div class="comments-dialog"><button>Cancel</button><button>Reply</button></div>',
+          },
+        },
+      );
+      try {
+        await activateAt(id, 100);
+        const [cancel, reply] = wrapper.findAll<HTMLButtonElement>('button').map((button) => button.element);
+        const card = wrapper.get('.comment-placeholder').element;
+        cancel.focus();
+        outerScrollTop = 140;
+        publish(29, true);
+        window.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+        expect(card.getBoundingClientRect().top).toBe(-40);
+        const next = wrapper.get('[data-comment-id="next"]').element;
+        expect(next.getBoundingClientRect().top).toBeGreaterThan(card.getBoundingClientRect().bottom);
+        reply.focus();
+        await settleLayout();
+        expect(card.getBoundingClientRect().top).toBe(-40);
+        reply.blur();
+        await settleLayout();
+        expect(card.getBoundingClientRect().bottom).toBeLessThan(0);
+
+        cancel.focus();
+        await settleLayout();
+        expect(card.getBoundingClientRect().top).toBe(-40);
+        cancel.remove();
+        window.dispatchEvent(new Event('scroll'));
+        await settleLayout();
+        expect(card.getBoundingClientRect().bottom).toBeLessThan(0);
+      } finally {
+        wrapper.unmount();
+      }
+    },
+  );
 
   it('moves an active card offscreen when its document anchor leaves the viewport', async () => {
     const wrapper = await mountSidebar([{ id: 'tc-a', top: 200 }]);

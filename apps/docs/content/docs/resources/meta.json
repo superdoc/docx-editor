@@ -3,9 +3,9 @@
   "root": true,
   "pages": [
     "how-superdoc-works",
-    "word-compatibility",
     "package-compatibility",
     "security",
+    "accessibility",
     "[Migrate from v1](/editor/migrate-from-v1/overview)",
     "license",
     "[Performance](/editor/performance-and-large-documents)",

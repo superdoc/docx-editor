@@ -2,16 +2,18 @@ import { globalPropertiesWith } from '../test-support/global-properties.js';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
-import { defineComponent, h } from 'vue';
 import { EventEmitter } from 'eventemitter3';
 import { useSuperdocStore } from '../stores/superdoc-store.js';
 import { normalizeUiConfig } from '../core/config/normalize-ui-config.js';
 import SuperDoc from '../SuperDoc.vue';
 
-vi.mock('@superdoc/v2-browser-shell/vue', () => ({
-  V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
-  Ruler: defineComponent({ setup: () => () => h('div') }),
-}));
+vi.mock('@superdoc/v2-browser-shell/vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
+    Ruler: defineComponent({ setup: () => () => h('div') }),
+  };
+});
 
 const LETTER_PAGE_WIDTH_PX = 816;
 
@@ -46,10 +48,13 @@ const resize = (element: HTMLElement, width: number) => {
 };
 
 const mounted: VueWrapper[] = [];
+const originalResizeObserver = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   observers.splice(0);
   vi.unstubAllGlobals();
+  if (originalResizeObserver) Object.defineProperty(window, 'ResizeObserver', originalResizeObserver);
+  else Reflect.deleteProperty(window, 'ResizeObserver');
   document.head.innerHTML = '';
   document.body.innerHTML = '';
 });
@@ -64,6 +69,7 @@ async function mountFitWidth({
   canvasStyle?: string;
 }) {
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, writable: true, value: ResizeObserverStub });
   const mountWrapperStyle = document.createElement('style');
   mountWrapperStyle.textContent = '#editor-canvas > div { display: contents; }';
   document.head.appendChild(mountWrapperStyle);

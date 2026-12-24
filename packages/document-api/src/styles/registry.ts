@@ -45,6 +45,8 @@ const FONT_FAMILY_SCHEMA: ValueSchema = {
   },
 };
 
+export const THEME_FONT_KEYS: ReadonlySet<string> = new Set(['asciiTheme', 'hAnsiTheme', 'eastAsiaTheme', 'cstheme']);
+
 const COLOR_SCHEMA: ValueSchema = {
   kind: 'object',
   children: {

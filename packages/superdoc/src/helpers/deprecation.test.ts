@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vite-plus/test';
 import {
   warnOnce,
   createDeprecatedEditorProxy,
@@ -34,11 +34,17 @@ function mockEditorFields() {
   };
 }
 
-describe('warnOnce', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-  });
+let warnSpy: { mockRestore(): void };
 
+beforeEach(() => {
+  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  warnSpy.mockRestore();
+});
+
+describe('warnOnce', () => {
   it('should emit console.warn on first call', () => {
     const key = `test:${Math.random()}`;
     warnOnce(key, 'first call');
@@ -63,10 +69,6 @@ describe('warnOnce', () => {
 });
 
 describe('createDeprecatedEditorProxy', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-
   describe('guard clauses', () => {
     it('should return null when passed null', () => {
       expect(createDeprecatedEditorProxy(null)).toBe(null);

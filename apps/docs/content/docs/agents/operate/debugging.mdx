@@ -28,11 +28,11 @@ The pre-bound `dispatch` from `createAgentToolkit` cannot mismatch its preset. T
 
 Three outcomes come back from a dispatch, and code that checks only `status` mishandles two of them:
 
-| Outcome                   | Shape                               | What it means                                                          |
-| ------------------------- | ----------------------------------- | ---------------------------------------------------------------------- |
-| Snapshot                  | Object without `status`             | `superdoc_inspect` succeeded. Nothing changed                          |
-| Receipt                   | Object with `status`                | The action ran. `ok`, `partial`, `failed`, or `aborted`                |
-| Thrown `SuperDocCliError` | Exception with `code` and `details` | Validation or transport failed before, or independently of, the action |
+| Outcome                   | Shape                               | What it means                                                                 |
+| ------------------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
+| Snapshot                  | Object without `status`             | `superdoc_inspect` succeeded. Nothing changed                                 |
+| Receipt                   | Object with `status`                | The action ran. `ok`, `partial`, `applied_unverified`, `failed`, or `aborted` |
+| Thrown `SuperDocCliError` | Exception with `code` and `details` | Validation or transport failed before, or independently of, the action        |
 
 A receipt that says `failed` is not proof that nothing changed. An action can apply its operation and then fail its own post-check. Compare `preSnapshot.revision` with `postSnapshot.revision` before retrying, or the retry applies the edit twice. `MATCH_NOT_FOUND` in `errors[]` is the exception: the target was not in the document and nothing was touched, so the model can re-inspect and try again safely.
 

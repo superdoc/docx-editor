@@ -707,8 +707,8 @@ describe('incrementalLayout note dependency closure (plan 10)', () => {
       mode: 'tail-splice',
       reason: 'm4-note-only-geometry-stable-tail-adopted',
       pagesPaginated: 0,
-      pagesSplicedByReuse: expect.any(Number),
     });
+    expect(typeof incremental.layoutReuse?.pagesSplicedByReuse).toBe('number');
     expect(incremental.layoutReuse?.pagesSplicedByReuse).toBeGreaterThan(0);
     expect(incremental.extraBlocks).toContain(currentNoteBlock);
     expect(incremental.footnoteReserveSeed?.noteBlocksByBlockId?.get(currentNoteBlock.id)).toBe(currentNoteBlock);

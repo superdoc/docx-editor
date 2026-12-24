@@ -70,7 +70,10 @@ it('retains an unchanged retry ID within a draft and assigns a new ID after dism
 });
 
 it('rechecks an acknowledged edit after a delayed room confirmation without resubmitting', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'performance'] });
+  const realSetImmediate = globalThis.setImmediate;
+  const nextTurn = () => new Promise<void>((resolve) => realSetImmediate(resolve));
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0);
   try {
     const adapter = createAdapter();
     const actions = createCommentActions();
@@ -96,7 +99,14 @@ it('rechecks an acknowledged edit after a delayed room confirmation without resu
         draft,
       );
     const pending = propose();
-    await vi.advanceTimersByTimeAsync(5_001);
+    await nextTurn();
+    for (let elapsed = 0; elapsed < 5_001;) {
+      const step = Math.min(50, 5_001 - elapsed);
+      elapsed += step;
+      now.mockReturnValue(elapsed);
+      vi.advanceTimersByTime(step);
+      await nextTurn();
+    }
     const result = await pending;
     expect(result).toMatchObject({
       ok: false,
@@ -111,6 +121,47 @@ it('rechecks an acknowledged edit after a delayed room confirmation without resu
     expect(handler).toHaveBeenCalledOnce();
     expect(adapter.edit).not.toHaveBeenCalled();
   } finally {
+    now.mockRestore();
     vi.useRealTimers();
   }
 });
+
+it.each(['handled', 'allow', 'malformed', 'replaced'])(
+  'preserves delete confirmation ownership after application result %s (SD-10966 R1)',
+  async (result) => {
+    const adapter = createAdapter();
+    const missingComment = () => {
+      throw Object.assign(new Error('comment-not-found'), { code: 'TARGET_NOT_FOUND' });
+    };
+    const get = vi.fn(missingComment);
+    const owner = { activeEditor: { doc: { comments: { get } } } };
+    let selected = true;
+    const handler = vi.fn((): CommentActionResult => {
+      selected = false;
+      if (result === 'replaced') owner.activeEditor = { doc: { comments: { get: vi.fn(missingComment) } } };
+      return result === 'allow'
+        ? { status: 'allow' }
+        : { status: 'handled', commentId: result === 'malformed' ? 'wrong-id' : 'reply' };
+    });
+    const mutation = vi.fn(async () => ({ ok: true }));
+    const current = vi.fn((phase?: 'confirm-handled') => phase === 'confirm-handled' || selected);
+    const outcome = await createCommentActions().run(
+      handler,
+      owner,
+      adapter,
+      { type: 'delete', commentId: 'reply' },
+      mutation,
+      current,
+    );
+    expect(outcome).toMatchObject(
+      result === 'handled'
+        ? { ok: true, removedCommentIds: ['reply'] }
+        : result === 'malformed'
+          ? { ok: false, reason: 'server-comment-id-invalid', committed: true }
+          : { ok: false, reason: 'comment-action-superseded' },
+    );
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(mutation).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(result === 'handled' ? 1 : 0);
+  },
+);

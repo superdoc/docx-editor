@@ -68,9 +68,9 @@ const trackedChangeRows: TrackChangesListResult = {
   page: { limit: 1, offset: 0, returned: 1 },
 };
 
-type ReviewTarget = { entityType: string; entityId: string; origin: string } | null;
+type ReviewTarget = { entityType: string; entityId: string; origin: string; paintedEntityId?: string } | null;
 
-async function mountShellWithController() {
+async function mountShellWithController(options: { pairedMove?: boolean } = {}) {
   const pinia = createPinia();
   const store = useSuperdocStore(pinia);
   store.documents = [
@@ -95,14 +95,14 @@ async function mountShellWithController() {
 
   let hostTarget: ReviewTarget = null;
   let forwardHostEvent: (event: Record<string, unknown>) => void = () => undefined;
-  const publishHostTarget = (next: ReviewTarget) => {
-    const previous = hostTarget;
+  const publishHostTarget = (next: ReviewTarget, reason = 'panel-focus', previousOverride?: ReviewTarget) => {
+    const previous = previousOverride === undefined ? hostTarget : previousOverride;
     hostTarget = next;
     const unchanged =
       previous?.entityType === next?.entityType &&
       previous?.entityId === next?.entityId &&
       previous?.origin === next?.origin;
-    if (!unchanged) forwardHostEvent({ type: 'reviewTarget:changed', previous, next, reason: 'panel-focus' });
+    if (!unchanged) forwardHostEvent({ type: 'reviewTarget:changed', previous, next, reason });
   };
   const review = {
     getActiveReviewTarget: () => hostTarget,
@@ -120,7 +120,24 @@ async function mountShellWithController() {
     host: { getHandles: () => ({ review, layout: { generation: 1 } }) },
     doc: {
       comments: { list: () => commentRows },
-      trackChanges: { list: () => trackedChangeRows },
+      trackChanges: {
+        list: () =>
+          options.pairedMove
+            ? {
+                ...trackedChangeRows,
+                total: 2,
+                items: ['move-to', 'move-from'].map<TrackChangesListResult['items'][number]>((subtype) => ({
+                  ...trackedChangeRows.items[0],
+                  id: subtype,
+                  type: 'move',
+                  subtype,
+                  handle: { ref: `tracked-change:${subtype}`, refStability: 'stable', targetKind: 'trackedChange' },
+                  address: { kind: 'entity', entityType: 'trackedChange', entityId: subtype },
+                })),
+                page: { limit: 2, offset: 0, returned: 2 },
+              }
+            : trackedChangeRows,
+      },
       selection: { current: (): SelectionInfo => emptySelection },
     },
     mount: { container: document.createElement('div') },
@@ -156,6 +173,17 @@ async function mountShellWithController() {
       },
       { commentId: 'thread-b', fileId: 'doc-a', commentText: '<p>Other review</p>' },
       { commentId: 'tc-1', fileId: 'doc-a', trackedChange: true, trackedChangeText: 'Fabricated insertion' },
+      ...(options.pairedMove
+        ? ['move-to', 'move-from'].map((subtype) => ({
+            commentId: subtype,
+            fileId: 'doc-a',
+            trackedChange: true,
+            trackedChangeType: 'move',
+            trackedChangeSubtype: subtype,
+            trackedChangeCanonicalId: 'move-group',
+            trackedChangeText: 'Fabricated moved text',
+          }))
+        : []),
     ],
   });
 
@@ -293,6 +321,63 @@ describe('ui.comments.setActive and the built-in comment card', () => {
 });
 
 describe('ui.trackChanges.setActive and the built-in tracked-change card', () => {
+  it('retires a document-opened text revision card when a passive property click clears the host target', async () => {
+    const { ui, comments, cardFor, publishHostTarget } = await mountShellWithController();
+    publishHostTarget({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'document' }, 'user-click');
+    await flushPromises();
+    expect(comments.activeComment).toBe('tc-1');
+    expect(cardFor('tc-1').classes()).toContain('is-active');
+    expect(cardFor('tc-1').text()).toContain('Reply or add others');
+
+    publishHostTarget(null, 'user-click');
+    await flushPromises();
+    expect(ui.trackChanges.getSnapshot().activeId).toBeNull();
+    expect(comments.activeComment).toBeNull();
+    expect(cardFor('tc-1').exists()).toBe(false);
+  });
+
+  it.each([
+    ['move-from', false],
+    ['move-to', false],
+    ['move-from', true],
+    ['move-to', true],
+  ] as const)('retires the painted %s card with previous painted metadata=%s', async (side, painted) => {
+    const { comments, cardFor, publishHostTarget } = await mountShellWithController({ pairedMove: true });
+    const target = { entityType: 'trackedChange', entityId: 'move-group', origin: 'document' };
+    publishHostTarget({ ...target, paintedEntityId: side }, 'user-click');
+    await flushPromises();
+    expect(comments.activeComment).toBe(side);
+    expect(cardFor(side).classes()).toContain('is-active');
+
+    publishHostTarget(null, 'receipt-invalidate', { ...target, ...(painted ? { paintedEntityId: side } : {}) });
+    await flushPromises();
+    expect(comments.activeComment).toBeNull();
+    expect(cardFor(side).exists()).toBe(false);
+  });
+
+  it('preserves the other painted move card when its panel takes over the same canonical target', async () => {
+    const { comments, cardFor, publishHostTarget } = await mountShellWithController({ pairedMove: true });
+    const target = { entityType: 'trackedChange', entityId: 'move-group', origin: 'document' };
+    publishHostTarget({ ...target, paintedEntityId: 'move-from' }, 'user-click');
+    await flushPromises();
+    comments.setActiveComment(null, 'move-to');
+    publishHostTarget({ ...target, origin: 'panel', paintedEntityId: 'move-to' }, 'panel-focus', target);
+    await flushPromises();
+    expect(comments.activeComment).toBe('move-to');
+    expect(cardFor('move-to').classes()).toContain('is-active');
+  });
+
+  it('preserves a different sidebar card when an older document text target retires', async () => {
+    const { comments, card, publishHostTarget } = await mountShellWithController();
+    publishHostTarget({ entityType: 'trackedChange', entityId: 'tc-1', origin: 'document' }, 'user-click');
+    await flushPromises();
+    comments.setActiveComment(null, 'thread-a');
+    publishHostTarget(null, 'user-click');
+    await flushPromises();
+    expect(comments.activeComment).toBe('thread-a');
+    expect(card().classes()).toContain('is-active');
+  });
+
   it('activates the built-in card for the tracked change setActive accepted', async () => {
     const { ui, comments, cardFor, hostTarget } = await mountShellWithController();
     expect(ui.trackChanges.getSnapshot().items.map((item) => item.id)).toEqual(['tc-1']);

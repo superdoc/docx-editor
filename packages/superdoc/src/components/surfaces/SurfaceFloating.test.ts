@@ -99,17 +99,17 @@ describe('SurfaceFloating', () => {
     const observed: Element[] = [];
     let observerCallback: (() => void) | null = null;
     const disconnect = vi.fn();
-    vi.stubGlobal(
-      'ResizeObserver',
-      vi.fn(function ResizeObserver(
-        this: { observe: (element: Element) => void; disconnect: () => void },
-        callback: () => void,
-      ) {
+    class ResizeObserverStub {
+      constructor(callback: () => void) {
         observerCallback = callback;
-        this.observe = vi.fn((element) => observed.push(element));
-        this.disconnect = disconnect;
-      }),
-    );
+      }
+
+      observe(element: Element) {
+        observed.push(element);
+      }
+      disconnect = disconnect;
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
 
     const host = document.createElement('div');
     document.body.appendChild(host);

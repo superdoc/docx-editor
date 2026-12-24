@@ -96,7 +96,7 @@ export const SD_CONVERSION_FRAGMENT_SCHEMA_DEFS: Record<string, JsonSchema> = {
     lineRule: { enum: ['auto', 'exact', 'atLeast'] },
   }),
   SDInboundParagraphProps: objectSchema({
-    alignment: { enum: ['left', 'center', 'right', 'justify'] },
+    alignment: { enum: ['left', 'center', 'right', 'justify', 'distributed'] },
     indent: ref('SDInboundParagraphIndent'),
     spacing: ref('SDInboundParagraphSpacing'),
   }),

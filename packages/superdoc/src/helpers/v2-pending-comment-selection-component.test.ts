@@ -7,6 +7,7 @@ import { DOCX } from '@superdoc/common';
 import { useSuperdocStore } from '../stores/superdoc-store.js';
 import { useCommentsStore } from '../stores/comments-store.js';
 import { normalizeUiConfig } from '../core/config/normalize-ui-config.js';
+import { getCommentComposerBridge } from './comment-composer-bridge.js';
 import SuperDoc from '../SuperDoc.vue';
 import { fixedCommentsLayout } from '../test-support/comments-layout.js';
 import { globalPropertiesWith } from '../test-support/global-properties.js';
@@ -146,7 +147,7 @@ async function mountShell(documentMode: 'viewing' | 'editing') {
   };
 
   await repaint();
-  return { closePendingComment, openPendingComment, repaint, wrapper };
+  return { closePendingComment, openPendingComment, repaint, wrapper, superdoc, comments };
 }
 
 describe('comment action after a pending comment closes', () => {
@@ -173,4 +174,46 @@ describe('comment action after a pending comment closes', () => {
     await repaint();
     expect(wrapper.find(TOOL).exists()).toBe(true);
   });
+});
+
+it('keeps a typed draft and its original target when the toolbar requests a second composer', async () => {
+  const { superdoc, comments, openPendingComment } = await mountShell('editing');
+  await openPendingComment();
+  comments.currentCommentText = 'Review the trail title';
+  const original = comments.pendingComment;
+  const listener = vi.fn();
+  superdoc.on('comments-update', listener);
+  const bridge = getCommentComposerBridge(superdoc)!;
+  expect(await bridge.open()).toEqual({ ok: false, reason: 'comment-draft-active' });
+  expect(comments.pendingComment).toBe(original);
+  expect(comments.currentCommentText).toBe('Review the trail title');
+  expect(listener).not.toHaveBeenCalled();
+  bridge.close();
+  expect(comments.pendingComment).toBeNull();
+  expect(comments.currentCommentText).toBe('');
+});
+
+it.each(['close', 'new draft'])('honors %s while an application toolbar is revealing the selection', async (action) => {
+  const { superdoc, comments, openPendingComment } = await mountShell('editing');
+  const target = { kind: 'text', segments: [{ blockId: 'paragraph', range: { start: 0, end: 8 } }] };
+  let finishReveal!: (result: { success: boolean }) => void;
+  const scrollIntoView = vi.fn(
+    () =>
+      new Promise<{ success: boolean }>((resolve) => {
+        finishReveal = resolve;
+      }),
+  );
+  Object.assign(superdoc, { ui: { selection: { getSnapshot: () => ({ target }) }, viewport: { scrollIntoView } } });
+  const listener = vi.fn();
+  superdoc.on('comments-update', listener);
+  const bridge = getCommentComposerBridge(superdoc)!;
+  const opening = bridge.open();
+  expect(scrollIntoView).toHaveBeenCalledOnce();
+  if (action === 'close') bridge.close();
+  else await openPendingComment();
+  const survivingDraft = comments.pendingComment;
+  finishReveal({ success: true });
+  expect(await opening).toEqual({ ok: false, reason: 'pending-comment-superseded' });
+  expect(comments.pendingComment).toBe(survivingDraft);
+  expect(listener).not.toHaveBeenCalled();
 });

@@ -1,6 +1,8 @@
 import { SuperDoc } from 'superdoc';
 import type { CommandExecutionResult, TrackChangesItem, TrackChangesSlice } from 'superdoc/ui';
 import 'superdoc/style.css';
+import { attachBold } from './bold';
+import { attachComments } from './custom-comments';
 
 function element<T extends HTMLElement>(selector: string): T {
   const node = document.querySelector<T>(selector);
@@ -167,16 +169,44 @@ function render(): void {
   }
 }
 
+const params = new URLSearchParams(location.search);
+const room = params.get('room');
+const creating = params.has('create');
+const name = creating ? 'Editor' : 'Reviewer';
+const port = 1254 + Number(import.meta.env.VITE_SUPERDOC_EXAMPLE_PORT_OFFSET ?? 0);
+const connection = element<HTMLSpanElement>('#connection');
+if (room) connection.textContent = 'Connecting…';
+
 editor = new SuperDoc({
   selector: '#editor',
-  document: '/grouping-demo.docx',
-  ui: { comments: false, toolbar: false },
+  document: room ? {
+    url: '/grouping-demo.docx',
+    id: 'review',
+    type: 'docx',
+    collaboration: {
+      providerType: 'hocuspocus',
+      serverUrl: `ws://127.0.0.1:${port}`,
+      documentId: room,
+      roomMode: creating ? 'create' : 'join',
+    },
+  } : '/grouping-demo.docx',
+  user: { name, email: `${name.toLowerCase()}@example.com` },
+  ui: false,
+  documentMode: 'suggesting',
+  onCollaborationReady: () => { connection.textContent = 'Connected'; },
   onReady: ({ superdoc }) => {
     stop?.();
-    stop = superdoc.ui.trackChanges.observe((snapshot) => {
+    const stopBold = attachBold(superdoc, element<HTMLButtonElement>('#bold'), status);
+    const stopComments = attachComments(superdoc);
+    const stopReview = superdoc.ui.trackChanges.observe((snapshot) => {
       latest = snapshot;
       render();
     });
+    stop = () => {
+      stopBold();
+      stopComments();
+      stopReview();
+    };
   },
   onException: () => { status.textContent = 'The document could not be opened.'; },
 });

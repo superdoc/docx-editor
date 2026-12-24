@@ -48,11 +48,6 @@ test('the Word compatibility summary counts every rating in the data and leaves 
     const actual = compatibilitySummary.columns[column.key];
     assert.deepEqual({ ...actual.counts }, expected.counts, column.label);
     assert.equal(actual.applicable, expected.applicable, column.label);
-    assert.equal(
-      actual.supportedPercent,
-      percent(expected.counts.Full + expected.counts.Partial, expected.applicable),
-      column.label,
-    );
     assert.equal(actual.fullPercent, percent(expected.counts.Full, expected.applicable), column.label);
   }
 
@@ -60,7 +55,6 @@ test('the Word compatibility summary counts every rating in the data and leaves 
   const { overall } = compatibilitySummary;
   assert.deepEqual({ ...overall.counts }, expected.counts);
   assert.equal(overall.applicable, rows.length * ratingColumns.length - expected.counts['N/A']);
-  assert.equal(overall.supportedPercent, percent(expected.counts.Full + expected.counts.Partial, expected.applicable));
   assert.equal(overall.fullPercent, percent(expected.counts.Full, expected.applicable));
 });
 
@@ -77,7 +71,7 @@ function countButtons(markup: string): { label: string; pressed: boolean; disabl
 }
 
 test('each summary tile offers one filter per rating, pressed when the table filters on it and disabled when no feature has it', () => {
-  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { ui: 'Not yet' };
+  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { api: 'Not yet' };
   const markup = renderToStaticMarkup(createElement(WordCompatibilitySummary, { filters, onToggle: () => {} }));
   const buttons = countButtons(markup);
   assert.equal(buttons.length, ratingColumns.length * ratings.length);
@@ -94,14 +88,17 @@ test('each summary tile offers one filter per rating, pressed when the table fil
   );
   assert.deepEqual(buttons, expected);
   assert.equal(buttons.filter((button) => button.pressed).length, 1);
-  assert.ok(markup.includes(`${compatibilitySummary.overall.supportedPercent}%`));
+  assert.ok(markup.includes(`>${compatibilitySummary.overall.fullPercent}%</p>`));
+  assert.ok(markup.includes('of Word feature ratings are Full</p>'));
   for (const column of ratingColumns) {
     assert.ok(markup.includes(`aria-label="Filter the table by ${column.label}"`), column.label);
+    const { fullPercent } = compatibilitySummary.columns[column.key];
+    assert.ok(markup.includes(`<strong>${fullPercent}%</strong><span>Full support</span>`), column.label);
   }
 });
 
 test('a count button names its count as a total over all features, because other table filters can narrow the result', () => {
-  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { ui: 'Not yet' };
+  const filters: Partial<Record<RatingKey, (typeof ratings)[number]>> = { api: 'Not yet' };
   const markup = renderToStaticMarkup(createElement(WordCompatibilitySummary, { filters, onToggle: () => {} }));
   const titles = [...markup.matchAll(/<button\b[^>]*\stitle="([^"]*)"/gu)].map(([, title]) => title);
   assert.equal(titles.length, ratingColumns.length * ratings.length);
@@ -144,16 +141,35 @@ test('the Markdown copy of the Word compatibility page carries the same summary 
   const { overall, features, sections } = compatibilitySummary;
   assert.ok(
     markdown.includes(
-      `${overall.supportedPercent}% of ratings are Full or Partial across ${features} Word features in ${sections} areas`,
+      `${overall.fullPercent}% of ratings are Full across ${features} Word features in ${sections} areas`,
     ),
   );
+  assert.ok(markdown.includes(`| Rating column | ${ratings.join(' | ')} | Percent Full |`));
+  const summaryRow = (label: string, summary: typeof overall) =>
+    `| ${label} | ${ratings.map((rating) => summary.counts[rating]).join(' | ')} | ${summary.fullPercent}% |`;
   for (const column of ratingColumns) {
-    const summary = compatibilitySummary.columns[column.key];
-    const row = `| ${column.label} | ${ratings.map((rating) => summary.counts[rating]).join(' | ')} | ${summary.supportedPercent}% |`;
+    const row = summaryRow(column.label, compatibilitySummary.columns[column.key]);
     assert.ok(markdown.includes(row), `missing summary row: ${row}`);
     assert.match(markdown, new RegExp(`^- \\*\\*${column.label}:\\*\\* \\S`, 'mu'));
   }
+  assert.ok(markdown.includes(summaryRow('All ratings', overall)), 'missing the All ratings summary row');
   assert.ok(markdown.includes('[Document API](/document-api/reference)'));
+});
+
+test('Built-in UI is a Yes or No beside the notes and has no part in the summary', async () => {
+  const rows = await sourceRows();
+  assert.ok(!ratingColumns.some((column) => /built-in ui/iu.test(column.label)));
+
+  const markup = renderToStaticMarkup(createElement(WordCompatibilitySummary, { filters: {}, onToggle: () => {} }));
+  assert.ok(!/built-in ui/iu.test(markup.replace(/<a\b.*?<\/a>/gsu, '')));
+
+  const markdown = renderWordCompatibilityMarkdown();
+  for (const row of rows) {
+    const answer = row.ui === 'Full' || row.ui === 'Partial' ? 'Yes' : 'No';
+    const line = markdown.split('\n').find((candidate) => candidate.startsWith(`| ${String(row.feature)} |`));
+    assert.ok(line?.endsWith(`| ${answer} |`), `${String(row.id)} should say ${answer}: ${line}`);
+  }
+  assert.ok(markdown.includes('| Notes | Built-in UI |'));
 });
 
 function tokens(css: string, selector: string): Map<string, string> {

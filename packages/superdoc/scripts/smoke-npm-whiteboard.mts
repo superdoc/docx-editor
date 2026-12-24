@@ -8,7 +8,7 @@ import { isObjectRecord } from '../src/helpers/object-guards.ts';
 import { npmDistRoot } from './build-output-paths.mts';
 
 interface WhiteboardPage {
-  mount(container: HTMLElement): void;
+  mount(container: HTMLElement): void | Promise<void>;
 }
 
 interface Whiteboard {
@@ -18,6 +18,7 @@ interface Whiteboard {
 
 interface SuperDocInstance {
   whiteboard?: Whiteboard | null;
+  destroy(): void;
 }
 
 type SuperDocConstructor = new (options: Record<string, unknown>) => SuperDocInstance;
@@ -68,13 +69,23 @@ for (const [format, load] of Object.entries(entries)) {
     const loaded = await load();
     if (!hasSuperDocExport(loaded)) throw new Error('SuperDoc is not a constructor');
     const { SuperDoc } = loaded;
-    const superdoc = new SuperDoc({ selector: '#host', documents: [], modules: { whiteboard: { enabled: true } } });
-    const whiteboard = await waitFor(() => superdoc.whiteboard);
-    whiteboard.setPageSize(0, { width: 20, height: 20 });
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    whiteboard.getPage(0).mount(container);
-    if (!container.querySelector('.konvajs-content canvas')) throw new Error('mount produced no Konva canvas');
+    for (const config of [undefined, false, { enabled: false }, { enabled: true }]) {
+      const superdoc = new SuperDoc({ selector: '#host', documents: [], modules: { whiteboard: config } });
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      try {
+        const whiteboard = await waitFor(() => superdoc.whiteboard);
+        whiteboard.setPageSize(0, { width: 20, height: 20 });
+        const ready = whiteboard.getPage(0).mount(container);
+        const canvas = () => container.querySelector('.konvajs-content canvas');
+        if (config && !canvas()) throw new Error('configured whiteboard did not mount synchronously');
+        await ready;
+        if (!canvas()) throw new Error('whiteboard mount completed without a canvas');
+      } finally {
+        superdoc.destroy();
+        container.remove();
+      }
+    }
   } catch (error) {
     failures.push(`${format}: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -106,5 +117,5 @@ async function waitFor<Value>(read: () => Value | null | undefined): Promise<Val
     if (value) return value;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  throw new Error('SuperDoc did not create its whiteboard');
+  throw new Error('Timed out waiting for the whiteboard or its canvas');
 }

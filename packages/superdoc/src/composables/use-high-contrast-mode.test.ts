@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, expect, vi } from 'vite-plus/test';
 import * as Vue from 'vue';
 import { createApp, defineComponent, h, isReadonly } from 'vue';
@@ -12,11 +13,55 @@ const runtimeKey = '__SUPERDOC_V2_BROWSER_RUNTIME__';
 const runtimeGlobal = globalThis as typeof globalThis & Record<string, unknown>;
 const priorRuntime = runtimeGlobal[runtimeKey];
 afterEach(() => {
-  vi.doUnmock('vue');
-  vi.resetModules();
+  if (!process.versions.bun) {
+    vi.doUnmock('vue');
+    vi.resetModules();
+  }
   if (priorRuntime === undefined) delete runtimeGlobal[runtimeKey];
   else runtimeGlobal[runtimeKey] = priorRuntime;
 });
+
+async function importFacadeConsumer(): Promise<typeof import('./use-high-contrast-mode.js')> {
+  if (!process.versions.bun) {
+    vi.resetModules();
+    vi.doMock('vue', () => import('../core/v2-integration/internal-vue-runtime.js'));
+    return import('./use-high-contrast-mode.js');
+  }
+
+  const consumer = fileURLToPath(new URL('./use-high-contrast-mode.ts', import.meta.url));
+  const facade = fileURLToPath(new URL('../core/v2-integration/internal-vue-runtime.ts', import.meta.url));
+  const bunRuntime = (
+    globalThis as typeof globalThis & {
+      Bun: {
+        build(options: {
+          entrypoints: string[];
+          target: 'bun';
+          plugins: Array<{
+            name: string;
+            setup(builder: { onResolve(options: { filter: RegExp }, callback: () => { path: string }): void }): void;
+          }>;
+        }): Promise<{ success: boolean; outputs: Array<{ arrayBuffer(): Promise<ArrayBuffer> }>; logs: unknown[] }>;
+      };
+    }
+  ).Bun;
+  const build = await bunRuntime.build({
+    entrypoints: [consumer],
+    target: 'bun',
+    plugins: [
+      {
+        name: 'high contrast Vue facade',
+        setup(builder) {
+          builder.onResolve({ filter: /^vue$/ }, () => ({ path: facade }));
+        },
+      },
+    ],
+  });
+  if (!build.success || build.outputs.length !== 1) {
+    throw new Error(`Could not load the high contrast consumer with the Vue facade: ${build.logs.join('\n')}`);
+  }
+  const module = Buffer.from(await build.outputs[0]!.arrayBuffer()).toString('base64');
+  return import(`data:text/javascript;base64,${module}`);
+}
 
 function readFromApp(provided: HighContrastMode | null): HighContrastMode {
   let read: HighContrastMode | undefined;
@@ -79,9 +124,7 @@ describe('high contrast mode', () => {
 
   it('imports the facade consumer before Vue installation and uses the installed app context', async () => {
     delete runtimeGlobal[runtimeKey];
-    vi.resetModules();
-    vi.doMock('vue', () => import('../core/v2-integration/internal-vue-runtime.js'));
-    const consumer = await import('./use-high-contrast-mode.js');
+    const consumer = await importFacadeConsumer();
     expect(runtimeGlobal[runtimeKey]).toBeUndefined();
     expect(() => consumer.createHighContrastMode()).toThrow(/initialize SuperDoc/);
     expect(() => consumer.useHighContrastMode()).toThrow(/initialize SuperDoc/);

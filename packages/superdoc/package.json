@@ -1,7 +1,7 @@
 {
   "name": "superdoc",
   "type": "module",
-  "version": "2.29.0",
+  "version": "2.43.1",
   "description": "Browser DOCX editor for reviewing, filling, and editing Word documents.",
   "keywords": [
     "docx editor",
@@ -38,6 +38,12 @@
       },
       "import": "./dist/superdoc.es.js",
       "require": "./dist/superdoc.cjs"
+    },
+    "./url": {
+      "types": {
+        "import": "./dist/superdoc/src/public/index.d.ts"
+      },
+      "import": "./dist/url/superdoc.es.js"
     },
     "./ui": {
       "types": {
@@ -112,6 +118,9 @@
   "types": "./dist/superdoc/src/public/index.d.ts",
   "typesVersions": {
     "*": {
+      "url": [
+        "./dist/superdoc/src/public/index.d.ts"
+      ],
       "ui": [
         "./dist/superdoc/src/public/ui.d.ts"
       ],
@@ -154,7 +163,7 @@
     "audit:declarations:informational": "node ./scripts/audit-declarations.mts --informational",
     "check:v2-only": "node ./scripts/check-private-core.mts",
     "check:vue": "vue-tsc --noEmit -p tsconfig.vue.json",
-    "check:test-types": "vue-tsc --noEmit -p tsconfig.test.json",
+    "check:test-types": "node ../../scripts/test-package-command.mts vue-tsc --noEmit -p tsconfig.test.json",
     "build:es": "pnpm run build",
     "watch:es": "vp build --watch",
     "build:cdn": "node ./scripts/build-public-superdoc.mts --surface cdn",
@@ -165,10 +174,10 @@
     "pack:dist": "pnpm run pack:es",
     "pack:sealed": "node ./scripts/pack-sealed.mts",
     "pack:es": "node ../../scripts/pack-superdoc.mts",
-    "test": "vp test"
+    "test": "node ../../scripts/test-package-command.mts vp test"
   },
   "dependencies": {
-    "@superdoc/docx-engine": "0.28.0",
+    "@superdoc/docx-engine": "0.42.1",
     "@types/async-lock": "^1.4.2",
     "@types/ws": "catalog:",
     "eventemitter3": "catalog:",
@@ -176,11 +185,7 @@
     "konva": "catalog:",
     "lib0": "catalog:",
     "pinia": "catalog:",
-    "superdoc-pdfjs-runtime": "npm:pdfjs-dist@6.5.438",
-    "use-sync-external-store": "catalog:",
-    "uuid": "catalog:",
-    "vue": "^3.5.46",
-    "y-websocket": "catalog:"
+    "vue": "^3.5.46"
   },
   "peerDependencies": {
     "@hocuspocus/provider": "^2.13.6 || ^3.4.4 || ^4.2.0",
@@ -233,7 +238,9 @@
     "pdfjs-dist": "catalog:",
     "postcss-nested": "catalog:",
     "sirv": "catalog:",
+    "superdoc-pdfjs-runtime": "npm:pdfjs-dist@6.5.438",
     "typescript": "catalog:",
+    "use-sync-external-store": "catalog:",
     "vite": "catalog:",
     "vite-plugin-dts": "catalog:",
     "vite-plugin-node-polyfills": "catalog:",

@@ -103,7 +103,7 @@ label {
   gap: 12px;
 }
 .sd-split-cell-popover .sd-split-cell-popover__number {
-  width: 72px;
+  width: 96px;
 }
 p {
   margin: 0;

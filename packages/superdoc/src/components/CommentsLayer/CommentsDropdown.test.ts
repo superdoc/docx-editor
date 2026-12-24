@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { h, mergeProps, nextTick } from 'vue';
+import { h, mergeProps, nextTick, shallowRef } from 'vue';
 import CommentsDropdown from './CommentsDropdown.vue';
+import { PORTAL_TARGET_KEY } from '../../core/theme/theme-scope.js';
 
 const OPTIONS = [
   { key: 'edit', label: 'Edit' },
@@ -70,6 +71,67 @@ describe('CommentsDropdown keyboard access', () => {
     await pressKey(root, 'Enter');
     expect(dropdown.emitted('select')?.[0]?.[0]).toBe('resolve');
     expect(menu()).toBeNull();
+  });
+
+  it('returns focus before dispatch and preserves focus chosen by the action handler', async () => {
+    const dropdown = mountDropdown();
+    const input = document.createElement('textarea');
+    document.body.append(input);
+    const dispatch: { focus: Element | null } = { focus: null };
+    await dropdown.setProps({
+      onSelect: () => {
+        dispatch.focus = document.activeElement;
+        input.focus();
+      },
+    });
+    try {
+      await openWithKeyboard();
+      await pressKey(openMenu(), 'Enter');
+      await nextTick();
+      expect(dispatch.focus).toBe(trigger());
+      expect(document.activeElement).toBe(input);
+      expect(menu()).toBeNull();
+    } finally {
+      input.remove();
+    }
+  });
+
+  it('returns focus to a trigger inside a shadow-root portal', async () => {
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const mountPoint = document.createElement('div');
+    const portal = document.createElement('div');
+    shadow.append(mountPoint, portal);
+    document.body.append(host);
+
+    const dropdown = mount(CommentsDropdown, {
+      attachTo: mountPoint,
+      props: { options: OPTIONS },
+      global: { provide: { [PORTAL_TARGET_KEY]: shallowRef(portal) } },
+      slots: {
+        default: ({ trigger }: { trigger: Record<string, unknown> }) =>
+          h('button', mergeProps({ type: 'button', class: 'shadow-trigger' }, trigger), 'More'),
+      },
+    });
+
+    try {
+      const shadowTrigger = mountPoint.querySelector<HTMLButtonElement>('button.shadow-trigger');
+      if (!shadowTrigger) throw new Error('shadow trigger missing');
+      shadowTrigger.focus();
+      shadowTrigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+      await nextTick();
+      await nextTick();
+      const shadowMenu = portal.querySelector<HTMLElement>('.comments-dropdown__menu');
+      if (!shadowMenu) throw new Error('shadow menu missing');
+      expect(shadow.activeElement).toBe(shadowMenu);
+
+      await pressKey(shadowMenu, 'Enter');
+      await nextTick();
+      expect(shadow.activeElement).toBe(shadowTrigger);
+    } finally {
+      dropdown.unmount();
+      host.remove();
+    }
   });
 
   it('closes on Escape and returns focus to the trigger', async () => {

@@ -29,6 +29,7 @@ export const colorPickerProps = (t: SuperDocTranslate, hasNoneIcon = false) => (
   classes: LEGACY_COLOR_GRID_CLASSES,
   palette: defaultColorPalette((key) => t(`colors.${key}`)),
   itemRole: 'menuitemradio' as const,
+  label: hasNoneIcon ? t('toolbar.highlightAriaLabel') : t('toolbar.colorAriaLabel'),
   noneLabel: hasNoneIcon ? t('toolbar.colorNone') : undefined,
   noneAriaLabel: hasNoneIcon ? t('toolbar.colorNoneAriaLabel') : undefined,
 });

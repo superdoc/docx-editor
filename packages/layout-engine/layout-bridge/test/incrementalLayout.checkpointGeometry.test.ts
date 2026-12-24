@@ -603,10 +603,8 @@ describe('incrementalLayout deep checkpoint geometry (SD-3772 D2)', () => {
     );
 
     const boundaryPages = reuse.previousBlockPageIndex!.get('p9')!;
-    expect(result.layoutReuse).toMatchObject({
-      mode: 'tail-splice',
-      checkpointPageIndex: expect.any(Number),
-    });
+    expect(result.layoutReuse.mode).toBe('tail-splice');
+    expect(typeof result.layoutReuse.checkpointPageIndex).toBe('number');
     expect(result.layoutReuse.checkpointPageIndex).toBeGreaterThan(boundaryPages.lastPage);
     expect(result.layoutReuse.pagesSplicedByReuse).toBeGreaterThan(boundaryPages.lastPage);
     expect(result.layoutReuse.pagesPaginated).toBeLessThanOrEqual(5);

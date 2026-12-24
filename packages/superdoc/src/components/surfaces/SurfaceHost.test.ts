@@ -650,8 +650,8 @@ describe('SurfaceHost', () => {
       layers.className = 'superdoc__layers';
       superdocRoot.appendChild(layers);
 
-      const origGetComputedStyle = window.getComputedStyle;
-      vi.spyOn(window, 'getComputedStyle').mockImplementation((el) => {
+      const origGetComputedStyle = globalThis.getComputedStyle;
+      vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((el) => {
         const real = origGetComputedStyle(el);
         if (el === scrollWrapper) {
           return { ...real, overflowX: 'auto', overflowY: 'auto' };

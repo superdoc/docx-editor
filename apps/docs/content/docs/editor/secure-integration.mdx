@@ -31,12 +31,12 @@ Use HTTPS, restrictive CORS, and a Content Security Policy that permits only the
 
 ### Load the Editor from a CDN
 
-The script-tag build loads the DOCX Engine from `https://cdn.jsdelivr.net`. The editor runs on the page and starts no
-document worker, so the policy needs no `worker-src` entry for the document. A page with a Content Security Policy must
-allow the CDN for scripts and styles:
+The script-tag build loads its exact DOCX Engine version from `https://unpkg.com`. If you load SuperDoc from
+jsDelivr, allow both hosts for scripts and styles in your Content Security Policy. The editor runs on the page
+and starts no document worker, so the policy needs no `worker-src` entry for the document.
 
 ```http
-Content-Security-Policy: script-src 'self' https://cdn.jsdelivr.net; style-src-elem 'self' https://cdn.jsdelivr.net
+Content-Security-Policy: script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src-elem 'self' https://cdn.jsdelivr.net https://unpkg.com
 ```
 
 Pin an exact `superdoc` version in the script URL.

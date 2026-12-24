@@ -336,7 +336,7 @@ const measuredFontRevisions = ref<Record<string, number | undefined>>({});
 
 const visibleIds = ref(new Set<string>());
 
-const placeholderRefs = ref<Record<string, HTMLElement | undefined>>({});
+const placeholderRefs = ref<Record<string, HTMLElement | undefined>>(Object.create(null));
 
 let observer: IntersectionObserver | null = null;
 const observedElements = new Set<HTMLElement>();
@@ -456,8 +456,22 @@ const instantAlignmentInstanceKey = computed(() => {
   return resolveFloatingInstanceId(instantSidebarAlignmentThreadId.value, instantSidebarAlignmentInstanceId.value);
 });
 
+const anchoredActiveId = computed<string | null>((previousId) => {
+  void viewportRevision.value;
+  const id = activeCommentInstanceId.value;
+  const card = id && placeholderRefs.value[id];
+  if (!card) return null;
+  const root = card.getRootNode();
+  const win = card.ownerDocument.defaultView;
+  const focused = win && root instanceof win.ShadowRoot ? root.activeElement : card.ownerDocument.activeElement;
+  if (card.contains(focused)) return id;
+  if (committedPresentation.value || previousId !== id) return null;
+  return floatingCommentsContainer.value?.contains(focused) ? id : null;
+});
+
 const allPositions = computed(() => {
   void viewportRevision.value;
+  const anchoredId = anchoredActiveId.value;
   if (committedInstances.value)
     return committedInstances.value.map((instance) => ({
       id: instance.id,
@@ -465,7 +479,8 @@ const allPositions = computed(() => {
       pageIndex: instance.pageIndex,
       anchorTop: instance.anchorTop,
       anchorBottom: instance.anchorBottom,
-      top: instance.top,
+      // SD-10091: Tab can scroll the anchor above the viewport while a control in the same card is still visible.
+      top: instance.isOffscreenReviewCard && instance.id === anchoredId ? instance.anchorTop : instance.top,
       height: instance.height,
       hasAnchorGeometry: instance.positionEntry != null || instance.rowId === 'pending',
       isOffscreenReviewCard: instance.isOffscreenReviewCard,
@@ -569,15 +584,16 @@ const allPositions = computed(() => {
 
   const collisionPositions = [];
   for (const position of positions) {
-    const offscreenTop = position.hasAnchorGeometry
-      ? resolveOffscreenFloatingCardTop({
-          anchorTop: position.anchorTop,
-          anchorBottom: position.anchorBottom,
-          cardHeight: position.height,
-          viewportTop: viewportRange.top,
-          viewportBottom: viewportRange.bottom,
-        })
-      : null;
+    const offscreenTop =
+      position.hasAnchorGeometry && position.id !== anchoredId
+        ? resolveOffscreenFloatingCardTop({
+            anchorTop: position.anchorTop,
+            anchorBottom: position.anchorBottom,
+            cardHeight: position.height,
+            viewportTop: viewportRange.top,
+            viewportBottom: viewportRange.bottom,
+          })
+        : null;
     if (offscreenTop == null) {
       collisionPositions.push(position);
     } else {
@@ -1263,7 +1279,8 @@ watch(allPositions, (positions) => {
     activeAnchorTop != null &&
     prevActiveAnchorTop != null &&
     Math.abs(activeAnchorTop - prevActiveAnchorTop) > 1;
-  const activeLayoutTop = isFiniteNumber(activePosition?.top) ? activePosition.top : null;
+  const activeLayoutTop =
+    !activePosition?.isOffscreenReviewCard && isFiniteNumber(activePosition?.top) ? activePosition.top : null;
   const activeLayoutMoved =
     sameActiveInstance &&
     activeLayoutTop != null &&
@@ -1441,6 +1458,8 @@ onBeforeUnmount(() => {
     class="section-wrapper sd-floating-comments"
     ref="floatingCommentsContainer"
     @click.capture="prepareSidebarContinuityForDirectDecision"
+    @focusin="refreshViewportWindow"
+    @focusout="refreshViewportWindow"
     :style="{
       minHeight: wrapperMinHeight + 'px',
       '--sd-ui-comments-transition': committedPresentation ? 'none' : undefined,

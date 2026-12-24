@@ -1,3 +1,63 @@
+contextMenu.acceptInsertion
+  en:    Accept Insertion
+  pt-BR: Aceitar Inserção
+  es:    Aceptar inserción
+contextMenu.rejectInsertion
+  en:    Reject Insertion
+  pt-BR: Rejeitar Inserção
+  es:    Rechazar inserción
+contextMenu.acceptDeletion
+  en:    Accept Deletion
+  pt-BR: Aceitar Exclusão
+  es:    Aceptar eliminación
+contextMenu.rejectDeletion
+  en:    Reject Deletion
+  pt-BR: Rejeitar Exclusão
+  es:    Rechazar eliminación
+contextMenu.acceptFormatChange
+  en:    Accept Format Change
+  pt-BR: Aceitar Alteração de Formatação
+  es:    Aceptar cambio de formato
+contextMenu.rejectFormatChange
+  en:    Reject Format Change
+  pt-BR: Rejeitar Alteração de Formatação
+  es:    Rechazar cambio de formato
+contextMenu.acceptMove
+  en:    Accept Move
+  pt-BR: Aceitar Movimentação
+  es:    Aceptar movimiento
+contextMenu.rejectMove
+  en:    Reject Move
+  pt-BR: Rejeitar Movimentação
+  es:    Rechazar movimiento
+contextMenu.acceptRevision
+  en:    Accept Change
+  pt-BR: Aceitar Alteração
+  es:    Aceptar cambio
+contextMenu.rejectRevision
+  en:    Reject Change
+  pt-BR: Rejeitar Alteração
+  es:    Rechazar cambio
+contextMenu.trackChanges
+  en:    Track Changes
+  pt-BR: Controlar Alterações
+  es:    Control de cambios
+contextMenu.followMove
+  en:    Follow Move
+  pt-BR: Seguir Movimentação
+  es:    Seguir movimiento
+contextMenu.link
+  en:    Link
+  pt-BR: Link
+  es:    Vínculo
+contextMenu.newComment
+  en:    New Comment
+  pt-BR: Novo Comentário
+  es:    Nuevo comentario
+contextMenu.resolveComment
+  en:    Resolve Comment
+  pt-BR: Resolver Comentário
+  es:    Resolver comentario
 contextMenu.acceptChange
   en:    Accept change
   pt-BR: Aceitar Alteração

@@ -3305,6 +3305,24 @@ export interface SuperDocTrackedChangesBulkDecisionPayload {
   permissionDeniedCount: number;
 }
 
+/** A tracked change that a local Undo or Redo made present again. */
+export interface SuperDocRestoredTrackedChange {
+  /** Public tracked-change id, as listed by `doc.trackChanges.list` and `ui.trackChanges`. */
+  id: string;
+  /** Story containing the change, as on `ui.trackChanges` items. Pass `{ id, story }` to `acceptAsync` or `rejectAsync`. */
+  story: import('@superdoc/document-api').StoryLocator;
+}
+
+/** Tracked changes that a local Undo or Redo brought back. */
+export interface SuperDocTrackedChangesRestoredPayload {
+  /** Document whose history step restored the changes. */
+  documentId: string | null;
+  /** History action that restored the changes. */
+  cause: 'undo' | 'redo';
+  /** Restored tracked changes. Never empty. */
+  changes: SuperDocRestoredTrackedChange[];
+}
+
 /**
  * Payload emitted with `document-replaced`.
  *
@@ -4957,6 +4975,8 @@ export interface Config {
   onEditorUpdate?: (params: EditorUpdateEvent) => void;
   /** Callback after an Accept All or Reject All tracked-change decision. */
   onTrackedChangesBulkDecision?: (params: SuperDocTrackedChangesBulkDecisionPayload) => void;
+  /** Callback when a local Undo or Redo brings back one or more tracked changes. */
+  onTrackedChangesRestored?: (params: SuperDocTrackedChangesRestoredPayload) => void;
   /** Configure bounded in-memory Interaction History for browser debugging. */
   diagnostics?: DiagnosticsConfig;
   /**

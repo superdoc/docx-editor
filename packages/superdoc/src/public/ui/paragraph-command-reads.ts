@@ -70,14 +70,13 @@ async function groupParagraphFallback(
 ): Promise<CommandExecutionResult> {
   const { doc, isCurrent, perBlock } = command;
   if (!isCurrent()) return failure;
-  if (command.firstParty) {
-    // SD-8275: First-party document mutations interrupt ambient history groups.
-    const { route, mutate, settle } = command;
-    const execute = resolveDocOperation(doc, 'plan.execute');
-    const inputs = command.blockIds.map(command.buildInput).filter((input) => input !== null);
-    if (!execute || !inputs[0] || inputs.length > MAX_ATOMIC_PLAN_ENTRIES) return failure;
+  const { route, mutate, settle } = command;
+  const execute = resolveDocOperation(doc, 'plan.execute');
+  const inputs = command.blockIds.map(command.buildInput).filter((input) => input !== null);
+  if (execute && inputs[0] && inputs.length <= MAX_ATOMIC_PLAN_ENTRIES)
     return settle(mutate(route, paragraphPlanWriter(execute, inputs, route), inputs[0])).settled;
-  }
+  // SD-8275: First-party document mutations interrupt ambient history groups.
+  if (command.firstParty) return failure;
 
   const beginGroup = resolveDocOperation(doc, 'history.beginGroup');
   const endGroup = resolveDocOperation(doc, 'history.endGroup');
@@ -298,7 +297,7 @@ export async function executeParagraphBatchCommand(command: ParagraphBatchComman
   const committed = await attempt.committed;
   if (commandResultSucceeded(committed)) return attempt.settled;
   const failure = readRecord(readRecord(committed)?.failure);
-  if (execute && write === writePlan && command.firstParty && isParagraphPlanConflict(failure)) {
+  if (execute && write === writePlan && isParagraphPlanConflict(failure)) {
     const recovery = await recoverLargeParagraphPlan(command, batches);
     if (!recovery) return committed;
     const retry = paragraphPlanWriter(execute, recovery.batches, paragraphBatchRoute, recovery.expectedRevision);
@@ -361,6 +360,7 @@ type HybridIndentContext = {
   blockIds: readonly string[];
   cell: boolean;
   settleMutation: (route: string, operation: AnyFn, input: LooseRecord) => Promise<CommandExecutionResult>;
+  groupMutations: (write: () => Promise<CommandExecutionResult>) => Promise<CommandExecutionResult>;
   firstAttempt: IndentReadAttempt;
   readAttempt: () => IndentReadAttempt;
   contentToken: () => string;
@@ -636,6 +636,7 @@ export function createParagraphCommandReads(
     blockIds,
     cell,
     settleMutation,
+    groupMutations,
     firstAttempt,
     readAttempt,
     contentToken,
@@ -790,21 +791,24 @@ export function createParagraphCommandReads(
     const cellListRange =
       cell && nonBodyListPlans && readDocumentMode() !== 'suggesting' ? resolveDocOperation(doc, rangeRoute) : null;
     if (nonBodyListPlans && !outdentInStory && !cellListRange) return false;
-    const settledResults = plans.map((plan) => {
-      if (!plan) return false;
-      try {
-        if (plan.kind === 'paragraph') return settleMutation(plan.routeToCall, plan.opToCall, plan.input);
-        if (plan.kind === 'noop') return true;
-        if (cellListRange) return settleMutation(rangeRoute, cellListRange, { paraIds: [plan.blockId], story });
-        const target = listItemTarget(plan.blockId);
-        return outdentInStory
-          ? settleMutation('lists.outdentInStory', outdentInStory, { target, story })
-          : settleMutation(listRoute, listOp, { target });
-      } catch {
-        return false;
-      }
-    });
-    return combineCommandResults(await Promise.all(settledResults));
+    const write = async () => {
+      const settledResults = plans.map((plan) => {
+        if (!plan) return false;
+        try {
+          if (plan.kind === 'paragraph') return settleMutation(plan.routeToCall, plan.opToCall, plan.input);
+          if (plan.kind === 'noop') return true;
+          if (cellListRange) return settleMutation(rangeRoute, cellListRange, { paraIds: [plan.blockId], story });
+          const target = listItemTarget(plan.blockId);
+          return outdentInStory
+            ? settleMutation('lists.outdentInStory', outdentInStory, { target, story })
+            : settleMutation(listRoute, listOp, { target });
+        } catch {
+          return false;
+        }
+      });
+      return combineCommandResults(await Promise.all(settledResults));
+    };
+    return plans.length > 1 ? groupMutations(write) : write();
   };
 
   return {

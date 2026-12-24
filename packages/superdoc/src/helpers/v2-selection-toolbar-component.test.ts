@@ -12,10 +12,13 @@ import SuperDoc from '../SuperDoc.vue';
 import { fixedCommentsLayout } from '../test-support/comments-layout.js';
 import { makeV2CommentsAdapter } from '../test-support/v2-review-adapters.js';
 
-vi.mock('@superdoc/v2-browser-shell/vue', () => ({
-  V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
-  Ruler: defineComponent({ setup: () => () => h('div') }),
-}));
+vi.mock('@superdoc/v2-browser-shell/vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
+    Ruler: defineComponent({ setup: () => () => h('div') }),
+  };
+});
 
 vi.mock('../core/v2-integration/v2-integration.js', async (importOriginal) => {
   const actual = await importOriginal();
@@ -82,6 +85,7 @@ async function mountShell() {
   const anchor = document.createElement('span');
   anchor.dataset.layoutFragmentId = 'checkbox-fragment';
   anchor.getBoundingClientRect = () => new DOMRect(100, 200, 24, 24);
+  anchor.getClientRects = () => [anchor.getBoundingClientRect()];
   const mountContainer = document.createElement('div');
   mountContainer.append(anchor);
   const editor = wrapper.findComponent({ name: 'V2SelectionToolbarFixture' });
@@ -119,6 +123,7 @@ const openFromFloatingTool = async (wrapper) => {
 
 const openFromPublicApi = async (_wrapper, superdoc) => {
   const ui = createSuperDocUI({ superdoc });
+  superdoc.ui = ui;
   try {
     return await ui.comments.openComposer();
   } finally {

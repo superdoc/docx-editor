@@ -213,7 +213,6 @@ import {
   paragraphTarget,
   resolveInlineSelectionTarget,
   selectionTouchesDeletedText,
-  selectionHasOnlyDeletedText,
   selectionBlockIds,
   selectionCellParagraphScope,
   selectionBlockRange,
@@ -476,6 +475,44 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   let firstPartyCommandDoc: LooseRecord | null | undefined;
+  let imageSelectionSource: unknown = null;
+  let detachImageSelection: (() => void) | null = null;
+  let imageSelectionEnded = false;
+  const externalToolbarLeases = new Set<{ element: HTMLElement; release: (() => void) | null }>();
+
+  const bindExternalToolbar = (element: HTMLElement): (() => void) | null => {
+    const release = hostMethod(imageSelectionSource, 'registerExternalToolbar')?.(element);
+    return typeof release === 'function' ? () => release() : null;
+  };
+
+  const syncImageSelectionSource = (): void => {
+    const next = getEditor()?.imageSelection ?? null;
+    if (next === imageSelectionSource) return;
+    detachImageSelection?.();
+    detachImageSelection = null;
+    for (const lease of externalToolbarLeases) {
+      lease.release?.();
+      lease.release = null;
+    }
+    imageSelectionSource = next;
+    const off = hostMethod(next, 'subscribe')?.(() => recompute('image-selection'));
+    if (typeof off === 'function') detachImageSelection = () => off();
+    for (const lease of externalToolbarLeases) lease.release = bindExternalToolbar(lease.element);
+  };
+
+  const isSelectedImage = (value: unknown): value is NonNullable<SelectionSlice['selectedImage']> =>
+    isPlainObject(value) && typeof value.sdImageId === 'string';
+
+  const selectedImageSnapshot = (): SelectionSlice['selectedImage'] => {
+    if (imageSelectionEnded) return null;
+    const value = hostMethod(imageSelectionSource, 'getSnapshot')?.();
+    if (isSelectedImage(value)) return value;
+    return null;
+  };
+
+  const clearImageSelection = (): void => {
+    hostMethod(imageSelectionSource, 'clear')?.();
+  };
 
   const getDoc = (): LooseRecord | null =>
     firstPartyCommandDoc === undefined ? readNullableRecord(getEditor()?.doc) : firstPartyCommandDoc;
@@ -1681,7 +1718,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   const selectionSliceFromInfo = (info: SelectionInfo | null, status: SliceStatus): SelectionSlice => {
-    if (!info) return { ...EMPTY_SELECTION, status };
+    if (!info) return { ...EMPTY_SELECTION, status, selectedImage: selectedImageSnapshot() };
     const slice = buildSelectionSlice(info, status);
     const painterInline = readRecord(readRecord(info)?.formatPainterInline);
     if (painterInline) selectionPainterInline.set(slice, painterInline);
@@ -1709,6 +1746,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const quotedText = typeof info.text === 'string' ? info.text : '';
     return {
       status,
+      selectedImage: selectedImageSnapshot(),
       empty: info.empty === true,
       target,
       trackedTarget: info.trackedTarget ?? null,
@@ -3481,9 +3519,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   };
 
   const inlineFormattingRefused = (descriptor: CommandDescriptor, selection: SelectionSlice): boolean => {
-    if (!descriptor.inline) return false;
-    if (selectionHasOnlyDeletedText(selection)) return true;
-    return descriptor.inline.kind === 'clear' && selectionTouchesDeletedText(selection);
+    return descriptor.inline?.kind === 'clear' && selectionTouchesDeletedText(selection);
   };
 
   const computeCommandState = (
@@ -3848,6 +3884,21 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     return commandIsActive(descriptor, selection);
   };
 
+  const openingInlineValue = (
+    descriptor: CommandDescriptor,
+    doc: LooseRecord | null,
+    selection: SelectionSlice,
+  ): string | undefined => {
+    const key = descriptor.inline?.key;
+    if ((key !== 'fontFamily' && key !== 'fontSize') || descriptor.fontStep || doc !== getDoc()) return undefined;
+    if (selection.target || selection.selectionTarget || selection.tableSelection) return undefined;
+    const presentation = readSelectionPresentation();
+    if (!presentation || normalizeSelectionInfo(presentation.selection)?.target) return undefined;
+    const value = isPlainObject(presentation.openingInlineStyle) ? presentation.openingInlineStyle[key] : undefined;
+    if (typeof value !== 'string' || !value) return undefined;
+    return key === 'fontFamily' ? normalizeLayoutFontFamily(value) : value;
+  };
+
   const routedCommandValue = (
     descriptor: CommandDescriptor,
     doc: LooseRecord | null,
@@ -3861,6 +3912,8 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (projected !== undefined) return projected;
       const cached = optimisticInlineValues.get(descriptor.inline.key);
       if (cached && cached.selectionSignature === selectionInlineValueSignature(selection)) return cached.value;
+      const opening = openingInlineValue(descriptor, doc, selection);
+      if (opening !== undefined) return opening;
     }
     if (descriptor.id === 'linked-style') {
       const { style: active } = styleReads.activeParagraphStyle(selection);
@@ -5178,6 +5231,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const { sink } = readUiBenchRuntime();
     const startedAtMs = sink ? uiBenchNowMs() : 0;
     syncCoordinatorEditor();
+    syncImageSelectionSource();
     syncHostSelectionSubscription();
     syncEditCommandsSubscription();
     syncV2ReviewWindowSubscription();
@@ -6061,7 +6115,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     if (blockIds.length < 2 || !route.startsWith('format.paragraph.')) return writePerBlock();
     const firstBlockId = blockIds[0];
     if (firstBlockId === undefined || !buildInput(firstBlockId)?.target) return false;
-    const commandIsCurrent = isCurrent ?? captureCommandOwnerIsCurrent();
+    const commandIsCurrent = isCurrent ?? captureCommandOwner().isCurrent;
     const generation = selectionRequestGeneration();
     const available = paragraphBatchAvailability(doc);
     if (available === false) return commandIsCurrent() ? writePerBlock() : false;
@@ -6167,8 +6221,9 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     selection: Pick<SelectionSlice, 'selectionTarget'> | SelectionInfo = state.selection,
     tableCellSelection = tableCellSelectionForTarget((input as LooseRecord)?.target),
   ): unknown => {
-    const options = editorMutationOptionsForRoute(route);
-    if (options && (options as LooseRecord).success === false) return options;
+    const requested = editorMutationOptionsForRoute(route);
+    if (requested?.success === false) return requested;
+    const options = requested && { ...requested, respectDocumentFormattingTracking: true };
     if (tableCellSelection)
       return op(input, {
         ...options,
@@ -6321,7 +6376,11 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
                   },
                   inline: { fontSize: value, fontSizeCs: value },
                 },
-                options: { ...options, offsetSpace: 'kernel' },
+                options: {
+                  ...options,
+                  ...(options && { respectDocumentFormattingTracking: true }),
+                  offsetSpace: 'kernel',
+                },
               });
             else if (run.styles.effective.fontSizePt !== (direction === 'grow' ? 1638 : 1)) return false;
             covered = end;
@@ -6573,7 +6632,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     mutate: typeof callEditorMutation;
   };
 
-  function captureCommandOwnerIsCurrent(checkMountedHandle = false): () => boolean {
+  function captureCommandOwner(checkMountedHandle = false) {
     const editor = getEditor(),
       sourceDoc = editor?.doc,
       host = editor?.host;
@@ -6583,7 +6642,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       : undefined;
     const rawLifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
     const lifetime = hasAbortedFlag(rawLifetime) ? rawLifetime : undefined;
-    return () =>
+    const isCurrent = () =>
       !disposed &&
       !lifetime?.aborted &&
       getEditor() === editor &&
@@ -6591,6 +6650,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       editor?.host === host &&
       readDocumentMode() === mode &&
       (!checkMountedHandle || safeCall<unknown>(() => hostMethod(host, 'getMountedHandle')?.(), undefined) === mount);
+    return { host, lifetime: rawLifetime, isCurrent };
   }
 
   const executeCellParagraphCommand = (
@@ -6603,7 +6663,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const scope = selectionCellParagraphScope(selection);
     if (!scope) return false;
     const doc = getDoc();
-    const ownerIsCurrent = captureCommandOwnerIsCurrent(true);
+    const { isCurrent: ownerIsCurrent } = captureCommandOwner(true);
     const sourceToken = contentToken(),
       epoch = selectionEpoch;
     const generation = selectionRequestGeneration();
@@ -6685,7 +6745,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const targetStory = context ? selectionCellParagraphScope(selection)?.story : selectionStoryLocator(selection);
     const story = readRecord(targetStory) ?? selectionStory(selection);
 
-    const ownerIsCurrent = captureCommandOwnerIsCurrent();
+    const { host, lifetime, isCurrent: ownerIsCurrent } = captureCommandOwner();
     const selectionAddressKey = () => {
       const target: unknown = state.selection?.selectionTarget ?? state.selection?.target;
       if (!isPlainObject(target)) return selectionKey(state.selection);
@@ -6767,6 +6827,15 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
           blockIds,
           cell: context != null,
           settleMutation,
+          groupMutations: async (write) => {
+            const runForeground = hostMethod(host, 'runForegroundInteraction');
+            if (!runForeground) return write();
+            let result: CommandExecutionResult = false;
+            await runForeground(async () => {
+              result = await write();
+            }, lifetime);
+            return result;
+          },
           firstAttempt,
           readAttempt,
           contentToken,
@@ -7731,7 +7800,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const executeCopyFormat = async (): Promise<boolean> => {
     const commandDoc = firstPartyCommandDoc ?? null;
-    const isCurrent = captureCommandOwnerIsCurrent();
+    const { isCurrent } = captureCommandOwner();
     const visibleActiveMarksAtClick = ['bold', 'italic', 'underline', 'strikethrough'].filter(
       (id) => state.toolbar.commands[id]?.active === true,
     );
@@ -8298,8 +8367,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         : null;
     let rawSelection: unknown;
     const needsSelection = !!reader || commandNeedsFreshSelection(id, payload);
+    const listMode = customCommands.has(id) ? undefined : getCommandDescriptor(id)?.list?.mode;
+    // SD-10611: indent reads the paragraph before it edits, so the host must count it as active from the click.
+    const readsBeforeEditing = listMode === 'indent' || listMode === 'outdent';
     const needsForeground =
-      needsSelection || ((id === 'copy-format' || id === 'apply-format') && !customCommands.has(id));
+      needsSelection ||
+      readsBeforeEditing ||
+      ((id === 'copy-format' || id === 'apply-format') && !customCommands.has(id));
     const selectionGeneration = needsSelection ? selectionRequestGeneration() : undefined;
     const selectionConfirmation =
       needsSelection && selectionRequestGate() !== 'open' ? whenSelectionRequestSettled() : null;
@@ -8355,7 +8429,14 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     const lifetime = safeCall<unknown>(() => hostMethod(host, 'getForegroundInteractionLifetime')?.(), undefined);
     const settlement =
       needsForeground && runForeground
-        ? (Promise.resolve(runForeground(execute, lifetime)) as Promise<CommandExecutionResult>)
+        ? (Promise.resolve(
+            runForeground(
+              execute,
+              lifetime,
+              readsBeforeEditing ? 'independent' : undefined,
+              readsBeforeEditing && !needsSelection ? 'current-selection' : undefined,
+            ),
+          ) as Promise<CommandExecutionResult>)
         : Promise.resolve(execute());
     if (getCommandDescriptor(id)?.inline?.kind === 'toggle') {
       lastInlineToggleCommandSettlement = settlement;
@@ -8491,6 +8572,17 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
     } catch {}
   };
   const selection: SelectionHandle = {
+    registerExternalToolbar: (element) => {
+      if (disposed || imageSelectionEnded) return () => {};
+      syncImageSelectionSource();
+      const lease = { element, release: bindExternalToolbar(element) };
+      externalToolbarLeases.add(lease);
+      return () => {
+        if (!externalToolbarLeases.delete(lease)) return;
+        lease.release?.();
+        lease.release = null;
+      };
+    },
     get: selectionSnap.get,
     getSnapshot: selectionSnap.getSnapshot,
     subscribe: selectionSnap.subscribe,
@@ -8559,7 +8651,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
             ),
           ),
         );
-        if (applied.ok) refreshSelectionAfterRequest();
+        if (applied.ok) {
+          clearImageSelection();
+          refreshSelectionAfterRequest();
+        }
         return applied;
       } catch {
         return done({ ok: false, reason: SUPERDOC_UI_REASONS.hostCapabilityUnavailable });
@@ -8574,7 +8669,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
         const result = apply?.(target);
         recompute();
         const applied = normalizeHostSelectionApplyResult(result);
-        if (applied.ok) refreshSelectionAfterRequest();
+        if (applied.ok) {
+          clearImageSelection();
+          refreshSelectionAfterRequest();
+        }
         return applied;
       } catch {
         return { ok: false, reason: SUPERDOC_UI_REASONS.hostCapabilityUnavailable };
@@ -8588,8 +8686,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       if (!apply) return { ok: false, reason: SUPERDOC_UI_REASONS.hostCapabilityUnavailable };
       try {
         const result = await apply(target);
+        const applied = normalizeHostSelectionApplyResult(result);
+        if (applied.ok) clearImageSelection();
         recompute();
-        return normalizeHostSelectionApplyResult(result);
+        return applied;
       } catch {
         return { ok: false, reason: SUPERDOC_UI_REASONS.hostCapabilityUnavailable };
       }
@@ -8604,8 +8704,10 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
       }
       try {
         const result = await placeAroundContentControl(input);
+        const applied = normalizeHostSelectionApplyResult(result);
+        if (applied.ok) clearImageSelection();
         recompute();
-        return normalizeHostSelectionApplyResult(result);
+        return applied;
       } catch {
         return { ok: false, reason: SUPERDOC_UI_REASONS.targetUnresolved };
       }
@@ -10406,7 +10508,13 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
 
   const destroy = (): void => {
     for (const request of pendingListRequests) request.cancel('ui-destroy');
-    if (disposed) return;
+    if (disposed || imageSelectionEnded) return;
+    imageSelectionEnded = true;
+    recompute('image-selection-destroy');
+    detachImageSelection?.();
+    detachImageSelection = null;
+    for (const lease of externalToolbarLeases) lease.release?.();
+    externalToolbarLeases.clear();
     watermark.destroy();
     clearContentControlHighlight();
     for (const handle of Array.from(liveDecorations.keys())) handle.dispose();
@@ -10527,5 +10635,7 @@ export function createSuperDocUI(options: SuperDocUIOptions): SuperDocUI {
   controllerRef = controller;
   firstPartyCommandExecutors.set(controller, executeFirstPartyCommandAsync);
   firstPartyPageNumberReaders.set(controller, readPageNumbers);
+  syncImageSelectionSource();
+  if (imageSelectionSource) recompute('image-selection-initial');
   return controller;
 }

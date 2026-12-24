@@ -546,7 +546,7 @@ describe('uiConfig reaches the runtime', () => {
         const { superdoc } = await mountShell(config);
         Reflect.set(superdoc, 'activeEditor', { editorVersion: 2 });
         superdoc.emit('search:open');
-        await vi.dynamicImportSettled();
+        await import('../../components/popovers/FindReplacePopover.vue');
         await flushPromises();
         const opened = document.querySelector('[role="dialog"][aria-label="Find text"]') !== null;
         unmountShell(superdoc);

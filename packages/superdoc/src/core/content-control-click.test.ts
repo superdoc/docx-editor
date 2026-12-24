@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-vi.mock('./v2-integration/v2-integration.js', () => ({
+vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./v2-integration/v2-integration.js')>()),
   loadDefaultV2IntegrationOrFallback: () => new Promise(() => {}),
 }));
 

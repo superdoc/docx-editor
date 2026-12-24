@@ -5,9 +5,10 @@
   "packageManager": "pnpm@11.24.0",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc --noEmit",
+    "room": "node --experimental-strip-types room.mts",
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit",
     "build": "vite build",
-    "test": "playwright test",
+    "test": "node ../../scripts/test-package-command.mts playwright test",
     "browsers": "playwright install chromium",
     "preview": "vite preview"
   },
@@ -15,6 +16,7 @@
     "superdoc": "^2.4.0"
   },
   "devDependencies": {
+    "@hocuspocus/server": "2.15.3",
     "@playwright/test": "^1.57.0",
     "@types/node": "^22.0.0",
     "jszip": "^3.10.1",

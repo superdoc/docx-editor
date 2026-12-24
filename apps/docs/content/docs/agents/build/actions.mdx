@@ -283,16 +283,16 @@ const deletion = {
 
 Every dispatched action returns a receipt. Reads return a snapshot instead, and argument validation throws before a receipt exists. [Build an agent](/agents/build/build-an-agent#read-the-receipts) explains how a loop should branch on the three cases.
 
-| Field                                | Meaning                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `status`                             | `ok`, `partial`, `failed`, or `aborted`. `partial` means some requested edits applied and some did not   |
-| `intent`                             | The action name                                                                                          |
-| `preSnapshot`, `postSnapshot`        | `revision` and `counts` before and after. Differing revisions are the evidence that the document changed |
-| `selectedTargets`                    | The selectors that resolved and what they matched                                                        |
-| `executedOperations`                 | The Document API operations the action ran                                                               |
-| `verification`, `verificationPassed` | Post-checks run against a fresh snapshot, and their roll-up                                              |
-| `errors[]`                           | `code`, a `message` written for the model, and sometimes a structured `recovery`                         |
-| `nextStep`, `revertHint`, `note`     | Prose guidance for the model, and a literal undo call when several history steps were dispatched         |
+| Field                                | Meaning                                                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `status`                             | `ok`, `partial`, `applied_unverified`, `failed`, or `aborted`. `partial` means some requested edits applied and some did not |
+| `intent`                             | The action name                                                                                                              |
+| `preSnapshot`, `postSnapshot`        | `revision` and `counts` before and after. Differing revisions are the evidence that the document changed                     |
+| `selectedTargets`                    | The selectors that resolved and what they matched                                                                            |
+| `executedOperations`                 | The Document API operations the action ran                                                                                   |
+| `verification`, `verificationPassed` | Post-checks run against a fresh snapshot, and their roll-up                                                                  |
+| `errors[]`                           | `code`, a `message` written for the model, and sometimes a structured `recovery`                                             |
+| `nextStep`, `revertHint`, `note`     | Prose guidance for the model, and a literal undo call when several history steps were dispatched                             |
 
 Actions add their own evidence, such as `editsApplied` and `editsSkipped` on `replace_text`, `formattingMatched` on inserts that copy neighboring formatting, and `addedItems` on `add_list_items`.
 

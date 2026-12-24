@@ -1,6 +1,20 @@
 import type { DocumentApi } from 'superdoc';
+import type { StyleRunPatch, StylesApplyRunInput } from '@superdoc/document-api';
 
 declare const api: DocumentApi;
+
+api.styles.apply({
+  target: { scope: 'docDefaults', channel: 'run' },
+  patch: { fontFamily: { ascii: 'Arial', asciiTheme: null, hAnsiTheme: null, eastAsiaTheme: null, cstheme: null } },
+});
+
+type Assert<T extends true> = T;
+type RejectsLiteralNull = Assert<{ fontFamily: { ascii: null } } extends StylesApplyRunInput['patch'] ? false : true>;
+type RejectsNamedThemeNull = Assert<{ fontFamily: { asciiTheme: null } } extends StyleRunPatch ? false : true>;
+type RejectsWholeDefaultsNull = Assert<{ fontFamily: null } extends StylesApplyRunInput['patch'] ? false : true>;
+type ConsumerFontAssertions = [RejectsLiteralNull, RejectsNamedThemeNull, RejectsWholeDefaultsNull];
+declare const consumerFontAssertions: ConsumerFontAssertions;
+void consumerFontAssertions;
 
 const receipt = api.styles.apply(
   {

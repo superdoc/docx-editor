@@ -1,7 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { cycloneDxName, npmPurl, renderPublishedInventory } from '../../../shared/bundle-sbom.mts';
 import { isObjectRecord } from '../src/helpers/object-guards.ts';
+
+export { npmPurl };
 
 const NODE_MODULES_SEGMENT = '/node_modules/';
 const CYCLONEDX_SPEC_VERSION = '1.5';
@@ -297,20 +300,6 @@ export function buildArtifactInventory({
   return { artifact, product, packages: sorted, externalImports: [...externalImports].sort() };
 }
 
-/** Builds an npm package URL; a scope's `@` is percent-encoded as the purl spec requires. */
-export function npmPurl(name: string, version: string): string {
-  const encodedName = name.startsWith('@')
-    ? `%40${name.slice(1).split('/').map(encodeURIComponent).join('/')}`
-    : encodeURIComponent(name);
-  return `pkg:npm/${encodedName}@${encodeURIComponent(version)}`;
-}
-
-function cycloneDxName(name: string): { group?: string; name: string } {
-  if (!name.startsWith('@')) return { name };
-  const [scope, bare] = name.split('/');
-  return { group: scope, name: bare };
-}
-
 function cycloneDxLicenses(license: string | null): unknown[] | undefined {
   if (!license) return undefined;
   if (/^SEE LICEN[CS]E IN /i.test(license) || license === 'UNLICENSED') return [{ license: { name: license } }];
@@ -369,4 +358,60 @@ export function toCycloneDx(inventory: ArtifactInventory): Record<string, unknow
 /** Lists bundled packages that the published manifest also declares, so customers may receive two copies. */
 export function bundledAndDeclared(inventory: ArtifactInventory): BundledPackage[] {
   return inventory.packages.filter((entry) => entry.declaredAs !== null);
+}
+
+const NPM_OUTPUTS = [
+  'npm-es',
+  'npm-cjs',
+  'npm-url-es',
+  'npm-collaboration-upgrade-engine-es',
+  'npm-collaboration-upgrade-engine-cjs',
+  'npm-collaboration-validation-es',
+];
+
+export function writePublishedInventory(
+  receiptDir: string,
+  dist: string,
+  product: ProductManifest,
+  includeCdn: boolean,
+) {
+  const expected = includeCdn ? [...NPM_OUTPUTS, 'cdn-iife'] : NPM_OUTPUTS;
+  const files = readdirSync(receiptDir).filter((file) => file.endsWith('.cdx.json'));
+  const packages: { name: string; version: string }[] = [];
+  for (const artifact of expected) {
+    const file = `${artifact}.cdx.json`;
+    if (!files.includes(file)) throw new Error(`Missing bundle inventory for ${artifact}`);
+    const receipt: unknown = JSON.parse(readFileSync(path.join(receiptDir, file), 'utf8'));
+    if (
+      !isObjectRecord(receipt) ||
+      receipt.bomFormat !== 'CycloneDX' ||
+      !isObjectRecord(receipt.metadata) ||
+      !isObjectRecord(receipt.metadata.component) ||
+      receipt.metadata.component.purl !== npmPurl(product.name, product.version) ||
+      !Array.isArray(receipt.metadata.properties) ||
+      !receipt.metadata.properties.some(
+        (p: unknown) => isObjectRecord(p) && p.name === 'superdoc:artifact' && p.value === artifact,
+      ) ||
+      !Array.isArray(receipt.components) ||
+      (!artifact.startsWith('npm-collaboration-') && !receipt.components.length)
+    ) {
+      throw new Error(`Invalid or stale bundle inventory for ${artifact}`);
+    }
+    for (const component of receipt.components) {
+      if (!isObjectRecord(component)) throw new Error(`Invalid component in ${file}`);
+      const { group, name, version, purl } = component;
+      if (
+        typeof name !== 'string' ||
+        typeof version !== 'string' ||
+        (group !== undefined && typeof group !== 'string')
+      ) {
+        throw new Error(`Invalid component identity in ${file}`);
+      }
+      const fullName = group ? `${group}/${name}` : name;
+      if (purl !== npmPurl(fullName, version)) throw new Error(`Invalid component purl in ${file}`);
+      packages.push({ name: fullName, version });
+    }
+  }
+  if (files.length !== expected.length) throw new Error('Unexpected bundle inventory output');
+  writeFileSync(path.join(dist, 'sbom.cdx.json'), renderPublishedInventory(product.name, packages), { flag: 'wx' });
 }

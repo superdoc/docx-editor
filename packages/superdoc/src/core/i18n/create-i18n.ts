@@ -314,3 +314,12 @@ export const ENGLISH_I18N: SuperDocI18n = createSuperDocI18n(
   DEFAULT_LOCALE,
   ENGLISH_MESSAGES,
 );
+
+/** Resolve a built-in interface message without creating an editor instance. */
+export async function getSuperDocMessage(
+  key: PublicUiStringKey,
+  options: SuperDocI18nOptions = {},
+  params?: SuperDocMessageParams,
+): Promise<string> {
+  return (await loadSuperDocI18n(options)).t(key, params);
+}

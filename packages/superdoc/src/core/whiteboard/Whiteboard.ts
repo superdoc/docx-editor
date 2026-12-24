@@ -1,6 +1,11 @@
 import { EventEmitter } from '../EventEmitter';
 import { WhiteboardPage } from './WhiteboardPage';
-import type { WhiteboardPageRenderer, WhiteboardPageSize, WhiteboardStoredPageData } from './WhiteboardPage';
+import type {
+  WhiteboardPageInit,
+  WhiteboardPageRenderer,
+  WhiteboardPageSize,
+  WhiteboardStoredPageData,
+} from './WhiteboardPage';
 
 export type { WhiteboardPageSize };
 
@@ -35,6 +40,7 @@ export type WhiteboardEventMap = {
 
 export type WhiteboardInit = {
   Renderer?: WhiteboardPageRenderer;
+  lazyRenderer?: WhiteboardPageInit['lazyRenderer'];
   enabled?: boolean;
   onChange?: (data: WhiteboardData) => void;
   onSetData?: (pages: WhiteboardPage[]) => void;
@@ -43,6 +49,8 @@ export type WhiteboardInit = {
 
 export class Whiteboard extends EventEmitter<WhiteboardEventMap> {
   #Renderer: WhiteboardPageRenderer | undefined;
+
+  #lazyRenderer: WhiteboardInit['lazyRenderer'];
 
   #pages = new Map<number, WhiteboardPage>();
 
@@ -63,6 +71,7 @@ export class Whiteboard extends EventEmitter<WhiteboardEventMap> {
   constructor(props: WhiteboardInit = {}) {
     super();
     this.#Renderer = props.Renderer;
+    this.#lazyRenderer = props.lazyRenderer;
     this.#enabled = props.enabled ?? false;
 
     this.#onChange = props.onChange;
@@ -129,6 +138,7 @@ export class Whiteboard extends EventEmitter<WhiteboardEventMap> {
     if (existing) return existing;
     const page = new WhiteboardPage({
       Renderer: this.#Renderer,
+      lazyRenderer: this.#lazyRenderer,
       enabled: this.#enabled,
       pageIndex,
       onChange: () => {
@@ -172,6 +182,7 @@ export class Whiteboard extends EventEmitter<WhiteboardEventMap> {
   }
 
   setWhiteboardData(json: WhiteboardDataInput): void {
+    this.#pages.forEach((page) => page.destroy());
     this.#pages.clear();
 
     const pages = json?.pages || {};

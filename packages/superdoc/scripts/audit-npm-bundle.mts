@@ -15,8 +15,11 @@ const bundledKonvaFingerprint = /Several Konva instances detected|node_modules\/
 const esKonvaImport = /\bfrom\s*["']konva["']/;
 const cjsKonvaRequire = /\brequire\(\s*["']konva(?:\/[^"']*)?["']\s*\)/;
 const customHighlightPseudoElement = /::highlight\s*\(/i;
+const moduleSpecifier = /(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g;
+const urlEngineSpecifier = /\bimport\s*\(\s*["']@superdoc\/docx-engine\/url["']\s*\)/;
+const urlEntry = 'url/superdoc.es.js';
 const failures: string[] = [];
-let cjsBundlesKonva = false;
+const konvaFiles = new Set<string>();
 
 if (!fs.existsSync(distRoot)) {
   throw new Error('Missing dist directory');
@@ -24,8 +27,10 @@ if (!fs.existsSync(distRoot)) {
 
 try {
   auditInternalVue(
-    ['superdoc.es.js', 'superdoc.cjs', 'public/ui.es.js', 'public/ui.cjs'].map((file) => path.join(distRoot, file)),
-    { typescript, vueEntries: ['superdoc.es.js', 'superdoc.cjs'].map((file) => path.join(distRoot, file)) },
+    ['superdoc.es.js', 'superdoc.cjs', urlEntry, 'public/ui.es.js', 'public/ui.cjs'].map((file) =>
+      path.join(distRoot, file),
+    ),
+    { typescript, vueEntries: ['superdoc.es.js', 'superdoc.cjs', urlEntry].map((file) => path.join(distRoot, file)) },
   );
 } catch (error) {
   failures.push(error instanceof Error ? error.message : String(error));
@@ -46,8 +51,12 @@ for (const file of walkFiles(distRoot)) {
   if (file.endsWith('.css') && customHighlightPseudoElement.test(fs.readFileSync(file, 'utf8'))) {
     failures.push(`${relative} contains ::highlight(), which Next.js Turbopack before 16.2 rejects`);
   }
+  if (relative.startsWith('url/') && !relative.endsWith('.es.js')) {
+    failures.push(`${relative} duplicates a root package file; superdoc/url must reuse it`);
+  }
   if (!/\.[cm]?js$/.test(file)) continue;
   const source = fs.readFileSync(file, 'utf8');
+  if (relative.startsWith('url/')) failures.push(...auditUrlImports(file, relative, source));
   const copies = source.split(prosemirrorFingerprint).length - 1;
   if (copies > 1) failures.push(`${relative} contains ${copies} copies of prosemirror-view`);
   if (source.includes(vueDevtoolsKitFingerprint)) {
@@ -58,20 +67,31 @@ for (const file of walkFiles(distRoot)) {
       failures.push(`${relative} ${finding}, which stops webpack from building a CommonJS consumer`);
     }
     if (cjsKonvaRequire.test(source)) failures.push(`${relative} requires the ES-module-only konva package`);
-    if (bundledKonvaFingerprint.test(source)) cjsBundlesKonva = true;
-  } else if (bundledKonvaFingerprint.test(source)) {
-    failures.push(`${relative} bundles konva instead of importing the dependency`);
+    if (bundledKonvaFingerprint.test(source)) konvaFiles.add(relative);
+  } else {
+    if (esKonvaImport.test(source)) konvaFiles.add(relative);
+    if (bundledKonvaFingerprint.test(source)) {
+      failures.push(`${relative} bundles konva instead of importing the dependency`);
+    }
   }
 }
 
-const esEntry = path.join(distRoot, 'superdoc.es.js');
-if (fs.existsSync(esEntry) && !esKonvaImport.test(fs.readFileSync(esEntry, 'utf8'))) {
-  failures.push('superdoc.es.js does not import the konva dependency');
+const urlEntryPath = path.join(distRoot, urlEntry);
+if (!fs.existsSync(urlEntryPath) || !urlEngineSpecifier.test(fs.readFileSync(urlEntryPath, 'utf8'))) {
+  failures.push(`${urlEntry} does not load @superdoc/docx-engine/url`);
 }
-if (!cjsBundlesKonva) failures.push('CommonJS output does not include konva for the whiteboard renderer');
+
+for (const [entry, match] of [
+  ['superdoc.es.js', /^chunks\/.+\.es\.js$/],
+  [urlEntry, /^url\/chunks\/.+\.es\.js$/],
+  ['superdoc.cjs', /^chunks\/.+\.cjs$/],
+] as const) {
+  if (![...konvaFiles].some((file) => match.test(file))) failures.push(`${entry} has no lazy Konva chunk`);
+}
 
 for (const budget of [
   { file: 'superdoc.es.js', soft: 3_145_728, hard: 4_194_304 },
+  { file: urlEntry, soft: 3_145_728, hard: 4_194_304 },
   { file: 'superdoc.cjs', soft: 3_145_728, hard: 4_194_304 },
   { file: 'style.css', soft: 153_600, hard: 204_800 },
 ]) {
@@ -87,6 +107,7 @@ for (const budget of [
 
 const staticClosureGzip = auditEntryGzipBudgets(distRoot, [
   { entry: 'superdoc.es.js', limitBytes: 485_000 },
+  { entry: urlEntry, limitBytes: 485_000 },
   { entry: 'public/ui.es.js', limitBytes: 142_000 },
   { entry: 'public/ui-react.es.js', limitBytes: 144_500 },
   { entry: 'public/ui-vue.es.js', limitBytes: 145_500 },
@@ -97,6 +118,11 @@ const staticClosureGzip = auditEntryGzipBudgets(distRoot, [
   { entry: 'public/ui-vue.cjs', limitBytes: 147_000 },
 ]);
 failures.push(...staticClosureGzip.failures);
+for (const { entry, files } of staticClosureGzip.closures) {
+  for (const { file } of files) {
+    if (konvaFiles.has(file)) failures.push(`${entry} loads Konva eagerly through ${file}`);
+  }
+}
 for (const summary of staticClosureGzip.summaries) console.log(`[audit-npm-bundle] ${summary}`);
 
 if (failures.length > 0) {
@@ -106,6 +132,19 @@ if (failures.length > 0) {
 }
 
 console.log('[audit-npm-bundle] SuperDoc npm output keeps the DOCX Engine external');
+
+function auditUrlImports(file: string, relative: string, source: string): string[] {
+  const found: string[] = [];
+  for (const [, specifier] of source.matchAll(moduleSpecifier)) {
+    if (/^@superdoc\/docx-engine(?:\/|$)/.test(specifier) && specifier !== '@superdoc/docx-engine/url') {
+      found.push(`${relative} imports ${specifier}; superdoc/url must load the DOCX Engine only by URL`);
+    }
+    if (specifier.startsWith('.') && !fs.existsSync(path.resolve(path.dirname(file), specifier))) {
+      found.push(`${relative} imports missing file ${specifier}`);
+    }
+  }
+  return found;
+}
 
 function* walkFiles(root: string): Generator<string> {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {

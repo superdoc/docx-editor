@@ -15,7 +15,7 @@ export function resolveDocxEngineCdnBaseUrl(
     return resolveCdnBaseUrlAgainstPage(override, readPageBaseUrl(globalObject));
   }
   if (!engineVersion) throw new Error('SuperDoc: the CDN build is missing its exact DOCX Engine version');
-  return `https://cdn.jsdelivr.net/npm/@superdoc/docx-engine@${engineVersion}`;
+  return `https://unpkg.com/@superdoc/docx-engine@${engineVersion}`;
 }
 
 function readPageBaseUrl(globalObject: object): string | null {

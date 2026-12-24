@@ -456,6 +456,10 @@ describe('heavy reads through createSuperDocUI', () => {
     vi.useRealTimers();
   });
 
+  async function advanceThroughIdleWindow(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(HEAVY_READ_IDLE_MS + 1);
+  }
+
   const recordingPath = (name: string) => `./__snapshots__/heavy-read-gate/${name}.txt`;
 
   it('re-reads a partial tracked-change directory once when the source completes', async () => {
@@ -469,7 +473,7 @@ describe('heavy reads through createSuperDocUI', () => {
     await fake.step('ui.trackChanges.list()');
     fake.emitStage('source-complete');
     await fake.step('the source completes');
-    await vi.advanceTimersByTimeAsync(HEAVY_READ_IDLE_MS);
+    await advanceThroughIdleWindow();
     await fake.step(`input stays idle for ${HEAVY_READ_IDLE_MS}ms`);
     fake.emitStage('source-complete');
     await vi.advanceTimersByTimeAsync(HEAVY_READ_IDLE_MS);
@@ -525,7 +529,7 @@ describe('heavy reads through createSuperDocUI', () => {
     await fake.step('an edit commits');
     fake.emitStage('source-complete');
     await fake.step('the source completes');
-    await vi.advanceTimersByTimeAsync(HEAVY_READ_IDLE_MS);
+    await advanceThroughIdleWindow();
     await fake.step(`input stays idle for ${HEAVY_READ_IDLE_MS}ms`);
     fake.ui.destroy();
     await expect(fake.recording()).toMatchFileSnapshot(recordingPath('partial-directory-older-revision'));

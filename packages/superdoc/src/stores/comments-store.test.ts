@@ -1,12 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite-plus/test';
 import { createPinia, setActivePinia } from 'pinia';
-import { computed, isProxy, markRaw, reactive } from 'vue';
+import type { CommentInfo, TextTarget } from '@superdoc/document-api';
+import { computed, h, isProxy, markRaw, mergeProps, nextTick, reactive, toRaw } from 'vue';
+import { mount } from '@vue/test-utils';
+import CommentsDropdown from '../components/CommentsLayer/CommentsDropdown.vue';
 import * as Y from 'yjs';
 import { useCommentsStore } from './comments-store.js';
 import { useSuperdocStore } from './superdoc-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../test-support/v2-review-adapters.js';
 import useComment from '../components/CommentsLayer/use-comment.js';
-import { collectGarbage } from '../test-support/collect-garbage.js';
+import { collectGarbage as collectNodeGarbage } from '../test-support/collect-garbage.js';
+
+async function collectGarbage() {
+  if (!process.versions.bun) return collectNodeGarbage();
+  for (let turn = 0; turn < 5; turn++) {
+    await new Promise<void>((done) => setImmediate(done));
+    (globalThis as typeof globalThis & { Bun: { gc(force: boolean): void } }).Bun.gc(true);
+  }
+}
 import { SuperDoc } from '../core/SuperDoc.js';
 
 const ONE_BY_ONE_PNG =
@@ -379,7 +390,7 @@ describe('comments-store read-only mutation policy (SD-3164)', () => {
     expect(store.commentsList).toHaveLength(1);
     expect(store.commentsList[0].commentText).toBe('Thread body');
     Object.values(commentsAdapter)
-      .filter((value) => vi.isMockFunction(value))
+      .filter((value) => typeof value === 'function' && 'mock' in value)
       .forEach((spy) => expect(spy).not.toHaveBeenCalled());
     expect(superdoc.emit).not.toHaveBeenCalled();
   });
@@ -787,6 +798,37 @@ describe('comments-store allowResolve policy', () => {
   });
 });
 
+describe('resolved ordinary floating comments (SD-10966)', () => {
+  it('floats only the active anchored ordinary root and hides it after the caret leaves', () => {
+    setActivePinia(createPinia());
+    const store = useCommentsStore();
+    store.setV2CommentsAdapter(makeV2CommentsAdapter());
+    store.commentsList = [
+      useComment(makeOpenRow({ commentId: 'open' })),
+      ...['resolved', 'inactive', 'offscreen'].map((commentId) => useComment(makeResolvedRow({ commentId }))),
+      makeTrackedChangeRow({ commentId: 'decided', resolvedTime: 1 }),
+      useComment(
+        makeResolvedRow({ commentId: 'linked', trackedChangeParentId: 'decided', trackedChangeType: 'insert' }),
+      ),
+    ];
+    store.editorCommentPositions = Object.fromEntries(
+      ['open', 'resolved', 'inactive', 'decided', 'linked'].map((id) => [id, { bounds: { top: 1, bottom: 2 } }]),
+    );
+    const floatingIds = () => store.getFloatingComments.map((row) => row.commentId);
+    expect(floatingIds()).toEqual(['open']);
+    store.setActiveCommentFromCaret('doc-1', ['resolved']);
+    expect(store.activeComment).toBe('resolved');
+    expect(floatingIds()).toEqual(['open', 'resolved']);
+    store.setActiveCommentFromCaret('doc-1', []);
+    expect(store.activeComment).toBeNull();
+    expect(floatingIds()).toEqual(['open']);
+    for (const id of ['decided', 'linked', 'offscreen']) {
+      store.setActiveComment(null, id);
+      expect(floatingIds()).toEqual(['open']);
+    }
+  });
+});
+
 describe('comments-store open tracked-change presence', () => {
   let store;
 
@@ -919,7 +961,7 @@ describe('comments-store open tracked-change presence', () => {
       'tc::hf:rId-header::00000029': headerPosition,
     });
 
-    expect(store.editorCommentPositions['00000029']).toStrictEqual(headerPosition);
+    expect(toRaw(useCommentsStore().editorCommentPositions['00000029'])).toStrictEqual(headerPosition);
     expect(store.editorCommentPositions['tc-body-delete']).toBeUndefined();
     expect(store.editorCommentPositions['tc::body::tc-body-delete']).toBeUndefined();
     expect(store.editorCommentPositions['tc::body::00000029']).toBeUndefined();
@@ -1686,7 +1728,7 @@ describe('comments-store v2 tracked-change hydration', () => {
 
     expect(store.commentsList).toHaveLength(1);
     expect(store.commentsList[0].commentId).toBe('tc-first');
-    expect(store.commentsList[0].trackedChangePositionAliases).toEqual(
+    expect(toRaw(useCommentsStore().commentsList[0]?.trackedChangePositionAliases)).toEqual(
       expect.arrayContaining(['tc-second', 'tc-third', 'identity-b']),
     );
   });
@@ -1808,7 +1850,7 @@ describe('comments-store v2 tracked-change hydration', () => {
       });
 
       expect(store.commentsList).toHaveLength(1);
-      expect(store.commentsList[0].trackedChangePositionAliases).toEqual(expect.arrayContaining(['tc-second']));
+      expect(toRaw(useCommentsStore().commentsList[0]?.trackedChangePositionAliases)).toEqual(expect.arrayContaining(['tc-second']));
     });
   }
 
@@ -1843,7 +1885,7 @@ describe('comments-store v2 tracked-change hydration', () => {
 
       const survivor = store.commentsList.find((comment) => comment.trackedChange);
       expect(store.commentsList.map((comment) => comment.commentId)).toEqual(['ordinary-comment', 'tc-first']);
-      expect(survivor?.trackedChangePositionAliases).toEqual(expect.arrayContaining(['tc-second']));
+      expect(toRaw(survivor?.trackedChangePositionAliases)).toEqual(expect.arrayContaining(['tc-second']));
 
       const commentsAdapter = makeV2CommentsAdapter({
         documentId: 'doc-1',
@@ -2521,11 +2563,11 @@ describe('comments-store v2 tracked-change hydration', () => {
       trackedChangeCanonicalId: secondGroupId,
       trackedChangeAnchorKey: `tc::body::${secondGroupId}`,
     });
-    expect(remapped.trackedChangePositionAliases).toEqual(expect.arrayContaining(['1', sourceId]));
+    expect(toRaw(remapped.trackedChangePositionAliases)).toEqual(expect.arrayContaining(['1', sourceId]));
     expect(reply).toMatchObject({ parentCommentId: secondGroupId, trackedChangeThreadParentId: secondGroupId });
     expect(store.activeComment).toBe(secondGroupId);
     expect(store.activeFloatingCommentInstanceId).toBe(secondGroupId);
-    expect(store.editorCommentPositions[secondGroupId]?.bounds).toEqual(secondBounds);
+    expect(toRaw(useCommentsStore().editorCommentPositions[secondGroupId]?.bounds)).toEqual(secondBounds);
     expect(store.getFloatingCommentInstances[0]).toMatchObject({ id: secondGroupId });
   });
 
@@ -2921,7 +2963,18 @@ describe('comments-store v2 tracked-change hydration', () => {
     });
 
     expect(store.commentsList).toHaveLength(1);
-    expect(store.commentsList[0].getValues()).toMatchObject({
+    const readValues = () => {
+      const [comment] = useCommentsStore().commentsList;
+      if (!comment) throw new Error('Expected a hydrated comment');
+      return comment.getValues();
+    };
+    const values = readValues();
+    expect({
+      ...values,
+      trackedChangeDetailLines: toRaw(values.trackedChangeDetailLines),
+      trackedChangeImagePreview: toRaw(values.trackedChangeImagePreview),
+      customAttributes: toRaw(values.customAttributes),
+    }).toMatchObject({
       commentId: 'tc-mixed',
       trackedChangeLabel: 'Changed list formatting (2 items)',
       trackedChangeDetailLines: detailLines,
@@ -2946,7 +2999,7 @@ describe('comments-store v2 tracked-change hydration', () => {
     });
     const updateEvents = superdoc.emit.mock.calls.filter(([name]) => name === 'comments-update');
     expect(updateEvents).toHaveLength(0);
-    expect(store.commentsList[0].getValues().trackedChangeDetailLines).toEqual(detailLines);
+    expect(toRaw(readValues().trackedChangeDetailLines)).toEqual(detailLines);
 
     includeCustomAttributes = false;
     store.reconcileTrackedChangesFromV2({
@@ -2956,7 +3009,7 @@ describe('comments-store v2 tracked-change hydration', () => {
       items: [{ id: 'tc-mixed' }],
       pruneStale: false,
     });
-    expect(store.commentsList[0].getValues().customAttributes).toEqual(customAttributes);
+    expect(toRaw(readValues().customAttributes)).toEqual(customAttributes);
   });
 
   it('leaves label-less hydrated rows without signed vocabulary fields', async () => {
@@ -4740,6 +4793,64 @@ describe('comments-store pending selection event snapshots', () => {
     expect(superdoc.emit).not.toHaveBeenCalled();
   });
 
+  function reviewEditor(read?: () => Promise<typeof snapshot>) {
+    const comments = useCommentsStore();
+    const adapter = captureAdapter(read);
+    comments.setV2CommentsAdapter(adapter);
+    const superdoc = {
+      config: { isInternal: true },
+      activeEditor: { editorVersion: 2 as const, options: { documentId: 'doc-1' }, v2Comments: adapter },
+      emit: vi.fn(),
+    };
+    return { comments, superdoc };
+  }
+
+  function addTrackedRow({ comments, superdoc }: ReturnType<typeof reviewEditor>) {
+    const adapter = makeV2TrackedChangesAdapter({
+      mapV2TrackedChangeToCommentParams: () => ({
+        event: 'add',
+        changeId: 'tc-new',
+        documentId: 'doc-1',
+        trackedChangeText: 'Peer suggestion',
+        trackedChangeType: 'insert',
+      }),
+    });
+    comments.setV2TrackedChangesAdapter(adapter);
+    comments.reconcileTrackedChangesFromV2({
+      superdoc,
+      adapter,
+      documentId: 'doc-1',
+      items: [{ id: 'tc-new' }],
+      pruneStale: false,
+      preserveDraft: true,
+    });
+    expect(comments.commentsList).toMatchObject([{ commentId: 'tc-new', trackedChangeText: 'Peer suggestion' }]);
+  }
+
+  it.each(['comment', 'tracked change'])('opens the composer when a %s arrives during selection capture', async (row) => {
+    const read = Promise.withResolvers<typeof snapshot>();
+    const { comments, superdoc } = reviewEditor(() => read.promise);
+    const pending = comments.showAddComment(superdoc);
+    if (row === 'tracked change') addTrackedRow({ comments, superdoc });
+    else {
+      comments.addHydratedComment({ superdoc, comment: useComment(makeOpenRow()), broadcastChanges: false });
+      expect(comments.commentsList).toMatchObject([{ commentId: 'c1', commentText: 'Thread body' }]);
+    }
+    read.resolve(snapshot);
+    expect(await pending).toEqual({ ok: true });
+    expect(comments.pendingComment).not.toBeNull();
+    expect(superdoc.emit).toHaveBeenCalledWith('comments-update', { type: 'pending', pendingSelection: snapshot });
+  });
+
+  it('keeps the floating comment button positioned when a tracked change arrives before a click', () => {
+    const { comments, superdoc } = reviewEditor();
+    const documentStore = useSuperdocStore();
+    const position = { source: 'document-editor', top: 10, left: 10, right: 50, bottom: 20 };
+    documentStore.selectionPosition = position;
+    addTrackedRow({ comments, superdoc });
+    expect(documentStore.selectionPosition).toEqual(position);
+  });
+
   it('keeps the newer pending event and card when an earlier capture read finishes last', async () => {
     const olderRead = deferred();
     const newer = { target: { kind: 'text', segments: [{ blockId: 'newer', start: 8, end: 13 }] }, empty: false };
@@ -5692,6 +5803,443 @@ describe('comments-store deleted comment change entries', () => {
     expect(store.commentsList).toEqual([]);
     expect(superdoc.emit).not.toHaveBeenCalled();
     expect(superdoc.ydoc.getArray('comments').toJSON()).toEqual([{ commentId: 'tc-stale' }]);
+  });
+});
+
+describe('comments-store deleted card anchor selection (SD-10964)', () => {
+  let store: ReturnType<typeof useCommentsStore>;
+  let adapter: ReturnType<typeof makeV2CommentsAdapter>;
+  let superdoc: ReturnType<typeof makeSelectionSuperdoc>;
+  let editor: ReturnType<typeof makeSelectionEditor>;
+  let generation: number;
+  let revision: string;
+  let lifetime: AbortController;
+  const anchor = (): TextTarget => ({
+    kind: 'text',
+    coordinateSpace: 'tracked',
+    story: { kind: 'story', storyType: 'body' },
+    segments: [{ blockId: 'cell-paragraph', range: { start: 6, end: 19 } }],
+  });
+  const selectedAnchor = () => ({
+    kind: 'selection',
+    coordinateSpace: 'tracked',
+    story: { kind: 'story', storyType: 'body' },
+    start: { kind: 'text', blockId: 'cell-paragraph', offset: 6, story: { kind: 'story', storyType: 'body' } },
+    end: { kind: 'text', blockId: 'cell-paragraph', offset: 19, story: { kind: 'story', storyType: 'body' } },
+  });
+
+  const makeSelectionEditor = () => {
+    const handles = {
+      selection: { selectionRequestGeneration: () => generation },
+      editing: { sourceRevision: async () => revision },
+    };
+    return {
+      editorVersion: 2 as const,
+      documentId: 'doc-1',
+      v2Comments: adapter,
+      doc: {
+        comments: {
+          get: vi.fn(
+            async (): Promise<CommentInfo> => ({
+              address: { kind: 'entity', entityType: 'comment', entityId: 'root' },
+              commentId: 'root',
+              status: 'open',
+              target: anchor(),
+            }),
+          ),
+        },
+      },
+      host: { getHandles: () => handles, getForegroundInteractionLifetime: () => lifetime.signal },
+      focus: vi.fn<(options?: { restoreSelection: boolean }) => void | Promise<void>>(),
+    };
+  };
+  const makeSelectionSuperdoc = () => {
+    return {
+      activeEditor: editor,
+      config: {} as { ui?: { comments: { onAction: Mock } } },
+      ui: {
+        selection: {
+          applyAndWait: vi.fn(async () => {
+            generation += 1;
+            return { ok: true };
+          }),
+        },
+      },
+      emit: vi.fn(),
+    };
+  };
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    store = useCommentsStore();
+    generation = 2;
+    revision = '7';
+    lifetime = new AbortController();
+    adapter = makeV2CommentsAdapter({
+      documentId: 'doc-1',
+      delete: vi.fn(async () => {
+        revision = String(Number(revision) + 1);
+        return { ok: true, removedCommentIds: ['root', 'reply'] };
+      }),
+    });
+    editor = makeSelectionEditor();
+    superdoc = makeSelectionSuperdoc();
+    store.setV2CommentsAdapter(adapter);
+    store.commentsList = [
+      useComment(makeOpenRow({ commentId: 'root' })),
+      useComment(makeOpenRow({ commentId: 'reply', parentCommentId: 'root' })),
+      useComment(makeOpenRow({ commentId: 'other' })),
+    ];
+    store.activeComment = 'root';
+  });
+
+  const remove = (builtInAction = true, commentId = 'root') =>
+    store.deleteComment({ superdoc, commentId, builtInAction });
+
+  it.each(['select', 'newer focus'])(
+    'deletes through a focused keyboard menu and respects %s ownership',
+    async (ownership) => {
+      const decision = deferred<{ status: 'allow' | 'cancel' }>();
+      const handler = vi.fn(() => decision.promise);
+      superdoc.config.ui = { comments: { onAction: handler } };
+      const editorInput = document.createElement('textarea');
+      const otherControl = document.createElement('button');
+      document.body.append(editorInput, otherControl);
+      editor.focus.mockImplementation(() => editorInput.focus());
+      let deletion;
+      const dropdown = mount(CommentsDropdown, {
+        attachTo: document.body,
+        props: {
+          options: [{ key: 'delete', label: 'Delete' }],
+          onSelect: () => {
+            deletion = remove();
+          },
+        },
+        slots: {
+          default: ({ trigger }) => h('button', mergeProps({ type: 'button' }, trigger), 'More'),
+        },
+      });
+      try {
+        const trigger = dropdown.get('button').element;
+        trigger.focus();
+        trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+        await nextTick();
+        await nextTick();
+        const menu = document.querySelector<HTMLElement>('.comments-dropdown__menu');
+        if (!menu) throw new Error('comment menu missing');
+        expect(document.activeElement).toBe(menu);
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+        if (ownership === 'newer focus') otherControl.focus();
+        decision.resolve({ status: 'allow' });
+        expect(await deletion).toEqual({ ok: true });
+        expect(store.commentsList.map((row) => row.commentId)).toEqual(['other']);
+        if (ownership === 'select') {
+          expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledWith(selectedAnchor());
+          expect(editor.focus).toHaveBeenCalledWith({ restoreSelection: false });
+          expect(document.activeElement).toBe(editorInput);
+        } else {
+          expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+          expect(editor.focus).not.toHaveBeenCalled();
+          expect(document.activeElement).toBe(otherControl);
+        }
+      } finally {
+        decision.resolve({ status: 'cancel' });
+        await deletion;
+        dropdown.unmount();
+        editorInput.remove();
+        otherControl.remove();
+      }
+    },
+  );
+
+  it('selects the deleted root anchor after pruning only its family and waits for paint before focus', async () => {
+    const painted = deferred<{ ok: boolean }>();
+    superdoc.ui.selection.applyAndWait.mockImplementation(() => {
+      generation += 1;
+      expect(store.commentsList.map((row) => row.commentId)).toEqual(['other']);
+      return painted.promise;
+    });
+    const deletion = remove();
+    await vi.waitFor(() => expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledOnce());
+    expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledWith(selectedAnchor());
+    expect(editor.focus).not.toHaveBeenCalled();
+    painted.resolve({ ok: true });
+    expect(await deletion).toEqual({ ok: true });
+    expect(editor.focus).toHaveBeenCalledWith({ restoreSelection: false });
+    expect(store.activeComment).toBeNull();
+  });
+
+  it.each(['api', 'reply'])('keeps selection and focus for %s deletion', async (kind) => {
+    adapter.delete.mockResolvedValue({ ok: true, removedCommentIds: [kind === 'reply' ? 'reply' : 'root'] });
+    expect(await remove(kind !== 'api', kind === 'reply' ? 'reply' : 'root')).toEqual({ ok: true });
+    expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+    expect(editor.focus).not.toHaveBeenCalled();
+    expect(editor.doc.comments.get).not.toHaveBeenCalled();
+  });
+
+  it('selects a standalone root whose anchor overlaps a tracked change', async () => {
+    store.commentsList[0] = useComment(makeOpenRow({ commentId: 'root', trackedChangeParentId: 'tc-1' }));
+
+    expect(await remove()).toEqual({ ok: true });
+    expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledWith(selectedAnchor());
+    expect(editor.focus).toHaveBeenCalledWith({ restoreSelection: false });
+  });
+
+  it.each(['parentCommentId', 'threadingParentCommentId', 'trackedChangeThreadParentId', 'trackedChangeParentId'])(
+    'treats an empty %s as absent when deciding root selection',
+    async (field) => {
+      store.commentsList[0] = useComment(makeOpenRow({ commentId: 'root', [field]: '' }));
+
+      expect(await remove()).toEqual({ ok: true });
+      expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledWith(selectedAnchor());
+    },
+  );
+
+  it.each([
+    { field: 'parentCommentId', value: 'root' },
+    { field: 'threadingParentCommentId', value: 'root' },
+    { field: 'trackedChangeThreadParentId', value: 'tc-1' },
+    { field: 'trackedChangeParentId', value: 'tc-1', trackedChangeType: 'insert' },
+  ])('does not select a reply linked by $field', async ({ field, value, trackedChangeType }) => {
+    store.commentsList[1] = useComment(
+      makeOpenRow({ commentId: 'reply', [field]: value, ...(trackedChangeType ? { trackedChangeType } : {}) }),
+    );
+    adapter.delete.mockResolvedValue({ ok: true, removedCommentIds: ['reply'] });
+
+    expect(await remove(true, 'reply')).toEqual({ ok: true });
+    expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+    expect(editor.focus).not.toHaveBeenCalled();
+  });
+
+  it.each(['selection', 'content', 'editor', 'document', 'adapter', 'lifetime', 'focus'])(
+    'preserves newer %s ownership during a held application handler',
+    async (change) => {
+      const decision = deferred<{ status: 'allow' | 'cancel' }>();
+      const handler = vi.fn(() => decision.promise);
+      superdoc.config.ui = { comments: { onAction: handler } };
+      const deletion = remove();
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+      let control;
+      if (change === 'selection') generation += 1;
+      if (change === 'content') revision = '8';
+      if (change === 'editor') superdoc.activeEditor = { ...editor };
+      if (change === 'document') editor.doc = { ...editor.doc };
+      if (change === 'adapter') editor.v2Comments = makeV2CommentsAdapter({ documentId: 'doc-1' });
+      if (change === 'lifetime') lifetime.abort();
+      if (change === 'focus') {
+        control = document.createElement('button');
+        document.body.append(control);
+        control.focus();
+      }
+      decision.resolve({ status: 'allow' });
+      await deletion;
+      expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+      expect(editor.focus).not.toHaveBeenCalled();
+      control?.remove();
+    },
+  );
+
+  it('disposes the focus listener on document retirement while an application handler is still pending', async () => {
+    const decision = deferred<{ status: 'allow' | 'cancel' }>();
+    const handler = vi.fn(() => decision.promise);
+    superdoc.config.ui = { comments: { onAction: handler } };
+    const add = vi.spyOn(document, 'addEventListener');
+    const removeListener = vi.spyOn(document, 'removeEventListener');
+    const deletion = remove();
+    try {
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+      const listener = add.mock.calls.find(([type]) => type === 'focusin')?.[1];
+      expect(listener).toBeTypeOf('function');
+      lifetime.abort();
+      expect(removeListener).toHaveBeenCalledWith('focusin', listener);
+      expect(adapter.delete).not.toHaveBeenCalled();
+    } finally {
+      decision.resolve({ status: 'cancel' });
+      await deletion;
+      add.mockRestore();
+      removeListener.mockRestore();
+    }
+  });
+
+  it('drops selection when focus moves between controls inside a shadow root', async () => {
+    const decision = deferred<{ status: 'allow' | 'cancel' }>();
+    const handler = vi.fn(() => decision.promise);
+    superdoc.config.ui = { comments: { onAction: handler } };
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    const initialInput = document.createElement('input');
+    const otherInput = document.createElement('input');
+    shadow.append(initialInput, otherInput);
+    document.body.append(host);
+    initialInput.focus();
+
+    try {
+      const deletion = remove();
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+      otherInput.focus();
+      decision.resolve({ status: 'allow' });
+      expect(await deletion).toEqual({ ok: true });
+      expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('waits for asynchronous editor focus after applying the deleted range', async () => {
+    const focused = deferred<void>();
+    editor.focus.mockImplementation(() => focused.promise);
+
+    const deletion = remove();
+    await vi.waitFor(() => expect(editor.focus).toHaveBeenCalledWith({ restoreSelection: false }));
+    let settled = false;
+    void deletion.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    focused.resolve();
+    expect(await deletion).toEqual({ ok: true });
+  });
+
+  it.each(['cancel', 'throw', 'invalid', 'failed'])('does not select or focus after a %s action', async (result) => {
+    const handler = vi.fn(async () => {
+      if (result === 'throw') throw new Error('application refused');
+      return result === 'invalid' ? {} : { status: result === 'cancel' ? 'cancel' : 'allow' };
+    });
+    superdoc.config.ui = { comments: { onAction: handler } };
+    if (result === 'failed') adapter.delete.mockResolvedValue({ ok: false, reason: 'refused' });
+    expect(await remove()).toMatchObject({ ok: false });
+    expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+    expect(editor.focus).not.toHaveBeenCalled();
+  });
+
+  it('rejects a card action superseded while its application handler is pending', async () => {
+    const decision = deferred<{ status: 'allow' | 'cancel' }>();
+    const handler = vi.fn(() => decision.promise);
+    superdoc.config.ui = { comments: { onAction: handler } };
+    let current = true;
+    const deletion = store.deleteComment({
+      superdoc,
+      commentId: 'root',
+      builtInAction: true,
+      isCurrent: () => current,
+    });
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+    current = false;
+    decision.resolve({ status: 'allow' });
+    expect(await deletion).toMatchObject({ ok: false, reason: 'comment-action-superseded' });
+    expect(adapter.delete).not.toHaveBeenCalled();
+    expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+    expect(editor.focus).not.toHaveBeenCalled();
+  });
+
+  it('captures before a handled application deletion and never deletes twice', async () => {
+    superdoc.config.ui = {
+      comments: {
+        onAction: vi.fn(async () => {
+          editor.doc.comments.get.mockResolvedValue(null as unknown as CommentInfo);
+          revision = String(Number(revision) + 1);
+          return { status: 'handled' };
+        }),
+      },
+    };
+    const isCurrent = vi.fn((phase) => phase === 'confirm-handled' || store.getComment('root') != null);
+    expect(
+      await store.deleteComment({ superdoc, commentId: 'root', builtInAction: true, isCurrent }),
+    ).toEqual({ ok: true });
+    expect(isCurrent).toHaveBeenCalledWith('confirm-handled');
+    expect(adapter.delete).not.toHaveBeenCalled();
+    expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledWith(selectedAnchor());
+    expect(editor.focus).toHaveBeenCalledOnce();
+  });
+
+  it.each(['selection', 'content', 'lifetime'])(
+    'does not restore a stale anchor after %s changes during deletion',
+    async (change) => {
+      const receipt = deferred<{ ok: boolean; removedCommentIds: string[] }>();
+      adapter.delete.mockImplementation(() => receipt.promise);
+      const deletion = remove();
+      await vi.waitFor(() => expect(adapter.delete).toHaveBeenCalledOnce());
+      if (change === 'selection') generation += 1;
+      if (change === 'content') revision = '8';
+      if (change === 'lifetime') lifetime.abort();
+      revision = String(Number(revision) + 1);
+      receipt.resolve({ ok: true, removedCommentIds: ['root', 'reply'] });
+      expect(await deletion).toEqual({ ok: true });
+      expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+      expect(editor.focus).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not reuse pre-hook offsets when a handled callback also edits content', async () => {
+    superdoc.config.ui = {
+      comments: {
+        onAction: vi.fn(async () => {
+          editor.doc.comments.get.mockResolvedValue(null as unknown as CommentInfo);
+          revision = String(Number(revision) + 2);
+          return { status: 'handled' };
+        }),
+      },
+    };
+    expect(await remove()).toEqual({ ok: true });
+    expect(adapter.delete).not.toHaveBeenCalled();
+    expect(superdoc.ui.selection.applyAndWait).not.toHaveBeenCalled();
+    expect(editor.focus).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'get throws',
+    'missing target',
+    'missing bridge',
+    'missing host',
+    'invalid revision',
+    'apply throws',
+    'apply refused',
+  ])('keeps a committed deletion successful when %s', async (failure) => {
+    if (failure === 'get throws') editor.doc.comments.get.mockRejectedValue(new Error('unavailable'));
+    if (failure === 'missing target') {
+      editor.doc.comments.get.mockResolvedValue({
+        address: { kind: 'entity', entityType: 'comment', entityId: 'root' },
+        commentId: 'root',
+        status: 'open',
+      });
+    }
+    if (failure === 'missing bridge') Reflect.deleteProperty(superdoc, 'ui');
+    if (failure === 'missing host')
+      editor.host.getHandles = () => {
+        throw new Error('retired');
+      };
+    if (failure === 'invalid revision') revision = 'unavailable';
+    if (failure === 'apply throws') superdoc.ui.selection.applyAndWait.mockRejectedValue(new Error('unmounted'));
+    if (failure === 'apply refused') superdoc.ui.selection.applyAndWait.mockResolvedValue({ ok: false });
+    expect(await remove()).toEqual({ ok: true });
+    expect(adapter.delete).toHaveBeenCalledOnce();
+    expect(store.commentsList.map((row) => row.commentId)).toEqual(['other']);
+    expect(editor.focus).not.toHaveBeenCalled();
+  });
+
+  it('does not focus after a newer selection supersedes the pending paint', async () => {
+    const painted = deferred<{ ok: boolean }>();
+    superdoc.ui.selection.applyAndWait.mockImplementation(() => {
+      generation += 1;
+      return painted.promise;
+    });
+    const deletion = remove();
+    await vi.waitFor(() => expect(superdoc.ui.selection.applyAndWait).toHaveBeenCalledOnce());
+    generation += 1;
+    painted.resolve({ ok: true });
+    expect(await deletion).toEqual({ ok: true });
+    expect(editor.focus).not.toHaveBeenCalled();
   });
 });
 

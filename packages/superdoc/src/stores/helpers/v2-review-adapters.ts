@@ -51,6 +51,7 @@ export interface V2CommentsAdapter {
     text: string;
     target?: unknown;
     expectedText?: string;
+    rebasePendingComment?: boolean;
     mentions?: readonly V2CommentMention[];
   }): Promise<V2CommentMutationOutcome>;
   reply(input: {
@@ -67,6 +68,7 @@ export interface V2CommentsAdapter {
   captureCurrentSelection?(options?: {
     beforeReady?: (snapshot: SelectionInfo) => void | Promise<void>;
     includeText?: boolean;
+    retainPendingComment?: boolean;
   }): Promise<V2CommentSelectionCapture>;
   isPendingCommentCreation?(commentId: string | undefined): boolean;
   seedReviewCatalog?(
@@ -76,6 +78,25 @@ export interface V2CommentsAdapter {
   selectVisibleReviewComments?(options?: {
     targetIds?: string[];
   }): V2VisibleReviewComments | PromiseLike<V2VisibleReviewComments>;
+}
+
+export function getPendingCommentRange(original: SelectionInfo, target: unknown) {
+  const range = original.selectionTarget;
+  if (
+    !original.text ||
+    !range?.captureState ||
+    range.captureState === 'unavailable' ||
+    range.coordinateSpace === 'tracked' ||
+    range.start.kind !== 'text' ||
+    range.end.kind !== 'text' ||
+    range.start.blockId !== range.end.blockId ||
+    JSON.stringify(range) !== JSON.stringify(target)
+  )
+    return null;
+  return {
+    target: range,
+    expectedText: original.text,
+  };
 }
 
 export type V2TrackedChangeDecisionResult = TrackedChangeDecisionOutcome & {

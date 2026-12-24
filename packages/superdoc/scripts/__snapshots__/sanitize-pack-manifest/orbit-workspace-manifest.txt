@@ -28,6 +28,9 @@ source manifest:
     "vite": "catalog:"
   },
   "scripts": {
+    "preinstall": "run-before-install",
+    "install": "run-at-install",
+    "postinstall": "run-after-install",
     "prepack": "mutate-source",
     "prepare": "build",
     "postpack": "restore",
@@ -78,9 +81,6 @@ packed manifest:
   "peerDependencies": {
     "yjs": "^13.6.19",
     "react": ">=16.8.0"
-  },
-  "scripts": {
-    "test": "vp test"
   },
   "files": [
     "dist",

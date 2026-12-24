@@ -21,6 +21,7 @@ import {
   writePublicOutputReceipt,
 } from './public-output-receipt.mts';
 import { BUNDLE_SBOM_DIR_ENV } from '../vite-plugin-bundle-inventory.mts';
+import { readProductManifest, writePublishedInventory } from './bundle-inventory.mts';
 import type { PublicEngineInput, PublicSurface } from './public-output-receipt.mts';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -214,6 +215,11 @@ async function main() {
           await timing.stage('npm/vite-cjs', { parentId: 'npm', command: 'vp build' }, async () =>
             run('pnpm', ['exec', 'vp', 'build'], { env: { ...buildEnv, SUPERDOC_NPM_FORMAT: 'cjs' } }),
           );
+          await timing.stage('npm/vite-url', { parentId: 'npm', command: 'vp build' }, async () =>
+            run('pnpm', ['exec', 'vp', 'build'], {
+              env: { ...buildEnv, SUPERDOC_NPM_FORMAT: 'es', SUPERDOC_NPM_ENTRY: 'url' },
+            }),
+          );
           await timing.stage('npm/collaboration-bridge', { parentId: 'npm' }, async () =>
             run('pnpm', ['run', 'build:collaboration-upgrade-engine'], { env: buildEnv }),
           );
@@ -258,6 +264,14 @@ async function main() {
       );
     }
     await settleSurfaceBuilds(surfaceTasks);
+    if (surfaces.includes('npm')) {
+      writePublishedInventory(
+        buildEnv[BUNDLE_SBOM_DIR_ENV],
+        surfaceRoots.npm,
+        readProductManifest(path.join(PACKAGE_ROOT, 'package.json')),
+        surfaces.includes('cdn'),
+      );
+    }
 
     await injectedCheckpoint('after-surfaces');
     const sealed = await timing.stage('seal-public-receipt', async () =>

@@ -1,6 +1,8 @@
 import type { announcements as english } from '@superdoc/common/ui-strings/announcements';
 
 export const announcements = {
+  commentResolved: 'Comentario resuelto',
+  commentResolveFailed: 'No se pudo resolver este comentario.',
   boldOn: 'Con Negrita',
   boldOff: 'Sin Negrita',
   italicOn: 'Con Cursiva',

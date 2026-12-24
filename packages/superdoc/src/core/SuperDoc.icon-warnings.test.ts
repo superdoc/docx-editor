@@ -3,7 +3,8 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test';
 import type { Config } from './types/index.js';
 
-vi.mock('./v2-integration/v2-integration.js', () => ({
+vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./v2-integration/v2-integration.js')>()),
   loadDefaultV2IntegrationOrFallback: () => new Promise(() => {}),
 }));
 
@@ -15,6 +16,7 @@ afterEach(() => {
   for (const instance of instances.splice(0)) instance.destroy();
   document.body.innerHTML = '';
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 function mount(config: Omit<Config, 'selector'>) {

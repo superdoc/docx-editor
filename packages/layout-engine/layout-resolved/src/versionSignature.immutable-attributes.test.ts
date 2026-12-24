@@ -224,7 +224,9 @@ describe('immutable table attribute hash reuse', () => {
     try {
       for (let turn = 0; turn < 5; turn += 1) {
         await setImmediate();
-        await session.post('HeapProfiler.collectGarbage');
+        if (process.versions.bun)
+          (globalThis as typeof globalThis & { Bun: { gc(force: boolean): void } }).Bun.gc(true);
+        else await session.post('HeapProfiler.collectGarbage');
       }
       expect(reference.deref()).toBeUndefined();
     } finally {

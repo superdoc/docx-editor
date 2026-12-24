@@ -605,8 +605,9 @@ export async function buildFormatPainterEntries({
   const entries: FormatPainterEntry[] = [];
   const options = getMutationOptions();
   if (options?.success === false) return null;
+  const inlineMode = options && { ...options, respectDocumentFormattingTracking: true };
   const inlineOptions = {
-    ...options,
+    ...inlineMode,
     ...(tableCellSelection || paintedTarget || selectionTarget?.coordinateSpace === 'tracked'
       ? { offsetSpace: 'selection' }
       : selection.selectionTarget
@@ -690,7 +691,7 @@ export async function buildFormatPainterEntries({
               },
               inline: segmentInline,
             },
-            { ...options, offsetSpace: 'kernel' },
+            { ...inlineMode, offsetSpace: 'kernel' },
           );
         }
       }

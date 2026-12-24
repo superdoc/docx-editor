@@ -275,6 +275,15 @@ function validateCCTarget(target: unknown, operationName: string): asserts targe
       `${operationName} target.ambiguous must be true when present.`,
     );
   }
+  if (
+    target.paragraphId !== undefined &&
+    (target.kind !== 'inline' || typeof target.paragraphId !== 'string' || target.paragraphId.length === 0)
+  ) {
+    throw new DocumentApiValidationError(
+      'INVALID_TARGET',
+      `${operationName} target.paragraphId requires an inline control and a non-empty paragraph ID.`,
+    );
+  }
   validateStoryLocator(target.story, `${operationName}.target.story`);
 }
 
@@ -513,6 +522,13 @@ export function executeContentControlsMove(
   return adapter.move(input, options);
 }
 
+const XML_ILLEGAL_CHARACTER =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+function isXmlCharacterData(value: string): boolean {
+  return !XML_ILLEGAL_CHARACTER.test(value);
+}
+
 export function executeContentControlsPatch(
   adapter: ContentControlsAdapter,
   input: ContentControlsPatchInput,
@@ -529,6 +545,24 @@ export function executeContentControlsPatch(
       'INVALID_INPUT',
       `contentControls.patch appearance must be one of: ${[...VALID_CC_APPEARANCES].join(', ')}.`,
       { field: 'appearance', value: input.appearance },
+    );
+  }
+  if (
+    input.placeholder !== undefined &&
+    input.placeholder !== null &&
+    (typeof input.placeholder !== 'string' || !input.placeholder.length)
+  ) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'contentControls.patch placeholder must be a non-empty string or null.',
+      { field: 'placeholder', value: input.placeholder },
+    );
+  }
+  if (typeof input.placeholder === 'string' && !isXmlCharacterData(input.placeholder)) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'contentControls.patch placeholder contains a character that Word XML cannot store.',
+      { field: 'placeholder', value: input.placeholder },
     );
   }
   if (input.showingPlaceholder !== undefined && typeof input.showingPlaceholder !== 'boolean') {
@@ -1137,6 +1171,20 @@ export function executeCreateContentControl(
       'INVALID_INPUT',
       `create.contentControl content must be a string, got ${typeof input.content}.`,
       { field: 'content', value: input.content },
+    );
+  }
+  if (input.placeholder !== undefined && (typeof input.placeholder !== 'string' || !input.placeholder.length)) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'create.contentControl placeholder must be a non-empty string.',
+      { field: 'placeholder', value: input.placeholder },
+    );
+  }
+  if (typeof input.placeholder === 'string' && !isXmlCharacterData(input.placeholder)) {
+    throw new DocumentApiValidationError(
+      'INVALID_INPUT',
+      'create.contentControl placeholder contains a character that Word XML cannot store.',
+      { field: 'placeholder', value: input.placeholder },
     );
   }
   if (input.format !== undefined && input.format !== 'text' && input.format !== 'html') {

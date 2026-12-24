@@ -72,12 +72,13 @@ await runAgent({
 
 Every dispatched _action_ returns a receipt rather than throwing on a rejected edit. Check `status` before treating the work as done:
 
-| `status`  | Meaning                                                         |
-| --------- | --------------------------------------------------------------- |
-| `ok`      | The requested edits applied and any post-check agreed           |
-| `partial` | Some applied and some did not. Never treat this as success.     |
-| `failed`  | The action did not complete. Some of it may still have applied. |
-| `aborted` | The action stopped before applying anything                     |
+| `status`             | Meaning                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `ok`                 | The requested edits applied and any post-check agreed                                    |
+| `partial`            | Some applied and some did not. Never treat this as success.                              |
+| `applied_unverified` | The edit applied but the document could not be read back. Inspect; never repeat the edit |
+| `failed`             | The action did not complete. Some of it may still have applied.                          |
+| `aborted`            | The action stopped before applying anything                                              |
 
 Two dispatch outcomes are not receipts at all, and code that only reads `status` mishandles both.
 

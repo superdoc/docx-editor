@@ -222,7 +222,14 @@ export interface TablesSetLayoutInput extends TableLocator {
    */
   preferredWidthType?: TablePreferredWidthType;
   alignment?: TableAlignment;
-  leftIndentPt?: number;
+  /**
+   * Left indent of the table from the text margin, in points, from -1584 to 1584 (22 inches either way). Negative
+   * values move the table into the margin.
+   * `0` removes the table's own indent, or writes an explicit zero when its table style sets one.
+   * `null` removes the table's own indent so the indent from its table style, or the default table style, applies
+   * again.
+   */
+  leftIndentPt?: number | null;
   autoFitMode?: TableAutoFitMode;
   tableDirection?: TableDirection;
 }
@@ -654,14 +661,34 @@ export interface TablesGetCellsOutput {
 }
 
 /** Input for `tables.getProperties`: locates a single table. */
-export type TablesGetPropertiesInput = TableLocator;
+export interface TablesGetPropertiesInput extends TableLocator {
+  /** Include `resolved` values that apply after the table style and the default table style. Default false. */
+  includeResolved?: boolean;
+}
+
+/** Values of `tables.getProperties` after inheritance. Present with `includeResolved`. */
+export interface TablesGetPropertiesResolved {
+  /**
+   * Left indent in points that applies to the table: its own `tblInd`, else the indent from its table style
+   * (following `basedOn`), else `0`. A table that names no table style, or one the document does not define, uses
+   * the default table style. A `tblInd` of its own with a `w:type` other than `dxa` (such as `pct`) counts as `0`,
+   * and a style indent counts only as a plain number of twentieths of a point with `w:type="dxa"`, matching where
+   * SuperDoc draws the table.
+   *
+   * This is the value stored in the document, not where Word draws the left border. In documents with
+   * `compatibilityMode` below 15, Word measures the indent to the text of the first cell, so the border sits further
+   * left by the left cell margin.
+   */
+  leftIndentPt: number;
+}
 
 /**
  * Output for `tables.getProperties`: table layout/style metadata.
  *
  * All fields reflect **direct formatting only**. Properties inherited from
  * the table style are not included: use `styleId` and `styleOptions` to
- * determine which style is active.
+ * determine which style is active, and `includeResolved` for the values in
+ * `resolved`.
  */
 export interface TablesGetPropertiesOutput {
   nodeId: string;
@@ -694,4 +721,11 @@ export interface TablesGetPropertiesOutput {
   defaultCellMargins?: TableMarginsState;
   /** Cell spacing in points. `0` is explicit; absent = no direct formatting. */
   cellSpacingPt?: number;
+  /**
+   * The table's own left indent (`tblInd`) in points, measured from the text margin. Absent when the table has no
+   * `tblInd` of its own, even when its table style sets one; use `resolved.leftIndentPt` for the indent that applies.
+   */
+  leftIndentPt?: number;
+  /** Values after inheritance from the table style and the default table style. Present with `includeResolved`. */
+  resolved?: TablesGetPropertiesResolved;
 }

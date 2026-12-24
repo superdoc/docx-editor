@@ -73,9 +73,9 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  hasPopup: {
-    type: Boolean,
-    default: false,
+  popupRole: {
+    type: String as PropType<'menu' | 'dialog'>,
+    default: undefined,
   },
 });
 
@@ -102,7 +102,7 @@ const role = computed(() => {
   if (!props.isOverflowItem) return 'button';
   return pressable ? 'menuitemcheckbox' : 'menuitem';
 });
-const menuPopupAttributes = () => ({ 'aria-haspopup': 'menu' as const, 'aria-expanded': Boolean(expand?.value) });
+const popupAttributes = () => ({ 'aria-haspopup': props.popupRole ?? 'menu', 'aria-expanded': Boolean(expand?.value) });
 const stateAttributes = () => ({
   'aria-pressed': pressable && !props.isOverflowItem ? Boolean(unref(active)) : undefined,
   'aria-checked': pressable && props.isOverflowItem ? Boolean(unref(active)) : undefined,
@@ -113,12 +113,12 @@ const controlAttributes = () => ({
   tabindex: -1,
 });
 const outerAttributes = computed(() => {
-  if (isSplit.value) return {};
+  if (isSplit.value || inlineTextInputVisible?.value) return {};
   return {
     role: role.value,
     'aria-label': attributes.value.ariaLabel,
     ...stateAttributes(),
-    ...(props.hasPopup ? menuPopupAttributes() : {}),
+    ...(props.popupRole ? popupAttributes() : {}),
     'aria-busy': attributes.value.ariaBusy || undefined,
     ...controlAttributes(),
   };
@@ -134,7 +134,7 @@ const splitMainAttributes = computed(() => ({
 const splitCaretAttributes = computed(() => ({
   role: props.isOverflowItem ? 'menuitem' : 'button',
   'aria-label': t('toolbar.optionsAriaLabel', { label: attributes.value.ariaLabel ?? '' }),
-  ...menuPopupAttributes(),
+  ...popupAttributes(),
   ...controlAttributes(),
 }));
 const itemName = computed(() => name?.value ?? '');
@@ -153,7 +153,8 @@ watch(
 );
 
 const handleClick = () => {
-  if (hasInlineTextInput) {
+  if (disabled?.value) return;
+  if (hasInlineTextInput?.value) {
     nextTick(() => {
       inlineInput.value?.focus();
       inlineInput.value?.select();
@@ -222,15 +223,6 @@ const selectInlineInputContents = (event: Event) => {
   input.select();
 };
 
-const focusInlineInput = (name: string) => {
-  requestAnimationFrame(() => {
-    const input = document.getElementById(`inlineTextInput-${name}`);
-    if (!(input instanceof HTMLInputElement)) return;
-    input.focus({ preventScroll: true });
-    input.select();
-  });
-};
-
 const focusEditorElement = () => {
   const editor = document.querySelector('[data-editor-host="v2"][role="textbox"], .ProseMirror');
   if (!(editor instanceof HTMLElement)) return false;
@@ -263,25 +255,22 @@ const handleInlineInputEnter = () => {
 
 const handleInlineInputTab = (event: KeyboardEvent) => {
   handleInputSubmit();
-
-  if (event.shiftKey) {
-    if (itemName.value === 'fontSize') {
+  if (itemName.value === 'fontSize' && !event.shiftKey) {
+    if (typeof proxy?.$toolbar?.superdoc?.focus === 'function') {
       event.preventDefault();
-      nextTick(() => focusInlineInput('fontFamily'));
+      nextTick(focusEditorSurface);
     }
     return;
   }
 
+  const destination = event.shiftKey ? 'fontFamily' : 'fontSize';
+  if (itemName.value === destination || !(event.target instanceof HTMLInputElement)) return;
+  const toolbar = event.target.closest('[role="toolbar"]');
+  const field = toolbar?.querySelector(`#inlineTextInput-${destination}`);
+  if (!(field instanceof HTMLInputElement) || field.disabled) return;
   event.preventDefault();
-
-  if (itemName.value === 'fontFamily') {
-    nextTick(() => focusInlineInput('fontSize'));
-    return;
-  }
-
-  if (itemName.value === 'fontSize') {
-    nextTick(focusEditorSurface);
-  }
+  field.focus({ preventScroll: true });
+  field.select();
 };
 
 const caretIcon = computed(() => {
@@ -364,6 +353,8 @@ const caretIcon = computed(() => {
           <FormTextInput
             v-if="name === 'fontSize'"
             v-model="inlineTextInput"
+            :disabled="disabled"
+            data-sd-focus-stop
             variant="bare"
             @keydown.enter.stop.prevent="handleInlineInputEnter"
             @keydown.tab="handleInlineInputTab($event)"
@@ -379,6 +370,8 @@ const caretIcon = computed(() => {
           <FormTextInput
             v-else
             v-model="inlineTextInput"
+            :disabled="disabled"
+            data-sd-focus-stop
             variant="bare"
             :placeholder="label"
             @keydown.enter.stop.prevent="handleInlineInputEnter"
@@ -483,8 +476,8 @@ const caretIcon = computed(() => {
   gap: 0;
 }
 
-.sd-toolbar-button.split .sd-toolbar-button__main,
-.sd-toolbar-button.split .sd-toolbar-button__caret {
+.sd-toolbar-button.split > * {
+  min-width: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -495,17 +488,13 @@ const caretIcon = computed(() => {
 }
 
 .sd-toolbar-button.split .sd-toolbar-button__main {
-  min-width: 24px;
   padding: 0 3px 0 var(--sd-ui-toolbar-item-padding, 5px);
-  border-top-left-radius: var(--sd-ui-radius, 6px);
-  border-bottom-left-radius: var(--sd-ui-radius, 6px);
+  border-radius: var(--sd-ui-radius, 6px) 0 0 var(--sd-ui-radius, 6px);
 }
 
 .sd-toolbar-button.split .sd-toolbar-button__caret {
-  min-width: 24px;
   padding: 0 4px 0 2px;
-  border-top-right-radius: var(--sd-ui-radius, 6px);
-  border-bottom-right-radius: var(--sd-ui-radius, 6px);
+  border-radius: 0 var(--sd-ui-radius, 6px) var(--sd-ui-radius, 6px) 0;
 }
 
 /* Unified hover: hovering anywhere on the split button highlights the whole
@@ -515,8 +504,7 @@ const caretIcon = computed(() => {
   background-color: var(--sd-ui-toolbar-button-hover-bg, var(--sd-ui-hover-bg, #dbdbdb));
 }
 
-.sd-toolbar-button.split .sd-toolbar-button__main:hover,
-.sd-toolbar-button.split .sd-toolbar-button__caret:hover {
+.sd-toolbar-button.split > :hover {
   background-color: var(--sd-ui-toolbar-button-active-bg, var(--sd-ui-active-bg, #c8d0d8));
 }
 
@@ -579,13 +567,11 @@ const caretIcon = computed(() => {
   background-color: initial;
 }
 
-.sd-toolbar-button.split.sd-disabled .sd-toolbar-button__main,
-.sd-toolbar-button.split.sd-disabled .sd-toolbar-button__caret {
+.sd-toolbar-button.split.sd-disabled > * {
   cursor: default;
 }
 
-.sd-toolbar-button.split.sd-disabled .sd-toolbar-button__main:hover,
-.sd-toolbar-button.split.sd-disabled .sd-toolbar-button__caret:hover {
+.sd-toolbar-button.split.sd-disabled > :hover {
   background-color: initial;
 }
 
@@ -616,6 +602,7 @@ const caretIcon = computed(() => {
   border-radius: var(--sd-ui-toolbar-control-radius, 4px);
   text-align: center;
   width: 30px;
+  min-height: 24px;
   font-size: var(--sd-ui-font-size-400, 14px);
   margin-right: 5px;
   font-weight: 400;

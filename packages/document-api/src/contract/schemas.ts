@@ -11,6 +11,7 @@ import {
 import { CONTENT_CONTROL_INLINE_FORMAT_KEYS } from '../content-controls/content-controls.types.js';
 import { TABLE_COLOR_PATTERN_SOURCE } from '../tables/color-formats.js';
 import { TABLE_PRESET_IDS, TABLE_PRESET_LIST_MAX_LIMIT } from '../tables/table-style-presets.js';
+import { TABLE_LEFT_INDENT_LIMIT_PT } from '../tables/table-indent.js';
 import { INLINE_DIRECTIVES } from '../types/style-policy.types.js';
 import {
   PARAGRAPH_BATCH_OPERATION_IDS,
@@ -4253,16 +4254,24 @@ const hyperlinkInfoSchema: JsonSchema = objectSchema(
   },
   ['address', 'properties'],
 );
-const contentControlTargetSchema = objectSchema(
-  {
-    kind: { enum: ['block', 'inline'] },
-    nodeType: { const: 'sdt' },
-    nodeId: { type: 'string' },
-    ambiguous: { const: true },
-    story: storyLocatorSchema,
-  },
-  ['kind', 'nodeType', 'nodeId'],
-);
+const contentControlTargetSchema: JsonSchema = {
+  ...objectSchema(
+    {
+      kind: { enum: ['block', 'inline'] },
+      nodeType: { const: 'sdt' },
+      nodeId: { type: 'string' },
+      ambiguous: { const: true },
+      paragraphId: {
+        type: 'string',
+        minLength: 1,
+        description: 'Owning paragraph of an inline control. The control ID must be unique within this paragraph.',
+      },
+      story: storyLocatorSchema,
+    },
+    ['kind', 'nodeType', 'nodeId'],
+  ),
+  allOf: [{ if: { required: ['paragraphId'] }, then: { properties: { kind: { const: 'inline' } } } }],
+};
 const contentControlMoveDestinationSchema: JsonSchema = {
   oneOf: [
     contentControlTargetSchema,
@@ -4385,6 +4394,7 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
             tag: { type: 'string' },
             alias: { type: 'string' },
             lockMode: { enum: ['unlocked', 'sdtLocked', 'contentLocked', 'sdtContentLocked'] },
+            placeholder: { type: 'string', minLength: 1 },
             content: { type: 'string' },
             format: { enum: ['text', 'html'] },
             html: { type: 'string' },
@@ -4534,7 +4544,7 @@ function buildContentControlSchemas(): Record<ContentControlOperationId, Operati
           tag: {},
           appearance: { enum: ['boundingBox', 'tags', 'hidden'] },
           color: { type: 'string' },
-          placeholder: { oneOf: [{ type: 'string' }, { type: 'null' }] },
+          placeholder: { oneOf: [{ type: 'string', minLength: 1 }, { type: 'null' }] },
           showingPlaceholder: { type: 'boolean' },
           temporary: { type: 'boolean' },
           tabIndex: { type: 'integer' },
@@ -9542,7 +9552,14 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           description: 'Unit of preferredWidth. Defaults to "dxa". "auto" takes no preferredWidth.',
         },
         alignment: { enum: ['left', 'center', 'right'] },
-        leftIndentPt: { type: 'number' },
+        leftIndentPt: {
+          oneOf: [
+            { type: 'number', minimum: -TABLE_LEFT_INDENT_LIMIT_PT, maximum: TABLE_LEFT_INDENT_LIMIT_PT },
+            { type: 'null' },
+          ],
+          description:
+            "Left indent of the table from the text margin, in points, from -1584 to 1584 (22 inches either way). Negative values move the table into the margin. 0 removes the table's own indent, or writes an explicit zero when its table style sets one. null removes the table's own indent so the indent from its table style, or the default table style, applies again.",
+        },
         autoFitMode: {
           enum: ['fixedWidth', 'fitContents', 'fitWindow'],
           description:
@@ -10307,7 +10324,18 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
     ),
   },
   'tables.getProperties': {
-    input: tableLocatorSchema,
+    input: {
+      ...objectSchema({
+        target: tableAddressSchema,
+        nodeId: { type: 'string' },
+        includeResolved: {
+          type: 'boolean',
+          description:
+            'Include resolved values that apply after the table style and the default table style. Default false.',
+        },
+      }),
+      oneOf: [{ required: ['target'] }, { required: ['nodeId'] }],
+    },
     output: objectSchema(
       {
         nodeId: { type: 'string' },
@@ -10381,6 +10409,25 @@ const operationSchemas: Record<OperationId, OperationSchemaSet> = {
           leftPt: { type: 'number' },
         }),
         cellSpacingPt: { type: 'number' },
+        leftIndentPt: {
+          type: 'number',
+          description:
+            "The table's own left indent (tblInd) in points, measured from the text margin. Absent when the table has no tblInd of its own, even when its table style sets one; request includeResolved for the indent that applies.",
+        },
+        resolved: {
+          ...objectSchema(
+            {
+              leftIndentPt: {
+                type: 'number',
+                description:
+                  'Left indent in points that applies to the table: its own tblInd, else the indent from its table style (following basedOn), else 0. A table that names no table style, or one the document does not define, uses the default table style. A tblInd of its own with a w:type other than dxa (such as pct) counts as 0, and a style indent counts only as a plain number of twentieths of a point with w:type dxa, matching where SuperDoc draws the table. This is the value stored in the document, not where Word draws the left border: in documents with compatibilityMode below 15, Word measures the indent to the text of the first cell, so the border sits further left by the left cell margin.',
+              },
+            },
+            ['leftIndentPt'],
+          ),
+          description:
+            'Values after inheritance from the table style and the default table style. Present with includeResolved.',
+        },
       },
       ['nodeId', 'address'],
     ),

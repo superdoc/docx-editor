@@ -245,6 +245,7 @@ watch(flatItems, (items, previous) => {
   const selectedId = previous[highlighted.value]?.id;
   const index = items.findIndex((item) => item.id === selectedId && !item.disabled);
   highlighted.value = index < 0 ? nextEnabledMenuIndex(items, -1, 1) : index;
+  void nextTick(reposition);
 });
 
 const menuEl = ref<HTMLElement | null>(null);
@@ -266,6 +267,7 @@ function reposition(): void {
     vy = Math.max(VIEWPORT_MARGIN, Math.min(vy, vh - h - VIEWPORT_MARGIN));
   }
   pos.value = { left: vx, top: vy };
+  el?.querySelector('.sd-menu__item--highlighted')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
 const menuRef = ref<InstanceType<typeof Menu> | null>(null);
@@ -368,10 +370,12 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function bindMenuListeners(): void {
+  window.addEventListener('resize', reposition);
   document.addEventListener('keydown', onKeydown, true);
   document.addEventListener('pointermove', onPointerMove, true);
 }
 function unbindMenuListeners(): void {
+  window.removeEventListener('resize', reposition);
   document.removeEventListener('keydown', onKeydown, true);
   document.removeEventListener('pointermove', onPointerMove, true);
 }
@@ -502,6 +506,8 @@ onBeforeUnmount(() => {
   inset: auto;
   position: fixed;
   z-index: 2147483000;
+  max-height: calc(100dvh - 8px);
+  overflow: auto;
   margin: 0;
 }
 .sd-context-menu--panel {

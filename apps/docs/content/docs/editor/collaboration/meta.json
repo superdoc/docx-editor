@@ -13,6 +13,7 @@
     "copy-records-to-your-own-store",
     "read-authorship-on-your-server",
     "verify-claims",
+    "preserve-review-history",
     "control-room-access",
     "run-a-server",
     "deploy-a-server",

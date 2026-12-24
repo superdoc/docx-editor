@@ -134,6 +134,11 @@ export const publicContract: Record<
 > = {
   supported: [
     { subpath: '.', tier: 'supported', note: 'root facade; routes through src/public/index.ts' },
+    {
+      subpath: './url',
+      tier: 'supported',
+      note: 'root facade that loads the DOCX Engine by URL; routes through src/public/index.ts',
+    },
     { subpath: './ui', tier: 'supported', note: 'v2-native UI controller; routes through src/public/ui.ts' },
     {
       subpath: './ui/react',

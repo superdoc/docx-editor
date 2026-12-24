@@ -6,7 +6,7 @@ description: Separate package preservation, browser rendering, and editing suppo
 
 {/* Media decision: none. The support boundaries are clearer as a versioned table. */}
 
-This inventory was reviewed for `superdoc` **`2.29.0`** on **2026-11-20**, using the default v2 browser runtime and its current Document API contracts. It lists known workflow limits, rather than every element in the OOXML standard. Recheck this page and the operation reference when upgrading; a previous release's result does not qualify a newer runtime.
+The workflow inventory below was reviewed for `superdoc` **`2.29.0`** on **2026-11-20**, using the default v2 browser runtime and its current Document API contracts. It lists known workflow limits, rather than every element in the OOXML standard. Recheck this page and the operation reference when upgrading; a previous release's result does not qualify a newer runtime.
 
 ## Preservation, rendering, and editing are separate
 
@@ -15,6 +15,34 @@ This inventory was reviewed for `superdoc` **`2.29.0`** on **2026-11-20**, using
 SuperDoc edits the document's OOXML. Untouched package payloads can be copied from the source without reconstructing them; edited parts use the operation's serializer. That mechanism does not guarantee lossless behavior for every unknown element, every edit around it, or every DOCX producer. Validate the exact no-edit and edited round trips needed by your application, including relationships and supporting parts.
 
 ## Known limits in this version
+
+### Engine OPC package-checker limits
+
+The engine's OPC package checker has the following default diagnostic thresholds, checked against `superdoc` **`2.40.0`**, which includes `@superdoc/docx-engine` **`0.39.0`**, on **2026-12-15**. Size limits measure uncompressed bytes. One MiB is 1,048,576 bytes and one GiB is 1,073,741,824 bytes.
+
+The default v2 browser loader uses a separate ZIP reader. It does not enforce this full checker table as an admission gate and can parse ZIP64.
+
+| Package property                    | Default checker threshold or support                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| ZIP file/part count                 | 10,000 entries, excluding directories                                                                         |
+| Total uncompressed size             | 1 GiB (1,073,741,824 bytes), excluding directory entries                                                      |
+| Single XML part                     | 256 MiB (268,435,456 bytes), including the main document XML                                                  |
+| Single media part                   | 100 MiB (104,857,600 bytes)                                                                                   |
+| Total media size                    | 512 MiB (536,870,912 bytes)                                                                                   |
+| Compression ratio                   | 1,000:1 per non-directory ZIP entry                                                                           |
+| Relationship target traversal score | 32 per target path across parsed relationship parts                                                           |
+| Total relationship count            | 100,000 across parsed relationship parts                                                                      |
+| ZIP64                               | Unsupported by the checker's ordinary ZIP inventory; the default v2 browser ZIP reader supports ZIP64 parsing |
+
+Exceeding an applicable numeric threshold produces an error diagnostic in the checker. A caller that uses these diagnostics as an admission gate can reject the package. Equality alone does not violate these checks. Passing these checks or parsing ZIP64 does not guarantee successful loading, sufficient device memory, or responsive rendering and editing.
+
+The media caps cover parts classified as images or media. Embedded objects count toward total uncompressed package bytes but are excluded from the media caps.
+
+The compression ratio is the entry's uncompressed size divided by its recorded compressed size. When the recorded compressed size is zero, the calculation uses the uncompressed size instead. When both sizes are zero, the ratio is 1:1. An empty entry with a positive recorded compressed size has a ratio of 0:1.
+
+Relationship traversal measures each target's path segments. Empty segments and `.` are ignored, ordinary segments count once, and `..` counts twice. This score measures the target path rather than nesting of the relationship graph.
+
+### Workflow inventory
 
 | Feature or workflow                                      | Preservation and rendering                                                                                                                                                                                                       | Editing or export limit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

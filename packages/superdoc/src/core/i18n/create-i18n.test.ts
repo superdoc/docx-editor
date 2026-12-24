@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   loadSuperDocI18n,
+  getSuperDocMessage,
   ENGLISH_I18N,
   engineUiI18n,
   resolveDeprecatedKeys,
   type SuperDocI18n,
 } from './create-i18n.js';
+import { LOCALE_PACK_LOADERS, type MessagePack } from './messages/index.js';
+
+function replacePortuguesePackLoader(load: () => Promise<MessagePack>) {
+  const get = LOCALE_PACK_LOADERS.get.bind(LOCALE_PACK_LOADERS);
+  vi.spyOn(LOCALE_PACK_LOADERS, 'get').mockImplementation((locale) => (locale === 'pt-BR' ? load : get(locale)));
+}
+
+const loadOfflinePack = () => Promise.reject(new Error('offline'));
 
 const PROBES = ['toolbar.bold', 'toolbar.italic', 'contextMenu.copy', 'tableProperties.title'] as const;
 
@@ -283,11 +292,9 @@ describe('createSuperDocI18n', () => {
   });
 
   it('keeps an app-supplied language when its fallback pack cannot load', async () => {
-    vi.resetModules();
-    vi.doMock('./messages/pt-BR/index.js', () => Promise.reject(new Error('offline')));
+    replacePortuguesePackLoader(loadOfflinePack);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { loadSuperDocI18n: loadWithoutPack } = await import('./create-i18n.js');
-    const i18n = await loadWithoutPack({ locale: 'pt-PT', translations: { 'pt-PT': { 'toolbar.bold': 'Negrito' } } });
+    const i18n = await loadSuperDocI18n({ locale: 'pt-PT', translations: { 'pt-PT': { 'toolbar.bold': 'Negrito' } } });
     expect(i18n).toMatchObject({ locale: 'pt-PT', lang: 'pt-PT' });
     expect([i18n.t('toolbar.bold'), i18n.t('toolbar.italic')]).toEqual(['Negrito', 'Italic']);
   });
@@ -297,10 +304,8 @@ describe('createSuperDocI18n', () => {
   });
 
   it('formats a string that fell back to English with English plural rules', async () => {
-    vi.resetModules();
-    vi.doMock('./messages/pt-BR/index.js', () => ({ ptBR: { comments: {} } }));
-    const { loadSuperDocI18n: loadPartialPack } = await import('./create-i18n.js');
-    const i18n = await loadPartialPack({
+    replacePortuguesePackLoader(async () => ({ comments: {} }));
+    const i18n = await loadSuperDocI18n({
       locale: 'pt-BR',
       translations: { 'pt-BR': { 'toolbar.bold': '{count, plural, one {# negrito} other {# negritos}}' } },
     });
@@ -309,15 +314,13 @@ describe('createSuperDocI18n', () => {
   });
 
   it('records the English fallback when a pack cannot be loaded', async () => {
-    vi.resetModules();
-    vi.doMock('./messages/pt-BR/index.js', () => Promise.reject(new Error('offline')));
+    replacePortuguesePackLoader(loadOfflinePack);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { loadSuperDocI18n: loadWithoutPack } = await import('./create-i18n.js');
     const options = {
       locale: 'pt-BR',
       translations: { en: { 'toolbar.italic': 'Slanted' }, 'pt-BR': { 'toolbar.bold': 'Negrito (B)' } },
     };
-    const i18n = await loadWithoutPack(options);
+    const i18n = await loadSuperDocI18n(options);
     const warnings = warn.mock.calls.map(([message]) => String(message));
     await expect(recordI18n(options, i18n, warnings)).toMatchFileSnapshot(
       './__snapshots__/create-i18n/pack-load-failure.txt',
@@ -448,6 +451,42 @@ describe('resolveDeprecatedKeys', () => {
 });
 
 afterEach(() => {
-  vi.doUnmock('./messages/pt-BR/index.js');
+  if (!process.versions.bun) vi.doUnmock('./messages/pt-BR/index.js');
   vi.restoreAllMocks();
+});
+
+describe('getSuperDocMessage before an editor exists', () => {
+  it.each([
+    [undefined, 'Failed to load editor. Check console for details.'],
+    ['pt-BR', 'Não foi possível carregar o editor. Consulte o console para obter detalhes.'],
+    [['fr', 'pt-PT'], 'Não foi possível carregar o editor. Consulte o console para obter detalhes.'],
+    ['zz', 'Failed to load editor. Check console for details.'],
+  ])('resolves the startup message for %j', async (locale, expected) => {
+    expect(await getSuperDocMessage('common.editorLoadFailed', { locale })).toBe(expected);
+  });
+
+  it('falls back to English when the requested language pack cannot load', async () => {
+    let withoutPack = getSuperDocMessage;
+    if (process.versions.bun) {
+      replacePortuguesePackLoader(loadOfflinePack);
+    } else {
+      vi.resetModules();
+      vi.doMock('./messages/pt-BR/index.js', loadOfflinePack);
+      ({ getSuperDocMessage: withoutPack } = await import('./create-i18n.js'));
+    }
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await withoutPack('common.editorLoadFailed', { locale: 'pt-BR' })).toBe(
+      'Failed to load editor. Check console for details.',
+    );
+  });
+
+  it('uses custom-only language overrides and formats parameters', async () => {
+    expect(
+      await getSuperDocMessage('common.editorLoadFailed', {
+        locale: 'fr-CA',
+        translations: { fr: { 'common.editorLoadFailed': 'Éditeur indisponible.' } },
+      }),
+    ).toBe('Éditeur indisponible.');
+    expect(await getSuperDocMessage('comments.moreReplies', { locale: 'en' }, { count: 3 })).toBe('3 more replies');
+  });
 });

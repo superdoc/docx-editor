@@ -879,6 +879,7 @@
         "--sd-ui-dialog-input-disabled-text",
         "--sd-ui-dialog-input-text",
         "--sd-ui-dialog-text-subtle",
+        "--sd-ui-focus-ring",
         "--sd-ui-input-bg",
         "--sd-ui-input-border",
         "--sd-ui-input-compact-height",
@@ -925,6 +926,8 @@
         "[class*=\"sd-header-footer-line--\"]"
       ],
       "variables": [
+        "--sd-ui-action",
+        "--sd-ui-focus-ring",
         "--sd-ui-header-footer-bg",
         "--sd-ui-header-footer-border",
         "--sd-ui-header-footer-caret",
@@ -1317,13 +1320,18 @@
       "parts": [
         ".sd-pdf-viewer-page__canvas",
         ".sd-pdf-viewer-page__canvas-wrapper",
+        ".sd-pdf-viewer-page__loading",
         ".sd-pdf-viewer-page__text-layer"
       ],
       "variables": [
+        "--sd-ui-action",
+        "--sd-ui-bg",
+        "--sd-ui-focus-ring",
         "--sd-ui-pdf-highlight-bg",
         "--sd-ui-pdf-highlight-radius",
         "--sd-ui-pdf-highlight-selected-bg",
-        "--sd-ui-pdf-page-bg"
+        "--sd-ui-pdf-page-bg",
+        "--sd-ui-text"
       ]
     },
     {
@@ -1388,12 +1396,14 @@
         ".sd-page-ruler",
         ".sd-page-ruler__drag-indicator",
         ".sd-page-ruler__drag-indicator--horizontal",
+        ".sd-page-ruler__form",
         ".sd-page-ruler__margin-handle",
         ".sd-page-ruler__margin-handle--display-only",
         ".sd-page-ruler__margin-handle--left",
         ".sd-page-ruler__margin-handle--right",
         ".sd-page-ruler__numbering",
         ".sd-page-ruler__numbering--edge-start",
+        ".sd-page-ruler__settings",
         ".sd-page-ruler__tick",
         ".sd-page-ruler__vertical",
         ".sd-page-ruler__vertical-handle",
@@ -1408,13 +1418,21 @@
         "[class*=\"sd-ruler__indent--\"]"
       ],
       "variables": [
+        "--sd-ui-action",
+        "--sd-ui-bg",
+        "--sd-ui-field-border",
+        "--sd-ui-focus-ring",
         "--sd-ui-font-size-50",
+        "--sd-ui-input-radius",
         "--sd-ui-ruler-guide",
         "--sd-ui-ruler-handle-active-bg",
         "--sd-ui-ruler-handle-bg",
         "--sd-ui-ruler-handle-radius",
         "--sd-ui-ruler-indent-bg",
-        "--sd-ui-ruler-text"
+        "--sd-ui-ruler-text",
+        "--sd-ui-shadow",
+        "--sd-ui-surface-radius",
+        "--sd-ui-text"
       ]
     },
     {
@@ -1477,6 +1495,8 @@
         ".sd-initial-highlight"
       ],
       "variables": [
+        "--sd-ui-action",
+        "--sd-ui-focus-ring",
         "--sd-ui-tools-gap",
         "--sd-ui-tools-icon-size",
         "--sd-ui-tools-item-bg",

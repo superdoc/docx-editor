@@ -118,7 +118,7 @@ resolving, reopening and deciding changes keep their existing permissions.
 ## Open the composer from your toolbar
 
 An **Add comment** button in your own toolbar can open the same composer as SuperDoc's floating comment tool. Call
-`superdoc.ui.comments.openComposer()` with text selected. The comment is created only when the person submits it.
+`superdoc.ui.comments.openComposer()` with text selected. The editor brings the selected passage into view. The comment is created only when the person submits it.
 
 ```ts
 const button = document.querySelector<HTMLButtonElement>('#add-comment')!;
@@ -132,7 +132,7 @@ button.addEventListener('click', async () => {
 
 `openComposer()` resolves `{ ok: false, reason }` without opening anything when nothing is selected
 (`range-selection-required`), comments are read-only (`document-readonly`), the built-in comments UI is off
-(`operation-unavailable`), or the Editor is not ready (`not-ready`). Call `superdoc.ui.comments.closeComposer()` to
+(`operation-unavailable`), or the Editor is not ready (`not-ready`). If you already have a draft, a reply, or an edit in progress, the call returns `operation-unavailable` and preserves your work. Finish or discard it in the current comment field before opening another composer. Call `superdoc.ui.comments.closeComposer()` to
 discard an unsaved draft; it is safe when no composer is open. Calling it while `openComposer()` is still pending
 cancels the open, which then resolves `{ ok: false, reason: 'operation-unavailable' }`.
 

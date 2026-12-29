@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { defineComponent, h, nextTick } from 'vue';
+import { createApp, nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCommentsStore } from '../stores/comments-store.js';
 import { makeV2CommentsAdapter, makeV2TrackedChangesAdapter } from '../test-support/v2-review-adapters.js';
@@ -8,12 +8,15 @@ import type { SuperDocCommentsListChangePayload } from './types/index.js';
 import { SuperDoc } from './SuperDoc.js';
 import { createThemeScope } from './theme/theme-scope.js';
 
-vi.mock('../components/CommentsLayer/commentsList/commentsList.vue', () => ({
-  default: defineComponent({
-    name: 'CommentsListStub',
-    setup: () => () => h('div', { class: 'comments-list-stub' }),
-  }),
-}));
+vi.mock('../components/CommentsLayer/commentsList/commentsList.vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    default: defineComponent({
+      name: 'CommentsListStub',
+      setup: () => () => h('div', { class: 'comments-list-stub' }),
+    }),
+  };
+});
 
 vi.mock('@superdoc/common', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -41,6 +44,7 @@ function commentsListHost({ role = 'editor', comments = {} }: { role?: string; c
   const payloads: SuperDocCommentsListChangePayload[] = [];
   const emitted: unknown[][] = [];
   const store = useCommentsStore();
+  const app = createApp({}).provide('theme', 'shared-theme');
   const superdoc = Object.create(SuperDoc.prototype) as InstanceType<typeof SuperDoc>;
   Object.assign(superdoc, {
     config: {
@@ -51,6 +55,7 @@ function commentsListHost({ role = 'editor', comments = {} }: { role?: string; c
     emit: (...args: unknown[]) => emitted.push(args),
     vuePinia: pinia,
     commentsStore: store,
+    app,
     activeEditor: {
       documentId: 'doc-1',
       v2Comments: makeV2CommentsAdapter({
@@ -85,7 +90,7 @@ function commentsListHost({ role = 'editor', comments = {} }: { role?: string; c
     await deliver('comments', listStatus);
     await deliver('trackChanges', listStatus);
   };
-  return { superdoc, store, payloads, emitted, deliver, deliverDirectory };
+  return { superdoc, store, app, pinia, payloads, emitted, deliver, deliverDirectory };
 }
 
 describe('built-in comments list', () => {
@@ -97,6 +102,19 @@ describe('built-in comments list', () => {
 
     expect(payloads).toEqual([{ isRendered: true }, { isRendered: false }]);
     expect(emitted).toEqual(payloads.map((payload) => ['comments-list-change', payload]));
+  });
+
+  it('hands the list its own Vue app, Pinia and comments store', () => {
+    const { superdoc, store, app, pinia } = commentsListHost();
+
+    superdoc.addCommentsList(document.body.appendChild(document.createElement('div')));
+    const list = Reflect.get(superdoc, 'commentsList');
+
+    expect(list.app.config.globalProperties.$pinia).toBe(pinia);
+    expect(Object.getPrototypeOf(list.app._context.provides)).toBe(app._context.provides);
+    expect(store.isReviewDirectoryActive).toBe(true);
+    superdoc.removeCommentsList();
+    expect(store.isReviewDirectoryActive).toBe(false);
   });
 
   it('moves an instance theme from a replaced comments list host to the new one', () => {

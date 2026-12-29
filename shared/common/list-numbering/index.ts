@@ -1,3 +1,10 @@
+export function formatBulletListTemplate(template: string, path: readonly number[], ilvl: number): string {
+  return template.replace(/(?<!%)%([1-9])(?!\d)/g, (token, oneBasedLevel: string) => {
+    const ordinal = path[Number(oneBasedLevel) - 1];
+    return Number(oneBasedLevel) - 1 === ilvl && Number.isFinite(ordinal) && ordinal >= 0 ? '' : token;
+  });
+}
+
 type NumberingHandler = (path: number[], lvlText: string, customFormat?: string) => string | null;
 
 type NumberFormatter = (value: number) => string;

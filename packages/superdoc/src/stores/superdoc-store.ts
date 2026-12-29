@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import { ref, reactive, computed, markRaw } from 'vue';
 import type { Ref } from 'vue';
 import type { MimeType } from '@superdoc/common';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../helpers/uuid.js';
 import { useCommentsStore } from './comments-store';
 import { getFileObject, DOCX, PDF, HTML } from '@superdoc/common';
 import { normalizeDocumentEntry } from '../core/helpers/file.js';

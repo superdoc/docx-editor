@@ -1,5 +1,5 @@
 import { ref, reactive } from 'vue';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../../helpers/uuid.js';
 
 import { syncCommentsToClients } from '../../core/collaboration/helpers.js';
 import { comments_module_events, type CommentEvent, type Comment as CommonComment } from '@superdoc/common';

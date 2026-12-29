@@ -37,6 +37,11 @@ export default async function DocumentationPage({ params }: PageProps) {
   const markdownUrl = getMarkdownUrl(page.url);
   return (
     <DocsPage className={styles.page} toc={page.data.toc} full={page.data.full}>
+      {page.data.draft ? (
+        <p className={styles.draftBanner} role='note'>
+          <span aria-hidden='true'>✏️</span> This is a draft page. It is not available on the deployed site.
+        </p>
+      ) : null}
       <header className={styles.header}>
         <div className={styles.headerCopy}>
           <DocsTitle className={styles.title}>{page.data.title}</DocsTitle>

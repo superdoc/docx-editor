@@ -202,16 +202,57 @@ describe('SD-8275 multi-block paragraph commands commit as one batch', () => {
         throw new Error('INVALID_INPUT');
       },
     ],
-  ] as const)('falls back to the per-block writers when the atomic batch returns %s', async (_case, result) => {
+  ] as const)('falls back to one atomic per-block plan when the atomic batch returns %s', async (_case, result) => {
     const h = mount({ selection: rangeSelection(ids(3)), applyBatchResult: result });
     expect(await h.ui.commands.executeAsync('text-align', 'center')).toMatchObject({ success: true });
     expect(h.applyBatch).toHaveBeenCalledTimes(1);
-    expect(h.writer.mock.calls.map(([input]) => readRecord(readRecord(input)?.target)?.nodeId)).toEqual(ids(3));
+    expect(h.writer).not.toHaveBeenCalled();
+    expect(h.beginGroup).not.toHaveBeenCalled();
+    expect(h.execute).toHaveBeenCalledTimes(1);
+    const plan = readRecord(h.execute.mock.calls[0][0]);
+    expect(plan?.atomic).toBe(true);
+    const entries = plan?.entries as Array<{ operationId: string; input: unknown }>;
+    expect(entries.map((entry) => entry.operationId)).toEqual(Array(3).fill('format.paragraph.setAlignment'));
+    expect(entries.map((entry) => readRecord(readRecord(entry.input)?.target)?.nodeId)).toEqual(ids(3));
   });
+
+  it.each([
+    ['opens', () => Promise.resolve({ groupId: 'paragraph-fallback' })],
+    [
+      'is blocked by a caller group',
+      () => {
+        throw new Error('Another history owner is active.');
+      },
+    ],
+  ] as const)(
+    'writes no paragraph when the atomic per-block fallback is refused and a history group %s',
+    async (_case, openGroup) => {
+      const h = mount({
+        selection: rangeSelection(ids(3)),
+        applyBatchResult: () => Promise.resolve({ success: false, failure: { code: 'TARGET_NOT_FOUND' } }),
+        planResult: () =>
+          Promise.resolve({
+            receipts: [],
+            captures: {},
+            failure: {
+              entryIndex: 1,
+              operationId: 'format.paragraph.setAlignment',
+              message: 'The atomic plan could not be staged safely.',
+            },
+          }),
+      });
+      h.beginGroup.mockImplementation(openGroup);
+      expect(await h.ui.commands.executeAsync('text-align', 'center')).toMatchObject({ success: false });
+      expect(h.execute).toHaveBeenCalledTimes(1);
+      expect(h.writer).not.toHaveBeenCalled();
+      expect(h.beginGroup).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps a refused batch as one history group while preserving per-block fallback writes', async () => {
     const h = mount({
       selection: rangeSelection(ids(3)),
+      withPlan: false,
       applyBatchResult: () => Promise.resolve({ success: false, failure: { code: 'TARGET_NOT_FOUND' } }),
     });
     expect(await h.ui.commands.executeAsync('text-align', 'center')).toMatchObject({ success: true });
@@ -418,14 +459,19 @@ describe('SD-8275 multi-block paragraph commands commit as one batch', () => {
     expect(entries.every((entry) => readRecord(entry.options)?.changeMode === 'tracked')).toBe(true);
   });
 
-  it.each([
-    { name: 'one transient conflict', refusals: 1, planCalls: 2, succeeds: true },
-    { name: 'a persistent conflict', refusals: 2, planCalls: 2, succeeds: false },
-    { name: 'payload above the aggregate limit', refusals: 2, planCalls: 1, succeeds: false, oversized: true },
-    { name: 'changed selected paragraph membership', refusals: 1, planCalls: 2, succeeds: true, moved: true },
-  ])(
-    'bounds a 1,003-paragraph first-party retry after $name',
-    async ({ refusals, planCalls, succeeds, oversized, moved }) => {
+  it.each(
+    [
+      { name: 'one transient conflict', refusals: 1, planCalls: 2, succeeds: true },
+      { name: 'a persistent conflict', refusals: 2, planCalls: 2, succeeds: false },
+      { name: 'payload above the aggregate limit', refusals: 2, planCalls: 1, succeeds: false, oversized: true },
+      { name: 'changed selected paragraph membership', refusals: 1, planCalls: 2, succeeds: true, moved: true },
+    ].flatMap((scenario) => [
+      { ...scenario, firstParty: true, entry: 'first-party' },
+      { ...scenario, firstParty: false, entry: 'public' },
+    ]),
+  )(
+    'bounds a 1,003-paragraph $entry retry after $name',
+    async ({ refusals, planCalls, succeeds, oversized, moved, firstParty }) => {
       const blockIds = ids(1003).map((id) => (oversized ? id + 'o'.repeat(1100) : id));
       const h = mount({ selection: rangeSelection(blockIds) });
       const host = {};
@@ -441,23 +487,30 @@ describe('SD-8275 multi-block paragraph commands commit as one batch', () => {
         },
       };
       const seenPlans: unknown[] = [];
-      const run = vi.fn(async (operationId: string, args: readonly unknown[]) => {
-        if (operationId !== 'plan.execute') return { success: true };
-        seenPlans.push(args[0]);
+      const executePlan = async (plan: unknown) => {
+        seenPlans.push(plan);
         if (moved && seenPlans.length === 1) {
           const next = [...blockIds];
           next.splice(500, 1, 'uncaptured-paragraph');
           h.select(rangeSelection(next));
         }
         return seenPlans.length <= refusals ? refusal : { receipts: [{ status: 'passed' }] };
-      });
+      };
+      const run = vi.fn(async (operationId: string, args: readonly unknown[]) =>
+        operationId === 'plan.execute' ? executePlan(args[0]) : { success: true },
+      );
+      h.execute.mockImplementation(executePlan);
       registerFirstPartyCommandMutation(h.superdoc, host, {
         supports: (path) => ['plan.execute', 'format.paragraph.setAlignment'].includes(path),
         run,
         runListApply: async () => false,
       });
-      expect(await executeFirstPartyCommandAsync(h.ui, 'text-align', 'right')).toMatchObject({ success: succeeds });
-      expect(run.mock.calls.map(([path]) => path)).toEqual(Array(planCalls).fill('plan.execute'));
+      const outcome = firstParty
+        ? await executeFirstPartyCommandAsync(h.ui, 'text-align', 'right')
+        : await h.ui.commands.executeAsync('text-align', 'right');
+      expect(outcome).toMatchObject({ success: succeeds });
+      expect(run.mock.calls.map(([path]) => path)).toEqual(firstParty ? Array(planCalls).fill('plan.execute') : []);
+      expect(h.execute).toHaveBeenCalledTimes(firstParty ? 0 : planCalls);
       expect(h.writer).not.toHaveBeenCalled();
       expect(h.beginGroup).not.toHaveBeenCalled();
       const entriesOf = (plan: unknown) =>
@@ -475,6 +528,46 @@ describe('SD-8275 multi-block paragraph commands commit as one batch', () => {
         expect(retry[0]?.options).toMatchObject({ expectedRevision: 'current-plan-revision' });
         expect(readRecord(retry[1]?.options)?.expectedRevision).toBeUndefined();
       }
+    },
+  );
+
+  it.each([
+    {
+      name: 'a non-conflict plan refusal',
+      message: 'The atomic plan could not be staged safely.',
+      planCalls: 1,
+      perParagraph: true,
+    },
+    {
+      name: 'a conflict followed by a passing retry',
+      message: 'The document changed during atomic plan execution.',
+      planCalls: 2,
+      perParagraph: false,
+    },
+  ])(
+    'keeps a public 1,003-paragraph command working inside a caller history group after $name',
+    async ({ message, planCalls, perParagraph }) => {
+      const h = mount({ selection: rangeSelection(ids(1003)) });
+      Object.assign(h.doc, { info: () => ({ revision: 'current-plan-revision' }) });
+      const refusal: PlanExecuteResult = {
+        receipts: [],
+        captures: {},
+        failure: { entryIndex: 0, operationId: 'format.paragraph.applyBatch', message },
+      };
+      h.execute.mockImplementation(async () =>
+        h.execute.mock.calls.length === 1 ? refusal : { receipts: [{ status: 'passed' }] },
+      );
+      h.beginGroup.mockImplementation(() => {
+        throw new Error('Another history owner is active.');
+      });
+
+      expect(await h.ui.commands.executeAsync('text-align', 'right')).toMatchObject({ success: true });
+      expect(h.execute).toHaveBeenCalledTimes(planCalls);
+      expect(h.beginGroup).toHaveBeenCalledTimes(perParagraph ? 1 : 0);
+      expect(h.endGroup).not.toHaveBeenCalled();
+      expect(h.writer.mock.calls.map(([input]) => readRecord(readRecord(input)?.target)?.nodeId)).toEqual(
+        perParagraph ? ids(1003) : [],
+      );
     },
   );
 
@@ -517,14 +610,14 @@ describe('SD-8275 multi-block paragraph commands commit as one batch', () => {
     expect(h.applyBatch).not.toHaveBeenCalled();
     expect(h.writer).not.toHaveBeenCalled();
   });
-  it('falls back to the per-block writers when the atomic plan resolves with a failure', async () => {
+  it('falls back to the per-block writers when the atomic plan resolves with a non-conflict failure', async () => {
     const refused: PlanExecuteResult = {
       receipts: [],
       captures: {},
       failure: {
         entryIndex: 0,
         operationId: 'format.paragraph.applyBatch',
-        message: 'The document changed during atomic plan execution.',
+        message: 'The atomic plan could not be staged safely.',
       },
     };
     const h = mount({ selection: rangeSelection(ids(1500)), planResult: () => Promise.resolve(refused) });

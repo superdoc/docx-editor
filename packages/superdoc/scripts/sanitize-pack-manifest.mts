@@ -86,12 +86,7 @@ export function buildSanitizedPackManifest(
   delete packed.unpkg;
   delete packed.jsdelivr;
 
-  const scripts = packed.scripts;
-  if (isObjectRecord(scripts)) {
-    delete scripts.prepack;
-    delete scripts.prepare;
-    delete scripts.postpack;
-  }
+  delete packed.scripts;
   if (files) packed.files = [...files];
   return packed;
 }

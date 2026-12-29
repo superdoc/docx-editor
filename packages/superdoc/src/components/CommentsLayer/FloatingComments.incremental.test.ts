@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick, onBeforeUpdate, shallowRef, type Component } from 'vue';
 import FloatingComments from './FloatingComments.vue';
+import { makeV2CommentsAdapter } from '../../test-support/v2-review-adapters.js';
 import useComment from './use-comment.js';
 import { useCommentsStore } from '../../stores/comments-store.js';
 import { useSuperdocStore } from '../../stores/superdoc-store.js';
@@ -73,6 +74,7 @@ const settleLayout = async () => {
 };
 
 describe('FloatingComments sidebar continuity', () => {
+  let pinia: ReturnType<typeof createPinia>;
   let commentsStore: ReturnType<typeof useCommentsStore>;
   let superdocStore: ReturnType<typeof useSuperdocStore>;
   let parent: HTMLElement;
@@ -80,7 +82,8 @@ describe('FloatingComments sidebar continuity', () => {
   let outerScrollTop = 0;
 
   beforeEach(() => {
-    setActivePinia(createPinia());
+    pinia = createPinia();
+    setActivePinia(pinia);
     commentsStore = useCommentsStore();
     superdocStore = useSuperdocStore();
     superdocStore.documents = [
@@ -148,6 +151,101 @@ describe('FloatingComments sidebar continuity', () => {
     await settleLayout();
     return wrapper;
   };
+
+  it('publishes caret activation from an empty committed presentation and consumes its resolved thread (SD-10966)', async () => {
+    const root = useComment({ commentId: '0', fileId: 'doc-1', commentText: 'Synthetic root', resolvedTime: 1 });
+    const reply = useComment({
+      commentId: '1',
+      parentCommentId: '0',
+      fileId: 'doc-1',
+      commentText: 'Synthetic reply',
+      resolvedTime: 1,
+    });
+    commentsStore.setV2CommentsAdapter(makeV2CommentsAdapter());
+    commentsStore.commentsList = [root, reply];
+    commentsStore.editorCommentPositions = { '0': makePosition('0', 9000) };
+    const updateContext = vi.fn();
+    const publish = (version: number, instances: ReviewInstance[]) => {
+      commentsStore.committedReviewPresentations = {
+        'doc-1': {
+          epoch: 'e',
+          coordinate: { documentEpoch: 'e', mountId: 'm', commitSequence: 1, reviewVersion: version },
+          version,
+          baseVersion: version - 1,
+          unchanged: false,
+          rowVersions: { '0': 1, '1': 1 },
+          groupOrder: { open: [], resolved: ['0', '1'] },
+          instances,
+          readPaintOrigin: () => ({ top: 0, left: 0 }),
+          updateContext,
+        },
+      };
+    };
+    publish(1, []);
+    const wrapper = mount(FloatingComments, {
+      attachTo: document.body,
+      props: { currentDocument: superdocStore.documents[0], parent },
+      global: {
+        config: {
+          globalProperties: {
+            $pinia: pinia,
+            $superdoc: {
+              config: { role: 'editor', user: { id: 'synthetic-reviewer' }, modules: {} },
+              activeEditor: null,
+              users: [],
+              on() {},
+              off() {},
+            },
+          },
+        },
+        stubs: { CommentInput: true, Avatar: true, InternalDropdown: true },
+      },
+    });
+    try {
+      await settleLayout();
+      expect(wrapper.find('.comments-dialog').exists()).toBe(false);
+      commentsStore.setActiveCommentFromCaret('doc-1', ['0', '1']);
+      await settleLayout();
+      expect(updateContext).toHaveBeenCalledWith(
+        expect.objectContaining({ activeThreadId: '0' }),
+        expect.any(Function),
+      );
+      expect(wrapper.find('.comments-dialog').exists()).toBe(false);
+      publish(2, [
+        {
+          id: '0',
+          rowId: '0',
+          threadId: '0',
+          pageIndex: 0,
+          positionKey: '0',
+          positionEntry: { bounds: { top: 75, bottom: 95 } },
+          anchorTop: 75,
+          anchorBottom: 95,
+          top: 75,
+          height: 110,
+          isPrimary: true,
+          isOffscreenReviewCard: false,
+          mount: true,
+        },
+      ]);
+      await settleLayout();
+      expect(wrapper.findAll('.conversation-item')).toHaveLength(2);
+      expect(wrapper.get('[data-comment-id="0"]').attributes('style')).toContain('top: 75px');
+      expect(commentsStore.committedReviewPresentations['doc-1']?.groupOrder.resolved).toContain('0');
+      commentsStore.setActiveCommentFromCaret('doc-1', []);
+      await settleLayout();
+      expect(updateContext).toHaveBeenLastCalledWith(
+        expect.objectContaining({ activeThreadId: null }),
+        expect.any(Function),
+      );
+      publish(3, []);
+      await settleLayout();
+      expect(wrapper.find('.comments-dialog').exists()).toBe(false);
+      expect(commentsStore.commentsList).toHaveLength(2);
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
   it('keeps unchanged committed review cards on the same props across republished presentations', async () => {
     const seen: { id: unknown; entry: unknown }[] = [];

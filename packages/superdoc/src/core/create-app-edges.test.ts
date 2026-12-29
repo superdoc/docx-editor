@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { ENGLISH_I18N } from './i18n/create-i18n.js';
 
-const createAppMock = vi.fn();
-const createPiniaMock = vi.fn();
-const useSuperdocStoreMock = vi.fn();
-const useCommentsStoreMock = vi.fn();
-const clickOutsideDirectiveMock = vi.fn();
+const createVueAppMock = vi.hoisted(() => vi.fn());
+const createPiniaMock = vi.hoisted(() => vi.fn());
+const useSuperdocStoreMock = vi.hoisted(() => vi.fn());
+const useCommentsStoreMock = vi.hoisted(() => vi.fn());
+const clickOutsideDirectiveMock = vi.hoisted(() => vi.fn());
 
-vi.mock('vue', () => ({ createApp: createAppMock }));
+vi.mock('./vue-feature-flags.js', () => ({ createVueApp: createVueAppMock }));
 vi.mock('pinia', () => ({ createPinia: createPiniaMock }));
 vi.mock('@superdoc/common', () => ({ vClickOutside: clickOutsideDirectiveMock }));
 vi.mock('../stores/superdoc-store', () => ({ useSuperdocStore: useSuperdocStoreMock }));
@@ -19,7 +19,7 @@ vi.mock('../SuperDoc.vue', () => ({ default: { name: 'SuperDocMock' } }));
 
 const setupAppMocks = () => {
   const app = { use: vi.fn(), directive: vi.fn(), provide: vi.fn(), unmount: vi.fn() };
-  createAppMock.mockReturnValue(app);
+  createVueAppMock.mockReturnValue(app);
   createPiniaMock.mockReturnValue({});
   useSuperdocStoreMock.mockReturnValue({});
   useCommentsStoreMock.mockReturnValue({});

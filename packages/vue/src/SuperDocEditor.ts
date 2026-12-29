@@ -41,6 +41,8 @@ import type {
 } from './types';
 import { renderIconComponents } from './icons';
 
+const DEFAULT_LOAD_ERROR = 'Failed to load editor. Check console for details.';
+
 interface SuperDocEditorProps {
   document?: SuperDocConfig['document'] | null;
   documentMode?: DocumentMode;
@@ -143,6 +145,7 @@ const SuperDocEditorImplementation = defineComponent({
     const toolbarEl = shallowRef<HTMLDivElement | null>(null);
     const isLoading = shallowRef(true);
     const hasError = shallowRef(false);
+    const errorMessage = shallowRef(DEFAULT_LOAD_ERROR);
     const bootError = shallowRef<unknown>(null);
     const appContext = getCurrentInstance()?.appContext ?? null;
 
@@ -193,11 +196,14 @@ const SuperDocEditorImplementation = defineComponent({
       const gen = ++generation;
       isLoading.value = true;
       hasError.value = false;
+      errorMessage.value = DEFAULT_LOAD_ERROR;
       bootError.value = null;
       isInitializing = true;
 
+      let superdocModule: typeof import('superdoc') | undefined;
+      let language = { locale: raw(props.locale), translations: raw(props.translations) };
       try {
-        const superdocModule = await import('superdoc');
+        superdocModule = await import('superdoc');
         await nextTick();
         if (gen !== generation) return;
 
@@ -206,6 +212,7 @@ const SuperDocEditorImplementation = defineComponent({
 
         const mode = props.documentMode;
         mountedLanguage = { key: languageKey() };
+        language = { locale: raw(props.locale), translations: raw(props.translations) };
         const config = {
           ...(props.config ? raw(props.config) : {}),
           selector: editorHost,
@@ -279,10 +286,20 @@ const SuperDocEditorImplementation = defineComponent({
       } catch (error) {
         if (gen !== generation) return;
         isInitializing = false;
+        console.error('[SuperDocEditor] Failed to initialize SuperDoc:', error);
         isLoading.value = false;
         hasError.value = true;
         bootError.value = error;
-        console.error('[SuperDocEditor] Failed to initialize SuperDoc:', error);
+        let message = DEFAULT_LOAD_ERROR;
+        try {
+          if (!slots.error && superdocModule?.getSuperDocMessage) {
+            message = await superdocModule.getSuperDocMessage('common.editorLoadFailed', language);
+          }
+        } catch (localizationError) {
+          console.warn('[SuperDocEditor] Failed to localize startup error:', localizationError);
+        }
+        if (gen !== generation) return;
+        errorMessage.value = message;
       }
     };
 
@@ -404,9 +421,7 @@ const SuperDocEditorImplementation = defineComponent({
             ? h(
                 'div',
                 { class: 'superdoc-error-container' },
-                slots.error
-                  ? slots.error({ error: bootError.value })
-                  : 'Failed to load editor. Check console for details.',
+                slots.error ? slots.error({ error: bootError.value }) : errorMessage.value,
               )
             : null,
         ],

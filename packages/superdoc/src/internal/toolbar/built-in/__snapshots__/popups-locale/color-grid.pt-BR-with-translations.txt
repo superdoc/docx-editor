@@ -1,4 +1,4 @@
-div.sd-color-picker role="group"
+div.sd-color-picker role="menu" aria-label="Realce"
   button.sd-color-picker__none role="menuitem" aria-label="Limpar a seleção de cor"
     span "Nenhuma"
   button.sd-color-picker__swatch role="menuitemradio" aria-label="preto" aria-checked="false" title="preto"

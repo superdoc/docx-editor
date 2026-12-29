@@ -908,6 +908,19 @@ const SEMANTIC_BREAKS: MigrationEntry[] = [
     docsPath: '/editor/custom-ui/tracked-changes',
   },
   {
+    id: 'runtime.commentsUpdate.trackedChanges',
+    v1: "superdoc.on('comments-update', ...)",
+    v2: 'superdoc.ui.trackChanges.observe',
+    disposition: 'redesign',
+    failureMode: 'runtime',
+    surface: 'custom-ui',
+    symptom:
+      'Nothing errors. A handler that relied on it for tracked changes never receives them, so a tracked-change list it maintains goes stale after edits, decisions, Undo, and Redo.',
+    notes:
+      'SuperDoc 2 sends `comments-update` for comments only. Observe the current tracked-change set with `superdoc.ui.trackChanges.observe()`. To react when Undo or Redo brings tracked changes back, use `onTrackedChangesRestored` or the `tracked-changes:restored` event.',
+    docsPath: '/editor/review-workflow',
+  },
+  {
     id: 'runtime.view.domPaste',
     v1: "editor.view.dom.addEventListener('paste', ...)",
     v2: 'the element your application passed as the SuperDoc host',

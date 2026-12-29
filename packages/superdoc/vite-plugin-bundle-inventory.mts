@@ -10,6 +10,7 @@ import {
   createPackageResolver,
   readProductManifest,
   toCycloneDx,
+  type BundledChunk,
   type RollupLikeBundle,
 } from './scripts/bundle-inventory.mts';
 
@@ -31,7 +32,11 @@ interface BundleInventoryPlugin {
  */
 export function bundleInventoryPlugin(
   artifact: string,
-  { env = process.env, packageRoot = PACKAGE_ROOT }: { env?: NodeJS.ProcessEnv; packageRoot?: string } = {},
+  {
+    env = process.env,
+    packageRoot = PACKAGE_ROOT,
+    assets = [],
+  }: { env?: NodeJS.ProcessEnv; packageRoot?: string; assets?: BundledChunk[] } = {},
 ): BundleInventoryPlugin | null {
   const outDir = env[BUNDLE_SBOM_DIR_ENV]?.trim();
   if (!outDir) return null;
@@ -47,7 +52,7 @@ export function bundleInventoryPlugin(
       const inventory = buildArtifactInventory({
         artifact: artifactName,
         product: { name, version },
-        chunks: chunksFromBundle(bundle),
+        chunks: [...chunksFromBundle(bundle), ...assets],
         declared,
         resolvePackage,
         resolveEmbedded,

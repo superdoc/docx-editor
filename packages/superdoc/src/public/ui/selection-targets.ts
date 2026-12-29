@@ -4,6 +4,7 @@ import { isObjectRecord, isPlainObject } from '../../helpers/object-guards.js';
 import { isStoryLocator, type StoryLocator, type TextAddress, type TextSegment } from '@superdoc/document-api';
 
 export const EMPTY_SELECTION: SelectionSlice = {
+  selectedImage: null,
   status: 'ready',
   empty: true,
   target: null,
@@ -400,19 +401,6 @@ export function resolveInlineSelectionTarget(selection: SelectionSlice): Selecti
     return null;
   }
   return fallback;
-}
-
-export function selectionHasOnlyDeletedText(selection: SelectionSlice): boolean {
-  const target = selection.target;
-  const selected = selection.selectionTarget;
-  return (
-    !selection.empty &&
-    selected?.kind === 'selection' &&
-    selected.coordinateSpace === 'tracked' &&
-    target?.kind === 'text' &&
-    target.segments.length > 0 &&
-    target.segments.every((segment) => segment.range.start === segment.range.end)
-  );
 }
 
 export function selectionTouchesDeletedText(selection: SelectionSlice): boolean {

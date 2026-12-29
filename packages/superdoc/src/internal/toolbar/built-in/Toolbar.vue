@@ -12,8 +12,12 @@ import {
 import type { ComponentPublicInstance } from 'vue';
 import { throttle } from './helpers.js';
 import ButtonGroup from './ButtonGroup.vue';
-import { preventEditorFocusTransfer } from './toolbar-focus-helpers.js';
-import { focusToolbarTabStop, TOOLBAR_FOCUS_STOP_SELECTOR } from './toolbar-roving-focus.js';
+import {
+  preventEditorFocusTransfer,
+  toolbarControlMarker,
+  TOOLBAR_DROPDOWN_FOCUS_TRIGGER,
+} from './toolbar-focus-helpers.js';
+import { focusToolbarTabStop, getToolbarControl, TOOLBAR_FOCUS_STOP_SELECTOR } from './toolbar-roving-focus.js';
 import { RESPONSIVE_BREAKPOINTS } from './constants.js';
 import { getSuperDocUiOwnerId } from '../../../core/superdoc-ui-owner.js';
 import { resolveToolbarCommandId } from '../compatibility-catalog.js';
@@ -56,7 +60,6 @@ const toolbar = resolveToolbar();
 const i18n = useSuperDocI18n();
 const uiLang = useUiLang();
 provide('sdToolbarOwnerId', getSuperDocUiOwnerId(toolbar.superdoc));
-const emit = defineEmits(['command', 'toggle', 'select']);
 
 let toolbarKey = ref(1);
 const toolbarRoot = ref<HTMLDivElement | null>(null);
@@ -79,29 +82,57 @@ const updateCompactSideGroups = () => {
   compactSideGroups.value = toolbar.getAvailableWidth() <= RESPONSIVE_BREAKPOINTS.lg;
 };
 
+const dropdownTrigger = (container: HTMLElement, itemId: string) => {
+  const item = Array.from(container.querySelectorAll('[data-item-id]')).find(
+    (element) => element.getAttribute('data-item-id') === itemId,
+  );
+  return item?.querySelector('[aria-haspopup]');
+};
+
+const teleportedFocusTarget = (root: HTMLElement, focused: Element) => {
+  const itemId = focused.closest('[data-trigger-item-id]')?.getAttribute('data-trigger-item-id');
+  const directTrigger = itemId && dropdownTrigger(root, itemId);
+  if (directTrigger) return directTrigger;
+
+  const trigger = root.querySelector('[data-item="btn-overflow"]')?.closest('[aria-controls]');
+  const panelId = trigger?.getAttribute('aria-controls');
+  if (!panelId) return null;
+  const tree = focused.getRootNode();
+  const panel = (tree instanceof ShadowRoot ? tree : focused.ownerDocument).getElementById(panelId);
+  if (!panel) return null;
+  if (panel.contains(focused)) return focused;
+  return itemId ? dropdownTrigger(panel, itemId) : null;
+};
+
+const focusRebuiltControl = (itemId?: string | null) => {
+  const currentRoot = toolbarRoot.value;
+  if (!currentRoot?.isConnected || !itemId) return;
+  const markers = Array.from(currentRoot.querySelectorAll('[data-item]'));
+  for (const id of [itemId, 'btn-overflow']) {
+    const target = getToolbarControl(markers.find((marker) => marker.getAttribute('data-item') === id));
+    if (target && !target.matches(':disabled, [aria-disabled="true"]')) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+  }
+};
+provide(TOOLBAR_DROPDOWN_FOCUS_TRIGGER, focusRebuiltControl);
+
 const captureFocusedControl = () => {
   const root = toolbarRoot.value;
   if (!root) return null;
   const ownerDocument = root.ownerDocument;
-  const focused = ownerDocument.activeElement;
-  if (!focused || !root.contains(focused)) return null;
-  const control = focused.closest(TOOLBAR_FOCUS_STOP_SELECTOR) ?? focused.querySelector(TOOLBAR_FOCUS_STOP_SELECTOR);
-  if (!control || (focused !== control && !focused.contains(control))) return null;
-  const itemId = control.getAttribute('data-item') ?? control.querySelector('[data-item]')?.getAttribute('data-item');
-  if (!itemId) return null;
+  let focused = ownerDocument.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  if (!focused) return null;
+  const source = root.contains(focused) ? focused : teleportedFocusTarget(root, focused);
+  if (!source) return null;
+  const control = getToolbarControl(source) ?? source.querySelector(TOOLBAR_FOCUS_STOP_SELECTOR);
+  if (!control || !source.contains(control)) return null;
+  const itemId = toolbarControlMarker(control);
   return () => {
-    const currentRoot = toolbarRoot.value;
-    if (!currentRoot?.isConnected || focused.isConnected || ownerDocument.activeElement !== ownerDocument.body) return;
-    const markers = Array.from(currentRoot.querySelectorAll('[data-item]'));
-    for (const id of [itemId, 'btn-overflow']) {
-      const target = markers
-        .find((marker) => marker.getAttribute('data-item') === id)
-        ?.closest(TOOLBAR_FOCUS_STOP_SELECTOR);
-      if (target instanceof HTMLElement && target.getAttribute('aria-disabled') !== 'true') {
-        target.focus({ preventScroll: true });
-        return;
-      }
-    }
+    if (focused.isConnected || ownerDocument.activeElement !== ownerDocument.body) return;
+    focusRebuiltControl(itemId);
   };
 };
 

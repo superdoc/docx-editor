@@ -660,6 +660,20 @@ describe('InsertTableGrid', () => {
     wrapper.unmount();
   });
 
+  it('keeps the active cell in its own grid when two editors are mounted', async () => {
+    const grids = [mount(InsertTableGrid), mount(InsertTableGrid)];
+    const [first, second] = grids;
+    expect(first.attributes('aria-activedescendant')).not.toBe(second.attributes('aria-activedescendant'));
+    await second.trigger('keydown', { key: 'ArrowRight' });
+    for (const [index, grid] of grids.entries()) {
+      const selected = grid.get('[role="gridcell"][aria-selected="true"]');
+      expect(selected.attributes('aria-label')).toBe(`1 × ${index + 1}`);
+      expect(selected.attributes('id')).toBe(grid.attributes('aria-activedescendant'));
+      expect(grid.findAll('button:not([tabindex="-1"])')).toHaveLength(0);
+      grid.unmount();
+    }
+  });
+
   it('lets Enter on a focused cell insert the size the cell announces', async () => {
     const wrapper = mount(InsertTableGrid, { attachTo: document.body });
     const cell = wrapper.get('[data-sd-table-cell="1x2"]');

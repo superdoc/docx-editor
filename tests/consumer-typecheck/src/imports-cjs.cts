@@ -21,3 +21,7 @@ void _instance;
 import collaboration = require('superdoc/collaboration');
 const _collaborationResolver: (documentId: string) => string = collaboration.resolveCollaborationRoomName;
 void _collaborationResolver;
+
+// @ts-expect-error superdoc/url is ES-only; CommonJS cannot require it.
+import urlEntry = require('superdoc/url');
+void urlEntry;

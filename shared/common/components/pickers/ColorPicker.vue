@@ -136,7 +136,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="sd-color-picker" role="group" :aria-label="label">
+  <div class="sd-color-picker" :role="itemRole === 'menuitemradio' ? 'menu' : 'group'" :aria-label="label">
     <button
       v-if="hasNone"
       :ref="(element) => setItem(element, 0)"
@@ -213,6 +213,7 @@ onMounted(async () => {
   align-items: center;
   gap: 4px;
   width: 100%;
+  min-height: 24px;
   padding: 4px;
   border: 0;
   background: transparent;
@@ -278,6 +279,8 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  min-width: 24px;
+  min-height: 24px;
   padding: var(--sd-ui-color-picker-cell-padding, 3px);
   border: 0;
   border-radius: var(--sd-ui-color-picker-swatch-radius, 50%);

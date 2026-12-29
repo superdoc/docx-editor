@@ -2,6 +2,7 @@ import type { MutationOptions } from '../write/write.js';
 import { normalizeMutationOptions } from '../write/write.js';
 import { DocumentApiValidationError } from '../errors.js';
 import { TABLE_COLOR_PATTERN as TABLE_BORDER_COLOR_PATTERN } from './color-formats.js';
+import { TABLE_LEFT_INDENT_LIMIT_PT } from './table-indent.js';
 import {
   TABLE_PRESET_LIST_MAX_LIMIT,
   isTablePresetId,
@@ -55,8 +56,31 @@ function validateTableLocator(input: { target?: unknown; nodeId?: unknown }, ope
   }
 }
 
+function describeLeftIndentPt(value: unknown): string {
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'string') return JSON.stringify(value);
+  return typeof value;
+}
+
 function validateTablesSetLayoutInput(input: TablesSetLayoutInput): void {
   validateTableLocator(input, 'tables.setLayout');
+
+  const leftIndentPt: unknown = input.leftIndentPt;
+  if (
+    leftIndentPt !== undefined &&
+    leftIndentPt !== null &&
+    !(
+      typeof leftIndentPt === 'number' &&
+      Number.isFinite(leftIndentPt) &&
+      Math.abs(leftIndentPt) <= TABLE_LEFT_INDENT_LIMIT_PT
+    )
+  ) {
+    throw new DocumentApiValidationError(
+      'INVALID_ARGUMENT',
+      `tables.setLayout: leftIndentPt must be a number of points from -${TABLE_LEFT_INDENT_LIMIT_PT} to ${TABLE_LEFT_INDENT_LIMIT_PT}, or null; received ${describeLeftIndentPt(leftIndentPt)}.`,
+      { field: 'leftIndentPt', value: leftIndentPt },
+    );
+  }
 
   if (
     input.preferredWidthType !== undefined &&

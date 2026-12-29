@@ -6,6 +6,7 @@ const STROKE_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16"/></svg>';
 
 describe('warnUiIconOverrides', () => {
+  let generation = 0;
   let warnUiIconOverrides: WarnUiIconOverrides;
   let warn: ReturnType<typeof vi.spyOn>;
 
@@ -14,11 +15,14 @@ describe('warnUiIconOverrides', () => {
 
   beforeEach(async () => {
     vi.resetModules();
-    ({ warnUiIconOverrides } = await import('./icon-override-warnings.js'));
+    generation += 1;
+    const modulePath = `./icon-override-warnings.ts?test=${generation}`;
+    ({ warnUiIconOverrides } = await import(modulePath));
     warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
+    warn.mockRestore();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });

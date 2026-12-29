@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vite-plus/test';
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { h, nextTick, shallowRef } from 'vue';
 import ToolbarDropdown from './ToolbarDropdown.vue';
 import ToolbarInsertTableGrid from './ToolbarInsertTableGrid.vue';
@@ -92,7 +92,7 @@ it('focuses the option whose array class contains a selected object', async () =
   expect(focused).toBe('Selected');
 });
 
-const mountOpenMenu = async (options: ToolbarItemOption[]) => {
+const mountOpenMenu = async (options: ToolbarItemOption[], owner = 'toolbar-owner') => {
   const selected: unknown[] = [];
   const state = { open: false };
   wrapper = mount(ToolbarDropdown, {
@@ -105,6 +105,7 @@ const mountOpenMenu = async (options: ToolbarItemOption[]) => {
       },
       onSelect: (key: unknown) => selected.push(key),
     },
+    global: { provide: { sdToolbarOwnerId: owner } },
     slots: { trigger: '<button type="button" aria-label="Zoom">Zoom</button>' },
     attachTo: document.body,
   });
@@ -120,6 +121,239 @@ const press = (target: EventTarget, key: string, init: KeyboardEventInit = {}) =
   target.dispatchEvent(event);
   return event;
 };
+
+it.each(['Enter', ' '])('only activates the focused, enabled option with %j', async (key) => {
+  const { selected, state } = await mountOpenMenu([
+    { key: 1, label: '100%' },
+    { key: 2, label: '200%', disabled: true },
+  ]);
+  const [enabled, disabled] = document.querySelectorAll<HTMLElement>('.toolbar-dropdown-option');
+  expect(document.activeElement).toBe(enabled);
+  expect(disabled.getAttribute('aria-disabled')).toBe('true');
+
+  disabled.focus();
+  expect(press(disabled, key).defaultPrevented).toBe(true);
+  await flushPromises();
+  expect(selected).toEqual([]);
+  expect(state.open).toBe(true);
+
+  enabled.focus();
+  expect(press(enabled, key).defaultPrevented).toBe(true);
+  await flushPromises();
+  expect(selected).toEqual([1]);
+  expect(state.open).toBe(false);
+});
+
+it.each(['Enter', ' ', 'click'])('ignores %j if the dropdown becomes disabled while open', async (action) => {
+  const { selected, state } = await mountOpenMenu([{ key: 1, label: '100%' }]);
+  const option = document.activeElement as HTMLElement;
+  await wrapper!.setProps({ disabled: true });
+
+  if (action === 'click') option.click();
+  else press(option, action);
+  await flushPromises();
+  expect(selected).toEqual([]);
+  expect(state.open).toBe(true);
+  expect(option.getAttribute('aria-disabled')).toBe('true');
+
+  await wrapper!.setProps({ disabled: false });
+  expect(option.hasAttribute('aria-disabled')).toBe(false);
+  press(option, 'Enter');
+  expect(selected).toEqual([1]);
+});
+
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+it.each(['Enter', ' ', 'click'])('blocks %j in a rendered menu when its dropdown becomes disabled', async (action) => {
+  const { default: DocumentMode } = await import('./DocumentMode.vue');
+  const selected: unknown[] = [];
+  const mode = { value: 'editing', label: 'Editing', icon: '', description: 'Edit the document' };
+  await mountOpenMenu([
+    {
+      key: 'mode',
+      type: 'render',
+      rendersMenu: true,
+      render: () => h(DocumentMode, { options: [mode], onSelect: (value: unknown) => selected.push(value) }),
+    },
+  ]);
+  const option = document.activeElement as HTMLElement;
+  expect(option.getAttribute('role')).toBe('menuitem');
+  const activate = () => (action === 'click' ? option.click() : press(option, action));
+  await wrapper!.setProps({ disabled: true });
+  activate();
+  expect(selected).toEqual([]);
+  expect(option.closest('[aria-disabled="true"]')).not.toBeNull();
+
+  await wrapper!.setProps({ disabled: false });
+  activate();
+  expect(selected).toEqual([mode]);
+});
+
+it.each(['Enter', ' '])('returns focus to the trigger after choosing an option with %j', async (key) => {
+  const { trigger, selected } = await mountOpenMenu([{ key: 1, label: '100%' }]);
+  press(document.activeElement!, key);
+  await nextFrame();
+  expect(selected).toEqual([1]);
+  expect(document.activeElement).toBe(trigger);
+});
+
+it('preserves a command handoff to the editor after keyboard selection', async () => {
+  await mountOpenMenu([{ key: 1, label: '100%' }]);
+  const editor = document.body.appendChild(document.createElement('textarea'));
+  press(document.activeElement!, 'Enter');
+  editor.focus();
+  await nextFrame();
+  expect(document.activeElement).toBe(editor);
+});
+
+it('does not reclaim focus when a key leaves the menu open and the host closes it later', async () => {
+  const { trigger } = await mountOpenMenu([{ key: 1, label: '100%' }]);
+  await wrapper!.setProps({ disabled: true });
+  press(document.activeElement!, 'Enter');
+  await nextFrame();
+  await wrapper!.setProps({ disabled: false, show: false });
+  await nextFrame();
+  expect(document.activeElement).not.toBe(trigger);
+});
+
+it('lets the trigger navigate an open menu and ignores composing arrows', async () => {
+  const { trigger } = await mountOpenMenu([
+    { key: 1, label: '100%' },
+    { key: 2, label: '200%' },
+  ]);
+  trigger.focus();
+  expect(press(trigger, 'ArrowDown', { isComposing: true }).defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(press(trigger, 'ArrowDown').defaultPrevented).toBe(true);
+  expect(document.activeElement?.textContent).toBe('200%');
+});
+
+it('does not intercept arrow keys or reclaim focus on Escape after focus leaves the menu', async () => {
+  await mountOpenMenu([
+    { key: 1, label: '100%' },
+    { key: 2, label: '200%' },
+  ]);
+  const outside = document.body.appendChild(document.createElement('input'));
+  outside.focus();
+  expect(press(outside, 'ArrowDown').defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(outside);
+  expect(press(outside, 'Escape').defaultPrevented).toBe(false);
+  await nextFrame();
+  expect(document.activeElement).toBe(outside);
+});
+
+it.each(['same', 'other'])('handles Escape after focus moves to the %s editor', async (owner) => {
+  const { trigger } = await mountOpenMenu([{ key: 1, label: '100%' }], 'same');
+  const editor = document.body.appendChild(document.createElement('div'));
+  editor.dataset.superdocUiOwner = owner;
+  const input = editor.appendChild(document.createElement('textarea'));
+  input.dataset.v2ImeHost = 'true';
+  input.focus();
+  expect(press(input, 'Escape').defaultPrevented).toBe(owner === 'same');
+  await nextFrame();
+  expect(document.activeElement).toBe(owner === 'same' ? trigger : input);
+});
+
+it.each(['Enter', 'Escape', 'Tab', 'handoff'])('respects focus in a shadow root after %s', async (choice) => {
+  const root = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const mountPoint = root.appendChild(document.createElement('div'));
+  const portal = root.appendChild(document.createElement('div'));
+  const editor = root.appendChild(document.createElement('textarea'));
+  editor.dataset.superdocUiOwner = 'same';
+  editor.dataset.v2ImeHost = 'true';
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: false,
+      options: [{ key: 1, label: '100%' }],
+      'onUpdate:show': (show: boolean) => wrapper!.setProps({ show }),
+    },
+    slots: { trigger: '<button type="button">Zoom</button>' },
+    global: { provide: { sdToolbarOwnerId: 'same', [PORTAL_TARGET_KEY]: shallowRef(portal) } },
+    attachTo: mountPoint,
+  });
+  const trigger = mountPoint.querySelector('button')!;
+  trigger.focus();
+  await wrapper.setProps({ show: true });
+  await flushPromises();
+  expect(root.activeElement?.textContent).toBe('100%');
+  if (choice === 'Escape') editor.focus();
+  const event = press(root.activeElement!, choice === 'handoff' ? 'Enter' : choice, { composed: true });
+  if (choice === 'Tab') expect(event.defaultPrevented).toBe(false);
+  if (choice === 'handoff') editor.focus();
+  await nextFrame();
+  expect(root.activeElement).toBe(choice === 'handoff' ? editor : trigger);
+});
+
+it('restores focus after a keyboard-activated button closes a rendered menu', async () => {
+  const { trigger } = await mountOpenMenu([
+    {
+      key: 'styles',
+      type: 'render',
+      render: () => h('button', { role: 'menuitem', onClick: () => wrapper!.setProps({ show: false }) }, 'Update'),
+    },
+  ]);
+  const update = document.querySelector<HTMLButtonElement>('[role="menuitem"]')!;
+  update.focus();
+  press(update, ' ');
+  await nextFrame();
+  await new DOMWrapper(update).trigger('click');
+  await nextFrame();
+  expect(document.activeElement).toBe(trigger);
+});
+
+it.each([
+  { action: 'Enter', destination: 'trigger' },
+  { action: 'pointer', destination: 'body' },
+  { action: 'Enter with editor handoff', destination: 'editor' },
+] as const)('leaves focus on the $destination after Go to anchor via $action', async ({ action, destination }) => {
+  const { default: ToolbarLinkPopover } = await import('./ToolbarLinkPopover.vue');
+  const editor = document.body.appendChild(document.createElement('textarea'));
+  const { trigger } = await mountOpenMenu([
+    {
+      key: 'link',
+      type: 'render',
+      render: () =>
+        h(ToolbarLinkPopover, {
+          href: '#chapter',
+          goToAnchor: () => {
+            const closed = wrapper!.setProps({ show: false });
+            if (destination === 'editor') editor.focus();
+            return closed;
+          },
+        }),
+    },
+  ]);
+  const link = document.querySelector<HTMLAnchorElement>('.toolbar-dropdown-menu a[href]')!;
+  link.focus();
+  if (action !== 'pointer') press(link, 'Enter');
+  await new DOMWrapper(link).trigger('click', { detail: action === 'pointer' ? 1 : 0 });
+  expect(link.isConnected).toBe(false);
+  await nextFrame();
+  const expected = { trigger, editor, body: document.body }[destination];
+  expect(document.activeElement === expected).toBe(true);
+});
+
+it('recognizes a keyboard-opened table actions menu in a shadow root', async () => {
+  const { default: TableActions } = await import('./TableActions.vue');
+  const root = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+  const mountPoint = root.appendChild(document.createElement('div'));
+  const portal = root.appendChild(document.createElement('div'));
+  const options = [{ label: 'Add row', command: 'addRowAfter', icon: '<svg />' }];
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: false,
+      options: [{ key: 'actions', type: 'render', rendersMenu: true, render: () => h(TableActions, { options }) }],
+    },
+    slots: { trigger: '<button type="button">Table actions</button>' },
+    global: { provide: { [PORTAL_TARGET_KEY]: shallowRef(portal) } },
+    attachTo: mountPoint,
+  });
+  mountPoint.querySelector('button')!.focus();
+  await wrapper.setProps({ show: true });
+  await flushPromises();
+  expect(root.activeElement?.getAttribute('role')).toBe('menu');
+  expect(root.activeElement?.hasAttribute('aria-activedescendant')).toBe(true);
+});
 
 it.each([false, true])(
   'closes on Tab from an option and leaves native Tab to continue from the trigger (shift: %s)',
@@ -251,3 +485,49 @@ it.each([false, true])(
     expect(document.activeElement).toBe(wrapper.get('[data-test-trigger]').element);
   },
 );
+
+it('exposes a menu only while its options exist and clears a stale active item', async () => {
+  wrapper = mount(ToolbarDropdown, {
+    props: {
+      show: true,
+      options: [],
+      menuProps: () => ({ role: 'menu', 'aria-label': 'Layouts', 'aria-activedescendant': 'layout' }),
+    },
+    attachTo: document.body,
+  });
+  await flushPromises();
+  const panel = document.querySelector('[aria-label="Layouts"]')!;
+  expect(panel.getAttribute('role')).toBe('group');
+  expect(panel.hasAttribute('aria-activedescendant')).toBe(false);
+  await wrapper.setProps({ options: [{ key: 'layout', label: 'Layout', props: { id: 'layout', role: 'menuitem' } }] });
+  expect(panel.getAttribute('role')).toBe('menu');
+  expect(panel.getAttribute('aria-activedescendant')).toBe(panel.querySelector('[role="menuitem"]')?.id);
+  await wrapper.setProps({ options: [] });
+  expect(panel.getAttribute('role')).toBe('group');
+  expect(panel.hasAttribute('aria-activedescendant')).toBe(false);
+});
+
+it.each([true, false])('respects focus when a choice closes the enclosing menu (handoff: %s)', async (handoff) => {
+  const editor = document.body.appendChild(document.createElement('textarea'));
+  wrapper = mount(ToolbarDropdown, {
+    props: { show: true },
+    slots: {
+      trigger: '<button type="button">Overflow</button>',
+      menu: () =>
+        h(ToolbarDropdown, {
+          show: true,
+          options: [{ key: 1, label: '125%' }],
+          onSelect: () => {
+            if (handoff) editor.focus();
+            void wrapper!.setProps({ show: false });
+          },
+        }),
+    },
+    attachTo: document.body,
+  });
+  await flushPromises();
+  expect(document.activeElement?.textContent).toBe('125%');
+  press(document.activeElement!, ' ');
+  await nextFrame();
+  expect(document.activeElement).toBe(handoff ? editor : wrapper.get('button').element);
+});

@@ -67,6 +67,8 @@ await doc.insert({ type: 'html', value: '<p><strong>New clause.</strong></p>' },
 
 Resolve a fresh target and revision before each dependent edit; refs from an earlier mutation may be stale. The name is copied when you call the method, before a browser worker queues it. Without `author`, the session's startup author is used. `date` is an ISO 8601 UTC timestamp written as the revision date; without it, the time of the call is used. Separate sessions with different startup users remain an alternative.
 
+Some tracked writes do not accept `author` or `date` in the options argument. Block deletion with `blocks.delete`, heading creation, paragraph formatting such as `format.paragraph.applyBatch` and `format.paragraph.setIndentation`, table creation, and table row insertion reject with `INVALID_INPUT` before changing the document or its pending changes. They never record the session user in place of the requested author. To attribute those edits to an agent, run them in a session whose startup author is the agent. Tracked text-only plans take their author in the plan instead; see [Attribute a tracked text plan](/document-api/mutation-plans#attribute-a-tracked-text-plan).
+
 ### Keep agent suggestions out of the local undo history
 
 In V2, pass `addToHistory: false` in the options argument for tracked plain-text inserts and replacements. The suggestion remains pending for review while the local user undoes and redoes their own edits. The same behavior applies in shared rooms, where each participant retains their own undo history. Omitting the option keeps the usual undo behavior.

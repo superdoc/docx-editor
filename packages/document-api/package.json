@@ -12,7 +12,7 @@
     "dist"
   ],
   "scripts": {
-    "test": "bun test"
+    "test": "node ../../scripts/test-package-command.mts bun test"
   },
   "exports": {
     ".": {

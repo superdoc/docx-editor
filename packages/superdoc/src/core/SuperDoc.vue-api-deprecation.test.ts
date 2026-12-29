@@ -62,6 +62,7 @@ function toolbarConfig(options: readonly Record<string, unknown>[]): Omit<Config
 }
 
 let warn: ReturnType<typeof vi.spyOn>;
+let originalMatchMedia: PropertyDescriptor | undefined;
 
 const warningsContaining = (text: string): string[] =>
   warn.mock.calls
@@ -70,10 +71,10 @@ const warningsContaining = (text: string): string[] =>
 
 beforeEach(() => {
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })),
-  );
+  const matchMedia = vi.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  vi.stubGlobal('matchMedia', matchMedia);
+  Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: matchMedia });
 });
 
 afterEach(() => {
@@ -81,6 +82,8 @@ afterEach(() => {
   document.body.innerHTML = '';
   warn.mockRestore();
   vi.unstubAllGlobals();
+  if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+  else Reflect.deleteProperty(window, 'matchMedia');
 });
 
 describe('superdoc.pinia deprecation', () => {

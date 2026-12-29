@@ -11,7 +11,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json --noEmit",
-    "test": "bun test"
+    "test": "node ../../../scripts/test-package-command.mts bun test"
   },
   "dependencies": {
     "@superdoc/contracts": "workspace:*"

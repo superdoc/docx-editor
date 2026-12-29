@@ -1,5 +1,3 @@
-import { js2xml } from 'xml-js';
-
 import { findChildren, type OoxmlElement } from './parse-xml.js';
 
 export interface WordThemeColorPalette {
@@ -133,8 +131,28 @@ function parseFontScheme(theme: OoxmlElement | null | undefined, reader: ThemeRe
   return { major, minor };
 }
 
-function serializeElement(element: OoxmlElement): string {
-  return js2xml({ elements: [element] }, { compact: false, spaces: 0 });
+function escapeXml(value: string, quotes: boolean): string {
+  const escaped = value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return quotes ? escaped.replace(/"/g, '&quot;') : escaped;
+}
+
+function serializeElement(node: OoxmlElement): string {
+  switch (node.type) {
+    case 'text':
+      return escapeXml(node.text ?? '', false);
+    case 'cdata':
+      return `<![CDATA[${(node.cdata ?? '').replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+    case 'comment':
+      return `<!--${node.comment ?? ''}-->`;
+    case 'instruction':
+      return `<?${node.name}${node.instruction ? ` ${node.instruction}` : ''}?>`;
+  }
+  let xml = `<${node.name}`;
+  for (const [name, value] of Object.entries(node.attributes ?? {})) {
+    if (value != null) xml += ` ${name}="${escapeXml(value, true)}"`;
+  }
+  if (!node.elements?.length) return `${xml}/>`;
+  return `${xml}>${node.elements.map(serializeElement).join('')}</${node.name}>`;
 }
 
 function parseFormatScheme(

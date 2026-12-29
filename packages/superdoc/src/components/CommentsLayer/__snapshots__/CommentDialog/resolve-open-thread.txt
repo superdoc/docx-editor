@@ -54,7 +54,11 @@ comments-update events:
 ]
 
 superdoc.focus calls: [
-  []
+  [
+    {
+      "preventScroll": true
+    }
+  ]
 ]
 
 after:

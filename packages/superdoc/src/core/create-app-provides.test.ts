@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { defineComponent, h, nextTick, type App } from 'vue';
+import { nextTick, type App } from 'vue';
 import { createHighContrastMode, useHighContrastMode } from '../composables/use-high-contrast-mode.js';
 import { createSuperdocVueApp } from './create-app.js';
 import { loadSuperDocI18n, ENGLISH_I18N } from './i18n/create-i18n.js';
 import { useSuperDocI18n } from '../composables/use-superdoc-i18n.js';
 
-vi.mock('../SuperDoc.vue', () => ({
-  default: defineComponent({
-    setup() {
-      const { isHighContrastMode } = useHighContrastMode();
-      const { t } = useSuperDocI18n();
-      return () => h('span', { title: t('toolbar.bold') }, isHighContrastMode.value ? 'high contrast' : 'standard');
-    },
-  }),
-}));
+vi.mock('../SuperDoc.vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    default: defineComponent({
+      setup() {
+        const { isHighContrastMode } = useHighContrastMode();
+        const { t } = useSuperDocI18n();
+        return () => h('span', { title: t('toolbar.bold') }, isHighContrastMode.value ? 'high contrast' : 'standard');
+      },
+    }),
+  };
+});
 
 let app: App | null = null;
 afterEach(() => {

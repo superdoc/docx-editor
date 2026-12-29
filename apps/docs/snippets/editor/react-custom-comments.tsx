@@ -79,6 +79,7 @@ function CommentsPanel() {
       setStatus('Select text before starting a comment.');
       return;
     }
+    setStatus('Check the selected passage before submitting.');
     setCapture(nextCapture);
   }
 
@@ -94,6 +95,16 @@ function CommentsPanel() {
     setPending(true);
     const receipt = await ui.comments.createFromCapture(capture, { text: text.trim() });
     setPending(false);
+    if (
+      !receipt.success &&
+      (receipt.failure.code === 'PRECONDITION_FAILED' || receipt.failure.code === 'TARGET_NOT_FOUND')
+    ) {
+      restoreFocus.current = true;
+      pressedCapture.current = null;
+      setCapture(null);
+      setStatus('Your draft is still here. Reselect the passage, then choose Resume comment.');
+      return;
+    }
     if (report(receipt, 'Comment added.')) closeComposer();
   }
 
@@ -122,7 +133,7 @@ function CommentsPanel() {
         ref={startCommentRef}
         type='button'
       >
-        Comment on selection
+        {text && !capture ? 'Resume comment' : 'Comment on selection'}
       </button>
 
       {capture && (
@@ -132,6 +143,7 @@ function CommentsPanel() {
             void createComment();
           }}
         >
+          <blockquote>{capture.quotedText}</blockquote>
           <label>
             New comment
             <textarea

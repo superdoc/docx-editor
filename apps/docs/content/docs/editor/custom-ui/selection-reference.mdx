@@ -10,15 +10,17 @@ selection-anchored interaction, start with [Build an AI prompt menu](/editor/cus
 
 Use the method that matches where your interface's target comes from:
 
-| Need                                                 | Method                                                |
-| ---------------------------------------------------- | ----------------------------------------------------- |
-| Preserve selected context after focus moves          | `selection.capture()` and `selection.restore()`       |
-| Read the live caret or selection                     | `selection.current()` or `selection.observe()`        |
-| Select an explicit `SelectionTarget`                 | `selection.apply(selectionTarget)`                    |
-| Select and wait until the caret is painted           | `await selection.applyAndWait(selectionTarget)`       |
-| Position UI from the live selection                  | `selection.getAnchorRect()` or `selection.getRects()` |
-| Position UI from a capture or query result           | `viewport.getRect({ target })`                        |
-| Identify supported document entities under a pointer | `viewport.entityAt({ x, y })`                         |
+| Need                                                  | Method                                                |
+| ----------------------------------------------------- | ----------------------------------------------------- |
+| Preserve selected context after focus moves           | `selection.capture()` and `selection.restore()`       |
+| Read the live caret or selection                      | `selection.current()` or `selection.observe()`        |
+| Identify the picture the user clicked                 | `selection.getSnapshot().selectedImage`               |
+| Retain a clicked picture through application controls | `selection.registerExternalToolbar(element)`          |
+| Select an explicit `SelectionTarget`                  | `selection.apply(selectionTarget)`                    |
+| Select and wait until the caret is painted            | `await selection.applyAndWait(selectionTarget)`       |
+| Position UI from the live selection                   | `selection.getAnchorRect()` or `selection.getRects()` |
+| Position UI from a capture or query result            | `viewport.getRect({ target })`                        |
+| Identify supported document entities under a pointer  | `viewport.entityAt({ x, y })`                         |
 
 `entityAt()` identifies comments, tracked changes, content controls, citations, and highlights created with `superdoc.ui.decorations`. It does not return an arbitrary text
 position. Use [Context menu](/editor/custom-ui/context-menus) for a complete pointer and keyboard interaction.
@@ -43,6 +45,70 @@ if (receipt.success && nodeId) {
   if (selected.ok) superdoc.activeEditor.focus?.();
 }
 ```
+
+## Edit the clicked picture from your toolbar
+
+`ui.selection.observe()` publishes `selectedImage: { sdImageId } | null` for clicked inline and floating pictures.
+Pass that opaque, document-scoped ID directly to `doc.images.get`, `crop`, or `setSize`.
+A text caret beside a picture does not select it. The text fields (`empty`, `target`, `selectionTarget`),
+`current()`, and text `capture()`/`restore()` keep their existing meaning; image selection does not make a text range nonempty.
+
+Register your application-owned toolbar before the user interacts with it. This retains both the target and native
+image border while buttons or editable inputs take focus normally. Inputs keep normal typing and Delete/Backspace behavior.
+
+```ts
+const toolbar = document.querySelector<HTMLElement>('#image-toolbar');
+const cropButton = document.querySelector<HTMLButtonElement>('#crop-image');
+if (!toolbar || !cropButton) throw new Error('Image controls are missing.');
+
+const selection = superdoc.ui.selection;
+const release = selection.registerExternalToolbar(toolbar);
+let pending = false;
+const stop = selection.observe(({ selectedImage }) => {
+  cropButton.disabled = pending || !selectedImage;
+});
+
+cropButton.addEventListener('click', async () => {
+  const editor = superdoc.activeEditor;
+  const doc = editor?.doc;
+  const selected = selection.getSnapshot().selectedImage;
+  if (pending || !doc || !selected) return;
+  pending = true;
+  cropButton.disabled = true;
+  try {
+    const image = await doc.images.get({ imageId: selected.sdImageId });
+    if (superdoc.activeEditor !== editor || selection.getSnapshot().selectedImage !== selected) return;
+    if (image.sdImageId !== selected.sdImageId) return;
+    const receipt = await doc.images.crop({ imageId: selected.sdImageId, crop: { left: 25 } });
+    if (!receipt.success) console.error('Crop failed', receipt);
+  } catch (error) {
+    console.error('Select the picture again', error);
+  } finally {
+    pending = false;
+    cropButton.disabled = !selection.getSnapshot().selectedImage;
+  }
+});
+
+function unmountImageToolbar() {
+  stop();
+  release();
+}
+```
+
+For resizing, use `doc.images.setSize({ imageId: selected.sdImageId, size: { width: 140, height: 84, unit: 'px' } })`
+with the same action guard. Recheck the selected object after async reads: replacing a document may reuse the same ID string.
+The runnable [custom UI example](https://go.superdoc.dev/examples/custom-ui)
+includes an **Image sample** link, Crop and Resize buttons, and editable dimension inputs.
+
+Clicking outside the pictures and registered toolbar, selecting document text, applying a text selection, navigating or
+typing in the document, or pressing Escape (including inside a toolbar input) clears the image target.
+Deleting the target, replacing the document locally or through a peer, and destroying the editor also publish `null`.
+Unrelated peer edits and repainting preserve selection; undoing a deletion does not select the restored picture automatically.
+
+Registration can happen before readiness and follows the active editor. Each registration returns an idempotent disposer;
+duplicate registrations remain active until their last disposer runs. Unregistering a focused toolbar clears its retained
+selection. Dispose registrations when removing your UI. Destroying a UI controller releases its own registrations and
+publishes a terminal null image snapshot to its observers. Older hosts without image-selection support expose `null`.
 
 ## Navigate to a footnote or endnote
 

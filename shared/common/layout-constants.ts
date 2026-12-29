@@ -9,3 +9,5 @@ export const DEFAULT_LIST_HANGING_PX = 18;
 export const SPACE_SUFFIX_GAP_PX = 4;
 
 export const DEFAULT_TAB_INTERVAL_PX = 48;
+
+export const MAX_TABLE_INDENT_PT = 1584;

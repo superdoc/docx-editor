@@ -1,0 +1,1275 @@
+---
+title: Yjs fields and relationships
+navTitle: Yjs fields and ranges
+description: Find comments, people, paragraphs, ranges and tracked revisions in a committed SuperDoc V2 Y.Doc.
+---
+
+[Identify the room and its units](/editor/collaboration/yjs-reference#identify-the-room) first. Then pick the question you need to answer.
+
+| To find                                           | Start with                                                                                           |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| A comment, its replies or its author              | [Comments and replies](#comments-and-replies)                                                        |
+| Paragraphs in reading order                       | [Stories and blocks](#stories-and-blocks)                                                            |
+| A run's formatting, a list number or a table cell | [Formatting](#read-formatting), [lists](#resolve-a-list-level) or [tables](#locate-tables-and-cells) |
+| The text a comment covers                         | [Resolve a comment target](#resolve-a-comment-target)                                                |
+| An insertion, deletion or formatting change       | [Tracked revisions](#tracked-revisions)                                                              |
+| Linked XML or metadata                            | [Package data](#package-data-linked-to-content)                                                      |
+
+Dots name fields. Brackets select map keys or array positions. Read a `Y.Map` by key and a plain object by own property. Indices apply only to the current revision.
+
+**Read defaults without writing them back.** Unless specified, each named value occurs at most once per parent. Keep missing fields, empty strings and empty collections distinct. Treat `null` as no value only where indicated. A wrong type or conflicting link makes the affected read unreliable, even if a reader displays a value.
+
+## Comments and replies
+
+Open `content[commentsUnit].records`, a `Y.Map` with two child maps, `comments` and `people`. At this revision the key `id` selects a comment at `content[commentsUnit].records.comments[id]`. Read its fields from a shared map or legacy plain object.
+
+| Field          | Type                             | Meaning                                                                                                  | If missing            |
+| -------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------- |
+| `commentId`    | string                           | Must match the table key                                                                                 | Use the key           |
+| `parentId`     | string or null                   | Parent key in this table. Null means root. A dangling key breaks the link.                               | Snapshot returns null |
+| `bodyText`     | string                           | An empty body keeps the comment                                                                          | Empty string          |
+| `resolved`     | boolean                          | Current status. Check [retirement](/editor/collaboration/yjs-observe#removal-and-retirement) separately. | False                 |
+| `author`       | string                           | Display name                                                                                             | Empty string          |
+| `authorId`     | string or null                   | Supplied author ID                                                                                       | Null, also if empty   |
+| `creatorEmail` | string or null                   | Supplied creator contact                                                                                 | Null, also if empty   |
+| `personKey`    | string or null                   | Person in this unit. Keep the comment even if the person is missing.                                     | Null                  |
+| `anchor`       | shared map, plain object or null | Durable range. Imported markers alone can identify a target.                                             | Null                  |
+
+### Read the resolver declaration
+
+A resolved comment can lack a resolver. Only shared comment maps with `resolved` exactly true qualify.
+
+1. Find the winning Yjs status item. Use its decimal client and clock to read `sd:comment-resolution:<client>:<clock>` on the same record.
+2. Require a live assignment by that client with no left predecessor for the key. Replacing the assignment can hide the declaration while leaving the comment resolved.
+3. Require a plain value with finite numeric `time`. Accept only nonempty strings for `id`, `email` and `name`. Treat other values as null.
+
+Public fields are `resolvedTime`, `resolvedById`, `resolvedByEmail` and `resolvedByName`. Omit null members. Legacy plain records, missing evidence or any failed check yield no resolver.
+
+After Undo, check the new status item. A restored declaration may use a new key. Ignore earlier declarations on a reopened thread. Use host records to authenticate authorship.
+
+### Determine thread membership
+
+Follow `parentId` to one root. Reverse the links to find descendants. Each reply has its own key, body and author. The editor may attach a reply to the common root even when it answers another reply. Flag cycles, self-links and missing parents as unresolved.
+
+A null or absent parent marks a stored root. For Word imports, check the original package for this generation before treating it as an independent discussion.
+
+**Read explicit links first**
+
+1. Match paragraph IDs in `/word/comments.xml` to `w15:paraId` in `/word/commentsExtended.xml`. Ignore hex case. `paraId` identifies a paragraph inside the comment, separate from its target.
+2. Use the last paragraph with an extended row, otherwise the first. A unique earlier paragraph can supply a parent link. Follow `paraIdParent` to its owning comment.
+3. On import, `done` of `1` or `true` means resolved. For current status, read the room.
+
+**Infer only missing links**
+
+- Exclude duplicate source comment IDs, shared or missing paragraph IDs and explicit `sdcom:root` records.
+- In each source story, pair matching starts and ends in source order. Group complete ranges by overlap, including chains.
+- Choose a root range containing the entire group. Use source record order for ties or if none contains all members.
+- For members without an explicit row, choose the smallest strictly enclosing range, then the group root. Never create cycles or infer from current offsets alone.
+
+Keep any stored parent. A modeled null can inherit the inferred one. Report the evidence for each edge. Without original evidence, leave disputed relationships unknown.
+
+### Follow one occurrence
+
+An occurrence lasts for the lifetime of one record in one room generation. Body and status edits normally keep its identity. Undo or restoration can return a record under the same key.
+
+| Situation               | What to check                                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Concurrent ID collision | The winner can keep the key. The other record can get new comment and paragraph IDs. Its markers, links and reply parent keys can change too.                        |
+| Duplicate imported IDs  | Match source part, role and occurrence order. The Document API may expose `rawOoxmlId` and `rawOoxmlOccurrenceIndex`. Repaired XML IDs can differ from old atom IDs. |
+
+Require [trusted continuity](/editor/collaboration/yjs-admission#identity-and-ownership) across replacement, removal, rekeying, import or generation changes. Transfer ownership only with a unique mapping from import or repair history. Replies never inherit ownership.
+
+### People
+
+Older writers can link several comments to one `content[commentsUnit].records.people[key]` entry, a shared map or plain object. The current editor sets `personKey` to null and writes no person records.
+
+| Field        | Type           | Meaning                           | If missing   |
+| ------------ | -------------- | --------------------------------- | ------------ |
+| `personKey`  | string         | Must match the map key            | Use the key  |
+| `author`     | string         | Display name                      | Empty string |
+| `providerId` | string or null | Declared provider                 | Null         |
+| `userId`     | string or null | Declared user within the provider | Null         |
+
+These declarations cannot identify the [authenticated principal or the person removing a record](/editor/collaboration/yjs-admission#identity-and-ownership).
+
+## Stories and blocks
+
+Pair the story unit with the block ID. `content[storyUnit].blocks` is a `Y.Array` of shared maps. A story can have many blocks. After edits, several blocks can form one visible paragraph. Array order alone cannot establish visual order, table membership or active paragraphs.
+
+| Field under `content[storyUnit].blocks[index]` | Type                 | Read rule                                                                                                                                      |
+| ---------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blockId`                                      | string               | Find it again after edits. Missing or ambiguous IDs prevent reliable joins.                                                                    |
+| `text`                                         | `Y.Text`             | Read characters and run attributes. Missing text does not imply an empty paragraph.                                                            |
+| `atoms`                                        | `Y.Array` of `Y.Map` | Ordered inline objects, including markers and review boundaries. Several can share a position.                                                 |
+| `anchors`                                      | `Y.Array`            | Inline links. Targets can exist without this field.                                                                                            |
+| `nativeIdStatus`                               | string               | `native` (default), `session-generated` or `ambiguous`. Import can assign a fresh ID for a missing or repeated one and still mark it `native`. |
+
+### Read paragraphs in document order
+
+Order each story separately. Each physical block in `blocks` needs a distinct ID. Current writers set `blockKind` to `paragraph`. Preserve any `opaque` block and read its text, runs and order like a paragraph.
+
+1. **Ordinary blocks.** Read finite `order[blockId]` from the story's `order` map (`Y.Map`). Skip a `typed:boundClone` without order. Older entries can use the physical index. Sort ascending, breaking ties by lexical ID and then physical index.
+2. **Nested insertions.** `order["orderPath:<id>"]` holds finite numbers. First comes the item's order, then pairs of window starts and ends from outermost to innermost. At each level combine equal starts using the greatest end, including member orders. Infer a missing legacy path by descending through the greatest start satisfying `start < order <= end` at each level.
+3. **Compare paths.** Compare the first unequal starts, then scalar order for identical paths. If one path ends first, compare its scalar with the next start on the longer path. On equality put the shorter first. Break remaining ties by ID and index.
+4. **Grouped content.** Follow `order["contentControlMember:<blockId>"]` to the group, then `meta["contentControlGroup:<groupId>"].parentId` to ancestors. Broken links or cycles leave membership unresolved. Compare outer groups first and descend through equal groups. Apply steps 2–3 to `contentControlOrder:<groupId>` and `order["orderPath:contentControlOrder:<groupId>"]`. Without stored group order, use the member's order and path.
+
+### Filter and join paragraphs
+
+After ordering, select visible paragraphs before locating cells. Keep all physical blocks in your audit.
+
+**Choose between competing page breaks**
+
+Group `tablePageBreakBefore` objects before the same later `rowStartId`. Skip selection for a lone candidate or no following target. Compare each `content` JSON string with current values. The six original items, in order, are text delta (or null), atoms, anchors, paragraph properties, style reference and merge target.
+
+- If any text, atoms, anchors or merge target changed, keep all changed bodies and suppress unchanged alternatives.
+- Otherwise take the first candidate with changed content or formatting from matching `meta["tablePageBreakFormat:<blockId>:…"]`.
+- If neither applies, take the first candidate.
+
+**Recognize a removed section owner**
+
+Keep ordinary blank paragraphs. Suppress one only when **all** checks pass.
+
+- `typed:section-topology-removed-owner` holds decimal string `owner`, nonempty array `words` of decimal strings and string or null `section`.
+- `typed:section-topology-state` is absent. Even a malformed key blocks suppression.
+- No effective section XML (even an empty string counts as present), non-whitespace leading XML or merge target exists.
+- `Y.Text`, shared atoms and shared anchors all exist and are empty.
+- The `structuralRefs` map exists without a nonempty table, row or cell ID.
+
+**Join surviving paragraphs**
+
+1. Append only contiguous tails whose `mergedIntoBlockId` names the head. Keep the head's structural table references. Shift atom and link offsets by accumulated UTF-16 text length.
+2. Combine touching runs across a join only if the tail split from that head and all attributes match.
+3. Report interrupted joins separately. A tail beyond another surviving paragraph stays stored but contributes no paragraph or text. A connected SuperDoc peer that made one of the edits can repair the join and restore the text.
+4. If `joinedParagraphProperties` decodes to a relative position in this head's live tail map in the same array, read style, paragraph properties and numbering there. Otherwise use the head.
+
+**Check section-break revisions**
+
+`typed:section-topology-state` uses `owner` and `words` as above and `status` of `pending` or `rejected`. Inspect paragraph `ins` and `del` elements, including direct children of `rPr`. Check Word IDs and IDs in `urn:superdoc:revision-identity:1`.
+
+- `attached="1"` in `urn:superdoc:section-break-carrier` marks an attached revision. Exclude it if its ID was rejected or the section is gone.
+- Also exclude matching unattached deletions when the removed owner matches and its recorded words contain the rejected words.
+
+#### Reconcile page-break formatting
+
+Read story `meta` keys starting with `tablePageBreakFormat:<blockId>:`. The suffix names a paragraph property. It may start with `direct:`, `edited:` or `shared:`, then optionally a decimal client ID and colon.
+
+A scalar or null has clock and client zero. An object needs scalar or null `value` and nonnegative safe integers `clock` and `clientId`.
+
+| Changed bodies | Entries to use                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| Zero or one    | All sibling prefixes, including suppressed siblings. Visit prefixes lexically and entries in map order.  |
+| Several        | Each paragraph's own prefix. Ignore shared entries. Select edited values separately and apply them last. |
+
+Per property, greatest clock wins, then greatest client ID, then first entry. Apply to `pPr`, routing `pStyle` to `styleRef` instead. Null removes the property.
+
+#### Recover an older header or footer
+
+Before projecting boundaries, check whether `meta.sourceEnvelope` splits a Word `hdr` or `ftr` opening inside a quoted attribute.
+
+1. Require `sourcePrefixXml` ending in `rootOpenTagXml` and `sourceSuffixXml` starting with `rootCloseTagXml`.
+2. If the opening ends in `>` but the tags fail to parse together, replace the last prefix character with `/>`. Append the suffix without its initial closing tag. Parse the XML with namespace awareness.
+3. Require the correct Word root at the original opening offset, an opening ending beyond the old prefix length plus one, and the exact recorded closing tag.
+4. Recover both tags and their outer markup. Take the substring from the old prefix length plus one through the new opening's end. Strip it once from each effective lead starting with it. Leave other leads unchanged.
+
+For a self-closing candidate require equality to `meta.trailingXml` and an exact closing name. If the tail contains only a self-closing Word header or footer, expand the root into opening and closing markup and omit the duplicate tail.
+
+#### Place insertion boundaries once
+
+After joining paragraphs, apply `paragraphInsertBoundary` to **effective** leading markup. Each object holds strings `boundaryId` and `xml`, optional string `tableNodeId` and optional `documentEnd` set to true.
+
+1. **Group claims.** Seed groups by `boundaryId` from story `meta` keys starting with `paragraphInsertBoundary:` in map order. Snapshots use `meta.paragraphInsertBoundaries`. Each block claims its own object or, if absent, the group matching its block ID. Group nonterminal claims in paragraph order. Use the last seeded definition or the first claim.
+2. **Place the prefix.** A carrier is a claimant whose lead starts with the exact XML. Keep the prefix on the first carrier and strip it once from every other carrier. Move it to the first claimant if every block from there up to the carrier also claims it and has exactly empty lead. Whitespace counts as content.
+3. **Check tables.** Strip the prefix from all carriers of a missing table. For a live table without a carrier, prefix the first block after its last member and attach the claim there. At story end, prefix `meta.trailingXml` instead. Keep any matching prefix in place. Ignore non-table groups without carriers.
+4. **Handle `documentEnd: true`.** Visit surviving blocks in order, starting with no consumed tail prefix. Whenever a claim matches a strictly longer tail prefix extending the consumed one, prepend only the extension to the claimant's lead. Remove the total consumed prefix from the tail once.
+5. **Place [control groups](#read-paragraphs-in-document-order).** At path changes, open outermost first and close inside out. Open after the required table openings. Count shared leading `tableOwnerIds`, subtracting one if members span multiple cells of the innermost shared table. If the group's prefix or suffix contains table tags, open after all table openings. Move enclosed table closers out of the next lead before closing the group. Keep the block suffix separate from the story tail.
+
+### Read formatting
+
+Walk `text.toDelta()` in order. Advance by each string insert's UTF-16 length. Compare attributes even when the text stays the same.
+
+**Find the stored properties**
+
+| Source               | What to read                                                                                                                                                                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run                  | Character style ID `styleRef`, toggles `bold`, `italic` and `strike`, font name `fontFamily`                                                                                                                                  |
+| Size                 | Numeric `sz` and complex-script `szCs` in half-points. Some rooms use numeric `fontSize` for both.                                                                                                                            |
+| Word properties      | `underline`, `color`, `highlight` and `vertAlign` carry Word values. Other Word run property names use `true` for an element without a value, otherwise `w:val`.                                                              |
+| Preserved properties | `sourceRPr` and `sourceRFonts` are JSON strings. Only `xml` in `sourceRPr` supplies formatting, including explicit off values.                                                                                                |
+| Paragraph            | Block `styleRef` identifies the style. `pPr` maps local names to child XML. Indent and before/after spacing normally use twips (1/20 point). Line spacing uses twips for `exact` and `atLeast`, otherwise 240 units per line. |
+| Numbering            | `structuralRefs.numId` selects the instance, `ilvl` the level. String `0` for `numId` disables numbering. [Resolve the level](#resolve-a-list-level) and its properties before reading indentation.                           |
+| Styles unit          | Check `records.styles[id]`, `fields` and `opaqueXml`. Apply `basedOn` from ancestors to descendants. Read available XML strings `records.documentDefaults.rPrDefault.raw` and `records.documentDefaults.pPrDefault.raw`.      |
+
+**Resolve direct formatting**
+
+Skip null and false attributes. Concurrent edits can leave competing values on a run.
+
+- **Bold.** `bold` equal to `true` means on. Otherwise a present `b` means off. If neither applies, check `w:b` in `sourceRPr`, then styles. Italic follows the same order with `italic`, `i` and `w:i`. String `"0"` in `b` or `i` explicitly turns the toggle off.
+- **Complex scripts.** `bCs` and `iCs` override the corresponding `xml` properties.
+- **Other conflicts.** Sort attribute names by UTF-16 code unit, placing `xml` at `sourceRPr`. Last wins, even if the saved file keeps an earlier value. `xml` beats `color`, `highlight`, `caps` and `fontSize`. `strike`, `styleRef`, `sz`, `szCs`, `underline` and `vertAlign` beat `xml`.
+- **Fonts.** Use the `xml` in `sourceRFonts` when `fontFamily` equals `primaryFamily` or both are absent or null. Otherwise `fontFamily` fills every slot.
+
+**Apply inheritance**
+
+For ordinary runs apply these layers in order.
+
+1. Document defaults and the applicable default paragraph style
+2. Table and conditional cell styles
+3. Paragraph style, then character style
+4. Direct formatting
+
+The last specified toggle wins, including bold, italic and caps. SuperDoc does not combine paragraph and character toggles by exclusive-or. If both specify the toggle, the result can differ from Word. Later color `auto` clears inherited color. Removing an attribute can expose inheritance. Explicit bold off or underline `none` can suppress it. With no source, use [style defaults](#resolve-absent-styles-and-defaults). Inherited `w:sz` of 24 means 12 points.
+
+Keep style, numbering and theme dependencies for theme fonts, complex scripts, list indentation and conditional rules. Without them report only stored properties. Cycles break reliable inheritance.
+
+**Separate saved markup from formatting**
+
+Changes to other `sourceRPr` members count as stored changes only.
+
+- `runSource` preserves original spelling. Its `rPr` can be stale. Clearing bold off can leave `xml` empty while `runSource.rPr` still contains `<w:b w:val="0"/>`. Both editor and saved file then inherit bold.
+- `formatSource`, `formatKeys` and `formatBeforeKeys` describe edited properties. `preserveEmpty` keeps an empty property element.
+
+Two optional block keys preserve original divisions on save. `typed:source-run-boundaries` marks new runs. `typed:text-node-boundaries` marks new text elements within a run. Each is a `Y.Array` of `Uint8Array` values encoding Yjs relative positions in `text`.
+
+SuperDoc may write these boundaries on the first paragraph text edit. Absence cannot prove a single source run. They leave text, formatting and offsets unchanged. Never split `toDelta()` runs there.
+
+#### Account for restored styles
+
+Edits can restore missing package entries and styles. Read the settled accepted state, including induced transactions.
+
+1. Group `capabilities` keys matching `typed:package-claim:<uri>|<base36Client>` by URI. Include keys with a colon and encoded owner suffix. Visit keys lexically.
+2. Require an object with `record` and a `relationships` array. Optional `styles` must be an array. One invalid item invalidates the entire claim.
+3. Each style needs nonempty string `styleId`, `kind` of `paragraph`, `character`, `table` or `numbering`, string or null `name` and a `fields` object. `opaqueXml` may be string, null or absent.
+4. Take package `record` and `relationships` from the first valid claim. A null `record` supplies no package entry. Across valid claims take the first style per ID. Fill only missing entries.
+
+`typed:package-claim-restored:<uri>` stores restored key/value pairs. References can keep them after claims disappear. Without either, remove the set only if all current values still match their recorded JSON serialization.
+
+For retained definitions check `typed:package-style-claim-restored:<uri>`. Follow `styleRef`, paragraph, run and table styles, defaults and numbering style links through effective and retained XML. Follow transitive `basedOn`, `next` and `link` edges.
+
+Reachable missing definitions can return. An unreachable restored style can disappear only if its value still matches. Ambiguous XML can retain it. A dormant snapshot alone cannot prove a live style.
+
+#### Compose a style
+
+Find the first internal main-document styles relationship. Fall back to the unique styles part by content type, then `/word/styles.xml`.
+
+Check `capabilities["typed:pkg:<uri>"]`. A managed edit's `removed` hides the part. For shared managed styles prefer the matching unit, then the edit's `xml`. For ordinary units read `records.styles[styleId]` by string key. Legacy plain records use the same fields. Inspect a copy because readers can convert them to shared maps.
+
+**Match the base**
+
+Take `opaqueXml` as the original definition. For a string base, read direct `boundary:<surface>:<child>` members. Split after the surface, preserving further colons in the child. Each value contains string `base` and string or null `xml`. Use only live values matching the **entire original definition**.
+
+Styles and [table properties](#compute-effective-leading-xml) share a fingerprint.
+
+1. Start unsigned 32-bit FNV-1a at `0x811c9dc5`.
+2. For each UTF-16 code unit, including whitespace and prefixes, XOR with the unit and multiply by `0x01000193` modulo 2³².
+3. Join UTF-16 length and unsigned result with a dot, both lowercase base 36.
+
+**Apply edits**
+
+| Allowed surface                              | Scope                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `style`                                      | Whole style                                                                                   |
+| `pPr`, `rPr`, `tblPr`, `trPr`, `tcPr`        | Property set                                                                                  |
+| `tblStylePr/<type>`                          | Condition at style child `tblStylePr:<type>`                                                  |
+| `tblStylePr/<type>/` plus a property surface | Property set within a condition. `boundary:tblStylePr/firstRow/rPr:b` selects first-row bold. |
+
+Child keys name direct elements by local name. Number repeats from `#2`. The key `@` names the wrapper opening.
+
+- Apply whole child replacements before nested edits, even across concurrent writes. Null removes the child or wrapper. Absence keeps the base. Replace compound properties like `rFonts` as one child.
+- Deeper edits can recreate removed containers. Use the enclosing style's prefix and condition type for missing wrappers. Drop whitespace-only empty nested containers.
+- Keep surviving positions and surrounding whitespace. Insert new children before the first higher-ranked child in Word property order. Break ties by occurrence then lexical key. Keep unknowns before a final property change.
+
+**Read the result**
+
+Hide a style only if its string `retiredDefinition` exactly matches the resulting XML string. Never inherit through hidden styles. Current writers do not set `retiredDefinition`. Older rooms can contain it. Undo can reactivate one.
+
+Nonempty composed XML wins over `fields`. Follow its `basedOn` and conditions. Without XML use the key, `kind` (default `paragraph`), optional `name` and `fields` map or object in lexical order.
+
+Omit false, null and absent fields. A string starting with `<` supplies XML. True supplies an empty element. Other values supply the named element's escaped `w:val`. Apply this rule to `records.documentDefaults.rPrDefault` and `pPrDefault` too.
+
+**Trace a shared edit**
+
+1. Compare previous and requested openings and direct children recursively. Prefer the smallest edits reproducing exact spelling and order.
+2. For removal, try deleting existing children and dropping the empty container. Omit default openers for new nested containers.
+3. Replace the whole child on its parent if nested edits cannot reproduce order. For instance, adding italic after color can require replacing run properties because italic normally precedes color.
+4. Clear overrides matching the base. For conditions, apply existing whole-condition records to the base first. If the edit cannot be represented, use the replacement definition as the new base.
+
+After exchange, take each key's live Yjs value. Compose again and check retirement on both peers. Undo withdraws one author's independent contribution. Redo restores it. Verify survivors from the resulting room or edit and Undo history.
+
+Reuse `meta.sourceEnvelope.sourceXml` for an unchanged part only when `sourceRecordsDigest` matches the lowercase SHA-256 hex of canonical UTF-8 JSON for `records.toJSON()`. Use compact JSON, recursively sort object keys by UTF-16 code unit, omit undefined members and preserve array order. Require finite numbers, convert negative zero to zero and encode byte arrays as lowercase hex strings. Stale XML cannot replace live definitions.
+
+#### Resolve absent styles and defaults
+
+Compute the style model separately from emitted XML. Before document defaults, use automatic line spacing 240, both font sizes 20 half-points, color `000000`, Latin and East Asian `en-US` and bidirectional `ar-SA`.
+
+Only a missing or unparseable styles root supplies these body fonts. Even an empty valid root disables them.
+
+| Slots                      | Font            |
+| -------------------------- | --------------- |
+| `ascii`, `hAnsi`, `cs`     | Calibri         |
+| `asciiTheme`, `hAnsiTheme` | `minorHAnsi`    |
+| `eastAsiaTheme`            | `minorEastAsia` |
+| `cstheme`                  | `minorBidi`     |
+
+Resolve theme references against the active theme. Without a family the model omits `fontFamily` and `format.readSelection` reports none. Displayed text and `format.readEffectiveInlineUniformity` use `Times New Roman`.
+
+**Match roles after composition and retirement**
+
+- Identify the default paragraph by paragraph type and true default flag. Among several defaults, the model uses the first and displayed text the last.
+- Match named roles by type and primary name. Trim, collapse ASCII whitespace runs to one space and ignore case. Otherwise accept a canonical ID of the right type without a conflicting name.
+- Distinct matches are ambiguous. For duplicate heading names, prefer the canonical ID for the cascade. A unique authored heading can supply an absent canonical alias.
+
+**Fill missing roles in table order**
+
+Use the listed ID. On collision prefix `SuperDoc`, then append the first free integer from 2 to the prefixed ID. Virtual styles never restore retired XML. They and heading aliases affect the catalog and `format.readSelection` only.
+
+For display, a missing `Title` gets document defaults alone. Other missing IDs supply no local properties. Missing parents contribute no old properties. Apply the remaining cascade, including defaults.
+
+| Role and usual ID             | Properties                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Default paragraph, `Normal`   | No extra run properties                                                                                                                          |
+| `Title`                       | Default paragraph base, major theme fonts, size 56, character spacing −10, kern 28, after 80, contextual spacing                                 |
+| `Subtitle`                    | Default paragraph base, minor fonts except major East Asian, size 28, character spacing 15, `595959` with text1 tint A6, after 160, list level 1 |
+| `Heading1` through `Heading9` | Default paragraph base, keep lines and keep with next, outline level one below heading number                                                    |
+| Normal Table, `TableNormal`   | Zero indent, top and bottom margins zero, left and right 108 twips                                                                               |
+| Table Grid, `TableGrid`       | Normal Table base, single black borders of size 4 inside and on all sides                                                                        |
+
+| Heading | Size | Italic | Theme fonts                             | Color                      | Before / after |
+| ------- | ---- | ------ | --------------------------------------- | -------------------------- | -------------- |
+| 1       | 40   | —      | Major                                   | `0F4761`, accent1 shade BF | 360 / 80       |
+| 2       | 26   | —      | Major                                   | `0F4761`, accent1 shade BF | 160 / 80       |
+| 3       | 28   | —      | Major East Asian and bidirectional only | `0F4761`, accent1 shade BF | 160 / 80       |
+| 4       | 24   | Yes    | Major                                   | `0F4761`, accent1 shade BF | 40 / 0         |
+| 5       | 22   | —      | Major                                   | `0F4761`, accent1 shade BF | 40 / 0         |
+| 6       | 22   | Yes    | Major                                   | `0F4761`, accent1 shade BF | 40 / 0         |
+| 7       | 20   | Yes    | —                                       | `404040`, text1 tint BF    | 40 / 0         |
+| 8–9     | 20   | Yes    | Minor                                   | `404040`, text1 tint BF    | 40 / 0         |
+
+### Resolve a list level
+
+Follow the main document's numbering relationship. The numbering unit's `records` holds shared maps `nums` and `abstractNums`. Never use paragraph index as a list ID.
+
+**Find the list and level**
+
+1. Read direct `numPr` in `pPr`, plus `structuralRefs.numId` and `ilvl`. Check XML children for an explicit level. Walk paragraph styles from base to derived, keeping the last ID and level independently.
+2. Direct ID wins. ID `0` disables numbering. Without any ID the paragraph is outside a list. The typed reader strips leading zeros from decimal IDs, keeping one digit for zero.
+3. Follow `records.nums[numId].abstractNumId` to `records.abstractNums[abstractNumId]`. Require string keys and matching string IDs in the shared maps.
+4. For `numStyleLink`, take levels, overrides and abstract ID from the instance named by that style's `numPr.numId`. Count both instances together. Follow one link only. Check style and abstract targets. Missing targets or cycles block inheritance.
+5. Use a direct level first. A direct ID alone selects level zero. For a style-supplied list, use the lowest level whose `pStyle` names the paragraph style. Repeat for base styles through the first style with its own number ID. Fall back to the inherited level, then zero.
+
+**Read the level**
+
+| Shared map entry                      | Fields                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Abstract `levels[String(ilvl)]`       | Numeric `ilvl`, nullable number `start` and nullable strings `numFmt`, `lvlText` and `opaqueXml` |
+| Instance `lvlOverrides[String(ilvl)]` | Numeric `ilvl` and nullable number `startOverride`                                               |
+
+Both containers and entries are shared maps. Missing inner indices use the numeric key. For legacy plain records use the record ID key. In `levels` and `lvlOverrides` arrays prefer explicit `ilvl`, then array index. Use a string index as fallback for levels keyed that way.
+
+- Nonempty string `rawXml` replaces an **entire record** for the typed reader. Otherwise use modeled children. Nonempty `opaqueXml` replaces a whole level.
+- Prefer `lvlOverride/lvl` over the abstract level. Without either, the item has an empty marker.
+- Start with `startOverride`, then `start`, then 1. [Count preceding items](#count-markers) to get the ordinal. Default `numFmt` to `decimal` and `lvlText` to an empty string. Use level `rPr` for marker styling.
+
+| Paragraph property               | Apply in order                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Indentation, style-supplied list | Document defaults, level `pPr`, paragraph's own style, direct properties. Ancestor indentation cannot override the level. |
+| Indentation, direct list         | Style chain, level, direct properties                                                                                     |
+| Other properties                 | Level, style chain, direct properties                                                                                     |
+
+**Reconcile managed edits**
+
+In `capabilities["typed:pkg:<partUri>"]` use `xml` as the source frame for live records. With managed `bytes`, compare each abstract and instance by canonical ID. Match exact XML, including absence, against the original package.
+
+- Live equals original → use persisted.
+- Otherwise use live only if persisted equals original or live.
+- Apply the same rule to the root opening and extra children together. Divergent edits or unresolved abstract references prevent a single list projection.
+
+#### Count markers
+
+Walk paragraphs in document order. Keep counts and section scopes separate for each view.
+
+| View     | Count                                                                       |
+| -------- | --------------------------------------------------------------------------- |
+| Final    | Exclude deleted items                                                       |
+| Original | Exclude inserted items. Use former numbering from `pPrChange` when present. |
+
+Skip unjoined section-ending paragraphs without text or run content. They display no marker. The Document API's `blocks.list` accepts a review mode and may still number them in final view. `lists.list` counts inserted and deleted items together, so neither count is comparable.
+
+**Advance counters**
+
+1. Record each level's last ordinal and paragraph position under both abstract and instance IDs. With a start override, read the instance counter. Otherwise read the abstract counter, including ordinals written by overridden instances. Start a new section scope when the abstract requests restart after a break.
+2. Start at the resolved value, then increment unless an intervening ancestor restarts the level. With `lvlRestart` zero, ignore ancestors. For positive values up to the zero-based level, check levels from zero up to but excluding that value. Otherwise check all shallower levels.
+3. Before forming a nested marker, check each shallower level. If missing or restarted, record its starting value at this paragraph so later items continue from it. With a start override, use its instance counter, displaying the starting value without recording it if missing or restarted.
+
+**Format the marker**
+
+- Replace one-based references like `%1` with their counters in each level's format. Legal numbering uses decimal. Letter formats repeat one letter above 26 (27 is `aa`, 28 is `bb`, 53 is `aaa`).
+- A reference to a deeper level empties the marker. The item still counts. An unnamed `LISTNUM` field may advance the active list. Flag subsequent ordinals as unverified.
+- Keep literal marker text, suffix and run properties separate from paragraph text. Neither glyph nor indentation establishes ordinal or list membership.
+
+**Find a picture bullet**
+
+Follow `lvlPicBulletId` to a `numPicBullet` definition outside `records`. Read its image relationship ID and follow it in the numbering part's relationships unit.
+
+- Prefer managed `xml`. Without a managed edit, use `meta.sourceEnvelope.sourceXml` even if `sourceRecordsDigest` differs.
+- With managed `bytes`, group the root opening and all children except `abstractNum` and `num`. Compare managed bytes and `meta.sourceEnvelope.sourceXml` against the original part. Use the changed side. Different changes on both sides conflict.
+
+### Locate tables and cells
+
+Group string `tableNodeId`, `rowNodeId` and `cellNodeId` from each block's `structuralRefs` map within its story. Several paragraphs can share a cell. Check `tableOwnerIds` for nested ownership.
+
+An imported table can have an empty `tables[tableNodeId]` map. Current writers create no replacement records. A created or moved table may lack a `tables` entry. Before its first local edit, the editor moves eligible legacy records into block leads and clears the transferred fields.
+
+**Read the structure**
+
+Walk `leadingXml` before each paragraph and `meta.trailingXml` after the last as one structure. Even a paragraph outside a table can carry its closing tags. Track nested `tbl`, `tr` and `tc` elements and match paragraphs to IDs.
+
+After row or column insertion, `structuralRefs.tableStructure` can be `derived`. In a follow-up transaction an attached editor rebuilds `leadingXml` from table, row and cell IDs. Read [effective leading XML](#compute-effective-leading-xml). Raw XML can lag after column moves. Other `derived*` fields, `tableAlias` and `tableUnmerge:*` are internal inputs.
+
+- Use `tblGrid` for columns. Start after `gridBefore`, advance by each `gridSpan` (default one), then include `gridAfter`. Grid and `dxa` widths use twips.
+- A `vMerge` restart opens a vertical group. A continuation, including empty `vMerge`, joins the previous row at the same grid start and span. Omission ends the merge.
+- Compare ordered IDs, membership and spans separately from cell text and styles. If tags close out of order or fail to close, report block, row and cell IDs. Treat that grid, conflicting replacements, missing bases and unmatched continuations as unresolved. Adjacent text alone cannot establish a grid.
+
+**Locate a replacement**
+
+Require exact source XML at the accepted revision. Preserve whitespace and prefixes. Never reserialize before measuring or reuse offsets on a new export.
+
+1. Prefer plain `meta.replacementSource` and its string `sourceXml`. If incomplete, never substitute an earlier part.
+2. Otherwise, with `meta.sourceEnvelope`, take `meta.sourcePartUri` from the retained package matching `sourceEnvelope.sourcePackageSha256`. For original DOCX stories this equals [`meta.createdFrom.sha256Zip`](/editor/collaboration/yjs-reference), the full file hash.
+3. The room may provide that source in plain `meta.deflatedSource`. Require string `sourceStoryDigest`. Its `sourceXml` holds raw DEFLATE bytes as `Uint8Array` or base64. Decode base64 if needed, inflate within your size limit and decode UTF-8.
+
+Without a unique matching source, report stored IDs and membership separately.
+
+**Apply table records**
+
+Read string `tableNodeId` and `lastPreparedTxId` from the live shared table map. Use its transaction ID directly. Never sort IDs or pick a separate journal entry.
+
+- Replace `[sourceXmlStart, sourceXmlEnd)` with string `xml`. Measure zero-based UTF-16 units in the original part before replacements. Empty XML can remove the region. Count the replacement only once.
+- Moves can fill missing bounds and XML from `moveSourceProjection` and `tableXmlAfter`. The plain `relocation` object uses `placement` of `before` or `after` and string `projectionRelativeToBlockId`, falling back to `relativeToBlockId`. Default `gapXml` to empty.
+- Created tables and second tables of splits have equal bounds. For creation insert `xml` there or use `creationPlacement` with `creationRelativeToBlockId`.
+- Match shared arrays of string IDs `affectedBlocks`, `tableBlocks` (defaults to affected blocks) and `nonTableAffectedBlocks` to current block order.
+- Apply `rowProperties:<rowId>` and `cellProperties:<cellId>` to their owners. In `propertyRecord:<propertyKey>/<child>`, use `xml` to replace the child or null to remove it only when `base` matches the [32-bit FNV-1a fingerprint](#compose-a-style) of the original property XML (UTF-16 length and hash in lowercase base 36, separated by a dot).
+
+**Match inserted rows and columns**
+
+For `columnInsertion:<id>` read `insertedColumnIndex` and `cells` pairs of `rowNodeId` and `cellNodeId`.
+
+For `rowInsertion:<id>` match `rowNodeId` and `paragraphs` against current blocks. Each entry has strings `blockId`, `rowNodeId` and `cellNodeId`. Each enclosing control in `ownerPath` holds XML strings `prefix` and `suffix` plus a `witnesses` array with the same paragraph fields. Use the row's `xml`.
+
+| Missing from record XML    | Fallback                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live row                   | Matching `rowInsertion` XML, then first record row                                                                                                            |
+| Live cell                  | Same position in its row, same position in first row, then last cell of first row. Inherit properties such as shading unless `cellProperties` overrides them. |
+| Grid column                | Repeat the last `gridCol`                                                                                                                                     |
+| Cell in an inserted column | The package adds an empty cell with a generated paragraph ID absent from the room                                                                             |
+
+#### Compute effective leading XML
+
+Keep raw `leadingXml` unchanged for every base check. Never trim, normalize or reserialize it.
+
+**Apply boundary edits**
+
+Match `boundary:<surface>:<child>` as for [style properties](#compose-a-style). For this fingerprint remove consecutive initial `tc`, `tr` or `tbl` closing tags without whitespace. Also accept the legacy whole-string fingerprint.
+
+Apply `controls:@` first. Matching string `xml` at `boundary:controls:@` replaces the whole lead, including initial closing tags. Locate other surfaces in that replacement. Ignore absent parents.
+
+| Allowed surfaces                                               | Child                                                                                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tbl/tblPr`, `tbl/tblGrid`, `tr/tblPrEx`, `tr/trPr`, `tc/tcPr` | Direct local name, or `@` for the property opening. Null at `@` removes the set. A string opening without children gives an empty table or row property container. |
+| `sdt-<id>/sdtPr`                                               | Only `xml`, replacing all of `sdtPr`. Use the percent-encoded Word `id` in `sdt-<id>` only for a unique ID in the lead.                                            |
+| `controls`                                                     | Only `@`, the whole lead                                                                                                                                           |
+
+Before the slash, count parent openings by name from the start of the lead. Skip self-closing tags. Leave first occurrences unnumbered, then use `tbl#2`, `tr#2`, `tc#2` and so on. After the slash comes the property set. Number repeated children from `#2`, `#3` onward.
+
+- `boundary:tbl/tblGrid:gridCol#3` selects the third `gridCol` in the first table opened here.
+- `boundary:tbl#2/tblPr:jc` selects the second table's alignment.
+
+**Collect table properties**
+
+Select plain block records by `typed:table-property:` prefix and value. The suffix is a compact JSON array of container, child and column or null. A stale-key collision can append the base inside the array. Ignore invalid records.
+
+| Fields                                                 | Required type                          |
+| ------------------------------------------------------ | -------------------------------------- |
+| `base`, `container`, `child`, `local`, `open`, `close` | String                                 |
+| `before`, `xml`                                        | String or null                         |
+| `rank`                                                 | Nonnegative finite number              |
+| `namespaces`                                           | Object mapping prefixes to URI strings |
+
+Sort `container` then `child` by JavaScript `localeCompare`, then numeric `width.column` (missing sorts as −1). Keep map order on ties.
+
+Property opener declarations outrank inherited XML bindings. Fall back to the first valid record's bindings. Use the default namespace for unprefixed elements. Width requires the attribute with local name `w` in the child's namespace and its exact qualified spelling.
+
+**Match raw values**
+
+1. Scan raw and composed leads separately. Ignore comments and CDATA. Identify complete Word `tblPr`, `tblGrid`, `trPr` and `tcPr` containers. Outside them keep only exact opening and closing `tbl`, `tr` and `tc` tags in order.
+2. Container ID is the UTF-16 length of **preceding** structural tags, a colon and the qualified container name. Direct child ID is qualified name, `#` and zero-based occurrence of that name.
+3. Fingerprint all raw structural tags concatenated, then all complete raw property containers in order. Preserve internal whitespace. Ignore unrelated outer markup.
+4. Require matching `base` and `before` equal to the exact raw child XML or null for absence. If either lead fails to parse, keep the preceding composition and flag unverified properties.
+
+**Apply matches to the composed lead**
+
+- Group by container and child. First matching record without `width` supplies the replacement or null for removal.
+- Otherwise use the first width record's `xml` template and `width.widths` vector. In order, assign each contribution's `width` at `column - start`. Require nonnegative integer start, in-range integer column and finite positive widths.
+- Sum the vector and replace only `width.attribute`. Skip the group if absent. Count grid columns separately. Preferred width can differ from their sum.
+- Preserve child positions, wrapper tags and surrounding text. Insert before the first higher rank or at the end. Use Word property order for tables and cells, ordinal rank for grids and rows.
+- Create missing nonempty wrappers with `open` and `close` at the matching structural offset. Work backwards from the last changed span.
+
+Recalculate after every change. A rewrite can fold edits into raw XML and clear records. Undo can restore both. Ignore retained records with a different base.
+
+#### Resolve control properties in a paragraph lead
+
+After boundary and table edits, inspect `sdtPr` and Word `id`. Apply the following checks in order. Recompute from the accepted revision even if only metadata changed.
+
+**Reviewed group**
+
+Use `stockControlBranchOwner` as ID. Match `reviewedControlGroup:<id>` to the immediately preceding seeded pending block (`pending` client and clock), paired live block and original `group` assignment. Require `accept` or `reject` and no story replacement source.
+
+- Group present → use the live `contentControlGroup:<id>` prefix.
+- Group gone → require an opening from the decision writer before the decision. Match `reviewed` exactly, prefixed by `</w:sdtContent></w:sdt>` for rejection.
+
+For each `stockControlBranch:` check `id`, `group`, `pending` and `live` item identities and original pending and live lead clocks `pc` and `lc`. Compare distinct opening `prefix` values lexically against the original kept properties.
+
+Merge by value only for scalar `alias`, `lock`, `tag`, `color`, `temporary`, `tabIndex` and Word 2012 `appearance`. Require unchanged ID and other children. Keep local changes. Take remote changes where local still equals original. If incoming branches conflict, keep the reviewed opening and flag competing originals.
+
+**Without a group result**
+
+Check `pendingNativeControlBoundary` or legacy `boundary:controls:@` and `boundary:sdt-<id>/sdtPr:xml`. Require the original pending and kept control pair, matching base fingerprints, ID and decision opening. Merge as above.
+
+Use `observed` object's `properties` as base only if the current `key` assignment descends from the observed `client` and `clock` through that key. Otherwise use original kept properties. For a released opening after a control close, the block owning the retained control can supply the active lock from `meta["contentControlLock:<id>"]`.
+
+**Retained properties**
+
+1. Regardless of `meta.retainedControlProperties`, check blocks carrying `retainedControlPropertyOwners`. Read `retainedControlPropertyOwner:<id>` as a JSON string encoding an array of original nonempty block ID and control ID.
+2. Use that token in story `meta["retainedControlProperty:<token>"]`. Working right to left, replace the entire set only for exactly one matching `sdtPr` and a unique ID in the lead. Ignore missing or mismatched values.
+3. A block's `retainedControlPropertyWitness:<id>` string can preserve local properties instead. Parse its JSON array as version, base, client, clock and optional legacy XML. Match version to the current metadata assignment's decimal `client:clock`.
+4. For empty base with legacy XML require exact equality to local properties. Otherwise require the current lead base and a boundary assignment or deletion whose same-key origin chain contains the witnessed item. A live record must match base and local XML.
+
+#### Check the original note boundaries
+
+For `/word/footnotes.xml` or `/word/endnotes.xml` with a UTF-8 byte order mark, parse the original bytes supplied at open. Inside the Word root, recover the byte spans before the first paragraph and after the last paragraph's closing tag. A legacy first lead can start three bytes early and the tail can end three bytes early.
+
+Use both original fragments without writing to the room only if all checks pass.
+
+- Story ID, kind, URI, original paragraph count, native IDs, order and byte spans match.
+- Paragraphs are ordinary native paragraphs without tables, control groups, splits or merges.
+- Each stored boundary matches its original or three-byte variant. All other leads agree.
+
+Otherwise keep stored fragments and report broken XML.
+
+#### Reconcile the table map
+
+**Story snapshots** use effective leads. The **editor** can instead read table structure from record `xml`. It needs one flat table, a `w14:paraId` per paragraph, the same ordered IDs as nonempty `tableBlocks` and a contiguous match after section filtering. Otherwise keep effective leads.
+
+For a match, the editor's scan can differ from both the block and exported grid and properties.
+
+1. Split record XML at paragraph boundaries. Keep the first lead's prefix before its last table opening, or its initial closers if no opening exists.
+2. Substitute in-table leads from the record. Keep live paragraph text.
+3. Put the closing fragment once on the next lead or story tail. Keep an equivalent prefix, otherwise replace the stale prefix through the table close. Avoid moving it onto an elected terminal closer.
+4. Project insertion boundaries and control groups.
+
+**Package export** uses the applicable structural replacement's template and grid. Match current paragraphs by ID. Group surviving members by first row and cell occurrence, respecting spans. Never reuse stale template text or infer old cell shading from a surviving paragraph ID.
+
+- Read `rowProperties:<rowId>` and `cellProperties:<cellId>`. Missing or nonstring values supply no override. Empty strings remove the set.
+- Split `propertyRecord:<wholePropertyKey>/<child>` at the last slash. Fingerprint the entire base property string and apply matching wrapper and child edits.
+- Matching parent properties from `splitSourceTableNodeId` win only for IDs present on the child and only if `splitPropertyOverride:<wholePropertyKey>` isn't true. Cycles prevent a safe join.
+- Remove decided revisions. Use `gridChange` as replacement change XML. A nonstring or filtered-empty value removes the change. If absent keep the existing change unless decided.
+
+### Inline objects and links
+
+Read these fields under `content[storyUnit].blocks[index]`. Use map keys or plain object properties. Only listed members carry these meanings. Missing members have no default.
+
+| Path                                     | Type                   | Meaning                                                                                                                                                                     |
+| ---------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `atoms[index].id`                        | string                 | Match links in this block by ID, kind and boundary. IDs can repeat across boundaries.                                                                                       |
+| `atoms[index].kind`                      | string                 | Interpret only recognized combinations with metadata. Kinds include `comment-marker`, `tracked-wrapper`, `preserved`, `bookmark`, `field`, `note-ref`, `sdt` and `drawing`. |
+| `atoms[index].textPosition`              | `Uint8Array`           | Encoded Yjs relative position. No numeric fallback. A note's own `footnoteRef` or `endnoteRef` mark can omit it and belongs at the definition start.                        |
+| `atoms[index]["drawingXmlValue:<path>"]` | string, null or object | Overrides one `drawing` atom `xml` value. See [assets](/editor/collaboration/yjs-reference#read-package-parts-and-assets).                                                  |
+| `atoms[index].meta.marker`               | string                 | `comment-marker` uses `commentRangeStart`, `commentRangeEnd` or `commentReference`. `bookmark` uses `bookmarkStart` or `bookmarkEnd`.                                       |
+| `atoms[index].meta.tag`                  | string                 | `preserved` can carry `commentReference` or `delTextRun`. Interpret other tags separately.                                                                                  |
+| `atoms[index].meta.wrapper`              | string                 | Simple `tracked-wrapper` changes use `ins` for insertion and `del` for deletion.                                                                                            |
+| `atoms[index].meta.position`             | string                 | Wrapper `start` or `end`                                                                                                                                                    |
+| `atoms[index].meta.rsid`                 | string                 | Revision association. Can link a preserved deleted run to its wrapper.                                                                                                      |
+| `atoms[index].meta.wId`                  | string                 | Document revision ID. Neither revision field authenticates a user.                                                                                                          |
+| `anchors[index].id`                      | string                 | Linked atom ID                                                                                                                                                              |
+| `anchors[index].kind`                    | string                 | This reference covers `comment` and `tracked` links.                                                                                                                        |
+| `anchors[index].boundary`                | string                 | `start`, `end` or `point`. A point need not start a range.                                                                                                                  |
+| `anchors[index].partnerId`               | string or null         | Opposite endpoint. Check reciprocal IDs. References allow null. Imported links may omit it.                                                                                 |
+
+Resolve XML elements by namespace and local name. Prefer local declarations and atom `meta.namespaceBindings` over inherited bindings from story `meta.sourceEnvelope.rootOpenTagXml` and `containerOpenTagXml`. Missing or conflicting evidence leaves the join unknown.
+
+Accept both WordprocessingML namespaces, `http://schemas.openxmlformats.org/wordprocessingml/2006/main` and `http://purl.oclc.org/ooxml/wordprocessingml/main`.
+
+#### Read objects and references
+
+**Bookmarks**
+
+Read `kind` of `bookmark` and role `bookmarkStart` or `bookmarkEnd` in `meta.marker` or `meta.tag`. Read `w:id` and `w:name` from `xml`. Between paragraphs check `leadingXml` instead. No `anchors` entry is required.
+
+Pair by Word ID within the story. Take the name from the start. Keep overlaps independent and flag duplicates and unmatched boundaries. The Document API pairs repeated IDs with the latest open start and omits `_GoBack`, unnamed and unmatched boundaries. A reference can name a missing bookmark.
+
+**Fields**
+
+| Field   | How to read it                                                                                                                                                                                                                                            |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Simple  | One `field` atom tagged `fldSimple`, or paired `meta.wrapper` values `fldSimple` and `fldSimple-end`. Separate the instruction attribute from cached runs.                                                                                                |
+| Complex | `preserved` atoms tagged `fldChar` or `instrText`. Read `w:fldCharType` from XML. Collect instructions from begin to separator, then cached runs to end. The result is block text and can span paragraphs. Without a separator there is no cached result. |
+| Nested  | Include inner instructions only in the outer instruction and inner results in the outer result.                                                                                                                                                           |
+
+Audit instruction, inputs and cache independently. Caption sequences, page numbers, references, indexes, tables of contents and citations can stay stale until refreshed. Never derive page numbers from block order.
+
+**Footnotes and endnotes**
+
+1. Match a `note-ref` atom's Word `id` and `meta.kind` (`footnoteReference` or `endnoteReference`) to the corresponding notes part.
+2. Read from `w:footnote` or `w:endnote` in `leadingXml` until the next such tag. Separate `w:type` values `separator` and `continuationSeparator` from ordinary definitions.
+3. The room stores no displayed numbers. Count first references per ID in body order separately for each kind. Apply section start, restart and format. Without settings use `decimal` footnotes and `lowerRoman` endnotes from 1 without restart. Keep unreferenced definitions unnumbered.
+4. Read contents, custom marks and relationships in the note's story. An edit there can leave the referring run unchanged.
+
+**Equations**
+
+Keep the math subtree in order with its structure intact. Use text projection only for text queries.
+
+**Text boxes**
+
+Read the owning main, header or footer atom's XML. Match `textbox:<sourcePartUri>#<id>` using these IDs.
+
+| Shape                        | ID                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| Drawing                      | Decimal `docPr` ID                                                           |
+| Group with several boxes     | Child shape's `cNvPr` ID                                                     |
+| Repeated child ID in a group | Use `<docPrId>-c<position>` for every box, with zero-based text-box position |
+
+For anonymous shapes, match `meta.typedAnonymousTextboxes` by `key`.
+
+1. Visit `txbxContent` in XML order. Find the nearest shape, rectangle, rounded rectangle or oval.
+2. Use `shape:` plus `o:spid` or, failing that, `id`. Without either use `single`. Require unique keys and matching `shapeOpen` when supplied. Missing or ambiguous mappings leave ownership unknown.
+3. Each entry's `id` combines `anonymous:`, lowercase hex of the UTF-8 atom ID, a colon and lowercase hex of the UTF-8 key.
+
+Read edits from the box's own story blocks. Host XML can stay stale after save. Use selected Choice content once. Never count its Fallback mirror as another story or let its formatting override live content.
+
+- Anonymous writeback compares SHA-256 hex of current inner `txbxContent` XML in UTF-8 to atom `typed:textbox-written:<storyId>` or, if missing, the original inner XML hash. A mismatch prevents safe replacement. Ordinary shared edits leave `typed:textbox-written:` unwritten.
+- In `capabilities`, `typed:textbox-choice-only:<storyId>` records a control edit limited to Choice. It holds Choice strings `before` and `after`, boolean `unsafe` and optional string `fallback`. When `unsafe` is true the saved Fallback can retain older text or properties from `fallback`.
+
+#### Resolve a hyperlink
+
+1. Visit [inline positions](/editor/collaboration/yjs-model#resolve-inline-positions) in each logical paragraph. Process atoms at each position in sequence before the next character. Push `preserved` atoms with `meta.wrapper` of `hyperlink`. Each `hyperlink-end` closes the latest open link. Never pair by atom IDs or comment anchors.
+2. Boundaries have zero length. Record story, paragraph and half-open range from open to close in UTF-16 units of [tracked run text](/editor/collaboration/yjs-model#count-text-in-each-view). Keep physical offsets separately. Use the innermost link for each run and visible projection for display. Flag unmatched boundaries as incomplete.
+3. Read the relationship ID `r:id` and bookmark name `w:anchor` from the opening atom's `xml` string when present. Resolve prefixes including opening-tag declarations. Accept relationships namespaces `http://schemas.openxmlformats.org/officeDocument/2006/relationships` and `http://purl.oclc.org/ooxml/officeDocument/relationships`.
+4. [Apply relationship edits](/editor/collaboration/yjs-reference#apply-relationship-edits) using story `meta.sourcePartUri` and ID. Require type ending in `/hyperlink`. Report decoded external targets without fetching them. Keep anchors separately.
+
+An anchor alone names an internal bookmark that may be missing. For an explicit ID with missing or mismatched relationship, keep the range and anchor but leave the target unresolved. Never substitute by target text, ID order or recency.
+
+## Resolve a comment target
+
+[Pair the markers](#marker-only-and-imported-ranges), then [read the target](#read-a-public-text-target). Record story, revision, view, ordered block IDs and half-open UTF-16 offsets. Supplementary characters take two units.
+
+At each position process eligible atoms in order before the next character. Include trailing atoms. Distinguish object sides even at equal indices.
+
+### Count text in each view
+
+- **Physical text** is the exact `Y.Text` string.
+- **Committed block snapshot** applies the projections below and joins blocks. Retained objects stay separate.
+- **Tracked run text** interleaves those objects’ typed results with the text.
+- **Visible block text** and `extract` skip deleted runs.
+
+| Content                                                                                   | Physical and snapshot text                               | Tracked run text                                                         | Visible block and `getText`                                       | Selected `anchoredText`     |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------- |
+| Ordinary run, insertion, move destination or hyperlink                                    | Stored characters                                        | Same                                                                     | Same                                                              | Same                        |
+| Retained inline or display math                                                           | Empty                                                    | One U+FFFC                                                               | Concatenate decoded math text leaves in XML order                 | Empty                       |
+| Direct `note-ref`                                                                         | Empty                                                    | One U+FFFC                                                               | One U+FFFC                                                        | Empty                       |
+| Note reference inside retained control                                                    | Empty                                                    | Separate marker, zero run width                                          | Zero in visible block text. One U+FFFC in `getText` when eligible | Empty                       |
+| Simple field                                                                              | Empty for retained XML, stored cache for expanded field  | Cached result once                                                       | Live cached result once                                           | Selected result             |
+| Complex field                                                                             | Stored result characters                                 | Begin, instruction, separator and end have zero width. Count result runs | Live cached result                                                | Selected result             |
+| Content control                                                                           | Empty for retained XML, stored runs for expanded wrapper | Projected `sdtContent` once                                              | Live result once                                                  | Selected result             |
+| Deletion or move source                                                                   | Empty for a retained deleted run                         | Restore text and inline results at their position                        | Empty                                                             | Selected deleted characters |
+| Tab or ordinary line break                                                                | Stored tab or LF when expanded                           | Tab or LF, one each                                                      | Same                                                              | Same                        |
+| Pure drawing, page or column break, bookmark, review marker, field code or other boundary | Empty                                                    | Empty                                                                    | Empty                                                             | Empty                       |
+
+Offsets vary by view. Start with tracked run text.
+
+- **Original** keeps deletions and drops text inside open `ins` spans.
+- **Final** keeps insertions and drops deletions.
+- Both omit text that was inserted and deleted.
+
+**Fields and controls**
+
+- Track nested complex fields on a stack in story order. A separator starts the innermost field’s cached result. An enclosing instruction or an empty, SET or ASK instruction can hide a result. Hidden ordinary runs still count.
+- Check accepted atoms. A simple field’s cache starts inside the atom. Edits can expand it into wrappers around stored runs.
+- Without a matching `atomText` run at the field or control position, read its XML result. Skip properties, drawing, object and pict subtrees. For live text skip deletions too.
+- Decode XML entities, text leaves and symbols. Emit a retained soft break only if there’s no matching stored LF. Don’t recalculate fields or measure painted objects.
+
+**Citations** start with `CITATION` followed by source IDs separated by semicolons or commas. Bibliographies start with `BIBLIOGRAPHY`. The editor exports both package edits below. Changing a source leaves the cached field text unchanged.
+
+| Part                                                                  | Source ID                          |
+| --------------------------------------------------------------------- | ---------------------------------- |
+| Numbered custom XML with `Sources` root in the bibliography namespace | `Tag`                              |
+| `/customXml/superdoc-generated-apparatus.xml`, JSON as escaped text   | `sourceId`. Here `tag` is a label. |
+
+**Text helpers**
+
+- `getText` joins selected paragraphs without separators or table placeholders. It can include visible preserved XML text without a corresponding math run or explicit visible text. Separate text boxes fall outside the default body. `extract` lists eligible boxes separately.
+- `trackedText` includes deletions and expands math. Its indices can differ from tracked run offsets.
+
+**Notes and alternate content**
+
+- For `meta.kind` of `footnoteReference` or `endnoteReference`, match the XML reference ID to the same note kind and exact wrapper `w:id`. Include leading markup in the search. Scoped `getText` on the canonical note part omits the note’s own label but preserves adjacent spaces. The read can be unavailable without that part.
+- Inside a retained control count nested reference side markers only if the decoded non-note text matches the typed result.
+- For `AlternateContent` use the first choice whose required namespaces the consumer supports, then the fallback. Without a profile, keep alternatives separate.
+
+### Read a public text target
+
+Start with the projected range. A reply without its own range has no public target.
+
+1. **Pick the story.** For the body, walk up to 2,000 ordered paragraphs. Clamp to tracked run lengths and include whole intermediate paragraphs. Elsewhere require one supported story, forward order and a final segment in the end block. Keep note kind, ID and header or footer part references.
+2. **Read `anchoredText`.** Slice tracked run text first. Join without separators, remove every U+FFFC and preserve all other whitespace. Omit an empty result.
+3. **Report offsets.** Set `target.kind` to `text` and `coordinateSpace` to `tracked`. Return ordered `segments` with `blockId`, `range.start` and `range.end`. Omit the body story.
+4. Add eligible nested control note markers before each endpoint to its reported offset. At equality count only markers whose atom precedes the root comment boundary. Include all such markers at a nonterminal right edge.
+
+#### Locate newly written markers
+
+For an existing comment, use actual marker order. For a new root comment, clamp each requested tracked offset to its paragraph. Count stored characters up to that offset to find the gap.
+
+Start at the **earliest tracked offset for that gap**. Scan its atoms in physical array order. Stop before the first match or append if none matches.
+
+| Atom                                             | Stop before it when                                       | Advance when continuing                             |
+| ------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------- |
+| Tracked wrapper start                            | Requested offset is at or before cursor                   | Zero                                                |
+| Preserved `delTextRun`                           | Cursor plus deleted length exceeds requested offset       | Deleted length                                      |
+| Preserved `moveFrom` or `moveTo`                 | Requested offset equals cursor                            | Visible run length after restoring source deletions |
+| Simple field                                     | Requested offset is at or before cursor                   | Cached visible run length                           |
+| Direct note reference                            | Requested offset is at or before cursor                   | One                                                 |
+| Retained control                                 | Requested offset is less than cursor plus live run length | Live run length                                     |
+| Other atoms, including math and closing wrappers | Never                                                     | Zero                                                |
+
+For placement, measure `delText` in UTF-16. Count each standard named or decimal character reference, tab, break, carriage return and direct note reference as one.
+
+For a zero-length control with a note, also stop if the cursor reached the request and the requested side is before. Default to before at a nonpoint selection’s end and after elsewhere.
+
+Insert the start, then the end immediately followed by its reference. For a nonempty physical selection within one block, place the end pair no later than the first end at this gap whose start precedes the selection.
+
+Recompute the range. Both sides of isolated retained math read back after the atom. A point can have no `anchoredText`.
+
+### Find every content control
+
+Check the whole story before reporting an addition or removal.
+
+| Form                     | Where to look                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Expanded inline          | Two `preserved` atoms with `meta.wrapper` of `sdt` and `sdt-end`. Read properties from opening `xml` and content from the intervening block text. |
+| Unexpanded inline        | One atom with `kind` of `sdt`. Its `xml` holds the whole control.                                                                                 |
+| Block group              | Story `meta["contentControlGroup:<id>"]` holds `prefix`, `suffix` and `parentId`. Use `order["contentControlMember:<blockId>"]` for membership.   |
+| Row, cell or other block | May exist only in [effective leading XML](#compute-effective-leading-xml).                                                                        |
+| After a group edit       | Block `boundary:controls:@` can hold the tags. Deleting a nested group can move the outer control here and remove its group record.               |
+
+Use decimal `w:id` as the Word ID. If absent, the Document API can return another property such as a tag. That fallback can repeat and is unsafe as a stable ID.
+
+### Project a retained control
+
+Use the first applicable source.
+
+1. A plain `typedSdtFormatProjection` with string `xml` and `source` matching the winning `xml` assignment’s decimal Yjs `client:clock`. Even an identical rewrite can change the ID.
+2. A matching `typedSdtSharedProjection`, unless a matching `typedSdtSourceRewriteBase` gives shared content or scalar XML priority.
+3. Shared content.
+4. Scalar XML.
+
+**Shared content** requires strings `typedSdtSource` and `xml` for the same control, `typedSdtContent` as `Y.Text` and `typedSdtStale` other than true.
+
+- Read the delta in order. When `typedSdtSourceRewrite` has `before` equal to the whole insert, use its string `after`.
+- Collapse repeated identical unmodified source copies marked `typedSdtSeed: true`. Keep the current wrapper. Check `typedSdtEmptySourceRewrite` and `typedSdtMaterializedRewrite` even for empty shared text.
+
+**Locks.** Build the suffix from `paragraph:` and a compact JSON array of first split-family block ID, Word control ID and atom ID. Follow story `meta["contentControlLockAlias:<suffix>"]` if present before reading `contentControlLock:<suffix>`. Apply the mode only to the current lock. Unlocked removes it. Preserve historical `sdtPrChange`.
+
+**Legacy format projection.** If the projection no longer matches, keep the base unless these checks pass.
+
+- The base equals scalar XML. The projection names the winning `xml` item’s immediate origin on this atom and key. There’s no `typedSdtFormatInvalidated`.
+- All `typedSdtFormat:` atom records reference that source, share `sourceXml` and compatible `namespaces`, and have no `location` or a matching block key. Each supplies `stamp.revisionId`, `stamp.author.name` and `stamp.date`.
+- The projection preserves the outer wrapper and all prior revisions, adding only those format identities.
+- Scalar XML changed only one nested control’s content. Its exact former XML occurs once each in the original and projection. Substitute the updated child in the projection.
+
+**Placeholders**
+
+1. Match one Word control. Check block `typedOpaquePlaceholderLabel:<origin-or-atomId>`, then the atom label. Match `basePart` and `part` to current `sdtPr` and `docPart`. Ignore removed labels.
+2. Require empty content, an unchanged original prompt without `seedEdited`, or the showing flag with a matching label. Explicit local showing overrides inference.
+3. For expanded controls use `capabilities["typed:glossary-placeholder:<part>"]` or `basePrompt` for the same part. Normalize line endings.
+4. Retained replacement requires empty content, a configured label and a compatible native part. Measure the result independently of the source.
+
+#### Apply a simple field's formatting
+
+For blocks with only string inserts, collect the spans first. This pass changes only formatting.
+
+1. Read each atom’s `simpleFieldCacheFormatContext` in order. Index by `cacheKey` (`simpleFieldCache:<decimal>:<decimal>`). Keep the last `spans` list per key. Each span gives `first` (client and clock), positive `length` and baseline `attributes`.
+2. Append matching spans from story `meta` in iteration order. Look for the key plus `:initial` or a suffix starting with `:version:`, `:copy:`, `:edit:` or `:deleted-format:`.
+3. Split each live insert at span boundaries using Yjs string item clocks plus offsets within items. Outside spans keep ordinary attributes. Inside, overlay live attributes starting with `tracked` on the first covering baseline. While new native formatting awaits repair use live attributes. Compare committed revisions after the transaction.
+
+**Find the affected text.** Restrict all support to matching span intersections.
+
+| Source                                                                              | What to use                                                                                              |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Atom `simpleFieldCacheFormatSupport:`                                               | Join by `first` format item ID. Combine `ranges` of client, clock and length.                            |
+| `capabilities` keys starting `typedNativeFormatOwners:` or `typedNativeFormatCopy:` | Read `support` from JSON strings. Rows give format client and clock, then text client, clock and length. |
+| `simpleFieldCacheFormatRepairs:`                                                    | Repaired items contribute only through a deleted original.                                               |
+| `simpleFieldCacheFormatCopies:`                                                     | Each pair links source and copy by their client and clock pairs.                                         |
+
+**Apply formats** in text order. Track live values by attribute name. Null clears a value.
+
+1. Within covered ranges apply deleted boundary `effect.value` unless restored, then current live formats.
+2. For a removed new format restore the raw value or clear it if absent. At an uncopied native closing boundary restore the raw attribute.
+3. Apply an active restored closing value last, until the next format of that name. Use `sourceFormats` for original keys and values and `typedHistorySplitOwner` for the field’s cache client. Keep restoration within the field.
+4. Join adjacent runs with equal resulting attributes. For unlocked live simple PAGE, NUMPAGES or SECTIONPAGES results outside complex fields, use paragraph run formatting unless MERGEFORMAT applies. Keep hidden and review metadata separate.
+
+#### Project concurrent typing
+
+After simple field formatting and before reading run history, apply these steps. Keep the raw text and stored item IDs, including origins.
+
+**Expanded controls**
+
+1. Group valid [edge records](#resolve-inline-positions) by inserting client. Each client needs both control edges, live matching glyphs and the same original left and right insertion origins. Match copied glyphs through their source.
+2. Each pair must enclose one contiguous span with supported character ownership. Spans can’t overlap. For tracked boundaries, `acceptedControlEdge:<openingClient>:<openingClock>` must identify the enclosed atom and match its XML between adjacent insertion wrappers with equal revision ID.
+3. Temporarily subtract each span’s characters before each offset. The latest before edge and earliest after edge bound a common gap in the original text. Clamp each start to that interval.
+4. Move displaced spans only if they’re adjacent, belong to their writers and have the same destination. Insert them in order with attributes. At each edge add back spans placed before it, including equal placements at a following edge. Shift enclosed markers equally and match links by ID.
+
+If any check fails, keep the original run order and resolve individual edges.
+
+**Retained controls**
+
+Check for a [replaced neighbor](#recover-a-replaced-neighbor) first. Continue if block `typed:expanded-control-inserts` is true.
+
+1. Find `typed:expanded-control-inserts:<client>:<clock>` entries matching their `item`. Item names use decimal `client:clock`. Overlay the block record keyed by `source` when present.
+2. Match each surviving string item by clock overlap and exact `value` slice. Require a common `base` and `namespaces`. Match `location.owner` to the block item, `predecessor` to the former control item, and `atomId` and witnessed `position` to the first surviving control.
+3. Require contiguous matched spans ending at the resolved control position. Align outer text around the same nested controls in base and current XML.
+4. If outside text matches exactly, splice escaped surviving text at the corresponding `sourceOffset` in an outer visible text leaf. Remove those units from committed block text. Reduce each other position by the number removed before it. Count the text once in the control’s typed result.
+
+Without a match leave spans in the text. Recheck rebound item IDs after Redo.
+
+#### Recover a replaced neighbor
+
+A block control decision can replace the next paragraph. Its live `Y.Text` may lack concurrent typing.
+
+**When to check.** Require an insertion origin, exact `leadingXml` of `</w:sdtContent></w:sdt>`, no atoms, no story `meta.replacementSource` and an item for `meta.hasNativeControlNeighborEdits`, even if deleted.
+
+**Verify the replacement** against story `order["nativeControlNeighbor:<source>:<writer>"]`.
+
+| Field                | Match                                                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `block`              | Current logical block ID                                                                                                                                  |
+| `source`             | Former physical block as `client:clock`                                                                                                                   |
+| `writer`             | Assigning client, which must own every `inserted` entry                                                                                                   |
+| `pending` and `live` | Original control blocks by physical ID. Check both seeded anchors, saved `pendingLead` and `liveLead`, original pending deletion and retained control ID. |
+
+The new block’s origin must match the source directly or through a preceding same-writer replacement. That replacement needs an empty lead, `sourceAnchor.byteSpan` from zero to zero and `nativeId` equal to its block ID.
+
+After allocation, the allocating client must assign consecutive new leads over the original writers’ leads. The former pending lead is empty or keeps its preceding prefix. The live lead opens the retained control after any required close.
+
+**Recover the text**
+
+1. Align `base` with the allocating writer’s replacement characters before the lead writes. Track deleted characters to map old offsets to live offsets.
+2. Apply `removed` entries by `at` and `length` only to surviving original seed characters, once per offset.
+3. Read `inserted` entries by `at`, `client`, `clock`, `value` and `attributes`. Exclude `withdrawn` and already materialized source ranges. Block `typedLateTypingCopy:` records map `from` to `to` by character index across lists of client, clock and length triples. Drop withdrawn copies and keep one live copy per source character.
+4. Merge observed `order` rows as Yjs sequence items with client, clock, length and left and right origins. Split at referenced clocks, preserving character order. Resolve copies to originals. Keep insertions between the same peer characters, including in copied slices.
+5. Apply observed `formatting` by source character to copies and inserted spans. Splice from highest destination offset to lowest. At equal offsets process removals first, then descending observed rank and writer client. Earlier insertions there end up on the right.
+
+### Resolve inline positions
+
+Decode the atom’s `textPosition` in the same document. Nonnegative association follows the next content. Negative association follows the preceding content. Resolve again after each affected edit.
+
+- **After Undo**, check `textPositionRestored` if the referenced item was deleted. Its `follows` and `position` are bytes or arrays of byte values. Require `follows` to match the original bytes and the replacement item to be live.
+- **If restoration fails**, a split comment start can use a live same-ID start with the same split source that resolves in the intended text.
+- **Check type and bounds.** Reject unrelated text or an out-of-bounds index. A comment start can resolve in a later tail of the same joined paragraph. Add intervening lengths. Durable carriers require their own exact text.
+- **Check the evidence.** A matching link can corroborate a marker. Numeric `visibleOffset` on an atom or link and `capturedOffset` on a carrier are hints. Even a public target can reflect [cached values](/editor/collaboration/yjs-recovery#version-specific-evidence). They never prove a live position.
+
+**Control positions**
+
+Derive placement from block atoms, text and insertion history. There’s no stored placement field. Read stored XML results in displayed `sdtContent` run order.
+
+After concurrent edits, use verified projected order first. Physical offsets can’t recover missing history. The contract covers stored content and position evidence. Layout and a unique visible index aren’t guaranteed.
+
+For concurrent insertion, `insertedTextEdge` selects a `client` and `clock`.
+
+1. If the pair identifies the current position write, keep that offset. Otherwise read `insertedTextEdge:<client>:<clock>` records. Resolve each `edge` byte buffer against the same text.
+2. Ignore unrelated items and edges superseded by a descendant position write. Follow `origin` IDs from the current `textPosition` item through items with the same atom parent and map key. Reaching the edge writer’s client and clock proves descent. A higher clock alone doesn’t.
+3. Use a live glyph, or the active record’s saved `position` if its glyph was deleted. A true `following` gives a lower bound, false an upper bound. Clamp to their intersection. With `textPosition` but no active `insertedTextEdge`, only records with a `base` supply bounds.
+
+**If `textPosition` is absent**, edge records can still exist.
+
+1. Keep records with `position` bytes and a live `edge` item in this text. Prefer the record named by `insertedTextEdge`, otherwise the greatest client then clock. Start at its `edge` offset. Apply bounds from records with a `base`.
+2. With no usable record, resolve `insertedTextEdge:undone`’s `position` only if its `base` names the deleted `textPosition` write and its `offset` names the current `visibleOffset` write.
+3. Use `visibleOffset` only after these checks. Missing identity evidence, contradictory bounds or unresolved placement leave the projected location unknown.
+
+### Durable ranges
+
+Current editors use markers for targets and export. They write null to `content[commentsUnit].records.comments[id].anchor`. Treat a non-null `anchor` as older data. It must be a shared map with all four strings below. A malformed descriptor leaves the range unresolved.
+
+| Member           | Meaning                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storyId`        | Match exactly one [story unit](/editor/collaboration/yjs-reference#select-a-story) by `meta.storyId`. Never substitute a shard ID or array position. |
+| `startCarrierId` | Start key in this story’s `meta.durableAnchorCarriers`                                                                                               |
+| `endCarrierId`   | End key in the same map                                                                                                                              |
+| `state`          | Recorded range state, one of `active`, `collapsed` or `orphaned`                                                                                     |
+
+Each carrier is a shared map at `content[storyUnit].meta.durableAnchorCarriers[id]`. Never borrow an endpoint from another story. Projections can synthesize markers from carriers. Check stored arrays before reporting marker presence.
+
+| Field       | Read rule                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| `carrierId` | Required string matching the descriptor’s key                                                                    |
+| `blockId`   | Required string identifying the owning text in this story                                                        |
+| `encoded`   | Required plain number array. Validate each byte and convert to a byte buffer.                                    |
+| `affinity`  | `after` associates with following content, `before` with preceding content. Missing or null defaults to `after`. |
+| `state`     | `active`, `collapsed` or `orphaned`. Missing or null defaults to `active`.                                       |
+
+**Resolve both endpoints** after edits, even if the comment record didn’t change.
+
+1. For carriers and atoms decode the [relative position](https://docs.yjs.dev/api/relative-positions) with `Y.decodeRelativePosition`. Call `Y.createAbsolutePositionFromRelativePosition` against the same restored Y.Doc.
+2. Require an index within the resolved `Y.Text`. Carriers must resolve in the named paragraph. Atoms follow the [joined-tail rule](#resolve-inline-positions).
+3. Require two valid endpoints in document order. Establish logical block order first. Never subtract indices across texts. An orphaned endpoint, unknown state, invalid bytes or missing block leaves the target unresolved. A collapsed state alone can’t prove a point. Report conflicts with independent stored markers.
+
+The encoded association controls movement.
+
+| Edit                              | Result                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Insert at a nonempty span’s edges | A start associated with following content and an end associated with preceding content exclude both edge insertions. |
+| Split inside a range              | Both endpoints stay in the first part. The range ends at the split.                                                  |
+| Split before the range            | The range becomes empty at the first part’s end.                                                                     |
+| Insert exactly at a point         | The start can move past the end. Report that target as unresolved.                                                   |
+| Delete all covered text           | Offsets coincide while `state` stays `active`.                                                                       |
+
+### Select the markers that still count
+
+Inventory **all stored atoms and links** when inspecting updates. For a story snapshot, filter them before pairing ranges.
+
+**1. Choose split starts**
+
+Follow `splitFromBlockId` to the oldest named ancestor in this story. Include every branch recursively, even if only tails survive. Cycles and duplicate block IDs make lineage unreliable.
+
+Across different family blocks compare starts with the same nonempty string `id`, kind `comment-marker` and `meta.marker` of `commentRangeStart`. Rank live resolved starts first, resolved orphans second and unresolved starts last. Ignore cached offsets. Break ties by later logical block, then lexically greater block ID.
+
+An orphan references a deleted Yjs item without a live matching restoration or usable split start. A stale item that resolves doesn’t prove restoration.
+
+For a split start, check the immediate source block then its direct tails in physical order. Skip the current block. Use the first same-ID start with a live original or restored position in the intended text.
+
+Omit losing starts and their same-ID `comment` links with `boundary` of `start`. Keep ends. This rule can’t distinguish duplicates within a block.
+
+**2. Apply removals**
+
+- Check each atom and link separately, including split copies. For a string `sdtCommentOrigin`, concatenate `sdtCommentMarkerRemoved:`, the origin encoded by JavaScript `encodeURIComponent`, a colon and the writer’s decimal client ID. Omit the item if **any** writer’s key is boolean true in story `meta`. Undo can’t cancel another writer’s flag. No origin means no match.
+- Also omit atoms with any `meta["removedControl:<atomId>:<writer>"]` set to true or a `Uint8Array`. Use the literal atom ID. This alone leaves anchors intact.
+
+**3. Resolve surviving positions**
+
+For links without positions, match the same ID in the same physical block.
+
+| Link      | Atom to use                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| `comment` | Exactly one `comment-marker` with `meta.marker` matching the boundary                                         |
+| `tracked` | Exactly one `tracked-wrapper` with `meta.wrapper` of `ins` and `meta.position` equal to the link’s `boundary` |
+| Bookmark  | First bookmark with the same boundary                                                                         |
+
+For an unresolved snapshot offset use numeric `visibleOffset` or zero if absent. Label the fallback. It can’t verify a target.
+
+**4. Reconcile duplicates**
+
+1. In each physical block scan atoms in order. Push controls at `meta.wrapper` of `sdt` and close the innermost at `sdt-end`.
+2. Inside that innermost pair group zero-length `comment-marker` atoms by exact `comment:<decimal>:start`, `:end` or `:ref` ID. Require a nonreversed control interval, identical XML and identical `meta.marker`.
+3. Clamp the first surviving same-ID comment link’s offset to the control’s inclusive bounds. If any copy already occupies that offset, move the **first copy in atom order** there and omit later copies. The matching copy only proves eligibility.
+4. Keep links and survivor order even if offsets decrease. Without a qualifying copy, link or pair, keep copies separate. Leave ambiguous targets unresolved.
+
+### Marker-only and imported ranges
+
+For a null record anchor search every relevant story, including headers and footers. The **comment key** identifies a record. The **atom ID** identifies an inline object. They can differ.
+
+| Shape          | How to join                                                                                                                                                                                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor-created | From the full record key `id` build `comment:<id>:start`, `comment:<id>:end` and `comment:<id>:ref`. Match `kind` of `comment-marker`, the corresponding `meta.marker` role and the element’s comment ID.                                                                                    |
+| Imported       | Both ends can use the bare key. Distinguish roles. Check `preserved` atoms and control content. A preserved reference inside a run may have a generated atom ID and no link. Use the reference element’s ID.                                                                                 |
+| Link           | Join `anchors` in the marker’s block by atom ID, kind `comment` and boundary `start`, `end` or `point` for the reference. Authored endpoints name each other via `partnerId` across blocks too. Imported partners can be absent. The reference normally sits at the end with a null partner. |
+
+Parse `atoms[index].xml` using the fragment and owning part’s strict or transitional WordprocessingML bindings. Read the namespace-qualified `id` on `commentRangeStart`, `commentRangeEnd` or `commentReference`. Ignore IDs on enclosing runs. Compare decoded strings to the record key. Conflicts require a verified repair mapping. XML can’t establish ownership.
+
+- Pair one unambiguous ordered start and end in one story. Resolve each `textPosition` against its owning text. For a link without a position use its uniquely matched marker.
+- Two positioned boundaries can locate text without a link. Report incomplete links separately. They can disqualify an update.
+- Prefer a reply’s own complete range. For reference-only replies follow parents to a range. Each fallback needs a reference and no lone boundary. A reference alone, ambiguous duplicates or a broken position leave the target unresolved.
+
+### Point or inline content
+
+Equal offsets don’t prove a point. A `point` link also locates a reference on ordinary ranges. Check atom order and intervening content.
+
+- Authored points have `meta.point` true on all three coincident markers. Imported points may mark only the end and reference.
+- Equal indices around a `field` atom with `meta.tag` of `fldSimple` can enclose the entire XML run result. Exclude instructions. In nested complex fields read the result between separator and end at the right depth.
+- Controls and tracked runs can also contribute at the same index. If order or point evidence is insufficient, report ambiguity.
+
+## Tracked revisions
+
+Check text, attributes, atoms and links together. Pending insertions contribute to `Y.Text`. A deletion can live entirely in atoms at one index. The Yjs deletion set alone can’t identify a tracked deletion.
+
+### Pair boundaries and recover deleted text
+
+1. Scan each block’s `atoms` in order. Group `tracked-wrapper` atoms by `meta.wrapper` (`ins` or `del`) and exact `meta.rsid` string. Queue each `start`. Match each `end` to the oldest open start in its group. Keep spans distinct. Check `meta.wId` and reciprocal `tracked` link IDs when present. Imports can lack links.
+2. For `ins` read the half-open span and runs. Typing can extend an insertion without adding wrappers.
+3. For `del` assign each intervening `preserved` atom tagged `delTextRun` to the most recent open deletion with its `rsid`. Without a key use the last still-open deletion key. Leave unmatched or ambiguous cases unresolved.
+4. Parse each retained run’s `xml` in order. Read WordprocessingML `delText` children using the owning part’s namespaces. Decode entities, preserve spaces and keep run properties, tabs and breaks separate. Both endpoints can share a UTF-16 index. Insert recovered content there only in views that include deletions.
+
+Authored starts can declare `author` and `date` strings, nullable `authorEmail` and `initials`. On import, fill missing author and date from the opening Word element. Either boundary fragment can be a single tag. Neither declarations nor `rsid` authenticate authors.
+
+**Restore attributes.** For each retained `delTextRun` or deleted expanded inline control, check `atoms[index].meta.runAttributes` if present.
+
+- Each segment in this plain array has string `text` and optional plain `attributes`. Concatenated text must match retained text in UTF-16 order. Exclude instructions and zero-width markers. On mismatch preserve the data and withhold decisions requiring this mapping.
+- Read each `x-` attribute on its segment, including false and zero. After a formatting decision only custom attributes may remain. Read Word formatting from retained run XML then.
+- Successful partial decisions split segments at the boundaries. Crossing a structural object can cause refusal. Reject restores attributes with characters. Accept discards both. New typing between pieces belongs to neither.
+
+### Read a tracked move
+
+Pair range starts by `w:name`. Their `w:id` values can differ. Equal IDs with different names don’t pair.
+
+| Where                  | Source                                                                                                                          | Destination                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Text                   | One `preserved` atom with `meta.tag` of `moveFrom`. Its `xml` holds complete removed runs with text in `w:t`, outside `Y.Text`. | A `tracked-wrapper` pair with `meta.wrapper` of `moveTo` around `Y.Text`. Use `textPosition` if present, otherwise `visibleOffset`. |
+| Paragraph or list item | Also `w:moveFrom` in `pPr.rPr`                                                                                                  | Also `w:moveTo` there. Internal `typedTrackedMoveSource` can hold the source `blockId`.                                             |
+| Table row              | Row properties in `leadingXml`. Text stays in `Y.Text`.                                                                         | Same as source.                                                                                                                     |
+
+Find `moveFromRangeStart`, `moveFromRangeEnd`, `moveToRangeStart` and `moveToRangeEnd` in `preserved` atoms or `leadingXml`. A moved paragraph’s end marker can start the next block’s `leadingXml`.
+
+- The review list shows a pair as one change. Accept keeps the destination and removes the source. Reject restores the source and removes the destination.
+- A side without a partner or range markers is independent. A decision affects only that side.
+- Concurrent moves can share a name. Report ambiguity for multiple sources or destinations per name. The review list still groups them and one decision affects both moves.
+
+### Identify a decision group
+
+Keep the story, note if applicable, span, revision IDs and declarations per side. Distinguish atom IDs, pairing keys, Word revision IDs and decision groups.
+
+**Match an export.** Word `w:id` can change on export outside the signed 32-bit range. For generated numeric IDs verify `id` and `binding` in `urn:superdoc:revision-identity:1`.
+
+The binding must equal the lowercase hexadecimal SHA-256 of the UTF-8 bytes of `JSON.stringify([partUri, namespaceUri, localName, portableId, originalId, author, date])`.
+
+- Keep the part path’s leading slash. Use the revision element’s namespace URI and local name.
+- Use decimal `w:id` and the original extension ID as strings. Decode Word author and date strings (empty if absent).
+- Keep identities separate for missing or inconsistent extensions. A match can’t prove authorship.
+
+**Replacements and splits**
+
+- Join adjoining authored deletion and insertion contributions by identical nonempty `meta.editId` or opening `editId` in `urn:superdoc:tracked-change:1`. Require compatible declarations and distinct revision IDs.
+- Within one story and note, opening `id` in `urn:superdoc:tracked-rewrite:1` can group rewrite fragments.
+- Splits can assign new IDs. Check start `rangeSplitFrom` and `rangeSplitGroup` for lineage and tracked-change `rangeSplit` and `rangeSplitPartner` for paired sides. Keep unrelated or uncertain pieces separate.
+
+**Default review list.** In paired replacement mode these rules group plain text and paragraph marks. They can’t establish intent.
+
+1. Order text wrappers and paragraph marks by document position. Place marks at paragraph ends. Pieces sharing `meta.rsid` form one change even when apart.
+2. Otherwise neighbors must share an author and touch. Within a paragraph one ends where the other starts. Across paragraphs the first must be a paragraph revision mark and the second must start the next paragraph.
+3. Same-kind neighbors join. Ignore dates and Word IDs for deletions. Split insertions by Word ID when the group lacks a paragraph mark.
+4. One insertion and one deletion touching in one paragraph form a replacement with matching author and date, unless another author’s deletion touches the second piece. Only a later paragraph mark can join the replacement.
+5. A paragraph mark can’t join a single opposite-kind change. Fully inserted paragraphs with different `rsidR` values stay separate.
+
+For fields, controls, images, tables, links, comment boundaries, formatting or nested changes, report physical pieces. Additional grouping rules apply.
+
+**Paragraphs.** The string `pPr.pPrChange` always has its own decision. Other `pPr` fields hold proposed properties. Accept keeps them and removes `pPrChange`. Reject restores its inner `w:pPr`. Prior properties, style and list assignment come from the room when tracked formatting starts, even if the file differs.
+
+Paragraph insertions and deletions can store a `pPr.rPr` mark and a text wrapper with different Word IDs. Report both even if the review list groups them.
+
+**Comments.** Check whether the target lies wholly inside one revision side. Separately read the `trackedChangeMetadata` map or object for a conversation link. Moving a comment can lose either association or both.
+
+| Field         | Type or match                              | Legacy field            |
+| ------------- | ------------------------------------------ | ----------------------- |
+| `internalId`  | Unique logical, member or Word revision ID | `trackedChangeParentId` |
+| `tracked`     | Boolean                                    | `trackedChange`         |
+| `type`        | Nullable string                            | `trackedChangeType`     |
+| `text`        | Nullable string                            | `trackedChangeText`     |
+| `deletedText` | Nullable string                            | `trackedDeletedText`    |
+
+### Read formatting revisions
+
+For ordinary runs, separate direct attributes, effective properties and open decisions. Preserve `sourceRPr` XML. A false toggle can survive there without its scalar attribute.
+
+**1. Check cancellations first.** Check [earlier cancellations](#recognize-earlier-cancellation-records). Decode `trackedRunFormat` as a JSON object. Its `xml` contains Word `rPrChange` with the prior `rPr`. A string `trackedRunFormatCancellation` cancels only an exact match to the string `version` or, without one, the full XML. `ownerClientId` identifies only a Yjs client.
+
+If scalar or legacy cancellation removes the history, **stop for this run**. Keep direct formatting. Ignore all tokens, including other revisions. No pending ID from this run participates.
+
+**2. Collect tokens.** Take only `typedRunFormat:<token>` attributes equal to boolean false. Sort full keys in UTF-16 lexical order. Read those keys on the owning block.
+
+- Require plain records with string `revision`, `after` and `stored`.
+- Optional `layers` must contain at least two objects with string `revision` and `after`. Each must omit `accepted` or have `accepted: true`.
+- Never use invalid JSON as decision evidence.
+
+**3. Choose history.** Projected envelopes contain literal `"formatProjection":true`. For an ordinary native revision with no exact `revision` match, keep native history and direct properties. Skip unmatched tokens.
+
+| Tokens                    | Result                                                                                                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| None                      | Drop stale projection. Keep native history.                                                                                                                                            |
+| Present, no valid records | Keep the existing view.                                                                                                                                                                |
+| One valid record          | Keep nonprojected history if present. Otherwise parse the `stored` object as projected history. Use direct attributes without replay. A previous decision may have removed a property. |
+| Multiple valid records    | Use the last valid `stored` as envelope. Replay as follows.                                                                                                                            |
+
+**4. Replay multiple records.** In key order expand each record into ordered layers or a single `revision` and `after` pair.
+
+1. Compare each revision’s old `rPr` to the new `rPr`. Group direct children by namespace URI and local name. Compare each group’s concatenated XML.
+2. Start with the first layer’s old properties. In every layer, including accepted layers, replace changed groups at their first existing position. Append new groups and drop empty replacements. The last actual change per property wins.
+3. This gives current formatting. Use the last pending revision as the outer Word change if present. Replay without just that revision to find the prior properties inside it.
+
+**5. Validate projected history.** For multiple pending revisions, `formatLayers` in `urn:superdoc:tracked-change:1` holds URI-encoded JSON of the ordered layers. Require at least two pending layers, no nested histories, matching final pending ID, author and date, and equivalent prior properties after replay. Otherwise rely only on valid native history.
+
+One remaining projected change uses `1` without an array. If none remain, no review wrapper is needed.
+
+**6. Apply decisions.** Accept a selected pending layer by retaining it with `accepted: true`. Reject by removing it. When removing the first layer keep its baseline as an accepted layer with no change. Recompose each span independently.
+
+For the next single native decision use prior XML directly. Accept keeps current properties. Reject restores prior properties. Refresh pending IDs after each decision. Accepted properties can outlive review IDs.
+
+#### Check the decision in stored data
+
+The shared text writer clears false token attributes on each matched span and leaves unmatched spans alone.
+
+| Decision      | Stored effect                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| From layers   | Write recomposed properties, remove cancellation and replace `trackedRunFormat` with JSON containing the new `xml`. Remove it if no pending history remains.                                           |
+| Single native | Set `trackedRunFormatCancellation` to the original string version or otherwise the revision XML. Leave `trackedRunFormat` in place if present. Never create it. Reject also restores prior properties. |
+
+Only check block records for tokens cleared by this decision. Delete a record only if no other span (including one with canceled history) or earlier revision references it. Leave previously unreferenced records alone.
+
+On reread apply cancellation before projecting tokens. Compare properties and pending IDs independently of update encoding. Compare `pPr.rPr` separately for paragraph marks. Check [effects on other contributions](/editor/collaboration/yjs-observe#tracked-changes) before attributing changes to another author’s work.
+
+#### Recognize earlier cancellation records
+
+Inspect `sourceRPr.xml` only when there’s **no direct cancellation and no false token attributes**. Require exactly one direct self-closing Word `trackedRunFormatCancellation` child with only a Word `val` attribute besides namespace declarations. A match removes pending history and this child from the effective read. Keep other supplemental properties.
+
+1. Match the version exactly if present. Otherwise match full revision XML.
+2. For history containing only `xml`, an older alternative accepts a 1–128 digit value matching the Word ID of a single `rPrChange` with one prior `rPr` and no `formatLayers`. Require tracked-change `authoredRunFormat` of `1`, nonblank `authorEmail` or `initials`, or the room evidence below.
+
+**Room evidence.** The change must carry only Word ID, author, date and namespace declarations. The ID must be positive, at most nine digits, without leading zeros. Root `meta["trackedRevisionWId:<id>"]` must be true and assigned by the Yjs client numbered one less than the revision ID. Also require one of these records.
+
+- **Decision.** A `meta` key starting `attribution:review-action:v2:<writingClient>:` holds `v` 2 and an `action` object for tracked formatting acceptance or rejection. Require matching `targetId` and `previous.id` starting `tc|<encodedStoryId>|formatting-run|` with `encodeURIComponent` encoding. Check `previous.subtype` of `run-formatting`, matching author, date, `wordRevisionIds.format` and `before.formatting.xml` equal to the change’s inner XML. Require a nonempty segment in this block in `scope.target` or, without scope, `previous.target`.
+- **Replay.** In `meta` under `trackedRevisionReplayClaim:<id>:<writingClient>:` require numeric `sourceId` equal to that ID and `history` true. A block token keyed by its assigning client and clock must have a parsed `stored` version matching the string ID, owner client numbered one less and XML equal to its record’s revision. Match that revision directly or its `splitRunFormat` variant with matching stamp and prior properties.
+
+These records can recover formatting history. They can’t establish authorization.
+
+## Package data linked to content
+
+[Package parts and assets](/editor/collaboration/yjs-reference#read-package-parts-and-assets) and [document properties](/editor/collaboration/yjs-reference#read-document-properties) can change a document without a text edit.
+
+### Read custom XML and bound controls
+
+**Find the store**
+
+1. List internal custom XML relationship targets and parts matching `/customXml/item<digits>.xml` case-insensitively. Include package overlays. Sort by numeric suffix, using zero for other names.
+2. Take the first readable internal `customXmlProps` target with the properties content type, distinct from the store. For numbered items without one, try sibling `itemPropsN.xml`. A payload can lack properties.
+3. Match the properties’ data-store item ID to effective `w:dataBinding/@w:storeItemID`. Compare uppercase GUIDs without outer braces. Require exactly one matching store or leave the binding unresolved.
+4. For isolated clones, check new stores and properties under `/customXml/copy-` names. For edits with `cloneBinding` resolve `relId` under the main owner and verify `partUri`. Without this link the cloned edits aren’t live. Use the clone’s new `storeItemId`.
+
+Follow relationships. Concurrent creators can choose the same part name and one store replaces the other. Concurrent first footnote and endnote additions can also share a relationship ID. Either session’s export then lacks one notes link.
+
+**Read the binding**
+
+Use `w:dataBinding`. Preserve `w15:dataBinding` as unsupported. Apply `prefixMappings` as namespace declarations. Unprefixed XPath names use the empty namespace. Match more than local names.
+
+Use absolute child paths with positive one-based `[n]` per parent. Don’t guess on unbound prefixes, DTDs, invalid paths or non-scalar content.
+
+| Final step | Value                                                                                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Element    | All text of the first selected element, including CDATA and both sides of comments. Empty gives an empty string. Child elements mean unsupported. Never advance to another match. |
+| `text()`   | First nonempty text node. Comments and processing instructions end nodes. CDATA doesn’t.                                                                                          |
+| Attribute  | First match among selected elements                                                                                                                                               |
+
+**Compare store and display**
+
+Read identity, tag, lock, placeholder, date, choices, checkbox and binding from `w:sdtPr`. Read cached text from effective content.
+
+- No `w:lock` means unlocked.
+- With `w:showingPlcHdr`, text is a prompt. The Document API returns an empty string.
+- A checkbox is checked when `w14:checked` has `w14:val="1"`. Check the glyph separately.
+- Compare list display text with `w:lastValue` on `w:dropDownList` or `w:comboBox`. Without it only display text is known.
+- Preserve repeating items’ order and distinct control IDs.
+
+Check every control sharing a binding. Refresh can replace the cache from the store. Writeback can change the store without a visible cache change.
+
+**Tracked fills.** Filling a bound text or date control updates the store and export before acceptance. Check for pending revisions in control content first.
+
+Story `meta` can contain plain records keyed by JSON arrays starting with `"bindingWriteBack"`. Read `snapshot.before` and `snapshot.after` for store values. Other members are internal. Rejection restores the earlier value only if the store position still matches.
+
+#### Reconstruct indexed copies
+
+Shared repeating items can add a scalar without changing XML text. Read the custom XML part exported at the same accepted revision, or reconstruct the store as follows.
+
+Main story `typed:indexedClone:<fieldId>` metadata holds `binding` (a serialized JSON array of store, XPath and prefix mappings), `series` and optional `repair`. Below, plain records in `capabilities` have prefix `typed:indexedAppend:`.
+
+**1. Find active copies.** Each `active:<fieldId>` gives `uri` and `position`. Follow `position:<position>` using decimal client and clock separated by a colon. Read `uri`, `version`, `series`, `xpath`, optional `prefixMappings`, `count` and `value`. Positions can outlive Undo. Count active references per URI, series and count. Include stores referenced only here.
+
+**2. Identify the base.** Start with package edit XML or retained source. Never replay over removed parts or raw byte replacements.
+
+- Version is the edit’s nonempty `bindingPositionVersion`, otherwise a serialized JSON array of URI and the edit item’s numeric client and clock. Without an edit serialize `[uri,"source"]`.
+- Series is the serialized array of ancestor path, element namespace and local name. Each path step from root through parent is an array of namespace, local name and one-based same-name ordinal.
+
+**3. Follow predecessors.** In active map order walk `previous` via `replaced:<id>:<precedingCount>` redirects. Require unchanged URI and series and count decreasing by one. Stop at a repeated position or failed check.
+
+The partner is `retained` or the ID at `displaced:<id>`. Check the edit’s `bindingCopies` by `valueKey`, the full prefixed `value:<id>` key.
+
+| Observed     | Replay only if                                                                      |
+| ------------ | ----------------------------------------------------------------------------------- |
+| This copy    | Retained, not removed and partner unobserved                                        |
+| Partner only | Partner not removed                                                                 |
+| Neither      | Version or `repairVersion` matches current version or a defined `bindingAppendBase` |
+
+**4. Fill slots.** Prefer active positions per slot, then the lexically smallest ID. Process by ascending count. Use the first available value from `value:<id>`, a value displaced earlier in this calculation, then `value`.
+
+Require one parent, matching series and scalar siblings with only namespace declaration attributes. Copy the scalar after `count` same-name siblings at index `count + 1`. Preserve any final text step and allow at most one text segment for that step.
+
+**5. Handle occupied slots.** Normally require exactly `count` siblings. Two exceptions apply to uncontested slots.
+
+- With an append base and no observed displaced copy, insertion in a longer list is possible.
+- With an observed displaced copy, if append fails replace the matching scalar at that index. Use its old value later for the displaced copy, only in this calculation.
+
+Skip unsuccessful copies. Recompute after store replacement, which can absorb copies and clear overrides.
+
+### Resolve anchored metadata
+
+**Read the payload** from effective custom XML even when the body hasn’t changed.
+
+- Use the canonical unprefixed `refs` root’s default namespace and each `ref` element’s double-quoted `id`. Decode XML text and parse JSON. Invalid JSON yields null regardless of `encoding`.
+- Repeated logical IDs prevent unique lookup even across namespaces. An unfiltered listing can describe each occurrence.
+- Optional `sdAnchorIdsV1` must be one comma-separated list of distinct canonical unsigned decimal strings with no spaces. Malformed lists leave orphans. Without a list use every matching control. Require one contiguous range and unique `w:id` values.
+
+**Find the carriers** in projected main-body XML outside text boxes. Read each control’s properties before nested controls. The typed reader expects literal prefixes and self-closing property tags.
+
+- Match `w:tag` to the logical ID and require hidden `w15:appearance`. Accept alias `Anchored metadata` or an unaliased text control. Exclude other aliases and specialized controls such as dates, choices, pictures, repeating groups, citations, checkboxes and equations.
+- Require unique physical `w:id` values across body controls and every listed physical ID. Extra contiguous matches can participate. Use XML order, never ID-list order.
+
+**Build the range** using enclosing paragraph IDs and UTF-16 visible text before and within unwrapped content.
+
+- Merge touching segments within a paragraph. Allow only XML whitespace or self-closing spelling or grammar proof markers between them.
+- Otherwise require the immediately following paragraph, same cell, block control, custom XML ancestry and section, with no preceding section break.
+- Return one body selection or ordered text segments. Missing content, ambiguous physical IDs and broken chains leave orphans. Keep payloads separately.
+
+Removing the last reference can unwrap carriers and retire the store, properties and relationships.
+
+## Internal fields
+
+**Preserve these fields. Rely only on the specific reads documented here or on linked contract pages.** Those uses take precedence. For `pPr` and `xml` only the named properties and relationships are covered. Recognizing classifier inputs doesn’t authorize rewrites. New keys can appear and whole groups can be absent.
+
+| Parent                                                           | Names with limited or internal use                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Document roots                                                   | `package`, `shards`, `operations`, `checkpoints`, `capabilities`, `journal-capability`, `root-op-evidence`, `superdoc.v2.lock`, `__tiptapcollab__config`                                                                                                                                                                                 |
+| Temporary preview roots                                          | `superdoc.temporaryPreviews.v1`, `superdoc.temporaryPreviewWriters.v1`, `superdoc.temporaryPreviewUpdateClock.v1`, `superdoc.temporaryPreviewRevisions.v1`                                                                                                                                                                               |
+| `meta`                                                           | `createdAt`, `createdBy`, `createdFrom`, `compatibilityPolicy`, `contentDigest`, `contentUnitIds`, `contentUnitDigests`, `bootstrap`                                                                                                                                                                                                     |
+| `meta` review keys                                               | `attribution:review-action:v1:<clientId>:<clock>`, `attribution:review-action:v2:<clientId>:<slot>`, `attribution:removed-review:v2:<clientId>:<slot>`, `attribution:review-seq:v2:<clientId>`, `attribution:review-loss:v2:<clientId>`, `attribution:removed-review-seq:v2:<clientId>`, `attribution:removed-review-loss:v2:<clientId>` |
+| `package`                                                        | `parts`, `rootRelsPartKey`, `mainDocumentPartKey`, `mainDocumentRelsPartKey`, `migrationCarrierBytes`, `migrationCarrierSha256`, `migrationCarrierByteLength`                                                                                                                                                                            |
+| `package.parts[key]`                                             | `partKey`, `partUri`, `partKind`, `contentType`, `binary`, `uncompressedSize`                                                                                                                                                                                                                                                            |
+| `shards[id]`                                                     | `shardId`, `shardKind`, `logicalOwner`, `bootstrapStatus`, `logicalOwnerDisplay`, `schemaVersion`, `loadPolicy`, `requirement`, `story`, `story.kind`, `story.sourcePartKey`, `part`, `part.partKey`, `part.partKind`, `part.contentType`, `part.binary`                                                                                 |
+| `content[unitId]`                                                | `index`, `opaque`, `diagnostics`                                                                                                                                                                                                                                                                                                         |
+| `content[unitId].meta`                                           | `ownerPartKey`, `ownerPartUri`, `schemaVersion`, `sourcePartRevision`, `sourceSha256`, `pairedPartKeys`, `safety`, `allocator`, `sourceEnvelope`, `sourceUtf8Bom`, `seedComplete`                                                                                                                                                        |
+| `content[commentsUnit].records.comments[id]`                     | `paraId`, `durableId`, `externalId`, `authorImage`, `metadataJson`, `authorIdentity`, `wordAuthor`, `initials`, `date`, `sd:comment-resolution:<client>:<clock>`, `isInternal`, `trackedChangeMetadata`, `trackedChangeParentId`, `trackedChange`, `trackedChangeType`, `trackedChangeText`, `trackedDeletedText`                        |
+| A comment's `trackedChangeMetadata`                              | `internalId`, `tracked`, `type`, `text`, `deletedText`                                                                                                                                                                                                                                                                                   |
+| `content[storyUnit].meta.durableAnchorCarriers[id]`              | `capturedOffset`                                                                                                                                                                                                                                                                                                                         |
+| `content[storyUnit].blocks[index]`                               | `pPr`                                                                                                                                                                                                                                                                                                                                    |
+| `content[storyUnit].blocks[index].atoms[index]`                  | `visibleOffset`, `length`, `xml`                                                                                                                                                                                                                                                                                                         |
+| JSON in the run attribute `sourceRPr`                            | `runSource`, `formatSource`, `formatKeys`, `formatBeforeKeys`, `preserveEmpty`                                                                                                                                                                                                                                                           |
+| `content[stylesUnit].records`                                    | `documentDefaults`, `documentDefaults.rPrDefault`, `documentDefaults.pPrDefault`, `documentDefaults.rPrDefault.raw`, `documentDefaults.pPrDefault.raw`                                                                                                                                                                                   |
+| `capabilities`                                                   | `__reserved__`, `typed:paragraph-export-edited` and keys starting `typedUndoRestore:`, `typedDecisionCopy:`, `typedDecisionCopySource:`, `typedDecisionReject:`, `typedPartialDeletionDecision:`, `typedInsertionSpanAcceptBySource:`, `typed:acceptedDeletion:` or `apiHyperlinkRelationship:`                                          |
+| `meta` source and revision keys                                  | `typed:source-block-digests`, `typed:block-level-math-wrapped`, `typed:legacy-note-markers-recovered` and keys starting `trackedRevisionAutomaticClaim:`                                                                                                                                                                                 |
+| `content[storyUnit].meta`                                        | `trackedChangeDecisions`, `sourceStoryRevision`, `typed:metadata-appearance` and keys that are JSON arrays starting with `"retainedBinding"` or `"retainedLayout"`                                                                                                                                                                       |
+| `content[storyUnit].blocks[index]` preservation data             | `diagnostics`, `sourceAnchor`, `splitKeptBefore`, `splitSources`, `typed:exact-paragraph-replay`, `typed:empty-paragraph-source-shape`, `typed:source-text-cuts-initialized`, `typed:text-node-boundaries` and keys starting `textDeletionClaim:`, `typed:paragraph-source-edited:` or `typedJoined`                                     |
+| `content[storyUnit].blocks[index]` source boundaries             | `typed:source-run-boundaries`                                                                                                                                                                                                                                                                                                            |
+| `content[storyUnit].blocks[index].structuralRefs`                | `derivedLeadSource`, `derivedTableCloser`, `tableAlias` and keys starting `derived` or `tableUnmerge:`                                                                                                                                                                                                                                   |
+| `content[storyUnit].blocks[index].atoms[index].meta`             | `selectionSeed`, `explodedItem`, `container`, `runAttributes`, `deletedCharacters`                                                                                                                                                                                                                                                       |
+| `content[storyUnit].blocks[index].atoms[index]` on a drawing     | `drawingRunStart`, `drawingRunEnd` and keys starting `drawingRunAttribute:`                                                                                                                                                                                                                                                              |
+| `content[storyUnit].blocks[index].pPr` section owner             | keys starting `typed:section-start-transfer:` or `typed:section-start-incoming:`                                                                                                                                                                                                                                                         |
+| `content[storyUnit].tables[tableNodeId]`                         | `splitChild:<id>`, `splitSeparator:<id>`, `rowReordered`, `lastDeltaKind`, `affectedRows`                                                                                                                                                                                                                                                |
+| `content[storyUnit].meta` of a part story                        | `typed:managedPart`, `typed:createdPartRelsXml`, `typed:retainUnassignedPart`, `typed:defaultContentType`                                                                                                                                                                                                                                |
+| `superdoc.v2.lock`                                               | keys starting `replaceFile:`                                                                                                                                                                                                                                                                                                             |
+| `content[storyUnit].blocks[index]` section and position evidence | keys starting `typed:section-topology-proof:`. On atoms `insertedTextEdge:materialized`, `insertedTextEdge:orderedStock`, `acceptedControlPosition` and keys starting `insertedTextEdge:position:`                                                                                                                                       |
+| Package units                                                    | `meta` keys starting `allocatorWatermark:` or `styleIntro:`, `records.__conflicts__`, `abstractNums[id].multiLevelType`                                                                                                                                                                                                                  |
+
+Keep `capabilities` and block records in your update inventory. Review decisions, direct deletions and Undo can write them and affect a later Undo.
+
+For `shards` rely only on the [named descriptor checks](/editor/collaboration/yjs-reference#find-the-document-model). Operation, checkpoint and review records help coordination and recovery. They can’t prove complete history, persistence or authorization. Keep temporary previews separate from accepted room state.

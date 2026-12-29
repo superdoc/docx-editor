@@ -10,10 +10,13 @@ import { normalizeUiConfig } from '../core/config/normalize-ui-config.js';
 import SuperDoc from '../SuperDoc.vue';
 import { fixedCommentsLayout } from '../test-support/comments-layout.js';
 
-vi.mock('@superdoc/v2-browser-shell/vue', () => ({
-  V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
-  Ruler: defineComponent({ setup: () => () => h('div') }),
-}));
+vi.mock('@superdoc/v2-browser-shell/vue', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    V2SuperEditor: defineComponent({ setup: () => () => h('div') }),
+    Ruler: defineComponent({ setup: () => () => h('div') }),
+  };
+});
 
 vi.mock('../core/v2-integration/v2-integration.js', async (importOriginal) => {
   const actual = await importOriginal();

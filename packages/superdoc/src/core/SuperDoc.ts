@@ -11,7 +11,7 @@ import '../style.css';
 
 import { EventEmitter } from 'eventemitter3';
 import type { DocumentReplacementResult } from '../public/document-replacement.js';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../helpers/uuid.js';
 import { markRaw, nextTick, shallowRef, toRaw } from 'vue';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { disposePinia, getActivePinia, setActivePinia, type Pinia } from 'pinia';
@@ -43,7 +43,7 @@ import { createV2AwarenessDiffer, type V2AwarenessSnapshotLike } from './collabo
 import { documentByteSourceToBlob, isDocumentByteSource, normalizeDocumentEntry } from './helpers/file.js';
 import { BUILT_IN_PERMISSION_METHOD, isAllowed } from './collaboration/permissions.js';
 import { Whiteboard } from './whiteboard/Whiteboard';
-import { WhiteboardRenderer } from './whiteboard/WhiteboardRenderer';
+import type { WhiteboardPageRenderer } from './whiteboard/WhiteboardPage';
 import { SurfaceManager } from './surface-manager.js';
 import {
   createDeprecatedEditorProxy,
@@ -286,6 +286,7 @@ import type {
   SuperDocReadyPayload,
   SuperDocState,
   SuperDocTrackedChangesBulkDecisionPayload,
+  SuperDocTrackedChangesRestoredPayload,
   SuperDocViewportChangePayload,
   SuperDocViewportMetrics,
   SuperDocZoomMode,
@@ -646,6 +647,8 @@ interface SuperDocEventMap {
   /** Exact acknowledged history depths, including changes that keep Undo enabled. */
   'history-change': [{ documentId: string | null; history: Readonly<import('@superdoc/document-api').HistoryState> }];
   'tracked-changes:bulk-decision': [SuperDocTrackedChangesBulkDecisionPayload];
+  /** A local Undo or Redo brought back tracked changes. Not emitted for remote peers' history. */
+  'tracked-changes:restored': [SuperDocTrackedChangesRestoredPayload];
   'content-error': [EditorContentErrorPayload];
   'fonts-resolved': [FontsResolvedPayload];
   'fonts-changed': [FontsChangedPayload];
@@ -688,6 +691,10 @@ function runtimeUserOf(user: User): EditorRuntimeUser {
     ...(text(user.email) ? { email: text(user.email) } : {}),
     ...(text(user.initials) ? { initials: text(user.initials) } : {}),
   };
+}
+
+async function loadWhiteboardRenderer(): Promise<WhiteboardPageRenderer> {
+  return (await import('./whiteboard/WhiteboardRenderer')).WhiteboardRenderer;
 }
 
 export class SuperDoc extends EventEmitter<SuperDocEventMap> {
@@ -944,11 +951,8 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   /**
    * Internal Vue app handle created in `#initVueApp()` and used for
    * mount/unmount, `provide()`, and `config.globalProperties` setup.
-   * Not consumer API: no docs or examples reference `superdoc.app`,
-   * and the only cross-file reader (`SuperComments.createVueApp()`
-   * in `super-comments-list.ts`) uses bracket access, which
-   * TypeScript allows for `private` members, so the `@private`
-   * boundary does not break internal source compilation.
+   * Not consumer API: no docs or examples reference `superdoc.app`.
+   * `addCommentsList()` hands it to `SuperComments` explicitly.
    *
    * Same SD-3213f-style TS surface hide as
    * `superdocStore` / `commentsStore` /
@@ -1241,6 +1245,13 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
 
     const i18nLoad = loadSuperDocI18n({ locale: config.locale, translations: config.translations });
 
+    const rendererLoad = this.config.modules?.whiteboard
+      ? loadWhiteboardRenderer().then(
+          (renderer) => ({ renderer }),
+          (error: unknown) => ({ renderer: undefined, error }),
+        )
+      : undefined;
+
     await loadDefaultV2IntegrationOrFallback();
 
     if (this.#destroyed) return;
@@ -1277,7 +1288,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.#mountWrapper = mountWrapper;
 
     this.#initListeners();
-    this.#initWhiteboard();
+    const loaded = rendererLoad && (await rendererLoad);
+    if (this.#destroyed) return;
+    this.#initWhiteboard(loaded);
+    if (this.#destroyed) return;
     this.#addToolbar();
     this.#syncThemeScope();
 
@@ -1295,12 +1309,20 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.app.mount(this.#mountWrapper);
   }
 
-  #initWhiteboard() {
+  #initWhiteboard(loaded?: { renderer: WhiteboardPageRenderer } | { renderer: undefined; error: unknown }) {
+    const onError = (error: unknown) => {
+      if (!this.#destroyed) this.emit('exception', { error, code: 'whiteboard-renderer-unavailable' });
+    };
+    if (loaded && 'error' in loaded) {
+      onError(loaded.error);
+      if (this.#destroyed) return;
+    }
     const config = this.config.modules?.whiteboard;
     const enabled = config !== false && (config?.enabled ?? false);
 
     this.whiteboard = new Whiteboard({
-      Renderer: WhiteboardRenderer,
+      Renderer: loaded?.renderer,
+      lazyRenderer: loaded?.renderer ? undefined : { load: loadWhiteboardRenderer, onError },
       enabled,
     });
     this.emit('whiteboard:init', { whiteboard: this.whiteboard });
@@ -1757,6 +1779,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.on('collaboration-ready', (payload) => this.#startV2CollaborationEventBridge(payload?.editor ?? null));
     this.#onConfig('editor-update', this.config.onEditorUpdate);
     this.#onConfig('tracked-changes:bulk-decision', this.config.onTrackedChangesBulkDecision);
+    this.#onConfig('tracked-changes:restored', this.config.onTrackedChangesRestored);
     this.on('content-error', this.onContentError);
     this.#onConfig('exception', this.config.onException);
     this.#onConfig('list-definitions-change', this.config.onListDefinitionsChange);
@@ -3278,7 +3301,11 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
     this.themeScope?.detach(commentsListElement(this.commentsList));
     this.commentsList?.close();
     if (element) this.config.modules.comments.element = element;
-    this.commentsList = new SuperComments(this.config.modules?.comments, this);
+    this.commentsList = new SuperComments(this.config.modules?.comments, this, {
+      getCommentsStore: () => this.commentsStore,
+      getParentApp: () => this.app,
+      getPinia: () => this.vuePinia,
+    });
     this.themeScope?.attach(commentsListElement(this.commentsList));
     if (this.config.onCommentsListChange) this.config.onCommentsListChange({ isRendered: true });
     this.emit('comments-list-change', { isRendered: true });
@@ -4261,6 +4288,7 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
   destroy() {
     closeInteractionHistory(this);
     this.#destroyed = true;
+    this.whiteboard?.getPages().forEach((page) => page.destroy());
     this.#pendingSourceLifecycle = [];
 
     this.#contentControlClickRoot?.removeEventListener('click', this.#handleContentControlClick, true);
@@ -4298,10 +4326,10 @@ export class SuperDoc extends EventEmitter<SuperDocEventMap> {
       this.superdocStore?.release();
       this.commentsStore?.release();
       this.app.unmount();
-      this.removeAllListeners();
       delete this.app.config.globalProperties.$config;
       delete this.app.config.globalProperties.$superdoc;
     }
+    this.removeAllListeners();
     if (this.vuePinia) {
       if (getActivePinia() === this.vuePinia) setActivePinia(undefined);
       disposePinia(this.vuePinia);

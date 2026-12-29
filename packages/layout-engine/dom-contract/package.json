@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "tsc --build tsconfig.json --emitDeclarationOnly",
-    "test": "vp test run"
+    "test": "node ../../../scripts/test-package-command.mts vp test run"
   },
   "devDependencies": {
     "vite": "catalog:",

@@ -1,14 +1,25 @@
-import { describe, it, expect } from 'vite-plus/test';
+import { createRequire } from 'node:module';
+import { describe, it, expect, vi } from 'vite-plus/test';
 import { act, render } from '@testing-library/react';
 import { startTransition, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  SuperDocUIProvider,
-  useSetSuperDoc,
-  useSuperDocDocumentApi,
-  useSuperDocHost,
-  type SuperDocHost,
-} from '../../superdoc/dist/public/ui-react.es.js';
+import type { SuperDocHost } from '../../superdoc/src/public/ui-react.ts';
+
+const sourceMode = process.env.SUPERDOC_BUN_PROFILE === 'happy-dom';
+
+if (sourceMode && process.versions.bun) {
+  const resolveRendererPeer = createRequire(import.meta.url);
+  const resolveFacadePeer = createRequire(new URL('../../superdoc/src/public/ui-react.ts', import.meta.url));
+  const facadeReact = resolveFacadePeer.resolve('react');
+  if (facadeReact !== resolveRendererPeer.resolve('react')) {
+    const react = await import('react');
+    vi.doMock(facadeReact, () => react);
+  }
+}
+
+const { SuperDocUIProvider, useSetSuperDoc, useSuperDocDocumentApi, useSuperDocHost } = sourceMode
+  ? await import('../../superdoc/src/public/ui-react.ts')
+  : await import('../../superdoc/dist/public/ui-react.es.js');
 
 type Api = { name: string };
 

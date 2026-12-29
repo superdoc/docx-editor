@@ -80,19 +80,17 @@ defineExpose({
 .sd-form-number__stepper {
   display: flex;
   flex: none;
-  flex-direction: column;
   align-self: stretch;
-  justify-content: center;
+  align-items: center;
   gap: 1px;
   padding: var(--sd-ui-input-stepper-padding, 3px 0);
 }
 
 .sd-form-number__stepper button {
   display: grid;
-  flex: 1;
   place-items: center;
-  width: 16px;
-  max-height: 14px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: var(--sd-ui-input-stepper-radius, 3px);

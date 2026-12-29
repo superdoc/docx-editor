@@ -34,6 +34,7 @@ import { renderThemeTokenReferenceMarkdown } from './theme-token-reference';
 import { renderWordCompatibilityMarkdown } from './word-compatibility';
 
 export const llmPlaceholderComponents = [
+  'AccessibilityPlayground',
   'Callout',
   'BuiltInUiMap',
   'Card',
@@ -404,6 +405,14 @@ export function renderLLMMarkdown(markdown: string) {
     },
     FrameworkExampleTabs({ children }) {
       return `${children.trim()}\n`;
+    },
+    AccessibilityPlayground() {
+      return [
+        '> **Live example: high contrast and a narrow container**',
+        '>',
+        "> A small Editor opens a sample DOCX with the built-in toolbar. The High contrast button calls `setHighContrastMode()` and restyles the toolbar. The width buttons recreate the Editor in a phone-width container, once with `viewOptions: { layout: 'web' }` so the text reflows, and once with the default page layout so the page keeps its printed width and scrolls sideways.",
+        '',
+      ].join('\n');
     },
     LifecycleJourney() {
       return renderLifecycleJourneyMarkdown();

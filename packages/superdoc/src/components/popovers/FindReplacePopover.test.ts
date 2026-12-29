@@ -581,14 +581,12 @@ async function mountWithSlowSearch() {
     onDocumentReset: () => {},
     onDocumentModeChange: () => {},
   });
-  const open = vi.fn(
-    (_request: SurfaceRequest): SurfaceHandle => ({
-      id: 'find-1',
-      mode: 'floating',
-      close: vi.fn(),
-      result: new Promise<never>(() => {}),
-    }),
-  );
+  const open = vi.fn((_request: SurfaceRequest): SurfaceHandle => ({
+    id: 'find-1',
+    mode: 'floating',
+    close: vi.fn(),
+    result: new Promise<never>(() => {}),
+  }));
   const findReplace = useFindReplace({
     getSurfaceManager: () => ({ open }),
     getActiveEditor: () => ({ editorVersion: 2 }),

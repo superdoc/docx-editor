@@ -21,6 +21,7 @@ const props = defineProps({
 });
 
 const uiLang = useUiLang();
+const field = ref<InstanceType<typeof FormTextInput> | null>(null);
 const password = ref('');
 const isBusy = ref(false);
 const isInvalid = ref(props.passwordPrompt.errorCode === 'DOCX_PASSWORD_INVALID');
@@ -35,6 +36,7 @@ const canSubmit = computed(() => password.value.length > 0 && !isBusy.value);
 async function handleSubmit() {
   if (!canSubmit.value) return;
 
+  field.value?.focus();
   isBusy.value = true;
   errorMessage.value = '';
 
@@ -48,8 +50,8 @@ async function handleSubmit() {
   isBusy.value = false;
   password.value = '';
 
-  if (result.errorCode === 'DOCX_PASSWORD_INVALID') {
-    isInvalid.value = true;
+  isInvalid.value = result.errorCode === 'DOCX_PASSWORD_INVALID';
+  if (isInvalid.value) {
     errorMessage.value = props.passwordPrompt.texts.invalidMessage;
   } else if (result.errorCode === 'timeout') {
     errorMessage.value = props.passwordPrompt.texts.timeoutMessage;
@@ -76,26 +78,35 @@ function handleCancel() {
     :primary-label="isBusy ? passwordPrompt.texts.busyLabel : passwordPrompt.texts.submitLabel"
     :primary-disabled="!canSubmit"
     :primary-attrs="{ class: 'sd-password-prompt__btn sd-password-prompt__btn--submit' }"
-    @keydown.enter.prevent="handleSubmit"
     @primary="handleSubmit"
     @secondary="handleCancel"
   >
     <p class="sd-password-prompt__description">{{ passwordPrompt.texts.description }}</p>
 
     <FormTextInput
+      ref="field"
       v-model="password"
       type="password"
       class="sd-password-prompt__field"
       input-class="sd-password-prompt__input"
       :placeholder="passwordPrompt.texts.placeholder"
-      :disabled="isBusy"
+      :readonly="isBusy"
+      :aria-busy="isBusy"
+      :aria-invalid="isInvalid && errorMessage ? 'true' : undefined"
+      :aria-describedby="errorMessage ? `sd-password-error-${surfaceId}` : undefined"
       autocomplete="current-password"
       :aria-label="passwordPrompt.texts.inputAriaLabel"
+      @keydown.enter.prevent="handleSubmit"
     />
 
-    <p v-if="errorMessage" class="sd-password-prompt__error" role="alert">
+    <div
+      :id="`sd-password-error-${surfaceId}`"
+      class="sd-password-prompt__error"
+      aria-live="assertive"
+      aria-atomic="true"
+    >
       {{ errorMessage }}
-    </p>
+    </div>
   </DialogLayout>
 </template>
 
@@ -144,7 +155,7 @@ function handleCancel() {
   padding: var(--sd-ui-password-prompt-input-padding, 8px 10px);
 }
 
-.sd-password-prompt .sd-password-prompt__field:has(:disabled) {
+.sd-password-prompt .sd-password-prompt__field:has([readonly]):not(:focus-within) {
   opacity: var(--sd-ui-password-prompt-input-disabled-opacity, 0.6);
 }
 
@@ -152,5 +163,19 @@ function handleCancel() {
   margin: 0;
   font-size: var(--sd-ui-password-prompt-error-size, 13px);
   color: var(--sd-ui-password-prompt-error-color, #e52215);
+}
+
+.sd-password-prompt__error:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+}
+@media (max-height: 300px) {
+  .sd-password-prompt {
+    --sd-ui-dialog-header-padding: 6px 12px;
+    --sd-ui-dialog-body-padding: 8px 12px;
+    --sd-ui-dialog-body-gap: min(var(--sd-ui-password-prompt-gap, 12px), 6px);
+    --sd-ui-dialog-footer-padding: 6px 12px;
+  }
 }
 </style>

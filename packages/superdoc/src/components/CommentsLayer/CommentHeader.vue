@@ -4,7 +4,7 @@ import { useUiLang } from '../../composables/use-ui-lang.js';
 import { superdocIcons } from '../../icons.js';
 import { computed } from 'vue';
 import type { PropType } from 'vue';
-import { actorIdentitiesMatch, getActorIdentity, normalizeActorName } from '@superdoc/common';
+import { getActorIdentity, normalizeActorName } from '@superdoc/common';
 import { isAllowed, PERMISSIONS } from '../../core/collaboration/permissions.js';
 import { useCommentsStore } from '../../stores/comments-store';
 import Avatar from './Avatar.vue';
@@ -15,7 +15,7 @@ import CommentsDropdown from './CommentsDropdown.vue';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { trackedChangeThreadParentIdForComment } from './tracked-change-threading.js';
 import type { CommentModel } from './use-comment';
-import { isCommentResolved } from './comment-params';
+import { isCommentOwnedByCurrentUser, isCommentResolved } from './comment-params';
 
 type HeaderConfig = { readOnly?: boolean; allowResolve?: boolean };
 
@@ -34,6 +34,10 @@ const props = defineProps({
   comment: {
     type: Object as PropType<CommentModel>,
     required: true,
+  },
+  inCommentsList: {
+    type: Boolean,
+    default: false,
   },
   isPendingInput: {
     type: Boolean,
@@ -69,24 +73,6 @@ const props = defineProps({
 const { proxy, superdoc } = useSuperDocInstance();
 const role = superdoc.config.role;
 const isInternal = superdoc.config.isInternal;
-const isCommentOwnedByCurrentUser = (comment: CommentModel) => {
-  const currentUser = proxy.$superdoc.config.user;
-  const otherUser = { id: comment?.creatorId, email: comment?.creatorEmail };
-  if (actorIdentitiesMatch({ current: currentUser, other: otherUser })) return true;
-
-  const currentIdentity = getActorIdentity(currentUser);
-  const otherIdentity = getActorIdentity(otherUser);
-  if (currentIdentity.hasId || currentIdentity.hasEmail || otherIdentity.hasId || otherIdentity.hasEmail) {
-    return false;
-  }
-
-  const hasImportOrigin = comment?.origin != null || Boolean(comment?.importedAuthor?.name);
-  if (hasImportOrigin) return false;
-
-  const currentName = normalizeActorName(currentUser?.name);
-  const commentName = normalizeActorName(comment?.creatorName);
-  return Boolean(currentName && commentName && currentName === commentName);
-};
 const isTrackedChangeOwnedByCurrentUser = (comment: CommentModel) => {
   const currentUser = proxy.$superdoc.config.user;
   const current = getActorIdentity(currentUser);
@@ -111,7 +97,7 @@ const isTrackedChangeOwnedByCurrentUser = (comment: CommentModel) => {
 };
 const isOwnComment = computed(() => {
   if (props.comment?.trackedChange) return isTrackedChangeOwnedByCurrentUser(props.comment);
-  return isCommentOwnedByCurrentUser(props.comment);
+  return isCommentOwnedByCurrentUser(props.comment, proxy.$superdoc.config.user);
 });
 const trackedChangeThreadParentId = computed(() => trackedChangeThreadParentIdForComment(props.comment));
 
@@ -134,7 +120,6 @@ const trackedChangeDecisionsVisible = computed(() => {
 
 const generallyAllowed = computed(() => {
   if (!props.comment) return false;
-  if (isCommentResolved(props.comment)) return false;
   if (commentsStore.pendingComment) return false;
   if (props.isPendingInput) return false;
   return true;
@@ -143,7 +128,7 @@ const generallyAllowed = computed(() => {
 const resolveIsDisabled = () => props.config.allowResolve === false;
 
 const allowResolve = computed(() => {
-  if (!generallyAllowed.value) return false;
+  if (!generallyAllowed.value || isCommentResolved(props.comment)) return false;
   if (props.comment.trackedChange) {
     if (!trackedChangeDecisionsVisible.value) return false;
   } else if (!commentMutationsVisible.value || resolveIsDisabled()) {
@@ -166,7 +151,7 @@ const allowResolve = computed(() => {
 });
 
 const allowReject = computed(() => {
-  if (!generallyAllowed.value) return false;
+  if (!generallyAllowed.value || isCommentResolved(props.comment)) return false;
   if (!props.comment.trackedChange) return false;
   if (!trackedChangeDecisionsVisible.value) return false;
 
@@ -215,6 +200,7 @@ const allowResolveThread = computed(() => !isTrackedChange.value && resolveInMen
 const allowOverflow = computed(() => {
   if (!generallyAllowed.value) return false;
   if (isTrackedChange.value) return false;
+  if (isCommentResolved(props.comment) && (props.inCommentsList || trackedChangeThreadParentId.value)) return false;
   return getOverflowOptions.value.length > 0;
 });
 
@@ -225,13 +211,13 @@ const getOverflowOptions = computed(() => {
   const resolveThreadAllowed = allowResolveThread.value;
   const options: OverflowOption[] = [];
   if (!props.writeDisabledReason) {
-    const isOwnComment = isCommentOwnedByCurrentUser(props.comment);
+    const isOwnComment = isCommentOwnedByCurrentUser(props.comment, proxy.$superdoc.config.user);
     const context = {
       comment: props.comment,
       currentUser: proxy.$superdoc.config.user,
       superdoc: proxy.$superdoc,
     };
-    if (isOwnComment) options.push({ key: 'edit', label: t('comments.edit') });
+    if (isOwnComment && !isCommentResolved(props.comment)) options.push({ key: 'edit', label: t('comments.edit') });
     const deletePermission = isOwnComment ? PERMISSIONS.COMMENTS_DELETE_OWN : PERMISSIONS.COMMENTS_DELETE_OTHER;
     if (isAllowed(deletePermission, role, isInternal, context)) {
       options.push({ key: 'delete', label: t('comments.delete') });
@@ -279,7 +265,7 @@ const handleSelect = (value: string) => {
 const isImported = computed(() => {
   const hasImportOrigin = props.comment.origin != null || !!props.comment.importedAuthor?.name;
   if (!hasImportOrigin) return false;
-  if (isCommentOwnedByCurrentUser(props.comment)) return false;
+  if (isCommentOwnedByCurrentUser(props.comment, proxy.$superdoc.config.user)) return false;
   return true;
 });
 

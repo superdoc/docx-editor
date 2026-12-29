@@ -11,23 +11,29 @@ vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
 const { SuperDoc } = await import('./SuperDoc.js');
 
 const instances: InstanceType<typeof SuperDoc>[] = [];
+let originalMatchMedia: PropertyDescriptor | undefined;
 
 afterEach(() => {
   for (const instance of instances.splice(0)) instance.destroy();
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+  else Reflect.deleteProperty(window, 'matchMedia');
   vi.unstubAllGlobals();
 });
 
 async function mount(config: Omit<Config, 'selector' | 'ui'> = {}) {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  vi.stubGlobal('matchMedia', (query: string) => ({
+  const matchMedia = (query: string) => ({
     matches: false,
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
-  }));
+  });
+  originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  vi.stubGlobal('matchMedia', matchMedia);
+  Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: matchMedia });
   const selector = document.createElement('div');
   const container = document.createElement('div');
   document.body.append(container, selector);

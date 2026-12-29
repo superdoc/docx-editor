@@ -1,9 +1,10 @@
 import { docs } from 'collections/server';
 import { loader } from 'fumadocs-core/source';
+import { withoutDraftPages } from './draft-pages';
 
 export const source = loader({
   baseUrl: '/',
-  source: docs.toFumadocsSource(),
+  source: withoutDraftPages(docs.toFumadocsSource(), process.env.NODE_ENV === 'development'),
   pageTree: {
     transformers: [
       {

@@ -15,5 +15,5 @@ export interface WebviewSuperDocConfig {
 export declare class SuperDoc {
   constructor(config: WebviewSuperDocConfig);
   destroy(): void;
-  export(options: { format: 'docx' }): Promise<Blob | null | undefined>;
+  export(options: { exportType?: readonly ['docx']; triggerDownload?: boolean }): Promise<Blob | null | undefined>;
 }

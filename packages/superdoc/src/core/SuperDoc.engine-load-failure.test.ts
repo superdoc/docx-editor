@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vite-plus/test';
+import { afterEach, assert, expect, it, vi } from 'vite-plus/test';
 import { configureDefaultV2IntegrationLoader } from './v2-integration/v2-integration.js';
 import { SuperDoc } from './SuperDoc.js';
 
@@ -17,7 +17,7 @@ it('reports why the DOCX Engine failed to load, with the load error as the cause
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const selector = document.createElement('div');
   document.body.append(selector);
-  const failures: Error[] = [];
+  const failures: unknown[] = [];
 
   instances.push(
     new SuperDoc({
@@ -33,8 +33,10 @@ it('reports why the DOCX Engine failed to load, with the load error as the cause
   );
 
   await vi.waitFor(() => expect(failures).toHaveLength(1));
-  expect(failures[0]?.message).toBe(
+  const [failure] = failures;
+  assert.instanceOf(failure, Error);
+  expect(failure.message).toBe(
     `SuperDoc could not load the document editor because the DOCX Engine is not available. The browser could not load the DOCX Engine file ${engineUrl}. Check that the file exists at that URL and that your server sends it with the right Content-Type and CORS headers.`,
   );
-  expect(failures[0]?.cause).toBe(loadError);
+  expect(failure.cause).toBe(loadError);
 });

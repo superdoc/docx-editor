@@ -112,7 +112,10 @@ describe('PasswordPromptDialog', () => {
     await wrapper.find('.sd-password-prompt__btn--submit').trigger('click');
     await nextTick();
 
-    expect(wrapper.find('input[type="password"]').attributes('disabled')).toBeDefined();
+    const input = wrapper.get('input[type="password"]');
+    expect(input.attributes('disabled')).toBeUndefined();
+    expect(input.attributes('readonly')).toBeDefined();
+    expect(input.attributes('aria-busy')).toBe('true');
     expect(wrapper.find('.sd-password-prompt__btn--submit').text()).toContain('Decrypting');
 
     resolveAttempt!({ success: true });
@@ -149,7 +152,10 @@ describe('PasswordPromptDialog', () => {
 
     expect(wrapper.find('.sd-password-prompt__error').exists()).toBe(true);
     expect(wrapper.find('.sd-password-prompt__error').text()).toContain('Incorrect password');
-    expect(wrapper.find('input[type="password"]').attributes('disabled')).toBeUndefined();
+    const input = wrapper.get('input[type="password"]');
+    expect(input.attributes('disabled')).toBeUndefined();
+    expect(input.attributes('readonly')).toBeUndefined();
+    expect(input.attributes('aria-busy')).toBe('false');
   });
 
   it('calls close() on cancel', async () => {
@@ -168,10 +174,13 @@ describe('PasswordPromptDialog', () => {
     expect(wrapper.find('.sd-password-prompt__error').text()).toContain('Incorrect password');
   });
 
-  it('does not show error initially for DOCX_PASSWORD_REQUIRED', () => {
+  it('starts with an empty live region for DOCX_PASSWORD_REQUIRED', () => {
     const wrapper = mountPrompt({ passwordPrompt: { errorCode: 'DOCX_PASSWORD_REQUIRED' } });
 
-    expect(wrapper.find('.sd-password-prompt__error').exists()).toBe(false);
+    const message = wrapper.get('.sd-password-prompt__error');
+    expect(message.attributes('aria-live')).toBe('assertive');
+    expect(message.text()).toBe('');
+    expect(wrapper.get('input[type="password"]').attributes('aria-describedby')).toBeUndefined();
   });
 
   it('uses custom button labels from texts', () => {
@@ -220,8 +229,9 @@ describe('PasswordPromptDialog', () => {
     const attemptPassword = vi.fn(async () => ({ success: true }));
     const wrapper = mountPrompt({ passwordPrompt: { attemptPassword } });
 
-    await wrapper.find('input[type="password"]').setValue('secret');
-    await wrapper.find('.sd-password-prompt').trigger('keydown.enter');
+    const input = wrapper.get('input[type="password"]');
+    await input.setValue('secret');
+    await input.trigger('keydown.enter');
 
     expect(attemptPassword).toHaveBeenCalledWith('secret');
   });

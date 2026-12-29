@@ -186,6 +186,8 @@ export interface ContentControlTarget {
   nodeType: 'sdt';
   nodeId: string;
   ambiguous?: true;
+  /** Owning paragraph of an inline control. Narrows duplicate IDs without choosing the first owner. */
+  paragraphId?: string;
   /** Story containing this content control. Omit for body (backward compatible). */
   story?: StoryLocator;
 }
@@ -251,6 +253,7 @@ interface CreateContentControlCommonInput {
   tag?: string;
   alias?: string;
   lockMode?: LockMode;
+  placeholder?: string;
 }
 
 type CreateContentControlPlacement =
@@ -379,9 +382,7 @@ export interface ContentControlsPatchInput {
   tag?: string | null;
   appearance?: ContentControlAppearance | null;
   color?: string | null;
-  /** V2 rejects the entire patch with CAPABILITY_UNAVAILABLE when this field is defined, including null. */
   placeholder?: string | null;
-  /** V2 rejects the entire patch with CAPABILITY_UNAVAILABLE when this field is defined, including false. */
   showingPlaceholder?: boolean;
   temporary?: boolean;
   tabIndex?: number | null;

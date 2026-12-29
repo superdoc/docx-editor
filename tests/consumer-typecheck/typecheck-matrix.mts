@@ -30,6 +30,7 @@ try {
 console.log();
 
 if (!skipPack) {
+  const { checkPackedDependencies } = await import('./packed-dependencies.mts');
   const internal = process.env.SUPERDOC_EVAL_FAST_BUILD === '1';
   const tarballPath = join(repoRoot, 'packages', 'superdoc', internal ? 'superdoc-internal.tgz' : 'superdoc.tgz');
   if (useExistingTarball) {
@@ -61,12 +62,14 @@ if (!skipPack) {
     const [fontsTarballName] = fontsTarballs;
     const fontsTarballPath = join(fontsPackRoot, fontsTarballName);
     if (!existsSync(fontsTarballPath)) throw new Error(`Expected fonts tarball at ${fontsTarballPath}`);
-    installPackedSuperdocFixture({
+    const fixture = {
       fixtureRoot: __dirname,
       superdocTarball: tarballPath,
       engineTarball: consumerEngineTarball(),
       fontsTarball: fontsTarballPath,
-    });
+    };
+    installPackedSuperdocFixture(fixture);
+    await checkPackedDependencies(fixture);
   } catch (error) {
     console.error(
       'Failed to install fixture from packed SuperDoc packages.',

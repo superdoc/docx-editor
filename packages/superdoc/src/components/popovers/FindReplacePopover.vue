@@ -361,6 +361,8 @@ onMounted(() => {
 }
 
 .sd-find-replace__search-icon {
+  width: 15px;
+  height: 15px;
   color: var(--sd-ui-find-replace-search-icon-color, #9ca3af);
   flex-shrink: 0;
   margin-right: 6px;

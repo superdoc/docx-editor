@@ -53,6 +53,8 @@ export interface HocuspocusBoundedTransportOptions {
   persist(connection: Connection): Promise<unknown>;
   principal?(connection: Connection): string;
   creation?: HocuspocusRoomCreation;
+  admitDefaults?(connection: Connection, frame: Uint8Array): void;
+  composeDefaults?(connection: Connection, payload: Uint8Array): Uint8Array | undefined;
 }
 
 interface TransferMetadata {
@@ -533,7 +535,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
                 decodeUpdateV2(update, ValidationDecoder);
                 applyingUpload = update;
                 try {
-                  applyUpdate(connection.document, update, updateOrigin);
+                  applyUpdate(connection.document, options.composeDefaults?.(connection, update) ?? update, updateOrigin);
                 } finally {
                   applyingUpload = undefined;
                 }
@@ -744,6 +746,7 @@ export function createHocuspocusBoundedTransport(options: HocuspocusBoundedTrans
           const requestsSnapshot = isSyncStepOne(messageType, decoder);
           const applyNative = async () => {
             if (!current()) return;
+            options.admitDefaults?.(connection, bytes);
             const message = new IncomingMessage(bytes);
             message.writeVarString(message.readVarString());
             await messageReceiver(message, connection).apply(connection.document, connection);

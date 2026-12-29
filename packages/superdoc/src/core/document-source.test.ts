@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX, PDF } from '@superdoc/common';
 import { SuperDoc } from '../public/index.js';
@@ -11,7 +12,7 @@ function createInstance(document: DocumentSource): SuperDoc {
   return createConfiguredInstance({ document });
 }
 
-function createConfiguredInstance(config: Pick<Config, 'document' | 'documents'>): SuperDoc {
+function createConfiguredInstance(config: Pick<Config, 'document' | 'documents' | 'modules'>): SuperDoc {
   const selector = window.document.createElement('div');
   window.document.body.append(selector);
 
@@ -58,19 +59,24 @@ describe('Config.document sources', () => {
     const document = instance.config.documents[0];
 
     expect(instance.config.documents).toHaveLength(1);
-    expect(document).toMatchObject({ type: DOCX, name: 'document', data: expect.any(File) });
+    expect(document).toMatchObject({ type: DOCX, name: 'document' });
+    expect(document.data).toBeInstanceOf(File);
     expect(document.data).toMatchObject({ name: 'document', type: DOCX });
   });
 
   it('preserves the filename supplied by an upload wrapper', () => {
-    const instance = createInstance({
-      uid: 'upload-1',
-      name: 'report.pdf',
-      originFileObj: new Blob(['%PDF'], { type: '' }),
+    const instance = createConfiguredInstance({
+      document: {
+        uid: 'upload-1',
+        name: 'report.pdf',
+        originFileObj: new Blob(['%PDF'], { type: '' }),
+      },
+      modules: { pdf: { pdfLib: { getDocument: () => ({ promise: Promise.resolve({ numPages: 0 }) }) } } },
     });
     const document = instance.config.documents[0];
 
-    expect(document).toMatchObject({ type: PDF, name: 'report.pdf', data: expect.any(File) });
+    expect(document).toMatchObject({ type: PDF, name: 'report.pdf' });
+    expect(document.data).toBeInstanceOf(File);
     expect(document.data).toMatchObject({ name: 'report.pdf', type: PDF });
   });
 
@@ -155,13 +161,8 @@ describe('Config.document sources', () => {
   });
 
   it.each(['ArrayBuffer', 'Uint8Array'] as const)('opens a cross-realm %s as a DOCX source', (kind) => {
-    const iframe = window.document.createElement('iframe');
-    window.document.body.append(iframe);
-    const foreignWindow = iframe.contentWindow!.window;
-    const data =
-      kind === 'ArrayBuffer'
-        ? new foreignWindow.Uint8Array([1, 2, 3, 4]).buffer
-        : new foreignWindow.Uint8Array([1, 2, 3, 4]);
+    const foreignBytes = runInNewContext('new Uint8Array([1, 2, 3, 4])') as Uint8Array<ArrayBuffer>;
+    const data = kind === 'ArrayBuffer' ? foreignBytes.buffer : foreignBytes;
 
     expect(data).not.toBeInstanceOf(kind === 'ArrayBuffer' ? ArrayBuffer : Uint8Array);
 

@@ -1,11 +1,10 @@
-import { ref, computed, watch, toRaw, type Ref } from 'vue';
+import { ref, computed, watch, type Ref } from 'vue';
 import { markRawComponent } from '../helpers/mark-raw-component.js';
 import { createWarnOnce, vueComponentDeprecation } from '../helpers/deprecation.js';
 import { isThenable } from '../helpers/object-guards.js';
 import { createReplaceContinuation } from './replace-continuation.js';
 import type { SurfaceManager } from '../core/surface-manager.js';
 import { ENGLISH_I18N, type SuperDocTranslate } from '../core/i18n/create-i18n.js';
-import { searchIsPending } from '../core/internal-search-progress.js';
 import type {
   Editor,
   FindReplaceConfig,
@@ -21,6 +20,7 @@ type FindReplaceSearchQuery = (...args: Parameters<SearchController['find']>) =>
 
 export type FindReplaceSearch = Pick<SearchController, 'next' | 'previous' | 'clear' | 'replace' | 'replaceAll'> & {
   getSnapshot: () => Partial<SearchSnapshot>;
+  subscribe: (listener: (event: { snapshot: Partial<SearchSnapshot> }) => void) => () => void;
 } & (
     | { find: FindReplaceSearchQuery; search?: FindReplaceSearchQuery }
     | { find?: undefined; search: FindReplaceSearchQuery }
@@ -114,6 +114,7 @@ export function useFindReplace({
   const showReplace = ref(false);
   const matchCount = ref(0);
   const activeMatchIndex = ref(-1);
+  const replaceRowAvailable = ref(false);
   const canReplaceState = ref(true);
   const canReplaceAllState = ref(true);
   const replacePending = ref(false);
@@ -137,7 +138,7 @@ export function useFindReplace({
   const canReplaceAllComputed = computed(() => canReplaceComputed.value && canReplaceAllState.value);
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let syncInterval: ReturnType<typeof setInterval> | null = null;
+  let unsubscribeSearch: (() => void) | null = null;
 
   function resolveSearch(): FindReplaceSearch | null {
     try {
@@ -154,10 +155,17 @@ export function useFindReplace({
     const slice: Partial<SearchSlice> = typeof snapshot === 'object' ? snapshot : {};
     matchCount.value = typeof slice.total === 'number' ? slice.total : 0;
     activeMatchIndex.value = typeof slice.activeIndex === 'number' ? slice.activeIndex : -1;
-    canReplaceState.value = slice.canReplace === true;
+    const settled = searchHasSettled(snapshot);
+    if (settled) replaceRowAvailable.value = slice.canReplace === true;
+    canReplaceState.value = settled && slice.canReplace === true;
     canReplaceAllState.value =
       typeof slice.canReplaceAll === 'boolean' ? slice.canReplaceAll : slice.canReplace === true;
     searchError.value = slice.reason === 'search-invalid-pattern' ? currentTexts.invalidPatternLabel : null;
+  }
+
+  function searchHasSettled(snapshot: unknown): boolean {
+    if (!snapshot || typeof snapshot !== 'object' || !('status' in snapshot)) return true;
+    return snapshot.status !== 'pending' && snapshot.status !== 'stale';
   }
 
   function markSearchStale() {
@@ -181,19 +189,20 @@ export function useFindReplace({
       matchCountIsCurrent.value = true;
       return;
     }
+    let slice: unknown;
     try {
       const commonOptions = {
         caseSensitive: caseSensitive.value,
         regex: regex.value,
       };
       const includeTrackedDeletions = resolveConfig().includeDeletedText === true;
-      const slice =
+      slice =
         typeof search.find === 'function'
           ? search.find(findQuery.value, { ...commonOptions, includeTrackedDeletions })
           : search.search(findQuery.value, { ...commonOptions, includeDeletedText: includeTrackedDeletions });
       applySlice(slice);
     } catch {}
-    searchAwaitingResult = searchIsPending(toRaw(search));
+    searchAwaitingResult = !searchHasSettled(slice);
     matchCountIsCurrent.value = !searchAwaitingResult;
   }
 
@@ -283,27 +292,33 @@ export function useFindReplace({
     }
   }
 
-  function syncFromSearchSession() {
-    if (!currentSearch) return;
-    try {
-      applySlice(currentSearch.getSnapshot());
-    } catch {}
-    if (searchAwaitingResult && !searchIsPending(toRaw(currentSearch))) {
+  function syncFromSearchSnapshot(snapshot: unknown) {
+    applySlice(snapshot);
+    if (searchAwaitingResult && searchHasSettled(snapshot)) {
       searchAwaitingResult = false;
       matchCountIsCurrent.value = true;
     }
   }
 
-  function startPolling() {
-    stopPolling();
-    syncInterval = setInterval(syncFromSearchSession, 200);
+  function followSearchSession() {
+    stopFollowingSearchSession();
+    const search = currentSearch;
+    if (!search || typeof search.subscribe !== 'function') return;
+    try {
+      unsubscribeSearch = search.subscribe((event) => {
+        if (search === currentSearch && event?.snapshot) syncFromSearchSnapshot(event.snapshot);
+      });
+    } catch {}
   }
 
-  function stopPolling() {
+  function stopFollowingSearchSession() {
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = null;
-    if (syncInterval) clearInterval(syncInterval);
-    syncInterval = null;
+    const unsubscribe = unsubscribeSearch;
+    unsubscribeSearch = null;
+    try {
+      unsubscribe?.();
+    } catch {}
   }
 
   function resetState() {
@@ -316,6 +331,7 @@ export function useFindReplace({
     showReplace.value = false;
     matchCount.value = 0;
     activeMatchIndex.value = -1;
+    replaceRowAvailable.value = false;
     canReplaceState.value = true;
     canReplaceAllState.value = true;
     replacePending.value = false;
@@ -426,7 +442,7 @@ export function useFindReplace({
       hasMatches,
       canReplace: canReplaceComputed,
       canReplaceAll: canReplaceAllComputed,
-      replaceCanMutate: canReplaceState,
+      replaceCanMutate: replaceRowAvailable,
       replacePending,
       ignoreDiacriticsSupported,
       regexSupported,
@@ -691,13 +707,13 @@ export function useFindReplace({
       isOpen.value = true;
       opening = false;
 
-      startPolling();
+      followSearchSession();
 
       const handleId = surfaceHandle.id;
 
       void surfaceHandle.result.then(() => {
         if (currentSurfaceHandle?.id === handleId) {
-          stopPolling();
+          stopFollowingSearchSession();
           clearEditorSession(currentEditor);
           currentSurfaceHandle = null;
           isOpen.value = false;
@@ -730,7 +746,7 @@ export function useFindReplace({
 
   function destroy() {
     destroyed = true;
-    stopPolling();
+    stopFollowingSearchSession();
     close();
     currentEditor = null;
     currentSearch = null;

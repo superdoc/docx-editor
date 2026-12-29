@@ -5,8 +5,8 @@
   "scripts": {
     "dev": "wrangler dev --port 8791",
     "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "typecheck": "node ../../../scripts/test-package-command.mts tsc --noEmit",
+    "test": "node ../../../scripts/test-package-command.mts --shell 'tsx --test tests/*.test.ts'"
   },
   "dependencies": {
     "partyserver": "0.5.10",

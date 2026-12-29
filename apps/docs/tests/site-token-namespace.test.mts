@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
-import { relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const docsRoot = fileURLToPath(new URL('..', import.meta.url));
+const docsRoot = process.env.SUPERDOC_SOURCE_ROOT
+  ? join(process.env.SUPERDOC_SOURCE_ROOT, 'public/apps/docs')
+  : fileURLToPath(new URL('..', import.meta.url));
 const skipped = new Set(['node_modules', 'out', '.next', '.source', 'public']);
 
 async function filesUnder(directory: string, extension: string): Promise<string[]> {

@@ -35,6 +35,7 @@ const getInitials = (name: User['name'], email: User['email']) => {
     <img
       class="user-bg"
       v-if="user.image"
+      :alt="user.name?.trim() || user.email || ''"
       :src="user.image.startsWith('http') ? user.image : `data:image/png;base64,${user.image}`"
     />
     <span class="user-bg" v-else>{{ getInitials(user.name, user.email) }}</span>

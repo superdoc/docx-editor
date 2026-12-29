@@ -65,6 +65,7 @@
         "placeholder": {
           "oneOf": [
             {
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -81,6 +82,22 @@
         "tag": {},
         "target": {
           "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "paragraphId"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "kind": {
+                    "const": "inline"
+                  }
+                }
+              }
+            }
+          ],
           "properties": {
             "ambiguous": {
               "const": true
@@ -96,6 +113,11 @@
             },
             "nodeType": {
               "const": "sdt"
+            },
+            "paragraphId": {
+              "description": "Owning paragraph of an inline control. The control ID must be unique within this paragraph.",
+              "minLength": 1,
+              "type": "string"
             },
             "story": {
               "$ref": "#/$defs/StoryLocator"
@@ -143,6 +165,22 @@
             },
             "contentControl": {
               "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "paragraphId"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "kind": {
+                        "const": "inline"
+                      }
+                    }
+                  }
+                }
+              ],
               "properties": {
                 "ambiguous": {
                   "const": true
@@ -158,6 +196,11 @@
                 },
                 "nodeType": {
                   "const": "sdt"
+                },
+                "paragraphId": {
+                  "description": "Owning paragraph of an inline control. The control ID must be unique within this paragraph.",
+                  "minLength": 1,
+                  "type": "string"
                 },
                 "story": {
                   "$ref": "#/$defs/StoryLocator"
@@ -278,6 +321,22 @@
             },
             "updatedRef": {
               "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "paragraphId"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "kind": {
+                        "const": "inline"
+                      }
+                    }
+                  }
+                }
+              ],
               "properties": {
                 "ambiguous": {
                   "const": true
@@ -293,6 +352,11 @@
                 },
                 "nodeType": {
                   "const": "sdt"
+                },
+                "paragraphId": {
+                  "description": "Owning paragraph of an inline control. The control ID must be unique within this paragraph.",
+                  "minLength": 1,
+                  "type": "string"
                 },
                 "story": {
                   "$ref": "#/$defs/StoryLocator"
@@ -360,6 +424,22 @@
         },
         "contentControl": {
           "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "paragraphId"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "kind": {
+                    "const": "inline"
+                  }
+                }
+              }
+            }
+          ],
           "properties": {
             "ambiguous": {
               "const": true
@@ -375,6 +455,11 @@
             },
             "nodeType": {
               "const": "sdt"
+            },
+            "paragraphId": {
+              "description": "Owning paragraph of an inline control. The control ID must be unique within this paragraph.",
+              "minLength": 1,
+              "type": "string"
             },
             "story": {
               "$ref": "#/$defs/StoryLocator"
@@ -495,6 +580,22 @@
         },
         "updatedRef": {
           "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "paragraphId"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "kind": {
+                    "const": "inline"
+                  }
+                }
+              }
+            }
+          ],
           "properties": {
             "ambiguous": {
               "const": true
@@ -510,6 +611,11 @@
             },
             "nodeType": {
               "const": "sdt"
+            },
+            "paragraphId": {
+              "description": "Owning paragraph of an inline control. The control ID must be unique within this paragraph.",
+              "minLength": 1,
+              "type": "string"
             },
             "story": {
               "$ref": "#/$defs/StoryLocator"

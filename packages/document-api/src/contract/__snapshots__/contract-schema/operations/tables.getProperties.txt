@@ -1,7 +1,7 @@
 {
   "definition": {
     "description": "Retrieve layout, style, and authored row and grid column dimensions of a table.",
-    "expectedResult": "Returns a TablesGetPropertiesOutput with direct table layout and style state and optional indexed rows and columns. Row heightPt and grid widthPt are authored points, not rendered sizes. Unspecified dimensions and unstored heightRule are omitted; explicit zero and auto are retained. Existing style options, borders, default cell margins, and cell spacing are included when explicitly set.",
+    "expectedResult": "Returns a TablesGetPropertiesOutput with direct table layout and style state and optional indexed rows and columns. Row heightPt and grid widthPt are authored points, not rendered sizes. Unspecified dimensions and unstored heightRule are omitted; explicit zero and auto are retained. Existing style options, borders, default cell margins, cell spacing, and left indent are included when explicitly set. With includeResolved, resolved.leftIndentPt reports the left indent that applies after the table style and the default table style.",
     "memberPath": "tables.getProperties",
     "metadata": {
       "deterministicTargetResolution": true,
@@ -38,6 +38,10 @@
         }
       ],
       "properties": {
+        "includeResolved": {
+          "description": "Include resolved values that apply after the table style and the default table style. Default false.",
+          "type": "boolean"
+        },
         "nodeId": {
           "type": "string"
         },
@@ -296,6 +300,10 @@
             "rtl"
           ]
         },
+        "leftIndentPt": {
+          "description": "The table's own left indent (tblInd) in points, measured from the text margin. Absent when the table has no tblInd of its own, even when its table style sets one; request includeResolved for the indent that applies.",
+          "type": "number"
+        },
         "nodeId": {
           "type": "string"
         },
@@ -308,6 +316,20 @@
             "auto",
             "pct"
           ]
+        },
+        "resolved": {
+          "additionalProperties": false,
+          "description": "Values after inheritance from the table style and the default table style. Present with includeResolved.",
+          "properties": {
+            "leftIndentPt": {
+              "description": "Left indent in points that applies to the table: its own tblInd, else the indent from its table style (following basedOn), else 0. A table that names no table style, or one the document does not define, uses the default table style. A tblInd of its own with a w:type other than dxa (such as pct) counts as 0, and a style indent counts only as a plain number of twentieths of a point with w:type dxa, matching where SuperDoc draws the table. This is the value stored in the document, not where Word draws the left border: in documents with compatibilityMode below 15, Word measures the indent to the text of the first cell, so the border sits further left by the left cell margin.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "leftIndentPt"
+          ],
+          "type": "object"
         },
         "rows": {
           "description": "Rows in logical table order, with zero-based indices and optional authored dimensions. These are source values, not rendered heights.",

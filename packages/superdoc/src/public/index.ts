@@ -260,6 +260,7 @@ export type { CommentInteractionLevel } from '../core/types/index.js';
 export type { InteractionConfig } from '../core/types/index.js';
 export type { SurfacesConfig } from '../core/types/index.js';
 export type { UIConfig } from '../core/types/index.js';
+export { getSuperDocMessage } from '../core/i18n/create-i18n.js';
 export type { SuperDocTranslations } from '../core/i18n/create-i18n.js';
 export type { UpgradeToCollaborationOptions } from '../core/types/index.js';
 export type { UpgradeToCollaborationResult } from '../core/types/index.js';

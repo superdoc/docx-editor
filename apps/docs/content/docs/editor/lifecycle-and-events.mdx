@@ -59,6 +59,7 @@ reports committed changes, and `onX()` reports an interaction.
 | Is the document locked, and is collaboration still connected? | [`onLocked`](/editor/locks-and-protection#coordinate-editors-with-the-document-lock), `onCollaborationConnectionChange` |
 | Did the built-in comments list appear or disappear?           | [`onCommentsListChange`](/editor/built-in-ui/comments#show-every-comment-and-change-in-your-panel)                      |
 | What changed in the document?                                 | `superdoc.ui.document.onChange()`                                                                                       |
+| Did Undo or Redo bring back tracked changes?                  | [`onTrackedChangesRestored`](/editor/review-workflow#reconcile-undo-and-redo)                                           |
 | What is the zoom, the mode, or the undo depth right now?      | `superdoc.ui.zoom`, `superdoc.ui.document`, `superdoc.ui.history`                                                       |
 
 An instance event is deprecated once its `superdoc.ui` replacement reports everything the event reported. Deprecated

@@ -1,0 +1,139 @@
+---
+title: Yjs compatibility and recovery
+navTitle: Yjs compatibility
+description: Check the writer build, protect custom data and upgrade or restore a SuperDoc room without losing accepted edits.
+---
+
+**Check the build and the room separately.** Look for `"superdocYjsContract": "v2-ts/1"` in the installed SuperDoc `package.json`. Check the [room contract](/editor/collaboration/yjs-reference) and [verify the room](/editor/collaboration/yjs-reference#identify-the-room) is committed with schema 2.0.
+
+You can read valid records from older rooms. Before you write, [check which builds have changed the room](#decide-what-you-can-use). If you need to recover a room, [start with a copy](#upgrade-or-restore-a-room).
+
+## What can change
+
+Patch and minor releases must preserve the documented paths, fields, types, meanings, defaults, absence rules and relationships. **Breaking a link between records is a breaking change**, even if the fields stay the same.
+
+This covers unit IDs and kinds, story order, comment and marker links, retirement, formatting, table membership, tracked content and supported edit effects. Internal allocation, equivalent encodings and transaction counts can vary. The contract grants no right to write arbitrary binary updates.
+
+Covered writers must preserve unfamiliar fields, nested shared types and linked records through open, conversion, edits, moves, Undo, save and reopen. If they cannot, they must refuse before losing data.
+
+### Keep application data in the room
+
+Start custom keys with `x-`. SuperDoc reserves that prefix for applications across patch and minor releases. In a paragraph's `pPr` map, include a colon, as in `x-acme:status`. This avoids collisions with imported XML names. Use this pattern for strings, numbers, booleans, objects and shared types.
+
+Other names can become SuperDoc properties. These include `locked`, `lockedBy`, `typed` followed by an uppercase letter or colon, and prefixes `field:`, `restored:`, `provenance:` and `revisionDecision:`.
+
+**Keep the Yjs checkpoint and updates.** A DOCX export omits custom paragraph values and text attributes. Reimporting the file cannot recover them.
+
+#### What happens to custom data
+
+The paragraph rules cover main-story blocks and their `structuralRefs` and `pPr` maps. For custom `Y.Text` attributes, see the last row.
+
+| Operation                                                                                           | Result                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edit a paragraph, track a deletion or move, move or sort a table, or reject those changes           | Custom data stays with the paragraph.                                                                                                                            |
+| Reject tracked formatting                                                                           | Restores the prior room properties, style and list assignment, even if they differ from the file.                                                                |
+| Split a paragraph                                                                                   | Block data stays on the first part. Both parts get `pPr` and `structuralRefs` data.                                                                              |
+| Join paragraphs with the same custom key                                                            | Keeps the first paragraph's value.                                                                                                                               |
+| Delete a paragraph, list item, table content or text across paragraphs                              | Removed paragraphs lose their data. Clearing the document keeps only the first paragraph's data.                                                                 |
+| Accept a tracked deletion or tracked replacement of content-control content                         | Removed paragraphs lose their data.                                                                                                                              |
+| Track a table-to-text conversion with custom paragraph data                                         | SuperDoc refuses the conversion.                                                                                                                                 |
+| [Delete and restore text](/editor/collaboration/yjs-model#pair-boundaries-and-recover-deleted-text) | Attributes follow surviving characters, including partial decisions, typing inside a deletion, formatting decisions and runs inside fields or expanded controls. |
+
+**Imported XML.** Preserve existing local names such as `x-status`. A value counts as XML only if it is one complete element with the same local name and a bound prefix or explicit default namespace. Check bindings in the source part. Under `x-status`, `<e:x-status xmlns:e="urn:example"/>` goes into the DOCX. Under `x-acme:status` the same string stays in the room.
+
+**File replacement** starts a new generation. It replaces `content`, `package`, `shards` and room `meta`, including unfamiliar keys there. Entries in `capabilities` and roots outside SuperDoc's ownership remain.
+
+#### What to verify yourself
+
+A value SuperDoc cannot copy, such as a nested Yjs document, causes failure before writing. Pasting into a paragraph whose comment marker holds a nested document remains unverified.
+
+Test custom paragraph data on a copy before relying on it in these cases.
+
+- Headers, footers, notes and text boxes.
+- Document comparisons, image operations, templates and repeating sections.
+- Updates to tables of contents, captions, indexes, citations and cross-references.
+- Copying a content control or setting its text.
+
+### Classify an upgrade
+
+| Change                                                                                 | What to do                                                                                                                           |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| New optional field                                                                     | Compatible if existing reads keep their meaning and writers preserve unfamiliar data. Keep the field even if you ignore it.          |
+| New variant                                                                            | Older readers must still interpret existing cases safely. Mark new cases unknown and withhold decisions that depend on them.         |
+| Missing optional value                                                                 | Apply only the documented absence rule. Distinguish absence from a stored default.                                                   |
+| Required ID missing, conflicting or ambiguous                                          | Leave the reference unresolved. Never infer it from position, display name or a previous occurrence.                                 |
+| Different room key, unknown schema, incomplete bootstrap or missing dependencies       | Keep the original. Obtain the complete matching room or a documented migration.                                                      |
+| Removal or changed type, meaning, default, key or relationship that invalidates a read | Requires a major release, migration instructions, a tested upgrade and recovery procedure, even if the schema number stays the same. |
+
+Newer readers must handle covered older data without inventing values. Older readers may use unaffected reads under the same contract. Rebuilding from known fields alone can lose data. Keep an incompatible writer read-only or [reject the change before application](/editor/collaboration/yjs-admission).
+
+## Version-specific evidence
+
+Read `node_modules/superdoc/package.json` from disk **before bundling**. Use the exact dependency your deployment resolves. The package does not export this file as a module.
+
+- **Covered build.** Coverage starts with the V2 TypeScript implementation declaring `"superdocYjsContract": "v2-ts/1"`. No announcement or activation is required. Compatible successors must retain the declaration and coverage, including `shardId`, `shardKind` and their joins.
+- **Covered room.** Require committed data with numeric room and descriptor schema 2.0, story 1.2 and package part 1.0.
+- **Deployment records.** Record the package name, version, contract value, immutable build identity and exact `@superdoc/docx-engine` version pinned in the manifest. Keep the same association on servers. A wrapper version, room field or client claim cannot identify the implementation.
+- **Other writers.** A missing or different declaration cannot establish support, regardless of version. Other engines have no implied write compatibility. The SDK (`@superdoc/sdk`) and CLI have separate versions and do not declare `superdocYjsContract`. Treat rooms they create or change as last written by an unknown writer. Apply step 4 below.
+
+### Decide what you can use
+
+1. **Identify the revision.** Restore the server's accepted generation and revision on a copy. [Check the baseline](/editor/collaboration/yjs-reference#check-the-baseline), including ID, completed bootstrap, descriptors, versions and seeding. A generation mismatch or log gap prevents a complete read. Report specific missing dependencies and keep independent results.
+2. **Read a snapshot.** Check types, unique identities, references, order and source data for each read, even with older writers. A missing comment alone cannot prove deletion. Current data cannot prove past preservation.
+3. **Audit an interval.** Start with trusted state and all ordered proposals and accepted corrections through the end. Claims about a writer require its recorded build and surrounding host events. With mixed or unknown writers report observable differences and resolved effects only. Avoid inferring intent, creator or lossless history.
+4. **Allow writes.** Admit only writers verified for those operations. Check a new room's import against its package. Rooms written exclusively by covered builds need no further baseline check, even when returning to an earlier covered build. For other rooms, use the checks below.
+5. **If verification fails**, preserve the original, isolate the operation and recover from the last trusted state. If you cannot restore provenance, keep valid snapshot reads and withhold decisions that need the missing evidence. A version number alone cannot qualify a rollback writer.
+
+#### Older, mixed or unknown writers
+
+An older build lacks the declaration. A mixed room has at least one uncovered writer.
+
+1. Stop competing writers and [restore a copy](#upgrade-or-restore-a-room).
+2. Compare required content, identities, pending revisions, linked assets and unfamiliar data before and after a covered open, save and reopen.
+3. Require a recoverable checkpoint, every required input and matching results. A qualifying schema-2 room needs no schema conversion.
+4. Record this revision as the new write baseline and list allowed clients. Repeat this check only for writers joining after that baseline. It cannot recover lost ownership evidence or certify earlier history.
+
+#### Earlier releases
+
+[Client declarations](/editor/collaboration/read-authorship-on-your-server) and the [story edit signal](/editor/collaboration/observe-edits) keep their own rules. Older clients can omit declarations. These observations do not extend the guarantee to earlier builds.
+
+| Operation              | 2.42.0 with engine 0.41.0                                                                                                                                                                                                                   | 2.43.0 with engine 0.42.0                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Identify               | Verified room-name lookup. This is the storage comparison baseline.                                                                                                                                                                         | Verified room-name lookup.                                                                   |
+| Open                   | A mounted editor opening a plain comment converted it to a shared map and lost an unfamiliar field before the read. A read-only server could refuse persistence while a typed host still changed its local copy.                            | Equivalent startup preservation unverified.                                                  |
+| Read and edit          | Two imported comment shapes with Yjs 13.6.33 kept the same target after insertion.                                                                                                                                                          | Same bounded result. Neither result covers arbitrary edits.                                  |
+| Verify a range         | An unresolved foreign end still produced a public target and export from cached offsets.                                                                                                                                                    | Same failure to prove the stored endpoint from projected results.                            |
+| Preserve comments      | A plain-record rewrite can drop unknown fields even during unrelated edits. Marker cleanup can match unrelated objects by ID.                                                                                                               | Plain-record preservation remains unsafe. The cleanup code checks object kind as well as ID. |
+| Validate proposals     | No general permission guarantee. Check the exact classifier, host evidence and supported operation.                                                                                                                                         | Same limit.                                                                                  |
+| Restart and export     | A headless reader returned and exported stale comment bodies after restart for plain and shared records. In separate checks, 42 edit and restart sequences completed, but 18 of 126 XML comparisons lost two text-box paragraph attributes. | Equivalent restart and export coverage unverified.                                           |
+| Undo and mixed editing | No general mixed-version or offline editing qualification.                                                                                                                                                                                  | Undo can fail after another author changes document font settings. Check both authors' work. |
+| Roll back              | The stale reads and export losses prevent an unconditional rollback recommendation.                                                                                                                                                         | General rollback unverified.                                                                 |
+
+For 2.37.0 and 2.41.1, only room-name lookup with `resolveCollaborationRoomName` was checked here. The operations above remain unverified for 2.43.1. The patch number alone establishes neither success nor failure.
+
+### Compatibility checks for upgrades
+
+Every compatible release must pass SuperDoc's unchanged `v2-ts/1` room checks with the earlier inputs and expected results. New expectations cannot replace a promise. For example, changing which markers count as live breaks compatibility if it changes a documented range.
+
+SuperDoc must check these results in every documented view before and after upgrade.
+
+- **Reads.** Verify joins, precedence, removal rules, UTF-16 positions, marker eligibility, surviving styles and table properties, and pending revisions.
+- **Writes.** Check direct and tracked effects, complete inspection of supported proposals and an unchanged accepted room on refusal.
+- **Persistence.** Compare unfamiliar fields and nested types in plain and shared comment records through open, edits, Undo, save and restart. Verify the reopened body and export match the accepted revision.
+- **Concurrency.** Check both delivery orders, stale records and independent Undo. Keep ordered server corrections and earlier replay values. A snapshot can lack that history.
+
+Disable affected writes if a build loses data or returns stale content. Test mixed versions and rollback separately.
+
+### Inspect without changing the source
+
+Inspect an isolated copy. Compare root names, encoded state, local updates, server acceptance and storage writes separately. A new root can leave the bytes unchanged. A local conversion can occur even when the server refuses persistence.
+
+Check relative positions before comparing displayed targets. Retain pending work until a verified writer can preserve it.
+
+## Upgrade or restore a room
+
+1. **Pause writes.** Finish or isolate in-flight proposals. [Save the accepted room](/editor/collaboration/save-and-restore-a-room) with key, schema, generation, revision, complete binary checkpoint, ordered later updates, linked assets and matching ownership history. Store pending edits separately with base and sender.
+2. **Restore a copy.** Replay through the last acknowledged revision. A state vector or DOCX alone cannot restore Yjs state. Verify identity, complete content, people, threads, ranges and tracked changes. Reading must never seed or migrate the room.
+3. **Migrate by source version.** For V1, follow [Upgrade a document](/editor/collaboration/upgrade-a-document). Test intended reader and writer combinations on the copy. Check unfamiliar data after unrelated edits, reconnect and reopen.
+4. **Switch** only when accepted history and links survive. [Reject stale writes](/editor/collaboration/reject-stale-writes) from the previous generation. Recheck pending work against the new base and permissions before submitting.
+5. **To recover**, keep both copies. Restore the last verified state and account for every later accepted edit before allowing writes. If the previous writer cannot represent newer work, stay read-only until recovery is lossless.

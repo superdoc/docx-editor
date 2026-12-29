@@ -13,9 +13,14 @@ import {
   useSlots,
   watch,
 } from 'vue';
-import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER, TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD } from './toolbar-focus-helpers.js';
+import {
+  toolbarControlMarker,
+  TOOLBAR_DROPDOWN_FOCUS_TRIGGER,
+  TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD,
+} from './toolbar-focus-helpers.js';
+import { focusToolbarTabStop, getToolbarNavigationRoot } from './toolbar-roving-focus.js';
 import type { CSSProperties, PropType } from 'vue';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../../../helpers/uuid.js';
 import type { ToolbarItemOption as DropdownOption } from '../built-in-toolbar.js';
 import { useUiLang } from '../../../composables/use-ui-lang.js';
 import { usePortalTarget } from '../../../core/theme/theme-scope.js';
@@ -103,6 +108,10 @@ const computedMenuProps = computed((): DropdownMenuProps => {
 
 const computedMenuAttrs = computed(() => {
   const { class: _class, style: _style, ...rest } = computedMenuProps.value;
+  if (rest.role === 'menu' && !hasCustomMenu.value && !props.options.length) {
+    delete rest['aria-activedescendant'];
+    return { ...rest, role: 'group' };
+  }
   return rest;
 });
 
@@ -199,15 +208,16 @@ const getNodeProps = (option: DropdownOption) => {
   return props.nodeProps(option) || {};
 };
 
+const isRenderOption = (option: MaybeOption) => option?.type === 'render';
+const isOptionDisabled = (option: MaybeOption) => props.disabled || option?.disabled;
+const isOptionNavigable = (option: MaybeOption) => !isOptionDisabled(option) && !isRenderOption(option);
+
 const onOptionClick = (option: DropdownOption) => {
-  if (option?.disabled) return;
-  if (option?.type === 'render') return;
+  if (!isOpen.value || !isOptionNavigable(option)) return;
   emit('select', option?.key, option);
   close();
 };
 
-const isRenderOption = (option: MaybeOption) => option?.type === 'render';
-const isOptionNavigable = (option: MaybeOption) => !option?.disabled && option?.type !== 'render';
 const hasIcon = (option: MaybeOption) => typeof option?.icon === 'function' || Boolean(option?.icon);
 const renderIcon = (option: MaybeOption): unknown => {
   if (typeof option?.icon === 'function') return option.icon(option);
@@ -280,16 +290,6 @@ const moveKeyboardIndex = (direction: number) => {
   keyboardIndex.value = navigableIndexes[nextPosition];
 };
 
-const selectKeyboardOption = () => {
-  let option: MaybeOption = props.options[keyboardIndex.value];
-  if (!isOptionNavigable(option)) {
-    const firstIndex = getNavigableIndexes()[0];
-    option = firstIndex === undefined ? null : props.options[firstIndex];
-  }
-  if (!option) return;
-  onOptionClick(option);
-};
-
 const RenderOption = defineComponent({
   name: 'ToolbarDropdownRenderOption',
   props: {
@@ -348,7 +348,7 @@ const findPopupButtonOrFirstFocusableInTrigger = (trigger: HTMLElement | null | 
 };
 const rememberTriggerFocusTarget = () => {
   const trigger = triggerRef.value;
-  const active = document.activeElement;
+  const active = trigger && activeElementFor(trigger);
 
   openedByKeyboard.value = Boolean(trigger && active instanceof HTMLElement && trigger.contains(active));
   if (openedByKeyboard.value) {
@@ -359,15 +359,23 @@ const rememberTriggerFocusTarget = () => {
   triggerFocusTargetRef.value = findPopupButtonOrFirstFocusableInTrigger(trigger);
 };
 
-const focusTrigger = () => {
+const focusEnclosingTrigger = inject(TOOLBAR_DROPDOWN_FOCUS_TRIGGER, null);
+const focusTrigger = (marker?: string | null) => {
+  const trigger = triggerRef.value;
+  if (!trigger?.isConnected) {
+    focusEnclosingTrigger?.(marker);
+    return;
+  }
+  if (props.disabled) {
+    const root = getToolbarNavigationRoot(trigger);
+    if (root) focusToolbarTabStop(root);
+    return;
+  }
   const remembered = triggerFocusTargetRef.value;
-  if (remembered instanceof HTMLElement && document.contains(remembered)) {
+  if (remembered instanceof HTMLElement && trigger.contains(remembered)) {
     remembered.focus();
     return;
   }
-
-  const trigger = triggerRef.value;
-  if (!trigger) return;
 
   const fallback = findPopupButtonOrFirstFocusableInTrigger(trigger);
 
@@ -384,48 +392,82 @@ defineExpose({ focusTrigger });
 provide(TOOLBAR_DROPDOWN_FOCUS_TRIGGER, focusTrigger);
 provide(TOOLBAR_DROPDOWN_OPENED_BY_KEYBOARD, readonly(openedByKeyboard));
 
+const activeElementFor = (target: HTMLElement) => {
+  const root = target.getRootNode();
+  return (root instanceof ShadowRoot ? root.activeElement : null) ?? target.ownerDocument.activeElement;
+};
+
+const returnFocusIfClosed = (target: HTMLElement) => {
+  const marker = toolbarControlMarker(triggerFocusTargetRef.value);
+  requestAnimationFrame(() => {
+    const active = activeElementFor(target);
+    if (active !== target && active !== target.ownerDocument.body) return;
+    if (!triggerRef.value?.isConnected || !isOpen.value) focusTrigger(marker);
+  });
+};
+
+const blockDisabledActivation = (event: MouseEvent | KeyboardEvent) => {
+  const target = event.composedPath()[0];
+  if (!(target instanceof Element) || !target.closest('[aria-disabled="true"]')) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  return true;
+};
+
+// SD-11212: Native buttons activate on Space release, which may be several frames after keydown.
+const handleMenuClick = (event: MouseEvent) => {
+  if (blockDisabledActivation(event)) return;
+  const target = event.target;
+  if (event.detail !== 0 || !(target instanceof HTMLElement)) return;
+  if (target.matches('button[role^="menuitem"], a[href]') && activeElementFor(target) === target) {
+    returnFocusIfClosed(target);
+  }
+};
+
 const handleKeyDown = (event: KeyboardEvent) => {
-  if (!isOpen.value) return;
+  if (!isOpen.value || event.isComposing) return;
 
   const { key } = event;
-  const supportedKeys = ['Escape', 'ArrowDown', 'ArrowUp', 'Enter'];
-  if (!supportedKeys.includes(key)) return;
-
+  const target = event.composedPath()[0];
+  const inMenu = target instanceof HTMLElement && menuRef.value?.contains(target);
+  const inTrigger = target instanceof HTMLElement && triggerRef.value?.contains(target);
   if (key === 'Escape') {
     if (!props.closeOnEscape) return;
-    event.preventDefault();
     close();
-    nextTick(() => {
-      requestAnimationFrame(focusTrigger);
-    });
+    const inEditor =
+      toolbarOwnerId &&
+      target instanceof HTMLElement &&
+      target.matches('[data-v2-ime-host], [data-editor-host="v2"]') &&
+      target.closest('[data-superdoc-ui-owner]')?.getAttribute('data-superdoc-ui-owner') === toolbarOwnerId;
+    if (!inMenu && !inTrigger && !inEditor && target !== document.body && target !== document) return;
+    event.preventDefault();
+    returnFocusIfClosed(target instanceof HTMLElement ? target : document.body);
     return;
   }
 
-  if (hasRenderOptions.value || hasCustomMenu.value) return;
+  if (inMenu && (key === 'Enter' || key === ' ')) {
+    if (blockDisabledActivation(event)) return;
+    if (
+      !(target instanceof HTMLButtonElement) &&
+      target.matches('[role^="menuitem"], .toolbar-dropdown-option') &&
+      activeElementFor(target) === target
+    ) {
+      returnFocusIfClosed(target);
+    }
+  }
 
+  if ((!inMenu && !inTrigger) || hasRenderOptions.value || hasCustomMenu.value) return;
+
+  if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
   event.preventDefault();
-
-  if (key === 'ArrowDown') {
-    moveKeyboardIndex(1);
-    focusKeyboardIndex();
-    return;
-  }
-
-  if (key === 'ArrowUp') {
-    moveKeyboardIndex(-1);
-    focusKeyboardIndex();
-    return;
-  }
-
-  if (key === 'Enter') {
-    selectKeyboardOption();
-  }
+  moveKeyboardIndex(key === 'ArrowDown' ? 1 : -1);
+  focusKeyboardIndex();
 };
 
 const MENU_FOCUS_SELECTOR = '[role^="menuitem"], [role="option"], [role="menu"], .toolbar-dropdown-option';
 const closeAndReturnToTriggerOnTab = (event: KeyboardEvent) => {
   if (!isOpen.value || event.key !== 'Tab' || event.defaultPrevented) return;
-  const target = event.target;
+  const target = event.composedPath()[0];
   if (!(target instanceof Element) || !target.matches(MENU_FOCUS_SELECTOR)) return;
   const insideOwnSurface = triggerRef.value?.contains(target) || menuRef.value?.contains(target);
   if (!insideOwnSurface && !target.closest('[data-sd-part="dropdown-menu"]')) return;
@@ -501,6 +543,7 @@ onBeforeUnmount(() => {
         <div
           v-if="isOpen"
           ref="menuRef"
+          @click.capture="handleMenuClick"
           :lang="uiLang.surface"
           data-sd-part="dropdown-menu"
           :class="mergedMenuClass"
@@ -518,14 +561,16 @@ onBeforeUnmount(() => {
               option.class,
               option.props?.class,
               {
-                'sd-disabled': option.disabled,
+                'sd-disabled': isOptionDisabled(option),
                 'sd-render': isRenderOption(option),
                 'toolbar-dropdown-option--described': option.description && !isRenderOption(option),
               },
             ]"
             tabindex="-1"
             @click="onOptionClick(option)"
+            @keydown.enter.space.self.prevent="onOptionClick(option)"
             v-bind="{ ...option.props, ...getNodeProps(option) }"
+            :aria-disabled="isOptionDisabled(option) || undefined"
             :aria-describedby="
               option.description && !isRenderOption(option) ? `${descriptionIdPrefix}-${index}` : undefined
             "
@@ -632,7 +677,7 @@ onBeforeUnmount(() => {
   height: 12px;
 }
 
-.toolbar-dropdown-option:hover {
+.toolbar-dropdown-option:not(.sd-disabled):hover {
   background: var(--sd-ui-dropdown-hover-bg, #d8dee5);
   color: var(--sd-ui-dropdown-hover-text, #47484a);
 }
@@ -647,7 +692,7 @@ onBeforeUnmount(() => {
   color: var(--sd-ui-dropdown-selected-text, #47484a);
 }
 
-.toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render):hover {
+.toolbar-dropdown-menu.high-contrast .toolbar-dropdown-option:not(.sd-render, .sd-disabled):hover {
   background: var(--sd-ui-toolbar-high-contrast-active-bg, #000);
   color: var(--sd-ui-toolbar-high-contrast-active-text, #fff);
 }
@@ -658,7 +703,7 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-dropdown-option.sd-disabled {
-  opacity: 0.5;
+  color: var(--sd-ui-text-muted, #666666);
   cursor: not-allowed;
 }
 

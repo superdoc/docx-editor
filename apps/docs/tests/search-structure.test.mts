@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { structure } from 'fumadocs-core/mdx-plugins';
-import { remarkSearchTableRows, searchStructureOptions } from '../lib/search-structure.ts';
+import { groupYjsSearchParagraphs, remarkSearchTableRows, searchStructureOptions } from '../lib/search-structure.ts';
 
 const lookupPage = `
 ## Removed exports
@@ -52,6 +52,30 @@ test('indexes catalog rows with their key and English text', () => {
   assert.deepEqual(searchContents(catalogPage), [
     { heading: 'toolbar', content: 'Use these keys in `translations`.' },
     { heading: 'toolbar', content: '`toolbar.bold` · Bold' },
-    { heading: 'toolbar', content: '`comments.moreReplies` · \\{count} more replies · `{count}` · Yes' },
+    {
+      heading: 'toolbar',
+      content: '`comments.moreReplies` · \\{count} more replies · `{count}` · Yes',
+    },
   ]);
+});
+
+test('groups short Yjs paragraphs without changing other pages, table rows or section targets', () => {
+  const data = structure(lookupPage, [remarkSearchTableRows], searchStructureOptions);
+  const first = data.contents[0]!;
+  const extra = { ...first, content: 'Check the room.' };
+  const long = { ...first, content: 'x'.repeat(600) };
+  const next = { heading: 'next', content: 'Next section.' };
+  data.contents.unshift(extra, long, extra);
+  data.contents.push(extra, next);
+  const original = structuredClone(data);
+  const grouped = groupYjsSearchParagraphs('/editor/collaboration/yjs-model', data);
+  assert.deepEqual(grouped.contents, [
+    extra,
+    long,
+    { ...first, content: extra.content + '\n' + first.content },
+    ...original.contents.slice(4),
+  ]);
+  assert.deepEqual(grouped.headings, original.headings);
+  assert.deepEqual(data, original);
+  assert.equal(groupYjsSearchParagraphs('/editor/collaboration/overview', data), data);
 });

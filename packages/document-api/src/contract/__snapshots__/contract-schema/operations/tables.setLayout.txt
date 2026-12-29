@@ -1,6 +1,6 @@
 {
   "definition": {
-    "description": "Set the layout mode, preferred width, alignment and direction of the target table. Use autoFitMode \"fitWindow\" to make the table fill the page width.",
+    "description": "Set the layout mode, preferred width, alignment, left indent and direction of the target table. Use autoFitMode \"fitWindow\" to make the table fill the page width.",
     "expectedResult": "Returns a TableMutationResult receipt; reports NO_OP if the table already uses the requested layout mode.",
     "intentAction": "set_layout",
     "intentGroup": "table",
@@ -21,7 +21,8 @@
         "preApply": [
           "TARGET_NOT_FOUND",
           "INVALID_TARGET",
-          "CAPABILITY_UNAVAILABLE"
+          "CAPABILITY_UNAVAILABLE",
+          "INVALID_ARGUMENT"
         ]
       },
       "trackedSupport": "always"
@@ -97,7 +98,17 @@
           ]
         },
         "leftIndentPt": {
-          "type": "number"
+          "description": "Left indent of the table from the text margin, in points, from -1584 to 1584 (22 inches either way). Negative values move the table into the margin. 0 removes the table's own indent, or writes an explicit zero when its table style sets one. null removes the table's own indent so the indent from its table style, or the default table style, applies again.",
+          "oneOf": [
+            {
+              "maximum": 1584,
+              "minimum": -1584,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "nodeId": {
           "type": "string"

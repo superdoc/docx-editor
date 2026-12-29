@@ -2,6 +2,10 @@ editor.sectionBreak
   en:    Section Break
   pt-BR: Quebra de seção
   es:    Salto de sección
+editor.addedPageBreak
+  en:    Added page break
+  pt-BR: Quebra de página adicionada
+  es:    Salto de página añadido
 editor.deletedPageBreak
   en:    Deleted page break
   pt-BR: Quebra de página excluída
@@ -162,6 +166,46 @@ editor.moveTable
   en:    Move table
   pt-BR: Mover tabela
   es:    Mover tabla
+editor.rulerSettings
+  en:    Adjust margins and indents
+  pt-BR: Ajustar margens e recuos
+  es:    Ajustar márgenes y sangrías
+editor.rulerLeftMargin
+  en:    Left margin
+  pt-BR: Margem esquerda
+  es:    Margen izquierdo
+editor.rulerRightMargin
+  en:    Right margin
+  pt-BR: Margem direita
+  es:    Margen derecho
+editor.rulerTopMargin
+  en:    Top margin
+  pt-BR: Margem superior
+  es:    Margen superior
+editor.rulerBottomMargin
+  en:    Bottom margin
+  pt-BR: Margem inferior
+  es:    Margen inferior
+editor.rulerApply
+  en:    Apply
+  pt-BR: Aplicar
+  es:    Aplicar
+editor.rulerCancel
+  en:    Cancel
+  pt-BR: Cancelar
+  es:    Cancelar
+editor.rulerFirstLinePosition
+  en:    First line position
+  pt-BR: Posição da primeira linha
+  es:    Posición de la primera línea
+editor.rulerOtherLinesPosition
+  en:    Other lines position
+  pt-BR: Posição das demais linhas
+  es:    Posición de las demás líneas
+editor.rulerPositionOrigin
+  en:    Measured from the left edge of the text area.
+  pt-BR: A medida começa na borda esquerda da área de texto.
+  es:    Se mide desde el borde izquierdo del área de texto.
 editor.rulerFirstLineIndent
   en:    First Line Indent
   pt-BR: Recuo da primeira linha

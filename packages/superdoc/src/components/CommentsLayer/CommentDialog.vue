@@ -22,17 +22,22 @@ import CommentComposer from './CommentComposer.vue';
 import CommentFormActions from './CommentFormActions.vue';
 import CommentResolvedBadge from './CommentResolvedBadge.vue';
 import { COMMENT_RECONCILIATION_TOKEN, type CommentModel } from './use-comment';
-import { isCommentResolved } from './comment-params';
+import { isCommentOwnedByCurrentUser, isCommentResolved } from './comment-params';
+import { isAllowed, PERMISSIONS } from '../../core/collaboration/permissions.js';
+import { trackedChangeThreadParentIdForComment } from './tracked-change-threading.js';
 import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { useUiLang } from '../../composables/use-ui-lang.js';
+import { selectionTargetFromTextTarget } from '../../public/ui/selection-targets.js';
 import { trackedChangeLabelText } from './tracked-change-review-text.js';
 import { renderCommentHtml } from './comment-urls.js';
 import { commentBodyAsHtml, commentBodyExcerpt } from './comment-text-html.js';
 import { FOCUSABLE_SELECTOR } from '../surfaces/focusable-selector.js';
 import { isFiniteNumber } from '../../helpers/is-finite-number.js';
 import {
+  captureReplyOwner,
   commentEditSessions,
   commentReplySessions,
+  interruptedReplies,
   type CommentEditSession,
   type CommentReplySession,
 } from './comment-dialog-sessions';
@@ -109,7 +114,8 @@ const props = defineProps({
   },
 });
 
-const proxy = useSuperDocInstance().proxy as DialogComponentProxy;
+const { proxy: componentProxy } = useSuperDocInstance();
+const proxy = componentProxy as DialogComponentProxy;
 const superdocStore = useSuperdocStore();
 const piniaCommentsStore = useCommentsStore();
 const commentsStore: DialogCommentsStore = piniaCommentsStore;
@@ -121,8 +127,8 @@ const retireOwnEditSession = () => {
   }
 };
 const retireOwnReplySession = () => {
-  if (commentReplySessions.get(commentsStore)?.owner === replySessionOwner) {
-    commentReplySessions.delete(commentsStore);
+  if (commentReplySessions.get(superdocStore)?.owner === replySessionOwner) {
+    commentReplySessions.delete(superdocStore);
     if (commentsStore.replyingCommentId === props.comment.commentId) commentsStore.replyingCommentId = null;
   }
 };
@@ -178,6 +184,17 @@ const focusEditInput = (commentId: string) => {
   input?.focus?.();
 };
 const commentDialogElement = ref<HTMLElement | null>(null);
+const replyTextarea = () =>
+  commentDialogElement.value?.querySelector<HTMLTextAreaElement>(
+    ':scope > .sd-comment-composer textarea[data-sd-comment-text]',
+  );
+const activeElementForReply = (input: HTMLElement) => {
+  const root = input.getRootNode();
+  const win = input.ownerDocument.defaultView;
+  return (win && root instanceof win.ShadowRoot ? root.activeElement : null) ?? input.ownerDocument.activeElement;
+};
+
+const canRestoreReplyFocus = (doc: Document) => doc.defaultView === doc.defaultView?.parent || doc.hasFocus();
 
 const getThreadHighlightLookupIds = (commentOrId: CommentModel) => {
   const lookupIds = new Set(getCommentAliasIds(commentOrId));
@@ -305,7 +322,7 @@ const {
 watch(
   [currentCommentText, currentCommentMentions],
   () => {
-    const session = commentReplySessions.get(commentsStore);
+    const session = commentReplySessions.get(superdocStore);
     if (session?.owner === replySessionOwner) session.draftRevision++;
   },
   { deep: true, flush: 'sync' },
@@ -323,17 +340,50 @@ const commentSaveFailureMessage = (outcome?: MutationOutcome, hasDraft = true) =
         : t('comments.saveFailed');
   return `${failure} ${hasDraft ? t('comments.saveFailedDraftKept') : t('comments.saveFailedTryAgain')}`;
 };
-const publishReplySession = (session: CommentReplySession, submissionOnly = false) => {
+const focusReplyContainer = (target: HTMLElement) => {
+  target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  const clearTabIndex = () => target.removeAttribute('tabindex');
+  if (activeElementForReply(target) === target) target.addEventListener('blur', clearTabIndex, { once: true });
+  else clearTabIndex();
+};
+
+const retainReplyFocus = (session: CommentReplySession) => {
+  const composer = commentDialogElement.value?.querySelector<HTMLElement>(':scope > .sd-comment-composer');
+  if (!composer || !composer.contains(activeElementForReply(composer))) return;
+  const popover = composer.closest('.superdoc__compact-comment-popover');
+  const target = popover
+    ? props.parent
+    : composer.closest<HTMLElement>('.superdoc__right-sidebar[role="complementary"]');
+  if (!target || (!popover && !isSidebarCard.value)) return;
+  nextTick(() => {
+    const doc = target.ownerDocument;
+    if (composer.isConnected || popover?.isConnected || !target.isConnected || target.isContentEditable) return;
+    if (!session.canResume() || !canRestoreReplyFocus(doc)) return;
+    const focused = activeElementForReply(target);
+    if (focused && focused !== doc.body && focused.isConnected) return;
+    focusReplyContainer(target);
+  });
+};
+
+const publishReplySession: CommentReplySession['publish'] = (session, reason) => {
   if (
-    commentReplySessions.get(commentsStore) !== session ||
+    commentReplySessions.get(superdocStore) !== session ||
     session.owner !== replySessionOwner ||
     session.threadId !== props.comment.commentId ||
     session.fileId !== props.comment.fileId
   )
     return;
-  if (!submissionOnly) isReplying.value = session.open;
-  isSubmittingReply.value = session.submitting;
-  if (!submissionOnly) commentSaveFailure.value = session.failure;
+  isSubmittingReply.value = session.submission !== null;
+  if (reason === 'submission') return;
+  isReplying.value = session.open;
+  if (reason === 'peer-resolution') retainReplyFocus(session);
+  commentSaveFailure.value = session.failure;
+  if (session.failure) nextTick(() => emit('resize'));
+};
+const readReplySelection = (): CommentReplySession['selection'] => {
+  const input = replyTextarea();
+  return input ? [input.selectionStart, input.selectionEnd, input.selectionDirection] : undefined;
 };
 const startReply = () => {
   if (commentsAreReadOnly()) return readOnlyMutationOutcome();
@@ -341,19 +391,18 @@ const startReply = () => {
     return { ok: false, reason: v2WriteCapability.value?.reason ?? 'v2-write-unavailable' };
   }
   beginActivation();
-  const editorOwner = isV2Mode.value && v2CommentsAdapter.value ? captureCommentEditorOwner() : null;
-  const documentId = editorOwner?.adapter.documentId;
+  const ownsReply = captureReplyOwner(proxy.$superdoc.activeEditor, v2CommentsAdapter.value, superdocStore.user);
   const pendingDraft = pendingComment.value;
   const edit = editingCommentId.value;
   const session: CommentReplySession = {
     owner: replySessionOwner,
+    ownsReply,
+    readSelection: readReplySelection,
     threadId: props.comment.commentId,
     fileId: props.comment.fileId,
     canResume: () =>
-      editorOwner !== null &&
       !commentsAreReadOnly() &&
-      editorOwner.isCurrent() &&
-      editorOwner.adapter.documentId === documentId &&
+      ownsReply(proxy.$superdoc.activeEditor, readV2CommentsAdapter(), superdocStore.user) &&
       pendingComment.value === pendingDraft &&
       editingCommentId.value === edit,
     isRecipientCurrent: () =>
@@ -363,14 +412,33 @@ const startReply = () => {
       session.fileId === props.comment.fileId,
     draftRevision: 0,
     open: true,
-    submitting: false,
+    submission: null,
     failure: '',
     publish: publishReplySession,
   };
-  commentReplySessions.set(commentsStore, session);
+  const interrupted = interruptedReplies.get(superdocStore);
+  interruptedReplies.delete(superdocStore);
+  if (
+    interrupted &&
+    interrupted.threadId === session.threadId &&
+    interrupted.fileId === session.fileId &&
+    commentsStore.commentsList.includes(interrupted.thread) &&
+    interrupted.ownsReply(proxy.$superdoc.activeEditor, readV2CommentsAdapter(), superdocStore.user) &&
+    !commentsStore.hasCommentDraft &&
+    session.canResume()
+  ) {
+    currentCommentText.value = interrupted.text;
+    currentCommentMentions.value = interrupted.mentions;
+    session.selection = interrupted.selection;
+    session.submission = interrupted.submission;
+    session.draftRevision = interrupted.submission?.revision ?? 0;
+  }
+  commentReplySessions.set(superdocStore, session);
   session.publish(session);
   nextTick(() => {
+    if (commentReplySessions.get(superdocStore) !== session || !session.isRecipientCurrent()) return;
     commentInput.value?.focus?.();
+    if (session.selection) replyTextarea()?.setSelectionRange(...session.selection);
     emit('resize');
   });
 };
@@ -379,7 +447,7 @@ watch(
   [() => props.comment.commentId, () => props.comment.fileId],
   () => {
     const editSession = commentEditSessions.get(commentsStore);
-    const replySession = commentReplySessions.get(commentsStore);
+    const replySession = commentReplySessions.get(superdocStore);
     if (editSession?.owner !== editSessionOwner && replySession?.owner !== replySessionOwner) return;
     if (editSession?.owner === editSessionOwner) {
       retireOwnEditSession();
@@ -527,8 +595,12 @@ const isEditingCommentInThisThread = () => {
   return comments.value.some((comment) => comment.commentId === editingCommentId.value);
 };
 
+let pendingResolveCompletion: { activationRevision: number } | null = null;
+
 watch(isDialogActive, (active) => {
   if (!active) {
+    const completion = pendingResolveCompletion;
+    const ownsCleanup = completion?.activationRevision === commentsStore.commentActivationRevision;
     if (isReplying.value || isEditingCommentInThisThread()) {
       currentCommentText.value = '';
       currentCommentMentions.value = [];
@@ -538,6 +610,7 @@ watch(isDialogActive, (active) => {
     threadExpanded.value = false;
     isReplying.value = false;
     retireOwnReplySession();
+    if (completion && ownsCleanup) completion.activationRevision = commentsStore.commentActivationRevision;
     nextTick(() => emit('resize'));
   }
 });
@@ -796,21 +869,23 @@ const handleClickOutside = (e: ClickOutsideEvent) => {
   isCommentHighlighted.value = false;
 };
 
-const captureCommentEditorOwner = () => {
-  const editor = proxy.$superdoc.activeEditor!;
-  const adapter = editor.v2Comments as V2CommentsAdapter;
+const captureCommentEditorOwner = (editor = proxy.$superdoc.activeEditor!) => {
+  const readAdapter = () => editor.v2Comments as V2CommentsAdapter;
+  const adapter = readAdapter();
   const document = editor.doc;
   return {
     adapter,
-    isCurrent: () =>
-      proxy.$superdoc.activeEditor === editor && editor.v2Comments === adapter && editor.doc === document,
+    document,
+    isCurrent: () => proxy.$superdoc.activeEditor === editor && readAdapter() === adapter && editor.doc === document,
   };
 };
 
 const focusReplyAfterPosting = () => {
-  const focused = document.activeElement;
-  if (focused && focused !== document.body && focused.isConnected) return;
-  commentDialogElement.value?.querySelector<HTMLElement>('.reply-pill')?.focus({ preventScroll: true });
+  const reply = commentDialogElement.value?.querySelector<HTMLElement>('.reply-pill');
+  if (!reply || !canRestoreReplyFocus(reply.ownerDocument)) return;
+  const focused = activeElementForReply(reply);
+  if (focused && focused !== reply.ownerDocument.body && focused.isConnected) return;
+  reply.focus({ preventScroll: true });
 };
 
 const handleAddComment = async () => {
@@ -824,12 +899,17 @@ const handleAddComment = async () => {
       return { ok: false, reason: 'reply-submit-in-flight' };
     }
 
-    const session = commentReplySessions.get(commentsStore);
-    const focusWasInThread = commentDialogElement.value?.contains(document.activeElement) === true;
+    const session = commentReplySessions.get(superdocStore);
+    const dialog = commentDialogElement.value;
+    const focusWasInThread = dialog?.contains(activeElementForReply(dialog));
+    const submit = dialog?.querySelector<HTMLButtonElement>(':scope > .sd-comment-composer .reply-btn-primary:focus');
     isSubmittingReply.value = true;
     commentSaveFailure.value = '';
+    const submission = { revision: session?.draftRevision ?? 0 };
+    let committed = false;
+    let failure = '';
     if (session?.owner === replySessionOwner) {
-      session.submitting = true;
+      session.submission = submission;
       session.failure = '';
       session.publish(session);
     }
@@ -857,12 +937,14 @@ const handleAddComment = async () => {
           props.comment.fileId === fileId &&
           pendingComment.value === pendingDraft &&
           editingCommentId.value === edit &&
-          commentReplySessions.get(commentsStore) === session &&
+          commentReplySessions.get(superdocStore) === session &&
           session?.draftRevision === draftRevision,
       });
+      committed = outcome?.ok === true || outcome?.committed === true;
+      if (!outcome?.ok) failure = commentSaveFailureMessage(outcome);
       if (
         !session?.owner ||
-        commentReplySessions.get(commentsStore) !== session ||
+        commentReplySessions.get(superdocStore) !== session ||
         !session.isRecipientCurrent() ||
         !session.canResume() ||
         !editorOwner.isCurrent() ||
@@ -875,17 +957,31 @@ const handleAddComment = async () => {
       )
         return outcome;
       if (!outcome?.ok) {
-        session.failure = commentSaveFailureMessage(outcome);
+        session.failure = failure;
         session.publish(session);
-        nextTick(() => emit('resize'));
+        if (submit) {
+          nextTick(() => {
+            if (
+              submit.isConnected &&
+              !submit.disabled &&
+              commentReplySessions.get(superdocStore) === session &&
+              session.isRecipientCurrent() &&
+              session.canResume() &&
+              canRestoreReplyFocus(submit.ownerDocument) &&
+              activeElementForReply(submit) === submit.ownerDocument.body
+            ) {
+              submit.focus({ preventScroll: true });
+            }
+          });
+        }
         return outcome;
       }
       if (session.draftRevision !== draftRevision) return outcome;
       session.open = false;
-      session.submitting = false;
+      session.submission = null;
       session.failure = '';
       session.publish(session);
-      commentReplySessions.delete(commentsStore);
+      commentReplySessions.delete(superdocStore);
       isReplying.value = false;
       currentCommentText.value = '';
       currentCommentMentions.value = [];
@@ -895,10 +991,28 @@ const handleAddComment = async () => {
       });
       return outcome;
     } finally {
-      const currentSession = commentReplySessions.get(commentsStore);
-      if (session) session.submitting = false;
+      const interrupted = interruptedReplies.get(superdocStore);
+      if (interrupted?.submission === submission) {
+        if (committed) interruptedReplies.delete(superdocStore);
+        else interrupted.submission = null;
+      }
+      const currentSession = commentReplySessions.get(superdocStore);
+      if (session) session.submission = null;
+      if (currentSession && currentSession !== session && currentSession.submission === submission) {
+        currentSession.submission = null;
+        if (committed && currentSession.draftRevision === submission.revision && currentSession.canResume()) {
+          currentCommentText.value = '';
+          currentCommentMentions.value = [];
+        }
+        if (!committed && failure && currentSession.canResume() && currentSession.isRecipientCurrent()) {
+          currentSession.failure = failure;
+          currentSession.publish(currentSession);
+        } else {
+          currentSession.publish(currentSession, 'submission');
+        }
+      }
       if (session?.owner && currentSession === session && session.isRecipientCurrent()) {
-        session.publish(session, true);
+        session.publish(session, 'submission');
       } else if (!currentSession || currentSession === session) {
         isSubmittingReply.value = false;
       }
@@ -1108,15 +1222,75 @@ const handleResolve = async () => {
     });
     v1TrackedChangeDecisionApplied = Boolean(outcome?.ok) && outcome.success !== false;
   } else if (isV2Mode.value && v2CommentsAdapter.value) {
-    const outcome = await commentsStore.resolveCommentV2({
-      superdoc: proxy.$superdoc,
-      commentId: props.comment.commentId,
-    });
-    if (!outcome?.ok) {
-      commentSaveFailure.value = commentSaveFailureMessage(outcome, false);
+    const superdoc = proxy.$superdoc;
+    const editor = superdoc.activeEditor;
+    const owner = editor && captureCommentEditorOwner(editor);
+    const document = owner?.document;
+    const commentId = props.comment.commentId;
+    const completion = { activationRevision: commentsStore.commentActivationRevision };
+    pendingResolveCompletion = completion;
+    let documentReplaced = false;
+    const onDocumentReplaced = () => {
+      documentReplaced = true;
+    };
+    const ownsDocument = () => !documentReplaced && proxy.$superdoc === superdoc && owner?.isCurrent() === true;
+    const ownsResolution = () =>
+      ownsDocument() &&
+      pendingResolveCompletion === completion &&
+      commentsStore.commentActivationRevision === completion.activationRevision;
+    const stopTrackingResolvedClear = watch(
+      () => commentsStore.activeComment,
+      (active, previous) => {
+        if (
+          previous === commentId &&
+          active === null &&
+          isCommentResolved(props.comment) &&
+          commentsStore.commentActivationRevision === completion.activationRevision + 1
+        ) {
+          completion.activationRevision = commentsStore.commentActivationRevision;
+          stopTrackingResolvedClear();
+        }
+      },
+      { flush: 'sync' },
+    );
+    superdoc.on?.('document-replaced', onDocumentReplaced);
+    try {
+      const outcome = await commentsStore.resolveCommentV2({ superdoc, commentId });
+      stopTrackingResolvedClear();
+      if (!ownsResolution()) return outcome;
+      if (!outcome?.ok) {
+        commentSaveFailure.value = commentSaveFailureMessage(outcome, false);
+        return outcome;
+      }
+      commentSaveFailure.value = '';
+      try {
+        const comment = commentId ? await document?.comments.get({ commentId }) : null;
+        if (!ownsResolution()) return outcome;
+        const target = comment?.target;
+        const selection = selectionTargetFromTextTarget(target ?? null);
+        if (selection) {
+          await editor?.authoring?.setSelectionTarget({
+            target: {
+              ...selection,
+              ...(target?.coordinateSpace ? { coordinateSpace: target.coordinateSpace } : {}),
+            },
+            focus: false,
+          });
+        }
+      } catch {}
+      if (!ownsResolution()) return outcome;
+      await nextTick();
+      if (!ownsResolution()) return outcome;
+      commentsStore.lastUpdate = new Date();
+      activeComment.value = null;
+      commentsStore.setActiveComment(superdoc, activeComment.value);
+      if (ownsDocument()) superdoc.focus?.({ preventScroll: true });
       return outcome;
+    } finally {
+      if (pendingResolveCompletion === completion) pendingResolveCompletion = null;
+      stopTrackingResolvedClear();
+      superdoc.off?.('document-replaced', onDocumentReplaced);
     }
-    commentSaveFailure.value = '';
   } else {
     props.comment.resolveComment({
       id: superdocStore.user.id,
@@ -1215,14 +1389,80 @@ const handleOverflowSelect = async (value: string, comment: CommentModel) => {
       break;
     case 'delete':
       {
-        isSubmittingDelete.value = hasApplicationAction();
+        const root = props.comment;
+        const selectResolvedReply =
+          isV2Mode.value &&
+          isCommentResolved(root) &&
+          comment.parentCommentId === root.commentId &&
+          !root.trackedChange &&
+          !comment.trackedChange &&
+          !trackedChangeThreadParentIdForComment(root) &&
+          !trackedChangeThreadParentIdForComment(comment);
+        isSubmittingDelete.value = selectResolvedReply || hasApplicationAction();
         try {
+          let isCurrent: ((phase?: 'confirm-handled') => boolean) | undefined;
+          if (selectResolvedReply) {
+            beginActivation();
+            const owner = captureCommentEditorOwner();
+            const documentId = owner.adapter.documentId;
+            const mode = commentsStore.viewingVisibility.documentMode;
+            const configuredMode = proxy.$superdoc.config.documentMode;
+            let selectionCurrent = () => true;
+            const canDelete = () => {
+              const user = proxy.$superdoc.config.user;
+              return isAllowed(
+                isCommentOwnedByCurrentUser(comment, user)
+                  ? PERMISSIONS.COMMENTS_DELETE_OWN
+                  : PERMISSIONS.COMMENTS_DELETE_OTHER,
+                proxy.$superdoc.config.role,
+                proxy.$superdoc.config.isInternal,
+                { comment, currentUser: user, superdoc: componentProxy.$superdoc },
+              );
+            };
+            const isRecipientCurrent = (confirmHandled = false) =>
+              owner.isCurrent() &&
+              owner.adapter.documentId === documentId &&
+              Boolean(commentDialogElement.value?.isConnected) &&
+              props.comment === root &&
+              activeComment.value === root.commentId &&
+              commentsStore.commentsList.includes(root) &&
+              (confirmHandled || commentsStore.commentsList.includes(comment)) &&
+              comment.parentCommentId === root.commentId &&
+              commentsStore.viewingVisibility.documentMode === mode &&
+              proxy.$superdoc.config.documentMode === configuredMode &&
+              !commentsAreReadOnly() &&
+              isCommentResolved(root) &&
+              canDelete() &&
+              owner.adapter.getCapabilityState?.('review.commentDelete')?.canWrite !== false;
+            isCurrent = (phase) =>
+              isRecipientCurrent(phase === 'confirm-handled') && (phase === 'confirm-handled' || selectionCurrent());
+            if (!isCurrent()) {
+              commentSaveFailure.value = commentSaveFailureMessage(undefined, false);
+              return;
+            }
+            const selected = await owner.adapter.focusComment(root, {
+              selectRange: true,
+              isCurrent: isRecipientCurrent,
+            });
+            if (!selected?.ok || !isCurrent()) {
+              commentSaveFailure.value = commentSaveFailureMessage(selected, false);
+              return;
+            }
+            selectionCurrent = selected.isSelectionCurrent ?? (() => false);
+            if (!isCurrent()) {
+              commentSaveFailure.value = commentSaveFailureMessage(undefined, false);
+              return;
+            }
+          }
           const outcome = await deleteComment({
             superdoc: proxy.$superdoc,
             commentId: comment.commentId,
             builtInAction: true,
+            ...(isCurrent ? { isCurrent } : {}),
           });
           commentSaveFailure.value = outcome?.ok ? '' : commentSaveFailureMessage(outcome, false);
+        } catch (error) {
+          commentSaveFailure.value = commentSaveFailureMessage({ detail: String(error) }, false);
         } finally {
           isSubmittingDelete.value = false;
         }
@@ -1347,7 +1587,7 @@ onMounted(() => {
       if (session.isRecipientCurrent()) commentSaveFailure.value = failure;
     };
   }
-  const replySession = commentReplySessions.get(commentsStore);
+  const replySession = commentReplySessions.get(superdocStore);
   if (
     replySession?.owner === null &&
     replySession.open &&
@@ -1362,8 +1602,27 @@ onMounted(() => {
       isDialogActive.value &&
       replySession.threadId === props.comment.commentId &&
       replySession.fileId === props.comment.fileId;
+    replySession.readSelection = readReplySelection;
     replySession.publish = publishReplySession;
     replySession.publish(replySession);
+    const selection = replySession.selection;
+    if (selection) {
+      nextTick(() => {
+        const input = replyTextarea();
+        if (
+          !input ||
+          commentReplySessions.get(superdocStore) !== replySession ||
+          replySession.owner !== replySessionOwner ||
+          !replySession.canResume() ||
+          !replySession.isRecipientCurrent()
+        )
+          return;
+        const activeElement = activeElementForReply(input);
+        if (activeElement && activeElement !== input.ownerDocument.body && activeElement !== input) return;
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(...selection);
+      });
+    }
   }
   proxy.$superdoc?.on?.('active-editor-change', refreshActiveEditor);
   observeOwnKeyboardControls();
@@ -1398,17 +1657,26 @@ onBeforeUnmount(() => {
       }
     });
   } else retireOwnEditSession();
-  const replySession = commentReplySessions.get(commentsStore);
+  const replySession = commentReplySessions.get(superdocStore);
   if (
     replySession?.owner === replySessionOwner &&
     replySession.canResume() &&
     isReplying.value &&
     isDialogActive.value
   ) {
+    const input = replyTextarea();
+    const active = input && activeElementForReply(input);
+    if (input && active === input) {
+      replySession.selection = readReplySelection();
+    } else if (input && active && input.closest('.sd-comment-composer')?.contains(active)) {
+      replySession.selection = [input.value.length, input.value.length, 'none'];
+    } else {
+      replySession.selection = undefined;
+    }
     replySession.owner = null;
     nextTick(() => {
-      if (replySession.owner === null && commentReplySessions.get(commentsStore) === replySession) {
-        commentReplySessions.delete(commentsStore);
+      if (replySession.owner === null && commentReplySessions.get(superdocStore) === replySession) {
+        commentReplySessions.delete(superdocStore);
         if (commentsStore.replyingCommentId === replySession.threadId) commentsStore.replyingCommentId = null;
       }
     });
@@ -1421,6 +1689,7 @@ watch(
   (isVisible) => {
     if (!isVisible) return;
     nextTick(() => {
+      if (isReplying.value) return;
       commentInput.value?.focus?.(isPendingNewComment.value ? { preventScroll: true } : undefined);
     });
   },
@@ -1541,6 +1810,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
           :config="getConfig"
           :comment="comment"
           :is-active="isDialogActive"
+          :in-comments-list="props.inCommentsList"
           :resolve-disabled-reason="getDecisionDisabledReason(comment) ?? undefined"
           :reject-disabled-reason="getDecisionDisabledReason(comment) ?? undefined"
           :reopen-supported="isV2Mode && Boolean(v2CommentsAdapter)"
@@ -1615,6 +1885,7 @@ watch(isV2WriteDisabled, (isDisabled) => {
           :config="getConfig"
           :comment="props.comment"
           :submit-label="t('comments.addReply')"
+          submit-on-ctrl-enter
           :submit-disabled="!hasTextContent || isV2WriteDisabled || isSubmittingReply"
           :submit-disabled-reason="v2ReplyDisabledReason"
           @cancel="handleCancel"

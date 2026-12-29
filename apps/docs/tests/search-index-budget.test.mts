@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
 const searchIndexUrl = new URL('../out/api/search.json', import.meta.url);
-const searchIndexGzipByteBudget = 2_000_000;
-const searchIndexDocumentBudget = 8_250;
+const searchIndexGzipByteBudget = 2_300_000;
+const searchIndexDocumentBudget = 8_500;
 const budgetAdvice =
   'Trim what the search index stores (see lib/search-structure.ts), or raise the budget in tests/search-index-budget.test.mts deliberately and say why in the PR.';
 

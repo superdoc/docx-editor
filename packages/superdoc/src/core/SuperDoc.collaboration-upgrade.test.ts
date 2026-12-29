@@ -1,11 +1,18 @@
 /** @vitest-environment jsdom */
 
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DOCX } from '@superdoc/common';
 
-vi.mock('./v2-integration/v2-integration.js', () => ({
+vi.mock('./v2-integration/v2-integration.js', async (original) => ({
+  ...(await original<typeof import('./v2-integration/v2-integration.js')>()),
   loadDefaultV2IntegrationOrFallback: () => new Promise(() => {}),
 }));
+
+if (process.versions.bun) {
+  vi.stubGlobal('__APP_VERSION__', (await import('../../package.json')).default.version);
+  vi.stubGlobal('__IS_DEBUG__', true);
+  afterAll(() => vi.unstubAllGlobals());
+}
 
 const { SuperDoc } = await import('./SuperDoc.js');
 

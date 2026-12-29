@@ -82,8 +82,8 @@
     "lint": "pnpm -w exec vp lint apps/vscode-ext",
     "lint:fix": "pnpm -w exec vp lint --fix apps/vscode-ext",
     "format": "pnpm -w exec vp fmt apps/vscode-ext",
-    "test": "vp test run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p webview",
+    "test": "node ../../scripts/test-package-command.mts vp test run",
+    "typecheck": "node ../../scripts/test-package-command.mts --shell 'tsc --noEmit && tsc --noEmit -p webview'",
     "release": "pnpx semantic-release",
     "release:dry-run": "pnpx semantic-release --dry-run",
     "vscode:prepublish": "pnpm run build"

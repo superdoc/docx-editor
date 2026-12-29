@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const configureDefaultV2IntegrationLoader = vi.fn();
+const configureDefaultV2IntegrationLoader = vi.hoisted(() => vi.fn());
 
 vi.mock('./v2-integration.js', () => ({ configureDefaultV2IntegrationLoader }));
 
@@ -21,6 +21,10 @@ describe('DOCX Engine CDN loader', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     document.head.querySelectorAll('link[rel~="stylesheet"]').forEach((link) => link.remove());
+  });
+
+  it('uses the exact engine pin on UNPKG even when the package exceeds the jsDelivr size limit', () => {
+    expect(resolveDocxEngineCdnBaseUrl({}, '0.40.0')).toBe('https://unpkg.com/@superdoc/docx-engine@0.40.0');
   });
 
   it('accepts self-hosted HTTP and relative base URLs', () => {
@@ -191,7 +195,7 @@ describe('DOCX Engine CDN loader', () => {
     link.href = url;
     link.dataset.superdocDocxEngineStatus = 'loading';
     let connected = true;
-    vi.spyOn(link, 'isConnected', 'get').mockImplementation(() => connected);
+    Object.defineProperty(link, 'isConnected', { configurable: true, get: () => connected });
     vi.spyOn(linkDocument, 'querySelectorAll').mockReturnValue([link]);
 
     const result = loadStylesheetOnce(url);

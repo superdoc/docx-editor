@@ -37,7 +37,15 @@ describe('buildSanitizedPackManifest', () => {
       optionalDependencies: { '@types/ws': 'catalog:' },
       peerDependencies: { yjs: 'catalog:', react: '>=16.8.0' },
       devDependencies: { vite: 'catalog:' },
-      scripts: { prepack: 'mutate-source', prepare: 'build', postpack: 'restore', test: 'vp test' },
+      scripts: {
+        preinstall: 'run-before-install',
+        install: 'run-at-install',
+        postinstall: 'run-after-install',
+        prepack: 'mutate-source',
+        prepare: 'build',
+        postpack: 'restore',
+        test: 'vp test',
+      },
       unpkg: './dist-cdn/superdoc.min.js',
       jsdelivr: './dist-cdn/superdoc.min.js',
     };
@@ -56,6 +64,7 @@ describe('buildSanitizedPackManifest', () => {
     const packed = buildSanitizedPackManifest(source, options);
 
     expect(JSON.stringify(source)).toBe(before);
+    expect(packed.scripts).toBeUndefined();
     const recording = [
       `source manifest:\n${JSON.stringify(source, null, 2)}`,
       `options:\n${JSON.stringify(options, null, 2)}`,

@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vite-plus/test';
 import { mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
+import { h } from 'vue';
 
-vi.mock('./PdfViewerPage.vue', () => ({
-  default: defineComponent({
+vi.mock('./PdfViewerPage.vue', async () => ({
+  default: (await import('vue')).defineComponent({
     name: 'PdfViewerPageStub',
     props: ['page', 'pages', 'scale', 'config', 'hasTextLayer', 'outputScale', 'documentEl'],
     emits: ['page-rendered', 'page-error', 'selection-raw', 'bypass-selection'],

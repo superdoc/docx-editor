@@ -104,6 +104,11 @@ defineExpose({
   box-shadow: 0 0 0 3px var(--sd-ui-input-focus-ring, color-mix(in srgb, var(--sd-ui-action, #1355ff) 15%, transparent));
 }
 
+.sd-form-field:has(:where(.sd-form-field__input[readonly])):focus-within {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: 1px;
+}
+
 @media (forced-colors: active) {
   .sd-form-field:focus-within {
     outline: 2px solid Highlight;
@@ -125,12 +130,10 @@ defineExpose({
 .sd-form-field:has(.sd-form-field__input:disabled),
 .sd-form-field:has(.sd-form-field__input[readonly]) {
   background: var(--sd-ui-input-disabled-bg, var(--sd-ui-dialog-input-disabled-bg, #f5f6f8));
-  color: var(--sd-ui-input-disabled-text, var(--sd-ui-dialog-input-disabled-text, #98a2b3));
 }
 
-.sd-form-field:has(.sd-form-field__input[readonly]):focus-within {
-  border-color: var(--sd-ui-input-border, var(--sd-ui-dialog-input-border, #848c99));
-  box-shadow: none;
+.sd-form-field:has(.sd-form-field__input:disabled) {
+  color: var(--sd-ui-input-disabled-text, var(--sd-ui-dialog-input-disabled-text, #98a2b3));
 }
 
 .sd-form-field__leading {

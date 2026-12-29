@@ -1,5 +1,5 @@
 import type { ValueSchema, StylesChannel, StylesScope } from './registry.js';
-import { EXCLUDED_KEYS_BY_SCOPE, PROPERTY_REGISTRY } from './registry.js';
+import { EXCLUDED_KEYS_BY_SCOPE, PROPERTY_REGISTRY, THEME_FONT_KEYS } from './registry.js';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -61,7 +61,20 @@ export function buildPatchSchema(
   for (const def of PROPERTY_REGISTRY) {
     if (def.channel !== channel) continue;
     if (excluded.has(def.key)) continue;
-    const schema = toJsonSchema(def.schema);
+    const schema =
+      scope === 'docDefaults' && channel === 'run' && def.key === 'fontFamily' && def.schema.kind === 'object'
+        ? {
+            ...toJsonSchema(def.schema),
+            properties: Object.fromEntries(
+              Object.entries(def.schema.children).map(([key, child]) => [
+                key,
+                THEME_FONT_KEYS.has(key)
+                  ? { oneOf: [{ ...toJsonSchema(child), pattern: '\\S' }, { type: 'null' }] }
+                  : toJsonSchema(child),
+              ]),
+            ),
+          }
+        : toJsonSchema(def.schema);
     properties[def.key] = options.nullable ? { oneOf: [schema, { type: 'null' }] } : schema;
   }
   return {

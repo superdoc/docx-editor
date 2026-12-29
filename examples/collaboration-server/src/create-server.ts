@@ -1,3 +1,4 @@
+import { composeRunDefaults, isDefaultsRoom, retainRunDefaultBases, runDefaultsInput } from './run-defaults.ts';
 import { randomUUID } from 'node:crypto';
 import type { Socket } from 'node:net';
 import { Connection, Hocuspocus, MessageType, type DirectConnection, type Document } from '@hocuspocus/server';
@@ -136,6 +137,18 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       return typeof userId === 'string' ? userId : '';
     },
   };
+  const orderedDefaults = Boolean(authorize && roomStore.coordination?.singleServer);
+  function authenticatedWriter(connection: Connection) {
+    return orderedDefaults && identity.principal(connection) && identity.generation(connection) !== undefined;
+  }
+  function composeDefaults(connection: Connection, payload: Uint8Array) {
+    if (authenticatedWriter(connection) && isDefaultsRoom(connection)) return composeRunDefaults(connection.document, payload);
+  }
+  function admitDefaults(connection: Connection, frame: Uint8Array) {
+    if (!authenticatedWriter(connection)) return;
+    const update = runDefaultsInput(connection, frame);
+    if (update) applyUpdate(connection.document, update, connection);
+  }
   const boundedTransferDirectory = roomStore.coordination ? options.boundedTransferDirectory : undefined;
   const creation = roomStore.creation && roomStore.coordination && createHocuspocusRoomCreation({
     store: roomStore.creation,
@@ -255,6 +268,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       ...(boundedTransferDirectory ? [createHocuspocusBoundedTransport({
         directory: boundedTransferDirectory,
         ...identity,
+        admitDefaults, composeDefaults,
         creation,
         persist(connection) {
           return storeDocument(connection.document.name, connection.document);
@@ -343,7 +357,10 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       const generation = loadedAdmissionGeneration(document, context?.storageGeneration);
       if (generation !== undefined) context.storageGeneration = generation;
       if (shuttingDown && context?.isAutosave !== true) connection.readOnly = true;
-      if (!boundedTransferDirectory) await creation?.beforeHandleMessage(identity, connection, update);
+      if (!boundedTransferDirectory) {
+        await creation?.beforeHandleMessage(identity, connection, update);
+        admitDefaults(connection, update);
+      }
     },
 
     async onAuthenticate({ token, documentName, connection, request, requestParameters, context }) {
@@ -407,6 +424,7 @@ export function createCollaborationServer(options: CollaborationServerOptions): 
       const state = stored ? stored.state : await roomStore.load(documentName);
 
       if (authorize && documentIdFromRoomName(documentName) !== null) {
+        if (orderedDefaults) retainRunDefaultBases(document);
         const engine = await loadControlRecoveryEngine();
         const watch = engine && Reflect.get(engine, 'watchReleasedControlGroupIngress');
         if (typeof watch === 'function') {

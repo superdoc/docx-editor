@@ -117,7 +117,7 @@ const mountWithSize = (page, size = { width: 200, height: 300, originalWidth: 10
   Object.defineProperty(container, 'clientWidth', { value: 200 });
   Object.defineProperty(container, 'clientHeight', { value: 300 });
   document.body.appendChild(container);
-  page.mount(container);
+  void page.mount(container);
   return container;
 };
 
@@ -263,8 +263,79 @@ describe('WhiteboardPage', () => {
   describe('mount / render / destroy', () => {
     it('mount is a no-op without a container', () => {
       const page = makePage();
-      page.mount(null);
+      void page.mount(null);
       expect(page.toJSON()).toEqual({ strokes: [], text: [], images: [] });
+    });
+
+    it('loads a programmatic board on mount and ignores superseded or destroyed mounts', async () => {
+      const Renderer = makeRenderer();
+      const lazyRenderer = { load: vi.fn(async () => Renderer), onError: vi.fn() };
+      const page = makePage({ Renderer: undefined, lazyRenderer });
+      expect(lazyRenderer.load).not.toHaveBeenCalled();
+      const first = mountWithSize(page);
+      page.destroy();
+      await Promise.resolve();
+      expect(Renderer.Stage).not.toHaveBeenCalled();
+
+      const superseded = page.mount(first);
+      const current = document.createElement('div');
+      const mounted = page.mount(current);
+      page.resize(400, 500);
+      await expect(superseded).rejects.toThrow('Whiteboard mount canceled');
+      await mounted;
+      expect(lazyRenderer.onError).not.toHaveBeenCalled();
+      expect(Renderer.Stage).toHaveBeenCalledTimes(1);
+      expect(Renderer.Stage).toHaveBeenCalledWith({ container: current, width: 400, height: 500 });
+      page.destroy();
+    });
+
+    it('rejects replaced and destroyed mounts even while the renderer is still loading', async () => {
+      const Renderer = makeRenderer();
+      let finish!: () => void;
+      const loading = new Promise<typeof Renderer>((resolve) => {
+        finish = () => resolve(Renderer);
+      });
+      const lazyRenderer = { load: () => loading, onError: vi.fn() };
+      const page = makePage({ Renderer: undefined, lazyRenderer });
+      const replaced = page.mount(document.createElement('div'));
+      const destroyed = page.mount(document.createElement('div'));
+      page.destroy();
+
+      await expect(replaced).rejects.toThrow('Whiteboard mount canceled');
+      await expect(destroyed).rejects.toThrow('Whiteboard mount canceled');
+      finish();
+      await loading;
+      expect(Renderer.Stage).not.toHaveBeenCalled();
+      expect(lazyRenderer.onError).not.toHaveBeenCalled();
+    });
+
+    it('shares a pending mount and preserves an explicit zero resize', async () => {
+      const Renderer = makeRenderer();
+      const lazyRenderer = { load: vi.fn(async () => Renderer), onError: vi.fn() };
+      const page = makePage({ Renderer: undefined, lazyRenderer });
+      const container = document.createElement('div');
+      const ready = page.mount(container);
+      expect(ready).toBeInstanceOf(Promise);
+      expect(page.mount(container)).toBe(ready);
+      expect(lazyRenderer.load).toHaveBeenCalledTimes(1);
+      expect(Renderer.Stage).not.toHaveBeenCalled();
+      page.resize(0, 0);
+      await ready;
+      expect(Renderer.Stage).toHaveBeenCalledWith({ container, width: 0, height: 0 });
+      page.destroy();
+    });
+
+    it('reports a failed renderer import and allows the same container to retry', async () => {
+      const Renderer = makeRenderer();
+      const error = new Error('offline');
+      const lazyRenderer = { load: vi.fn(async () => Renderer).mockRejectedValueOnce(error), onError: vi.fn() };
+      const page = makePage({ Renderer: undefined, lazyRenderer });
+      const container = document.createElement('div');
+      await expect(page.mount(container)).rejects.toBe(error);
+      expect(lazyRenderer.onError).toHaveBeenCalledWith(error);
+      await page.mount(container);
+      expect(Renderer.Stage).toHaveBeenCalledTimes(1);
+      page.destroy();
     });
 
     it('mount creates a stage and two layers and renders', () => {
@@ -290,7 +361,7 @@ describe('WhiteboardPage', () => {
       Object.defineProperty(c2, 'clientWidth', { value: 400 });
       Object.defineProperty(c2, 'clientHeight', { value: 500 });
       document.body.appendChild(c2);
-      page.mount(c2);
+      void page.mount(c2);
       expect(c1).not.toBe(c2);
     });
 
@@ -318,7 +389,7 @@ describe('WhiteboardPage', () => {
       });
       const container = document.createElement('div');
       document.body.appendChild(container);
-      page.mount(container);
+      void page.mount(container);
       expect(() => page.render()).not.toThrow();
     });
 
@@ -357,7 +428,7 @@ describe('WhiteboardPage', () => {
       page.setSize({ width: 100, height: 100 });
       const container = document.createElement('div');
       document.body.appendChild(container);
-      page.mount(container);
+      void page.mount(container);
       page.setTool('draw');
       const stage = getStage(renderer);
 
@@ -381,7 +452,7 @@ describe('WhiteboardPage', () => {
       page.setSize({ width: 100, height: 100 });
       const container = document.createElement('div');
       document.body.appendChild(container);
-      page.mount(container);
+      void page.mount(container);
       page.setTool('erase');
       const stage = getStage(renderer);
       stage._listeners.get('mousedown')({});
@@ -399,7 +470,7 @@ describe('WhiteboardPage', () => {
         onChange: vi.fn(),
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setEnabled(false);
       page.setTool('draw');
       const stage = getStage(renderer);
@@ -418,7 +489,7 @@ describe('WhiteboardPage', () => {
         onChange: vi.fn(),
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setTool('select');
       const stage = getStage(renderer);
       stage._listeners.get('mousedown')({});
@@ -436,7 +507,7 @@ describe('WhiteboardPage', () => {
         onChange: vi.fn(),
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setTool('draw');
       const stage = getStage(renderer);
       stage._listeners.get('mousemove')({});
@@ -453,7 +524,7 @@ describe('WhiteboardPage', () => {
         onChange: vi.fn(),
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setTool('draw');
       const stage = getStage(renderer);
       stage.getPointerPosition = vi.fn(() => null);
@@ -478,7 +549,7 @@ describe('WhiteboardPage', () => {
       });
       page.setSize({ width: 100, height: 100 });
       const container = document.body.appendChild(document.createElement('div'));
-      page.mount(container);
+      void page.mount(container);
       page.setTool('text');
       const stage = getStage(renderer);
       stage._listeners.get('click')({ target: stage });
@@ -503,7 +574,7 @@ describe('WhiteboardPage', () => {
       });
       page.setSize({ width: 100, height: 100 });
       const container = document.body.appendChild(document.createElement('div'));
-      page.mount(container);
+      void page.mount(container);
       page.setTool('text');
       const stage = getStage(renderer);
       stage._listeners.get('click')({ target: stage });
@@ -522,7 +593,7 @@ describe('WhiteboardPage', () => {
         onChange: vi.fn(),
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setTool('select');
       const stage = getStage(renderer);
       expect(() => stage._listeners.get('click')({ target: stage })).not.toThrow();
@@ -537,7 +608,7 @@ describe('WhiteboardPage', () => {
         onChange: vi.fn(),
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       const stage = getStage(renderer);
       stage._listeners.get('click')({ target: stage });
       expect(page.text).toHaveLength(0);
@@ -557,7 +628,7 @@ describe('WhiteboardPage', () => {
       page.applyData({
         text: [{ id: 't1', xN: 0, yN: 0, content: 'hi', fontSizeN: 0.1 }],
       });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setTool('select');
       page.render();
 
@@ -580,7 +651,7 @@ describe('WhiteboardPage', () => {
       page.applyData({
         text: [{ id: 't1', xN: 0, yN: 0, content: 'hi', fontSizeN: 0.1 }],
       });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.setTool('select');
       page.render();
 
@@ -605,7 +676,7 @@ describe('WhiteboardPage', () => {
       page.setSize({ width: 100, height: 100 });
       const textItem = { id: 't1', xN: 0, yN: 0, content: 'hi', fontSizeN: 0.1 };
       page.applyData({ text: [textItem] });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       page.render();
 
       const textNode = renderer.Text.mock.results.at(-1).value;
@@ -629,7 +700,7 @@ describe('WhiteboardPage', () => {
         onChange,
       });
       page.setSize({ width: 100, height: 100 });
-      page.mount(document.body.appendChild(document.createElement('div')));
+      void page.mount(document.body.appendChild(document.createElement('div')));
       const item = { id: 'i1', xN: 0, yN: 0, src: '/x.png' };
       page.images.push(item);
       page.render();

@@ -1,6 +1,9 @@
 {
+  "components/CommentsLayer/comment-context-menu.ts": {
+    "reviewBridge": 1
+  },
   "components/CommentsLayer/CommentDialog.vue": {
-    "reviewBridge": 4
+    "reviewBridge": 3
   },
   "components/CommentsLayer/use-comment-v2-capabilities.ts": {
     "host": 1

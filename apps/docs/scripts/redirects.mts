@@ -7,6 +7,7 @@ import process from 'node:process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { getSlugs } from 'fumadocs-core/source/plugins/slugs';
+import { isDraftPageSource } from '../lib/draft-pages.ts';
 import { isRecord } from '../lib/object-guards.ts';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -496,8 +497,9 @@ export async function collectSourceRoutes(
   } catch {
     throw new Error(`Documentation source pages are missing: ${contentRoot}`);
   }
+  const drafts = await Promise.all(pageFiles.map(async (file) => isDraftPageSource(await readFile(file, 'utf8'))));
   return routesForSourcePages(
-    pageFiles.map((file) => relative(contentRoot, file).split(sep).join('/')),
+    pageFiles.filter((_, index) => !drafts[index]).map((file) => relative(contentRoot, file).split(sep).join('/')),
     documentationRoot,
   );
 }

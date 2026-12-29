@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fs, { mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
+import fs, { chmod, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -460,28 +460,53 @@ test('file journal creation follows the same directory durability rules as atomi
   const existing = join(ancestor, 'existing');
   const missing = join(ancestor, 'unprovisioned');
   await mkdir(existing, { recursive: true });
-  const openFile = fs.open;
-  const unreadableAncestor = t.mock.method(fs, 'open', async (...args: Parameters<typeof openFile>) => {
-    if (args[0] === ancestor && args[1] === 'r') {
-      throw Object.assign(new Error('Cannot open ancestor for reading'), { code: 'EACCES' });
+  let restoreAncestor: () => void | Promise<void>;
+  if (process.getuid?.() === 0) {
+    const openFile = fs.open;
+    const openWithUnreadableAncestor = async (...args: Parameters<typeof openFile>) => {
+      if (args[0] === ancestor && args[1] === 'r') {
+        throw Object.assign(new Error('Cannot open ancestor for reading'), { code: 'EACCES' });
+      }
+      return openFile(...args);
+    };
+    if (process.versions.bun) {
+      const runtime = 'bun:test';
+      const original = { ...await import('node:fs/promises') };
+      const { mock }: { mock: { module(id: string, factory: () => typeof original): void } } = await import(runtime);
+      mock.module('node:fs/promises', () => ({ ...original, open: openWithUnreadableAncestor }));
+      restoreAncestor = () => mock.module('node:fs/promises', () => original);
+    } else {
+      const unreadableAncestor = t.mock.method(fs, 'open', openWithUnreadableAncestor);
+      syncBuiltinESMExports();
+      restoreAncestor = () => {
+        unreadableAncestor.mock.restore();
+        syncBuiltinESMExports();
+      };
     }
-    return openFile(...args);
-  });
-  syncBuiltinESMExports();
+  } else {
+    await chmod(ancestor, 0o300);
+    restoreAncestor = () => chmod(ancestor, 0o700);
+  }
   try {
     const denied = await startServer(t, { storageDirectory: join(missing, 'store') });
-    await assert.rejects(denied.server.openDirectConnection(room), { code: 'EACCES' });
+    const attempted = denied.server.openDirectConnection(room);
+    await assert.rejects(attempted, { code: 'EACCES' }).finally(async () => {
+      const unexpected = await attempted.catch(() => undefined);
+      await unexpected?.disconnect();
+    });
     await assert.rejects(stat(missing), { code: 'ENOENT' });
     const prepared = await startServer(t, { storageDirectory: existing });
     const local = await prepared.server.openDirectConnection(room);
-    await local.transact((doc) => doc.getText('body').insert(0, 'durable edit'));
-    await local.disconnect();
+    try {
+      await local.transact((doc) => doc.getText('body').insert(0, 'durable edit'));
+    } finally {
+      await local.disconnect();
+    }
     const fresh = new Doc();
     applyUpdate(fresh, (await createFileRoomStore(existing).load(room))!);
     assert.equal(fresh.getText('body').toString(), 'durable edit');
     fresh.destroy();
   } finally {
-    unreadableAncestor.mock.restore();
-    syncBuiltinESMExports();
+    await restoreAncestor();
   }
 });

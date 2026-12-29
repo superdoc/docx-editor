@@ -12,7 +12,24 @@ export type StylesEnumState = string | 'inherit';
 export type StylesObjectState = Record<string, unknown> | 'inherit';
 export type StylesArrayState = unknown[] | 'inherit';
 
-/** Patch for run-channel properties (docDefaults/w:rPrDefault/w:rPr). */
+export interface StylesFontFamilyPatch<Theme extends string | null = string> {
+  hint?: string;
+  ascii?: string;
+  hAnsi?: string;
+  eastAsia?: string;
+  cs?: string;
+  val?: string;
+  asciiTheme?: Theme;
+  hAnsiTheme?: Theme;
+  eastAsiaTheme?: Theme;
+  cstheme?: Theme;
+}
+
+/**
+ * Patch for run-channel properties (docDefaults/w:rPrDefault/w:rPr).
+ * Shared rooms store these defaults together. Concurrent patches can overwrite
+ * each other. Apply changes through one writer using the latest room state.
+ */
 export interface StylesRunPatch {
   bold?: boolean;
   boldCs?: boolean;
@@ -40,7 +57,11 @@ export interface StylesRunPatch {
   vertAlign?: string;
   em?: string;
   effect?: string;
-  fontFamily?: Record<string, unknown>;
+  /**
+   * Omitted keys stay unchanged. Only theme keys accept null to remove a reference.
+   * Set the literal and clear its theme in one patch, e.g. { ascii: 'Arial', asciiTheme: null }.
+   */
+  fontFamily?: StylesFontFamilyPatch<string | null>;
   color?: Record<string, unknown>;
   underline?: Record<string, unknown>;
   borders?: Record<string, unknown>;

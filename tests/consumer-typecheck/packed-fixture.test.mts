@@ -57,7 +57,9 @@ function startRejectingRegistry(root: string): RejectingRegistry {
       "server.listen(0, '127.0.0.1', () => writeFileSync(readyPath, String(server.address().port)));",
     ].join('\n'),
   );
-  const child = spawn(process.execPath, [serverPath, readyPath, requestPath], { stdio: 'inherit' });
+  const child = spawn(process.env.SUPERDOC_NODE_EXECUTABLE ?? process.execPath, [serverPath, readyPath, requestPath], {
+    stdio: 'inherit',
+  });
   return {
     child,
     closed: new Promise((resolve) => child.once('close', resolve)),

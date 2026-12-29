@@ -1,6 +1,10 @@
 import type { common as english } from '@superdoc/common/ui-strings/common';
 
 export const common = {
+  editorLoadFailed: 'Não foi possível carregar o editor. Consulte o console para obter detalhes.',
+  pdfLoading: 'Carregando PDF…',
+  pdfPageLoading: 'Carregando página…',
+  pdfPage: 'Página {page} de {total}',
   cancel: 'Cancelar',
   increase: 'Aumentar',
   decrease: 'Diminuir',

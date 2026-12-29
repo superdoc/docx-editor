@@ -161,6 +161,7 @@ export function useSuperDocSlice<T>(pick: (ui: BorrowedSuperDocUI) => SliceSourc
 }
 
 const EMPTY_SELECTION: SelectionSlice = {
+  selectedImage: null,
   status: 'pending',
   empty: true,
   target: null,

@@ -1,5 +1,5 @@
 import { Session } from 'node:inspector';
-import { setImmediate } from 'node:timers/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { ParagraphBlock, TableBlock, TableMeasure } from '@superdoc/contracts';
 import type { FontMeasureContext } from '@superdoc/font-system';
@@ -248,31 +248,48 @@ describe('retained table paragraph measurement', () => {
   );
 
   it('does not retain a disposed source table through its completed measurement certificate', async () => {
-    const retained = await (async () => {
-      const runtime = createDomMeasurementRuntime();
-      const block = freezeData(tableGrid(2, 2));
-      try {
-        const completed = await measure(runtime, block);
-        return { measure: completed.measure, source: new WeakRef(block), collectibleControl: new WeakRef({}) };
-      } finally {
-        runtime.dispose();
-      }
-    })();
+    const retained = await new Promise<{
+      measure: TableMeasure;
+      source: WeakRef<TableBlock>;
+      collectibleControl: WeakRef<object>;
+    }>((resolve, reject) => {
+      setImmediate(() => {
+        const runtime = createDomMeasurementRuntime();
+        const block = freezeData(tableGrid(2, 2));
+        const source = new WeakRef(block);
+        const collectibleControl = new WeakRef({});
+        void measure(runtime, block)
+          .finally(() => runtime.dispose())
+          .then((completed) => resolve({ measure: completed.measure, source, collectibleControl }), reject);
+      });
+    });
     clearTableCellBlockMeasureCache();
-    const session = new Session();
-    session.connect();
+    const session = !process.versions.bun ? new Session() : null;
+    session?.connect();
     try {
-      for (let turn = 0; turn < 5; turn += 1) {
-        await setImmediate();
-        await new Promise<void>((resolve, reject) => {
-          session.post('HeapProfiler.collectGarbage', (error) => (error ? reject(error) : resolve()));
-        });
+      // SD-11041: Allow additional turns for Bun to release the completed measurement's promise chain.
+      const turns = session ? 8 : 32;
+      for (let turn = 0; turn < turns; turn += 1) {
+        if (session) {
+          await wait(0);
+          await new Promise<void>((resolve, reject) => {
+            session.post('HeapProfiler.collectGarbage', (error) => (error ? reject(error) : resolve()));
+          });
+        } else {
+          if (turn > 0 && turn % 8 === 0 && !retained.source.deref() && !retained.collectibleControl.deref()) break;
+          await new Promise<void>((resolve) => {
+            setImmediate(() => {
+              (globalThis as typeof globalThis & { Bun: { gc(force: boolean): void } }).Bun.gc(true);
+              resolve();
+            });
+          });
+        }
       }
       expect(retained.collectibleControl.deref()).toBeUndefined();
       expect(retained.source.deref()).toBeUndefined();
       expect(retained.measure.rows).toHaveLength(2);
     } finally {
-      session.disconnect();
+      session?.disconnect();
     }
   });
 

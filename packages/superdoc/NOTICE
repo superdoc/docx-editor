@@ -6,3 +6,9 @@ license files. The exact engine version is declared in package.json.
 
 The engine package carries its own license and notices:
 https://docs.superdoc.dev/resources/docx-engine-license
+
+The browser runtime and worker include PDF.js from Mozilla, distributed
+under the Apache License 2.0. See dist/pdfjs-LICENSE.txt.
+
+The React UI entry (superdoc/ui/react) bundles use-sync-external-store from
+Meta, distributed under the MIT License. See dist/use-sync-external-store-LICENSE.txt.

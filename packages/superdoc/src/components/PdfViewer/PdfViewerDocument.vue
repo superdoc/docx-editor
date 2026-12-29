@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import PdfViewerPage from './PdfViewerPage.vue';
 import type {
@@ -10,7 +10,7 @@ import type {
   PdfViewerPageData,
 } from './pdf-viewer-types';
 
-const emit = defineEmits(['page-focus', 'page-rendered', 'page-error', 'selection-raw', 'bypass-selection']);
+const emit = defineEmits(['page-rendered', 'page-error', 'selection-raw', 'bypass-selection']);
 
 const props = defineProps({
   config: {
@@ -40,8 +40,27 @@ const props = defineProps({
 const documentRef = ref<HTMLDivElement | null>(null);
 const documentWrapper = ref<HTMLDivElement | null>(null);
 
-function onPageFocused(pageNumber: number) {
-  emit('page-focus', pageNumber);
+const activePage = ref(0);
+watch(
+  () => props.pages,
+  () => {
+    activePage.value = 0;
+  },
+);
+
+function navigatePage(event: KeyboardEvent, index: number) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target !== event.currentTarget) return;
+  let target: number;
+  if (event.key === 'PageUp') target = index - 1;
+  else if (event.key === 'PageDown') target = index + 1;
+  else if (event.key === 'Home') target = 0;
+  else if (event.key === 'End') target = props.pages.length - 1;
+  else return;
+  const page = documentWrapper.value?.querySelectorAll<HTMLElement>('[data-pdf-page]')[target];
+  if (!page || target === index) return;
+  event.preventDefault();
+  page.focus({ preventScroll: true });
+  page.scrollIntoView({ block: 'start', inline: 'nearest' });
 }
 
 function onPageRendered(payload: PdfPageRenderedPayload) {
@@ -65,7 +84,11 @@ function onBypassSelection(event: MouseEvent) {
   <div class="sd-pdf-viewer-document" ref="documentRef">
     <div class="sd-pdf-viewer-document__wrapper" ref="documentWrapper">
       <PdfViewerPage
-        v-for="page in pages"
+        v-for="(page, index) in pages"
+        :tabindex="activePage === index ? 0 : -1"
+        aria-keyshortcuts="PageUp PageDown Home End"
+        @focus="activePage = index"
+        @keydown="navigatePage($event, index)"
         :key="page.pageId"
         v-bind="{
           page,

@@ -1,0 +1,132 @@
+---
+title: Accessibility
+description: Where the SuperDoc editor stands on WCAG 2.2 AA, what works today, and the barriers we know about.
+---
+
+## Status
+
+We are working toward [WCAG 2.2](https://www.w3.org/TR/WCAG22/) Level AA for the SuperDoc browser editor and its [Built-in UI](/editor/built-in-ui/overview). SuperDoc does not currently claim conformance, and we have not published an Accessibility Conformance Report (ACR). We plan to publish one after an independent evaluation.
+
+- **Works today:** keyboard access to the toolbar, menus, comments, and table actions; a reading copy of the document for screen readers; high contrast mode; and default colors that meet WCAG contrast minimums.
+- **Not yet:** some actions still need a mouse, the default page layout does not reflow, and text spacing overrides are ignored. See [Known limitations](#known-limitations).
+
+## What this covers
+
+The document and the Built-in UI in the browser editor: the toolbar, menus, dialogs, and comments. The headless SDK, CLI, and MCP server are not covered.
+
+Your application owns the page around the Editor, including any [Custom UI](/editor/custom-ui/overview), your theme's colors, and your layout. [Build accessible Editor experiences](/editor/accessibility) explains what to check.
+
+## Known limitations
+
+These come from our own review, not a full audit.
+
+| Barrier                                                                                                                                        | WCAG criterion                                                                                                                                                               | Workaround                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Text spacing overrides are ignored.** Text keeps its spacing when a reader's style sheet or extension changes it, and can clip or overlap.   | [1.4.12 Text Spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html)                                                                                         | None.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **The default page layout does not reflow.** At narrow widths or high zoom, the page keeps its printed width and scrolls sideways.             | [1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html), [1.4.4 Resize Text](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html)                  | Your application can turn on [web layout](/editor/built-in-ui/responsive-layout#reflow-document-content).                                                                                                                                                                                                                                                                                                     |
+| **Commented text is marked only by color.**                                                                                                    | [1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)                                                                                          | The comments panel lists every comment. Focusing a comment card highlights its text.                                                                                                                                                                                                                                                                                                                          |
+| **Some actions need dragging:** resizing images and table columns, moving or resizing text boxes, and setting margins or indents on the ruler. | [2.1.1 Keyboard](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html), [2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) | To move a table, [select it from the keyboard](/editor/accessibility#select-a-whole-table-from-the-keyboard), then cut and paste. For the left indent, use the toolbar's indent buttons. Your application can add its own controls with the Document API, such as [`images.setSize`](/document-api/reference/images/set-size) and [`tables.setColumnWidth`](/document-api/reference/tables/set-column-width). |
+| **The move-table button ignores Enter and Space.**                                                                                             | [2.1.1 Keyboard](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html), [4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html)     | On Windows and Linux, select the table with Alt+5 on the numeric keypad, then cut and paste.                                                                                                                                                                                                                                                                                                                  |
+| **Table properties needs a mouse.** It is missing from the context menu when Shift+F10 opens it.                                               | [2.1.1 Keyboard](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html)                                                                                                  | Your application can change tables with the Document API, such as [`tables.setColumnWidth`](/document-api/reference/tables/set-column-width) and [`tables.setAltText`](/document-api/reference/tables/set-alt-text).                                                                                                                                                                                          |
+| **Some handles are below the minimum target size:** the ruler, image, table, and text box handles, and the move-table button.                  | [2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)                                                                          | The workarounds above.                                                                                                                                                                                                                                                                                                                                                                                        |
+| **The built-in UI cannot edit alt text,** and SuperDoc does not check documents for accessibility problems.                                    | None                                                                                                                                                                         | Your application can add an alt text control. See [Add image descriptions](/editor/accessibility#add-image-descriptions-alt-text).                                                                                                                                                                                                                                                                            |
+
+## Keyboard
+
+### In the toolbar
+
+| Key                  | Action                                                              |
+| -------------------- | ------------------------------------------------------------------- |
+| Tab                  | Move into or out of the toolbar. The whole toolbar is one Tab stop. |
+| Left and Right Arrow | Move between controls.                                              |
+| Home and End         | Go to the first or last control.                                    |
+| Enter or Space       | Activate a button or open a dropdown.                               |
+| Up and Down Arrow    | Move through an open menu.                                          |
+| Escape               | Close a dropdown and return focus to the control that opened it.    |
+
+### In the document
+
+Editing keys work as they do in Word. On macOS, use Cmd in place of Ctrl.
+
+| Key                         | Action                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Tab and Shift+Tab           | Indent and outdent, insert a tab character, or move between table cells.                                   |
+| Escape                      | Close a menu or dialog. With nothing left to close, leave the document text, then press Tab to move on.    |
+| Ctrl+Shift+Alt+M            | Return to the toolbar. On macOS, Cmd+Shift+Option+M.                                                       |
+| Shift+F10                   | Open the context menu.                                                                                     |
+| Alt+5 on the numeric keypad | Select the table that holds the caret (Windows and Linux, Num Lock off), then cut and paste it to move it. |
+
+In viewing mode, the arrow keys move a read-only caret, Shift+arrows select text to copy, and Tab leaves the document. [Leave and return to the document](/editor/accessibility#leave-and-return-to-the-document) has the details.
+
+Some actions have no default key, such as selecting a table on macOS, where Word has none either. Your application can add one. See [Built-in keyboard shortcuts](/editor/configuration#built-in-keyboard-shortcuts).
+
+## Screen readers
+
+SuperDoc draws pages with HTML, not a canvas, and keeps a reading copy of the document next to them for assistive technology.
+
+- **Structure:** heading levels, lists, tables with header cells, links, image descriptions, footnotes, headers and footers, text language, comments, checkboxes, and tracked changes with their authors.
+- **Caret and selection:** exposed as you move and select.
+- **Announcements:** results that do not move focus, such as turning Bold on, changing mode, or the match count in find and replace, are announced through a live region.
+- **Names:** every built-in control has a name. The document is called "Document editor" or "Document viewer", and your application can [use the document's own name](/editor/accessibility#preserve-the-built-in-contract).
+
+<details>
+<summary>ARIA roles</summary>
+
+The markup is not an API and can change between releases.
+
+| Role                                                                 | Used for                                            |
+| -------------------------------------------------------------------- | --------------------------------------------------- |
+| `textbox`                                                            | The document frame while the document can be edited |
+| `document`                                                           | The document frame in viewing mode                  |
+| `heading`                                                            | Headings, with their level                          |
+| `table`, `row`, `columnheader`, `cell`                               | Tables, rows, header cells, and cells               |
+| `note`                                                               | Footnotes                                           |
+| `toolbar`, `button`                                                  | The toolbar and its buttons                         |
+| `combobox`, `listbox`, `option`                                      | The font and font size fields                       |
+| `menu`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `separator` | Dropdowns, their items, and dividers                |
+| `dialog`                                                             | Dialogs, each with a name                           |
+| `status`, `alert`                                                    | Announcements that do not move focus                |
+
+The toolbar and menus follow the W3C [toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) and [menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/) patterns.
+
+</details>
+
+## Focus
+
+- Built-in controls show a focus ring when they have keyboard focus.
+- Focus stays inside a dialog until you close it.
+- When a menu or dialog closes, focus returns to the control that opened it.
+
+## Vision and motion
+
+- **High contrast mode** restyles the built-in toolbar and its menus. Your application turns it on, for everyone or when the reader's system asks for more contrast. See [Turn on high contrast mode](/editor/accessibility#turn-on-high-contrast-mode).
+- **Forced colors**, such as Windows High Contrast: the caret, selection, tracked changes, and comment ranges stay visible with no setup.
+- **Web layout** reflows the text to fit the Editor's width and keeps headings, lists, and tables intact. The exported document keeps its page size. It is off by default.
+- **Contrast:** the default theme meets 4.5:1 for text and 3:1 for focus rings, control borders, and state marks.
+- **Target size:** toolbar, menu, comment, dialog, and find and replace controls meet the minimum. Some handles do not; see [Known limitations](#known-limitations).
+- **Motion:** with reduced motion on, the caret does not blink. Otherwise it stops after five idle seconds.
+
+## Language and document content
+
+The interface ships in English, Spanish, and Brazilian Portuguese, and declares its language so a screen reader uses the right voice. See [Localization](/editor/localization).
+
+Editing and exporting keeps heading styles, text language, lists, image alt text and decorative marks, table header rows, and table captions and descriptions, including when people edit together in real time.
+
+## Report a barrier
+
+A barrier is a bug. [Open a bug report](https://github.com/superdoc/docx-editor/issues/new/choose) and start the title with "Accessibility:". Include:
+
+- the `superdoc` version;
+- the browser and operating system;
+- any assistive technology, with its version;
+- the steps that hit the barrier.
+
+Issues are public, so do not attach confidential documents. Use a small sample document instead.
+
+## Related links
+
+- [Build accessible Editor experiences](/editor/accessibility): high contrast, alt text, and how to test your page.
+- [Built-in keyboard shortcuts](/editor/configuration#built-in-keyboard-shortcuts): every default key, and how to rebind one.
+- [Theming](/editor/theming): the colors you can change. Check their contrast after you change them.
+- [How to Meet WCAG 2.2](https://www.w3.org/WAI/WCAG22/quickref/): the W3C quick reference.
+- [ACCESSIBILITY.md](https://github.com/superdoc/docx-editor/blob/main/ACCESSIBILITY.md) in the repository.

@@ -103,7 +103,7 @@ export interface PackSealedOptions<
   selectOutput?: (options: { packageRoot: string }) => PublicOutputSelection;
   verifyReceipt?: (options: VerifyPublicOutputReceiptOptions) => PublicRecord;
   runPack?: (options: PnpmPackOptions) => string;
-  auditTarball?: (tarballPath: string) => unknown;
+  auditTarball?: (tarballPath: string, inventory: Buffer) => unknown;
   validateTarball?: ((tarballPath: string) => unknown) | null;
   prepareStage?: ((context: PrepareStageContext) => Stage) | null;
   preparePromotion?: ((context: PreparePromotionContext<Stage>) => Promotion) | null;
@@ -291,15 +291,19 @@ function createPackStage({
 
 export function runPnpmPack({ stageRoot, packDestination, spawn = spawnSync }: PnpmPackOptions): string {
   mkdirSync(packDestination, { recursive: true });
-  const result = spawn('pnpm', ['pack', '--config.ignore-scripts=true', '--pack-destination', packDestination], {
-    cwd: stageRoot,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      npm_config_ignore_scripts: 'true',
-      PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+  const result = spawn(
+    'pnpm',
+    ['--dir', stageRoot, 'pack', '--config.ignore-scripts=true', '--pack-destination', packDestination],
+    {
+      cwd: PACKAGE_ROOT,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        npm_config_ignore_scripts: 'true',
+        PNPM_CONFIG_IGNORE_SCRIPTS: 'true',
+      },
     },
-  });
+  );
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;
@@ -342,8 +346,12 @@ function assertTarballAllowlist(tarballPath: string): void {
   }
 }
 
-function auditPackedTarball(tarballPath: string) {
-  return withUncompressedTarball(tarballPath, auditUncompressedTarball);
+function auditPackedTarball(tarballPath: string, inventory: Buffer) {
+  return withUncompressedTarball(tarballPath, (archive) => {
+    auditUncompressedTarball(archive);
+    const packed = execFileSync('tar', ['-xOf', archive, 'package/dist/sbom.cdx.json']);
+    if (!packed.equals(inventory)) throw new Error('Packed bundle inventory differs from the sealed npm output');
+  });
 }
 
 function auditUncompressedTarball(tarballPath: string): void {
@@ -514,6 +522,11 @@ export function packSealedPublicPackage<
   if (publicReceipt.digest !== selection.receipt.digest) {
     throw new Error('public output selection changed while the sealed pack was being verified');
   }
+  if (npmOnly && isObjectRecord(publicReceipt.surfaces) && publicReceipt.surfaces.cdn) {
+    throw new Error(
+      'The combined inventory includes CDN output. Rebuild with --surface npm for an npm-only producer receipt.',
+    );
+  }
   let engineProtection = null;
   const engineInput = publicReceipt.engineInput;
   if (isObjectRecord(engineInput) && engineInput.mode === 'prepared' && existsSync(path.join(v2Root, 'package.json'))) {
@@ -553,6 +566,7 @@ export function packSealedPublicPackage<
       localOnly,
       npmOnly,
     });
+    const inventory = readFileSync(path.join(stageRoot, 'dist', 'sbom.cdx.json'));
     const stageMetadata = prepareStage ? prepareStage({ stageRoot, publicReceipt, selection, temporaryRoot }) : null;
     checkpoint('after-stage', failAt);
     const packedManifest: unknown = JSON.parse(readFileSync(path.join(stageRoot, 'package.json'), 'utf8'));
@@ -560,7 +574,7 @@ export function packSealedPublicPackage<
     const generatedTarball = runPack({ stageRoot, packDestination });
     checkpoint('after-pack', failAt);
     if (validateTarball) validateTarball(generatedTarball);
-    auditTarball(generatedTarball);
+    auditTarball(generatedTarball, inventory);
     checkpoint('after-audit', failAt);
 
     const tarballBytes = readFileSync(generatedTarball);

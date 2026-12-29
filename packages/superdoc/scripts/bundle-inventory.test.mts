@@ -14,6 +14,7 @@ import {
   packageRootOfModule,
   pnpmStorePackage,
   toCycloneDx,
+  writePublishedInventory,
   type RollupLikeBundle,
 } from './bundle-inventory.mts';
 import { BUNDLE_SBOM_DIR_ENV, bundleInventoryPlugin } from '../vite-plugin-bundle-inventory.mts';
@@ -411,14 +412,103 @@ describe('bundleInventoryPlugin', () => {
       dependencies: { uuid: '^11.1.1' },
     });
     const outDir = modulePath('receipts/sbom');
+    writeManifest(modulePath('node_modules/superdoc-pdfjs-runtime'), { name: 'pdfjs-dist', version: '6.5.438' });
     const plugin = bundleInventoryPlugin('npm', {
+      assets: [
+        {
+          fileName: 'chunks/pdf-runtime.mjs',
+          moduleIds: [modulePath('node_modules/superdoc-pdfjs-runtime/build/pdf.min.mjs')],
+          imports: [],
+        },
+        ...['chunks/pdf.worker-abc.mjs', 'chunks/pdf-worker-inline-abc.mjs'].map((fileName) => ({
+          fileName,
+          moduleIds: [modulePath('node_modules/superdoc-pdfjs-runtime/build/pdf.worker.min.mjs')],
+          imports: [],
+        })),
+      ],
       env: { [BUNDLE_SBOM_DIR_ENV]: outDir },
       packageRoot: modulePath('product'),
     });
     plugin?.generateBundle({ format: 'cjs' }, fixtureBundle());
 
     const sbom = JSON.parse(readFileSync(path.join(outDir, 'npm-cjs.cdx.json'), 'utf8'));
+    expect(sbom.components).toContainEqual(
+      expect.objectContaining({
+        purl: 'pkg:npm/pdfjs-dist@6.5.438',
+        properties: ['chunks/pdf-runtime.mjs', 'chunks/pdf-worker-inline-abc.mjs', 'chunks/pdf.worker-abc.mjs'].map(
+          (value) => ({ name: 'superdoc:bundled-in-file', value }),
+        ),
+      }),
+    );
     expect(sbom.metadata.properties[0]).toEqual({ name: 'superdoc:artifact', value: 'npm-cjs' });
     expect(sbom.components.map((component: { purl: string }) => component.purl)).toContain('pkg:npm/uuid@11.1.1');
+  });
+});
+
+describe('published bundle inventory', () => {
+  it('combines all shipped formats and embedded dependencies without exposing build paths or imports', () => {
+    const product = { name: 'superdoc', version: '2.29.0-next.1', declared: {} };
+    const receipts = modulePath('receipts');
+    const dist = modulePath('dist');
+    mkdirSync(receipts);
+    mkdirSync(dist);
+    const write = (artifact: string, version: string) => {
+      const receipt = toCycloneDx({
+        artifact,
+        product,
+        packages: artifact.startsWith('npm-collaboration-')
+          ? []
+          : [
+              {
+                name: '@vue/shared',
+                version,
+                license: null,
+                files: ['/private/build'],
+                declaredAs: null,
+                embeddedIn: ['host@1.0.0'],
+              },
+              {
+                name: '@superdoc/private',
+                version: '0.0.0',
+                license: null,
+                files: [],
+                declaredAs: null,
+                embeddedIn: [],
+              },
+            ],
+        externalImports: ['private-import'],
+      });
+      writeFileSync(path.join(receipts, `${artifact}.cdx.json`), JSON.stringify(receipt));
+    };
+    for (const artifact of [
+      'npm-es',
+      'npm-cjs',
+      'npm-url-es',
+      'npm-collaboration-upgrade-engine-es',
+      'npm-collaboration-upgrade-engine-cjs',
+      'npm-collaboration-validation-es',
+    ])
+      write(artifact, '3.5.32');
+    const publish = () => writePublishedInventory(receipts, dist, product, true);
+    expect(publish).toThrow(/missing bundle inventory for cdn-iife/i);
+    const npmOnly = modulePath('npm-only');
+    mkdirSync(npmOnly);
+    writePublishedInventory(receipts, npmOnly, product, false);
+    expect(JSON.parse(readFileSync(path.join(npmOnly, 'sbom.cdx.json'), 'utf8')).components).toHaveLength(1);
+    write('cdn-iife', '3.5.33');
+    expect(() => writePublishedInventory(receipts, dist, product, false)).toThrow(/unexpected bundle inventory/i);
+    expect(() => writePublishedInventory(receipts, dist, { ...product, version: '2.29.0' }, true)).toThrow(/stale/);
+    publish();
+    const text = readFileSync(path.join(dist, 'sbom.cdx.json'), 'utf8');
+    expect(text).not.toMatch(/private|host@|2.29.0-next/);
+    expect(JSON.parse(text).components).toEqual(
+      ['3.5.32', '3.5.33'].map((version) => ({
+        type: 'library',
+        group: '@vue',
+        name: 'shared',
+        version,
+        purl: `pkg:npm/%40vue/shared@${version}`,
+      })),
+    );
   });
 });

@@ -2301,6 +2301,23 @@ describe('BuiltInToolbar', () => {
       toolbar.destroy();
     });
 
+    it('shows opening feedback from a disabled no-target snapshot without executing formatting (SD-9784)', () => {
+      const toolbar = createToolbar();
+      const execute = vi.spyOn(toolbar.ui.commands, 'execute');
+      applyFonts(toolbar, 'Carlito', '12', true);
+      expectFonts(toolbar, 'Carlito', '12');
+      expect(toolbar.getToolbarItemByName('fontFamily')?.disabled.value).toBe(false);
+      expect(toolbar.getToolbarItemByName('fontSize')?.disabled.value).toBe(false);
+      applyFonts(toolbar, null, null);
+      expectFonts(toolbar, '', '');
+      applyFonts(toolbar, 'Georgia', '14', true);
+      expectFonts(toolbar, 'Georgia', '14');
+      applyFonts(toolbar, null, null, true);
+      expectFonts(toolbar, '', '');
+      expect(execute).not.toHaveBeenCalled();
+      toolbar.destroy();
+    });
+
     it.each(['snapshot', 'editor'])('clears stale labels on loss of %s and resolves a replacement target', (lost) => {
       const toolbar = createToolbar();
       applyFonts(toolbar, 'Times New Roman', '14');
@@ -2344,6 +2361,7 @@ describe('BuiltInToolbar', () => {
 
     it.each(['resolved', 'missing', 'mixed'])('projects %s font feedback after a viewing-mode resize', (feedback) => {
       const toolbar = createToolbar();
+      if (!toolbar.ui) throw new Error('Toolbar UI was not initialized');
       const execute = vi.spyOn(toolbar.ui.commands, 'execute');
       applyFonts(toolbar, 'Calibri', '11');
       toolbar.snapshot = {

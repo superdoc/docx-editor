@@ -6,7 +6,7 @@ import CommentFormActions from './CommentFormActions.vue';
 import type { FocusableInput } from './comment-dialog-types';
 import type { CommentModel } from './use-comment';
 
-defineProps({
+const props = defineProps({
   users: {
     type: Array as PropType<InstanceType<typeof CommentInput>['$props']['users']>,
     default: () => [],
@@ -27,6 +27,10 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  submitOnCtrlEnter: {
+    type: Boolean,
+    default: false,
+  },
   submitDisabledReason: {
     type: String as PropType<string | null>,
     default: null,
@@ -36,12 +40,32 @@ defineProps({
 const emit = defineEmits(['cancel', 'submit']);
 const input = ref<FocusableInput | null>(null);
 
+const onKeydown = (event: KeyboardEvent) => {
+  if (
+    !props.submitOnCtrlEnter ||
+    !(event.target instanceof HTMLTextAreaElement) ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.key !== 'Enter' ||
+    !event.ctrlKey ||
+    event.altKey ||
+    event.shiftKey ||
+    event.metaKey
+  )
+    return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  if (!props.submitDisabled && !event.repeat) emit('submit');
+};
+
 defineExpose({ focus: (options?: FocusOptions) => input.value?.focus?.(options) });
 </script>
 
 <template>
   <div class="reply-expanded sd-comment-composer">
-    <div class="reply-input-wrapper">
+    <div class="reply-input-wrapper" @keydown="onKeydown">
       <CommentInput ref="input" :users="users" :config="config" :comment="comment" :include-header="false" />
     </div>
     <CommentFormActions

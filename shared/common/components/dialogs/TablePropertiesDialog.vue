@@ -718,7 +718,7 @@ onBeforeUnmount(() => {
                 </option>
               </FormSelect>
             </label>
-            <label class="sd-table-properties-dialog__color-control table-properties-dialog__color-control">
+            <div class="sd-table-properties-dialog__color-control table-properties-dialog__color-control">
               <span>{{ t.string('color') }}</span>
               <span class="sd-table-properties-dialog__color-field table-properties-dialog__color-field">
                 <FormButton
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
                   />
                 </label>
               </div>
-            </label>
+            </div>
           </div>
         </section>
 
@@ -787,7 +787,7 @@ onBeforeUnmount(() => {
                 <option value="color">{{ t.string('color') }}</option>
               </FormSelect>
             </label>
-            <label class="sd-table-properties-dialog__color-control table-properties-dialog__color-control">
+            <div class="sd-table-properties-dialog__color-control table-properties-dialog__color-control">
               <span>{{ t.string('color') }}</span>
               <span class="sd-table-properties-dialog__color-field table-properties-dialog__color-field">
                 <FormButton
@@ -838,7 +838,7 @@ onBeforeUnmount(() => {
                   />
                 </label>
               </div>
-            </label>
+            </div>
           </div>
         </section>
 
@@ -1045,7 +1045,8 @@ onBeforeUnmount(() => {
   grid-template-columns: minmax(118px, 1fr) minmax(136px, 1fr);
   gap: 8px;
 }
-label {
+label,
+.sd-table-properties-dialog__color-control {
   display: grid;
   gap: 5px;
   color: var(--sd-ui-dialog-label-text, #475467);
@@ -1145,13 +1146,13 @@ label {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 8px 0 6px;
 }
 .sd-table-properties-dialog__color-trigger {
   box-sizing: border-box;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
   padding: 0;
   overflow: hidden;
@@ -1168,6 +1169,7 @@ label {
 .sd-table-properties-dialog__color-control input[type='text'] {
   width: 100%;
   min-width: 0;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1188,6 +1190,7 @@ label {
 .sd-table-properties-dialog__more-color {
   position: relative;
   display: block;
+  min-height: 25px;
   margin: 0 5px 5px;
   padding: 7px 0 0;
   border-top: 1px solid var(--sd-ui-dialog-menu-divider, #eaecf0);
@@ -1208,7 +1211,7 @@ label {
 }
 .sd-table-properties-dialog__padding-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 .sd-table-properties-dialog__inherit-toggle {
@@ -1335,6 +1338,7 @@ label {
 }
 .sd-table-properties-dialog__edge-trigger:focus-visible,
 .sd-table-properties-dialog__color-trigger:focus-visible,
+.sd-table-properties-dialog__more-color:focus-within,
 .sd-table-properties-dialog__color-field input:focus-visible,
 .sd-table-properties-dialog__alignment button:focus-visible,
 .sd-table-properties-dialog__edge-menu button:focus-visible {
@@ -1357,12 +1361,16 @@ label {
     display: none;
   }
   .sd-table-properties-dialog__border-grid,
-  .sd-table-properties-dialog__fill-grid,
-  .sd-table-properties-dialog__padding-grid {
+  .sd-table-properties-dialog__fill-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sd-table-properties-dialog__secondary {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 360px) {
+  .sd-table-properties-dialog__padding-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

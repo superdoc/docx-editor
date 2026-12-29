@@ -29,10 +29,9 @@ class FakeSuperDoc {
   }
 }
 
-vi.mock('superdoc', () => ({ SuperDoc: FakeSuperDoc }));
-
 const WEBVIEW_ORIGIN = 'vscode-webview://test';
 const postMessage = vi.fn();
+const originalWindowOrigin = Object.getOwnPropertyDescriptor(window, 'origin');
 
 function postedTypes(): string[] {
   return postMessage.mock.calls.map(([message]) => message.type);
@@ -40,22 +39,39 @@ function postedTypes(): string[] {
 
 async function openDocument(): Promise<FakeSuperDoc> {
   window.dispatchEvent(
-    new MessageEvent('message', { origin: WEBVIEW_ORIGIN, data: { type: 'update', content: { data: [80, 75] } } }),
+    new window.MessageEvent('message', {
+      origin: WEBVIEW_ORIGIN,
+      data: { type: 'update', content: { data: [80, 75] } },
+    }),
   );
   const superdoc = instances.at(-1);
-  if (!superdoc) throw new Error('webview did not create SuperDoc');
+  if (!superdoc) {
+    const messages = postMessage.mock.calls.map(([message]) => message.message).filter(Boolean);
+    throw new Error(`webview did not create SuperDoc\n${messages.join('\n')}`);
+  }
   return superdoc;
+}
+
+async function flushAsyncWork(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
 }
 
 describe('webview autosave', () => {
   beforeAll(async () => {
     document.body.innerHTML = '<div id="superdoc-toolbar"></div><div id="superdoc"></div>';
-    vi.stubGlobal('origin', WEBVIEW_ORIGIN);
+    Object.defineProperty(window, 'origin', { configurable: true, value: WEBVIEW_ORIGIN });
     vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage }));
+    vi.doMock('superdoc', () => ({ SuperDoc: FakeSuperDoc }));
+    if (process.versions.bun) {
+      vi.doMock('superdoc/style.css', () => ({ default: '' }));
+    }
     await import('../webview/main.ts');
   });
 
   afterAll(() => {
+    if (originalWindowOrigin) Object.defineProperty(window, 'origin', originalWindowOrigin);
+    else Reflect.deleteProperty(window, 'origin');
     vi.unstubAllGlobals();
   });
 
@@ -76,7 +92,31 @@ describe('webview autosave', () => {
     superdoc.emit('editor-update', { editor: superdoc.activeEditor, surface: 'body' });
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(superdoc.export).toHaveBeenCalledWith({ format: 'docx' });
+    expect(superdoc.export).toHaveBeenCalledWith({ exportType: ['docx'], triggerDownload: false });
+    expect(postMessage).toHaveBeenCalledWith({ type: 'update', content: [1, 2, 3] });
+  });
+
+  it('saves without triggering a download for Ctrl+S', async () => {
+    const superdoc = await openDocument();
+    superdoc.config.onReady?.();
+
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+    await flushAsyncWork();
+
+    expect(superdoc.export).toHaveBeenCalledTimes(1);
+    expect(superdoc.export).toHaveBeenCalledWith({ exportType: ['docx'], triggerDownload: false });
+    expect(postMessage).toHaveBeenCalledWith({ type: 'update', content: [1, 2, 3] });
+  });
+
+  it('saves without triggering a download for Cmd+S', async () => {
+    const superdoc = await openDocument();
+    superdoc.config.onReady?.();
+
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 's', metaKey: true }));
+    await flushAsyncWork();
+
+    expect(superdoc.export).toHaveBeenCalledTimes(1);
+    expect(superdoc.export).toHaveBeenCalledWith({ exportType: ['docx'], triggerDownload: false });
     expect(postMessage).toHaveBeenCalledWith({ type: 'update', content: [1, 2, 3] });
   });
 

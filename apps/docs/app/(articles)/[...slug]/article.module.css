@@ -3,6 +3,17 @@
   padding-top: clamp(2rem, 5vw, 3rem);
 }
 
+.draftBanner {
+  margin: 0 0 1.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--site-warning) 30%, transparent);
+  border-radius: var(--site-radius-md);
+  background: var(--site-warning-surface);
+  color: var(--site-warning);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
 .header {
   display: flex;
   align-items: flex-start;
@@ -86,6 +97,12 @@
   font-size: 1.125rem;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+/* A heading that opens the body sits the same distance below the header as an opening paragraph. */
+.body > :global(h2:first-child),
+.body > :global(h3:first-child) {
+  margin-top: 0;
 }
 
 .body :global(a) {

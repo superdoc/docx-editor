@@ -571,7 +571,7 @@ describe('review window store performance and equivalence', () => {
     expect(fixture.store.activeComment).toBe('created');
   });
 
-  it('still supersedes an unfinished selection capture when no draft exists', async () => {
+  it('opens the pending comment when a review window arrives during selection capture', async () => {
     const fixture = createFixture();
     let finish: (value: V2CommentSelectionCapture) => void = () => undefined;
     fixture.commentsAdapter.captureCurrentSelection = vi.fn(
@@ -583,8 +583,9 @@ describe('review window store performance and equivalence', () => {
     const capture = fixture.store.showAddComment(fixture.superdoc as never);
     expect(fixture.apply([{ id: 'new', excerpt: 'added' }]).ok).toBe(true);
     finish({ ok: true, target: { anchor: 1 } });
-    expect(await capture).toMatchObject({ ok: false, reason: 'pending-comment-superseded' });
-    expect(fixture.store.pendingComment).toBeNull();
+    expect(await capture).toEqual({ ok: true });
+    expect(fixture.store.pendingComment).not.toBeNull();
+    expect(fixture.store.commentsList.map((row) => row.commentId)).toEqual(['new']);
   });
 
   it('keeps rows matched after reordering and after an alias is added to a row', () => {

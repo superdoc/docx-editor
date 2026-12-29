@@ -62,6 +62,7 @@ afterEach(() => {
   }
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('SuperDoc.export', { timeout: 60_000 }, () => {
@@ -213,9 +214,26 @@ describe('SuperDoc.export', { timeout: 60_000 }, () => {
     (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = {
       documents: [{ id: 'foreign-docx', type: DOCX, data, getEditor: () => null }],
     };
+    const objectUrl = 'blob:foreign-docx';
+    const createObjectURL = vi.fn((_blob: Blob) => objectUrl);
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = createObjectURL;
+        static revokeObjectURL = vi.fn();
+      },
+    );
+    const download = vi
+      .spyOn(window.HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        expect(this.href).toBe(objectUrl);
+        expect(this.download).toBe('foreign-docx.docx');
+      });
 
     const exported = await instance.export({ exportedName: 'foreign-docx' });
 
+    expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(exported);
+    expect(download).toHaveBeenCalledTimes(1);
     expect(exported).toBeInstanceOf(Blob);
     expect(exported).not.toBe(data);
     expect(exported.type).toBe(DOCX);

@@ -6976,6 +6976,136 @@ figure.shiki pre span {
   }
 }
 
+.sd-accessibility-playground {
+  margin-block: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-lg);
+  background: var(--site-canvas);
+  box-shadow: var(--site-shadow-sm);
+}
+
+.sd-accessibility-playground-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--site-border-soft);
+  background: var(--site-surface);
+}
+
+.sd-accessibility-playground-widths {
+  display: inline-flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-md);
+  background: var(--site-canvas);
+}
+
+.sd-accessibility-playground-controls button,
+.sd-accessibility-playground-error button {
+  min-height: 2rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-sm);
+  background: var(--site-surface);
+  color: var(--site-text-primary);
+  cursor: pointer;
+  font: 600 0.75rem/1.2 var(--font-sans);
+}
+
+.sd-accessibility-playground-widths button {
+  border-color: transparent;
+  background: transparent;
+}
+
+.sd-accessibility-playground-controls button[aria-pressed='true'] {
+  border-color: var(--site-blue);
+  background: var(--site-blue);
+  color: #ffffff;
+}
+
+.sd-accessibility-playground-controls button:hover:not([aria-pressed='true']),
+.sd-accessibility-playground-error button:hover {
+  border-color: var(--site-blue-300);
+  background: var(--site-blue-50);
+}
+
+.dark .sd-accessibility-playground-controls button:hover:not([aria-pressed='true']),
+.dark .sd-accessibility-playground-error button:hover {
+  background: var(--color-fd-accent);
+}
+
+.sd-accessibility-playground-controls button:focus-visible,
+.sd-accessibility-playground-error button:focus-visible {
+  outline: 3px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+.sd-accessibility-playground-controls output {
+  flex: 1 1 16rem;
+  color: var(--site-text-secondary);
+  font-size: 0.75rem;
+}
+
+.sd-accessibility-playground-error {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--site-error) 25%, transparent);
+  background: var(--site-error-surface);
+  color: var(--site-error);
+  font-size: 0.8125rem;
+}
+
+.sd-accessibility-playground-error p {
+  margin: 0;
+}
+
+.sd-accessibility-playground-stage {
+  display: flex;
+  justify-content: center;
+  background: var(--site-surface);
+}
+
+.sd-accessibility-playground-frame {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  background: var(--site-canvas);
+}
+
+.sd-accessibility-playground:not([data-width='full']) .sd-accessibility-playground-frame {
+  width: min(22.5rem, 100%);
+  border-inline: 1px dashed var(--site-border);
+}
+
+.sd-accessibility-playground-toolbar {
+  min-height: 3rem;
+  overflow: visible;
+  border-bottom: 1px solid var(--sd-ui-border);
+  background: var(--sd-ui-toolbar-bg, var(--sd-ui-bg));
+}
+
+.sd-accessibility-playground-canvas {
+  height: min(24rem, 60vh);
+  min-height: 16rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.sd-accessibility-playground[data-width='full'] .sd-accessibility-playground-canvas .superdoc__layers {
+  min-width: 0;
+  width: 100%;
+}
+
 @font-face {
   font-family: 'Newsreader';
   font-style: normal;
@@ -7191,7 +7321,7 @@ figure.shiki pre span {
 
 .sd-wordcompat-summary-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   background: var(--site-wordcompat-rule);
 }
@@ -7312,13 +7442,7 @@ figure.shiki pre span {
   text-decoration-color: var(--site-wordcompat-accent);
 }
 
-@container sd-wordcompat-summary (max-width: 68rem) {
-  .sd-wordcompat-summary-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container sd-wordcompat-summary (max-width: 34rem) {
+@container sd-wordcompat-summary (max-width: 48rem) {
   .sd-wordcompat-summary-tiles {
     grid-template-columns: 1fr;
   }
@@ -7475,11 +7599,27 @@ figure.shiki pre span {
 .sd-wordcompat-table thead th:nth-child(1) {
   width: 12rem;
 }
-.sd-wordcompat-table thead th:nth-child(n + 2):nth-child(-n + 5) {
+.sd-wordcompat-table thead th:nth-child(n + 2):nth-child(-n + 4) {
   width: 10rem;
 }
-.sd-wordcompat-table thead th:nth-child(6) {
+.sd-wordcompat-table thead th:nth-child(5) {
   width: 11.5rem;
+}
+.sd-wordcompat-table thead th:nth-child(6) {
+  width: 7.5rem;
+}
+.sd-wordcompat-table thead th:nth-child(n + 2):nth-child(-n + 4) .sd-wordcompat-th,
+.sd-wordcompat-table thead th:nth-child(6) .sd-wordcompat-th {
+  justify-content: center;
+  gap: 0.375rem;
+}
+.sd-wordcompat-table thead th:nth-child(n + 2):nth-child(-n + 4) .sd-wordcompat-th-label,
+.sd-wordcompat-table thead th:nth-child(6) .sd-wordcompat-th-label {
+  text-align: center;
+}
+.sd-wordcompat-table tbody td:nth-child(n + 2):nth-child(-n + 4),
+.sd-wordcompat-table tbody td:nth-child(6) {
+  text-align: center;
 }
 .sd-wordcompat-table thead th:nth-child(7),
 .sd-wordcompat-table thead th:nth-child(8),

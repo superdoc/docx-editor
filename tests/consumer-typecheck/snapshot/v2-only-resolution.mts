@@ -32,6 +32,7 @@ export const ON_DRIFT = [
 
 const SUPPORTED_EXPORTS = [
   { specifier: 'superdoc', key: '.' },
+  { specifier: 'superdoc/url', key: './url' },
   { specifier: 'superdoc/style.css', key: './style.css' },
   { specifier: 'superdoc/style.layered.css', key: './style.layered.css' },
   { specifier: 'superdoc/locales/en.json', key: './locales/en.json' },

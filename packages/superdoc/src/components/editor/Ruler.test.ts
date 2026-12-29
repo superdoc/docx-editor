@@ -128,6 +128,37 @@ function deferred<T>() {
 }
 
 describe('Ruler', () => {
+  it.each(['top', 'bottom'])('sets the %s margin on the viewed page from the ruler settings', async (side) => {
+    const pageLayout = makePageLayout();
+    const page = viewedPage(buildContext({ sectionId: 'viewed-section', sectionIndex: 1, pageIndex: 3 }));
+    pageLayout.getViewedRulerPage.mockReturnValue(page);
+    const wrapper = mount(Ruler, { props: { pageLayout, viewedPage: page } });
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    await wrapper.get('select').setValue('margin-' + side);
+    await wrapper.get('input').setValue('1.5');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(pageLayout.setMargins).toHaveBeenCalledWith({ sectionId: 'viewed-section', [side]: 1.5 });
+    wrapper.unmount();
+  });
+
+  it('refreshes an untouched margin without writing back its old value', async () => {
+    const pageLayout = makePageLayout();
+    const wrapper = mount(Ruler, { props: { pageLayout } });
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('input').element.value).toBe('1');
+    pageLayout.__publish(buildContext({ base: { ...buildContext().base, marginLeftPx: 144 }, renderEpoch: 2 }));
+    await flushPromises();
+    expect(wrapper.get('input').element.value).toBe('1.5');
+    await wrapper.get('form').trigger('submit');
+    expect(pageLayout.setMargins).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   it('renders all four page-margin handles', async () => {
     const pageLayout = makePageLayout();
     const wrapper = mount(Ruler, { props: { pageLayout } });
@@ -180,6 +211,9 @@ describe('Ruler', () => {
     await flushPromises();
     const ticks = wrapper.element.querySelectorAll('.sd-page-ruler__tick');
     expect(ticks.length).toBeGreaterThan(0);
+    expect(wrapper.get('[data-superdoc-v2-ruler-handle="left"]').attributes('aria-label')).toBe('Left margin 1 in');
+    expect(wrapper.findAll('.sd-page-ruler__numbering').map((label) => label.text())).not.toContain('1');
+    expect([...ticks].every((tick) => tick.getAttribute('aria-hidden') === 'true')).toBe(true);
     wrapper.unmount();
   });
 
@@ -730,6 +764,102 @@ describe('Ruler paragraph indent markers', () => {
     lastParagraphId: 'p-first',
     marker,
     positionTwips,
+  });
+
+  it.each(['first-line', 'hanging', 'left', 'right'])('commits the %s marker from the ruler settings', async (kind) => {
+    const { wrapper, pageLayout } = mountWithIndents();
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    await wrapper.get('select').setValue('indent-' + kind);
+    await wrapper.get('input').setValue('0.75');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write(kind, 1080));
+    expect(pageLayout.setMargins).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('keeps a typed indent when the same paragraph updates', async () => {
+    const { wrapper, pageLayout } = mountWithIndents();
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    await wrapper.get('select').setValue('indent-first-line');
+    await wrapper.get('input').setValue('0.75');
+    pageLayout.__publish(buildContext({ paragraph: paragraph({ leftPx: 120 }), renderEpoch: 2 }));
+    await flushPromises();
+    expect(wrapper.get('input').element.value).toBe('0.75');
+    await wrapper.get('form').trigger('submit');
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('first-line', 1080));
+    wrapper.unmount();
+  });
+
+  it.each([
+    { name: 'First line position', marker: 'first-line' },
+    { name: 'Other lines position', marker: 'hanging' },
+  ])('measures $name from the text edge when the paragraph already has a left indent', async ({ name, marker }) => {
+    const { wrapper, pageLayout } = mountWithIndents(buildContext({ paragraph: paragraph({ hangingPx: 0 }) }));
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    const option = wrapper.findAll('option').find((entry) => entry.text() === name);
+    if (!option) throw new Error('Missing position option ' + name);
+    await wrapper.get('select').setValue(option.element.value);
+    const input = wrapper.get('input');
+    expect(input.element.value).toBe('0.5');
+    expect(input.attributes('aria-label')).toBe(name + ' (in)');
+    const description = 'Measured from the left edge of the text area.';
+    expect(input.attributes('aria-description')).toBe(description);
+    expect(wrapper.text()).toContain(description);
+    await input.setValue('0.25');
+    await wrapper.get('form').trigger('submit');
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write(marker, 360));
+    wrapper.unmount();
+  });
+
+  it('keeps the section margin draft when the active paragraph changes', async () => {
+    const { wrapper, pageLayout } = mountWithIndents();
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    await wrapper.get('input').setValue('1.5');
+    pageLayout.__publish(buildContext({ paragraph: paragraph({ firstParagraphId: 'p-other' }) }));
+    await flushPromises();
+    expect(wrapper.get('input').element.value).toBe('1.5');
+    await wrapper.get('form').trigger('submit');
+    expect(pageLayout.setMargins).toHaveBeenCalledWith({ sectionId: 'sectionId-0', left: 1.5 });
+    wrapper.unmount();
+  });
+
+  it('keeps the selected indent and draft when viewed-page margins become available', async () => {
+    const { wrapper, pageLayout } = mountWithIndents();
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    await wrapper.get('select').setValue('indent-first-line');
+    await wrapper.get('input').setValue('0.75');
+    await wrapper.setProps({ viewedPage: viewedPage() });
+    expect(wrapper.get('select').element.value).toBe('indent-first-line');
+    expect(wrapper.get('input').element.value).toBe('0.75');
+    await wrapper.get('form').trigger('submit');
+    expect(pageLayout.setParagraphIndent).toHaveBeenCalledWith(write('first-line', 1080));
+    expect(pageLayout.setMargins).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('dismisses an indent draft when the active paragraph changes', async () => {
+    const { wrapper, pageLayout } = mountWithIndents();
+    await flushPromises();
+    await wrapper.get('.sd-page-ruler__settings').trigger('click');
+    await flushPromises();
+    await wrapper.get('select').setValue('indent-first-line');
+    expect(wrapper.find('form').exists()).toBe(true);
+    pageLayout.__publish(buildContext({ paragraph: paragraph({ firstParagraphId: 'p-other' }) }));
+    await flushPromises();
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(pageLayout.setParagraphIndent).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it('places Word markers from the paragraph indents relative to the page margins', async () => {

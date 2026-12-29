@@ -444,6 +444,9 @@ describe.each(['editing', 'suggesting'])('v2 ordinary comment caret activation i
     await fixture.move(['a']);
     expect(fixture.comments.activeComment).toBe('thread-a');
     await fixture.move(['resolved', 'tracked', 'missing']);
+    expect(fixture.comments.activeComment).toBe('resolved');
+    expect(document.activeElement).toBe(fixture.input.element);
+    await fixture.move(['tracked', 'missing']);
     expect(fixture.comments.activeComment).toBeNull();
     fixture.superdoc.activeEditor = {
       ...fixture.superdoc.activeEditor,
@@ -453,6 +456,103 @@ describe.each(['editing', 'suggesting'])('v2 ordinary comment caret activation i
     fixture.superdoc.emit('active-editor-change');
     await fixture.move(['a']);
     expect(fixture.comments.activeComment).toBe('other-doc');
+  });
+
+  it('dismisses Resolve despite an older collapsed read and repeated same-caret signals (SD-10966)', async () => {
+    const fixture = await mountFixture();
+    await fixture.move(['a']);
+    const pending = deferredSelection();
+    fixture.current.mockReturnValueOnce(pending.promise);
+    fixture.emitSelection();
+    fixture.comments.setV2CommentsAdapter(fixture.adapter);
+    fixture.adapter.resolve.mockResolvedValue({
+      ok: true,
+      threadLifecycle: { commentId: 'thread-a', status: 'resolved' },
+    });
+    expect(
+      await fixture.comments.resolveCommentV2({ superdoc: fixture.superdoc, commentId: 'thread-a' }),
+    ).toMatchObject({ ok: true });
+    expect(fixture.comments.activeComment).toBeNull();
+    pending.complete(selectionInfo(['a']));
+    await flushPromises();
+    expect(fixture.comments.activeComment).toBeNull();
+    await fixture.move(['a']);
+    expect(fixture.comments.activeComment).toBeNull();
+    await fixture.move([]);
+    await fixture.move(['a']);
+    expect(fixture.comments.activeComment).toBe('thread-a');
+  });
+
+  it.each(['explicit activation', 'document switch', 'row replacement'])(
+    'does not retain resolved dismissal after %s (SD-10966)',
+    async (kind) => {
+      const fixture = await mountFixture();
+      fixture.comments.setV2CommentsAdapter(fixture.adapter);
+      fixture.adapter.resolve.mockResolvedValue({
+        ok: true,
+        threadLifecycle: { commentId: 'thread-a', status: 'resolved' },
+      });
+      await fixture.move(['a']);
+      await fixture.comments.resolveCommentV2({ superdoc: fixture.superdoc, commentId: 'thread-a' });
+      await fixture.move(['a']);
+      expect(fixture.comments.activeComment).toBeNull();
+      if (kind === 'explicit activation') fixture.comments.setActiveComment(fixture.superdoc, 'thread-a');
+      else if (kind === 'document switch') {
+        fixture.comments.commentsList.push(
+          useComment({ commentId: 'thread-a', importedId: 'a', fileId: 'doc-b', resolvedTime: 1 }),
+        );
+        fixture.superdoc.activeEditor = {
+          ...fixture.superdoc.activeEditor,
+          documentId: 'doc-b',
+          options: { documentId: 'doc-b' },
+        };
+        fixture.superdoc.emit('active-editor-change');
+      } else fixture.comments.commentsList = [useComment(fixture.rows[0]!.getValues())];
+      await fixture.move(['a']);
+      expect(fixture.comments.activeComment).toBe('thread-a');
+      expect(fixture.comments.isActiveCommentFromCaret).toBe(kind !== 'explicit activation');
+    },
+  );
+
+  it('dismisses a peer-resolved active root without moving document focus (SD-10966)', async () => {
+    const fixture = await mountFixture();
+    fixture.comments.setV2CommentsAdapter(fixture.adapter);
+    const resolved = { ...fixture.rows[0]!.getValues(), resolvedTime: 1 };
+    fixture.adapter.mapV2CommentToUseCommentInput.mockImplementation((item) => (item === resolved ? resolved : null));
+    await fixture.move(['a']);
+    fixture.comments.reconcileCommentsFromV2({
+      superdoc: fixture.superdoc,
+      adapter: fixture.adapter,
+      documentId: 'doc-a',
+      items: [resolved],
+      pruneStale: false,
+    });
+    await flushPromises();
+    expect(fixture.comments.activeComment).toBeNull();
+    await fixture.move(['a']);
+    expect(fixture.comments.activeComment).toBeNull();
+    expect(document.activeElement).toBe(fixture.input.element);
+    expect(fixture.focusComment).not.toHaveBeenCalled();
+    expect(fixture.setSelection).not.toHaveBeenCalled();
+    await fixture.move([]);
+    await fixture.move(['a']);
+    expect(fixture.comments.activeComment).toBe('thread-a');
+  });
+
+  it('keeps resolved tracked-change roots and linked members out of caret activation (SD-10966)', async () => {
+    const fixture = await mountFixture();
+    fixture.comments.commentsList = [
+      useComment({ commentId: 'decided', fileId: 'doc-a', trackedChange: true, resolvedTime: 1 }),
+      useComment({
+        commentId: 'linked',
+        fileId: 'doc-a',
+        trackedChangeParentId: 'decided',
+        trackedChangeType: 'insert',
+        resolvedTime: 1,
+      }),
+    ];
+    await fixture.move(['decided', 'linked']);
+    expect(fixture.comments.activeComment).toBeNull();
   });
 
   it('rejects an old caret read after a range and clears passive state for unsupported selection', async () => {

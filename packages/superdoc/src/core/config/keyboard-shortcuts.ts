@@ -244,6 +244,7 @@ function ariaChord(key: string, mask: number) {
 
 type KeyboardShortcutResolver = {
   (event: KeyboardEvent, owner?: 'edit-root'): BuiltInKeyboardShortcut | null;
+  readonly isCommandEnabled: (commandId: string) => boolean;
   readonly ariaHistoryShortcuts: string;
   readonly ariaFocusShortcuts: string;
 };
@@ -259,7 +260,7 @@ export function compileKeyboardShortcuts(
   config: KeyboardShortcutsConfig | undefined,
   isMac: boolean,
 ): KeyboardShortcutResolver {
-  const disabled = new Set(config?.disabledCommands);
+  const disabled = new Set<string>(config?.disabledCommands);
   const overrides = new Map(Object.entries(config?.bindings ?? {}));
   for (const id of disabled) {
     if (!builtInKeyboardShortcuts.some((row) => row.commandId === id)) {
@@ -347,5 +348,9 @@ export function compileKeyboardShortcuts(
     if (positional?.replacement && isOrdinaryClipboardChord(key, mask, isMac)) return null;
     return positional?.binding ?? null;
   };
-  return Object.assign(resolve, { ariaHistoryShortcuts, ariaFocusShortcuts });
+  return Object.assign(resolve, {
+    isCommandEnabled: (commandId: string) => !disabled.has(commandId),
+    ariaHistoryShortcuts,
+    ariaFocusShortcuts,
+  });
 }

@@ -87,11 +87,67 @@ unrecognized measurement tokens.
 
 Use `doc.contentControls.patch({ target, alias: 'Client name' })` to update a control's title.
 
-In V2, `contentControls.patch` does not support `placeholder` or `showingPlaceholder`. If either field is defined,
-including an empty string, `null`, or `false`, the operation returns `success: false` with
-`failure.code: 'CAPABILITY_UNAVAILABLE'`. The entire patch is rejected, including other fields in the same call.
-Omit these fields when updating supported metadata.
+## Placeholder text
 
-Changing the alias does not replace the control's visible text. Placeholder metadata also does not archive the
-original formatted content for later restoration. For workflows that capture and restore selected runs, see
+Inline `text` and `richText` controls in the document body can carry their own placeholder text. Set it when you
+create the control with `create.contentControl({ kind: 'inline', at, placeholder: 'Due date' })`, or later with
+`doc.contentControls.patch({ target, placeholder: 'Due date' })`.
+
+The placeholder is a prompt, not a value. While it shows, `properties.showingPlaceholder` is `true`, `text` and
+`getContent()` with omitted `includeRuns` or `includeRuns: false` return an empty string, and `isEmpty` is `true`.
+`properties.placeholder` returns the configured text. Expanded reads with `includeRuns: true` preserve physical source
+content and ordered runs, including direct formatting, XML, and namespaces. They may include prompt instructions,
+which can differ from the currently displayed label and do not establish an authored value. A shared prompt can
+use glossary and display metadata over an empty source body, so an empty expanded result does not imply a lost
+authored value. Use `text` and `isEmpty` for the semantic value.
+SuperDoc stores it the way Word does: the control references a placeholder building block in the DOCX glossary, and
+the prompt is written as the control's displayed content.
+
+| Request                     | Empty control                                   | Control with a value                            |
+| --------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| `placeholder: 'Label'`      | Shows the label.                                | Keeps the value and stores the label for later. |
+| `showingPlaceholder: true`  | Shows the configured label.                     | Rejected, so the value is never discarded.      |
+| `showingPlaceholder: false` | Hides the label and leaves the control empty.   | Keeps the value.                                |
+| `placeholder: null`         | Removes the label and leaves the control empty. | Keeps the value and removes the label.          |
+
+Typing into the label or filling the control replaces the label with the value and clears `showingPlaceholder`.
+Clearing the value leaves the control empty and keeps the configured label, as Word does; set
+`showingPlaceholder: true` to show it again. Rejecting the final pending insertion in an eligible configured control
+shows its current label when the control becomes empty, including a control whose label was previously hidden.
+Other fields in the same patch, such as `alias`, apply in the same edit. A `contentLocked` control still accepts placeholder changes,
+because they do not change its value.
+
+The whole patch is rejected with `CAPABILITY_UNAVAILABLE`, and nothing changes, for tracked changes, block controls,
+other control types, controls outside the body, and controls whose content is more than plain runs. An empty
+`placeholder` string is rejected with `INVALID_INPUT`.
+
+Placeholder configuration, shared history, and export are supported between current clients that implement this API.
+Older clients can retain content without exporting a newer placeholder setting. Historical opaque control bodies
+with unresolved placeholder state retain their raw readback; append, prepend, and placeholder state changes reject
+when they could discard that retained body. Raw historical readback does not establish an authored value.
+
+Changing the alias does not replace the control's visible text. A placeholder does not archive the original
+formatted content for later restoration. For workflows that capture and restore selected runs, see
 [selection OOXML](/document-api/selection-ooxml).
+
+### Repeated Word IDs
+
+Imported documents can contain controls with the same Word ID. Use the `target`
+returned by `contentControls.list()` for the intended control rather than building
+an address from its `id` alone. When the owning paragraph makes an inline control
+unique, that target includes `paragraphId` and edits affect only that control.
+
+```ts
+const { items } = await doc.contentControls.list({});
+const control = items.find((item) => item.target.paragraphId === paragraphId);
+if (control) {
+  await doc.contentControls.patch({ target: control.target, placeholder: 'Enter a value' });
+}
+```
+
+Operations that require a unique owner reject an ambiguous ID-only target with
+`AMBIGUOUS_TARGET`. Legacy ID-only property calls still select the first matching
+control; use the target returned by `contentControls.list()` for a specific owner.
+A paragraph-scoped target is also rejected if that paragraph still contains
+multiple matching controls. A missing owning paragraph returns `TARGET_NOT_FOUND`;
+refresh the target from the current document after structural edits or reopening.

@@ -1,3 +1,19 @@
+common.editorLoadFailed
+  en:    Failed to load editor. Check console for details.
+  pt-BR: Não foi possível carregar o editor. Consulte o console para obter detalhes.
+  es:    No se pudo cargar el editor. Consulte la consola para obtener más detalles.
+common.pdfLoading
+  en:    Loading PDF…
+  pt-BR: Carregando PDF…
+  es:    Cargando PDF…
+common.pdfPageLoading
+  en:    Loading page…
+  pt-BR: Carregando página…
+  es:    Cargando página…
+common.pdfPage
+  en:    Page {page} of {total}
+  pt-BR: Página {page} de {total}
+  es:    Página {page} de {total}
 common.cancel
   en:    Cancel
   pt-BR: Cancelar

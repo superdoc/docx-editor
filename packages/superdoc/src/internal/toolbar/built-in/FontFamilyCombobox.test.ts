@@ -193,6 +193,25 @@ describe('FontFamilyCombobox', () => {
     expect(wrapper!.emitted('editor-handoff')).toHaveLength(1);
   });
 
+  it.each(['Enter', 'Tab'])('applies the focused font on %s when the pointer is over another option', async (key) => {
+    mockScrollIntoView();
+    const { input } = mountCombobox();
+    input.element.focus();
+    await input.setValue('cour');
+    await input.trigger('keydown', { key: 'ArrowDown', altKey: true });
+    await nextTick();
+
+    const options = document.body.querySelectorAll('[role="option"]');
+    options[2].dispatchEvent(new MouseEvent('mouseenter'));
+    await nextTick();
+    expect(document.activeElement?.id).toBe(options[1].id);
+    expect(input.attributes('aria-activedescendant')).toBe(options[1].id);
+
+    dispatchKey(options[1], key);
+    await nextTick();
+    expect(wrapper!.emitted<[FontFamilyCommand]>('command')?.[0]?.[0].argument).toBe('Courier New');
+  });
+
   it('shows an option label but applies its font-family value', async () => {
     mockScrollIntoView();
     const item = makeItem({
@@ -259,6 +278,20 @@ describe('FontFamilyCombobox', () => {
     expect(tabOut).toHaveLength(1);
     expect(tabOut[0][0].shiftKey).toBe(false);
     expect(tabOut[0][0].target).toBe(input.element);
+  });
+
+  it('keeps focus on the applied family when Enter has no new value to commit', async () => {
+    const { input } = mountCombobox();
+    input.element.focus();
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Font family');
+
+    await input.setValue('');
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Font family');
+    expect(input.element.value).toBe('Arial');
+    expect(wrapper!.emitted('command')).toBeUndefined();
+    expect(wrapper!.emitted('editor-handoff')).toBeUndefined();
   });
 
   it('hands off to the editor on Enter after applying a font', async () => {

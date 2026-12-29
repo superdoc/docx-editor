@@ -23,7 +23,7 @@ interface RunningEntry {
 }
 
 function runEntry(t: TestContext, env: Record<string, string>): RunningEntry {
-  const child = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+  const child = spawn(process.env.SUPERDOC_NODE_EXECUTABLE ?? process.execPath, ['--import', 'tsx', 'server.ts'], {
     cwd: templateDirectory,
     env: { PATH: process.env.PATH ?? '', HOST: '127.0.0.1', COLLABORATION_DOCX: 'off', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],

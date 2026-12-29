@@ -6,10 +6,34 @@
     <title>SuperDoc custom UI</title>
   </head>
   <body>
+    <nav><a href="/">Text sample</a> · <a href="/?images">Image sample</a></nav>
     <button id="bold" type="button" aria-pressed="false" disabled>Bold</button>
+    <label for="font-size">Size</label>
+    <select id="font-size" aria-label="Font size" disabled>
+      <option>Loading…</option>
+    </select>
+    <div id="table-grid" role="group" aria-label="Insert table">
+      <button type="button" data-rows="1" data-cols="1" aria-label="Insert 1 × 1 table" disabled>1 × 1</button>
+      <button type="button" data-rows="1" data-cols="2" aria-label="Insert 1 × 2 table" disabled>1 × 2</button>
+      <button type="button" data-rows="1" data-cols="3" aria-label="Insert 1 × 3 table" disabled>1 × 3</button>
+      <button type="button" data-rows="2" data-cols="1" aria-label="Insert 2 × 1 table" disabled>2 × 1</button>
+      <button type="button" data-rows="2" data-cols="2" aria-label="Insert 2 × 2 table" disabled>2 × 2</button>
+      <button type="button" data-rows="2" data-cols="3" aria-label="Insert 2 × 3 table" disabled>2 × 3</button>
+      <button type="button" data-rows="3" data-cols="1" aria-label="Insert 3 × 1 table" disabled>3 × 1</button>
+      <button type="button" data-rows="3" data-cols="2" aria-label="Insert 3 × 2 table" disabled>3 × 2</button>
+      <button type="button" data-rows="3" data-cols="3" aria-label="Insert 3 × 3 table" disabled>3 × 3</button>
+    </div>
     <button id="export-docx" type="button" disabled>Export DOCX</button>
     <span id="status" role="status">Opening document...</span>
-    <p><a href="/review-grouping.html">Try custom tracked-change grouping</a></p>
+    <section id="image-toolbar" aria-label="Image toolbar">
+      <span id="selected-image">Click a picture to edit it.</span>
+      <button id="crop-image" type="button" disabled>Crop left 25%</button>
+      <label>Width <input id="image-width" type="number" min="1" value="140" disabled /></label>
+      <label>Height <input id="image-height" type="number" min="1" value="84" disabled /></label>
+      <button id="resize-image" type="button" disabled>Resize image</button>
+      <span id="image-status" role="status"></span>
+    </section>
+    <p><a href="/review-grouping.html">Try custom tracked-change review and comments</a></p>
     <div id="editor"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

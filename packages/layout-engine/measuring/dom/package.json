@@ -20,7 +20,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json --noEmit",
-    "test": "vp test run"
+    "test": "node ../../../../scripts/test-package-command.mts vp test run"
   },
   "dependencies": {
     "@superdoc/contracts": "workspace:*",

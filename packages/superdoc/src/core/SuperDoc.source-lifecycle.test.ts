@@ -1,12 +1,17 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { SuperDoc } from '../public/index.js';
 
+const blankSource = process.versions.bun
+  ? { document: new Uint8Array(readFileSync(resolve(__dirname, '../../../../shared/common/data/blank.docx'))) }
+  : {};
 const instances: SuperDoc[] = [];
 function create() {
   const selector = document.createElement('div');
   document.body.append(selector);
-  const instance = new SuperDoc({ selector, telemetry: { enabled: false } });
+  const instance = new SuperDoc({ selector, ...blankSource, telemetry: { enabled: false } });
   instances.push(instance);
   (instance as unknown as { superdocStore: { documents: unknown[] } }).superdocStore = { documents: [] };
   return instance;

@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { SuperDoc } from '../public/index.js';
 
 const instances: SuperDoc[] = [];
@@ -34,6 +34,32 @@ function diagnostics(instance: SuperDoc): Diagnostics {
 function exception(instance: SuperDoc, extra: Record<string, unknown> = {}) {
   instance.emit('exception', { error: new Error('private document text'), documentId: 'doc-a', ...extra } as never);
 }
+let restoreBlobArrayBuffer: (() => void) | undefined;
+beforeAll(() => {
+  if (typeof Blob.prototype.arrayBuffer === 'function') return;
+  const descriptor = Object.getOwnPropertyDescriptor(Blob.prototype, 'arrayBuffer');
+  Object.defineProperty(Blob.prototype, 'arrayBuffer', {
+    configurable: true,
+    writable: true,
+    value(this: Blob): Promise<ArrayBuffer> {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (reader.result !== null && typeof reader.result !== 'string') resolve(reader.result);
+          else reject(new Error('Blob did not produce an ArrayBuffer'));
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(this);
+      });
+    },
+  });
+  restoreBlobArrayBuffer = () => {
+    if (descriptor) Object.defineProperty(Blob.prototype, 'arrayBuffer', descriptor);
+    else Reflect.deleteProperty(Blob.prototype, 'arrayBuffer');
+  };
+});
+afterAll(() => restoreBlobArrayBuffer?.());
+
 afterEach(() => {
   vi.restoreAllMocks();
   for (const instance of instances.splice(0)) instance.destroy();
@@ -59,8 +85,12 @@ describe('SuperDoc Interaction History', () => {
       expect(history.getSnapshot().events.at(-1)?.type).toBe('exception');
     });
     instance.on('exception', listener);
-    instance.emit('exception', payload as never);
-    expect(listener).toHaveBeenCalledOnce();
+    try {
+      instance.emit('exception', payload as never);
+      expect(listener).toHaveBeenCalledOnce();
+    } finally {
+      instance.off('exception', listener);
+    }
   });
 
   it('evicts oldest events and does not retain editor or document content', () => {

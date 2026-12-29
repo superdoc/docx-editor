@@ -3,6 +3,7 @@ import type { MDXComponents } from 'mdx/types';
 import type { StaticImageData } from 'next/image';
 import { ImageZoom } from 'fumadocs-ui/components/image-zoom';
 import defaultMdxComponents from 'fumadocs-ui/mdx';
+import { AccessibilityPlayground } from '@/components/embeds/accessibility-playground';
 import { CommandStateDemo } from '@/components/embeds/command-state-demo';
 import { BuiltInUiMap } from '@/components/embeds/built-in-ui-map';
 import { ClauseLibraryDemo } from '@/components/embeds/clause-library-demo';
@@ -76,6 +77,7 @@ function DocsImage({ src, ...props }: ComponentProps<'img'>) {
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
     ...defaultMdxComponents,
+    AccessibilityPlayground,
     Callout,
     CdnQuickstart,
     BuiltInUiMap,

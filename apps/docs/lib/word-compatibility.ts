@@ -8,7 +8,7 @@ const iconTags = ['path', 'circle', 'rect', 'line'] as const;
 
 export type Rating = (typeof ratingValues)[number];
 export type DemoKind = (typeof demoKinds)[number];
-export type RatingKey = 'rendering' | 'ui' | 'api' | 'roundtrip';
+export type RatingKey = 'rendering' | 'api' | 'roundtrip';
 export type IconShape = { tag: (typeof iconTags)[number]; attributes: Record<string, string> };
 export type CompatibilityLink = { title: string; url: string };
 export type CompatibilityDemo = CompatibilityLink & { kind: DemoKind; icon: IconShape[] };
@@ -18,6 +18,7 @@ export type CompatibilityRow = {
   section: string;
   feature: string;
   ratings: Record<RatingKey, Rating>;
+  builtInUi: boolean;
   note: string;
   ooxml: string[];
   docs: CompatibilityLink[];
@@ -40,11 +41,6 @@ export const ratingColumns: readonly { key: RatingKey; label: string; descriptio
     description: 'The Editor displays the feature from the DOCX as Word does.',
   },
   {
-    key: 'ui',
-    label: 'Built-in UI editing',
-    description: 'People can change the feature with the built-in toolbar, menus, and panels.',
-  },
-  {
     key: 'api',
     label: 'Programmatic editing',
     description: 'Your code can read or change the feature through the Document API or a custom UI.',
@@ -56,10 +52,15 @@ export const ratingColumns: readonly { key: RatingKey; label: string; descriptio
   },
 ];
 
+export const builtInUiColumn = {
+  label: 'Built-in UI',
+  description: 'Whether people can change the feature with the built-in toolbar, menus, and panels.',
+};
+export const builtInUiText = (row: { builtInUi: boolean }) => (row.builtInUi ? 'Yes' : 'No');
+
 export const ratingSummaryText: Record<RatingKey, string> = {
   rendering:
     'The SuperDoc DOCX Editor displays the document feature from the DOCX as MS Word does. It renders directly from OOXML, with no HTML conversion step.',
-  ui: 'Beyond display, people can update the document feature with SuperDoc’s Built-in UI (e.g., default toolbar, menus, and panels). The Built-in UI is for everyday editing.',
   api: 'Document features can be programmatically read and updated through the [Document API](/document-api/reference). This enables full [UI Customization](/editor/custom-ui/overview) and browser or server-side headless control of the DOCX ([CLI, SDKs](/resources/how-superdoc-works#choose-an-execution-surface)).',
   roundtrip: 'The document feature survives import, export, and opens as intended in MS Word.',
 };
@@ -91,10 +92,10 @@ const sectionIconShapes = new Map(Object.entries(data.sectionIcons).map(([name, 
 
 export const allSectionsIcon: readonly IconShape[] = toShapes(data.allSectionsIcon);
 
-export type ColumnIconKey = RatingKey | 'notes' | 'docs' | 'demos' | 'apiRefs' | 'ooxml';
+export type ColumnIconKey = RatingKey | 'builtInUi' | 'notes' | 'docs' | 'demos' | 'apiRefs' | 'ooxml';
 export const columnIcons: Record<ColumnIconKey, readonly IconShape[]> = {
   rendering: toShapes(data.columnIcons.rendering),
-  ui: toShapes(data.columnIcons.ui),
+  builtInUi: toShapes(data.columnIcons.ui),
   api: toShapes(data.columnIcons.api),
   roundtrip: toShapes(data.columnIcons.roundtrip),
   notes: toShapes(data.columnIcons.notes),
@@ -108,16 +109,18 @@ export function sectionIcon(section: string): readonly IconShape[] {
   return sectionIconShapes.get(section) ?? allSectionsIcon;
 }
 
+const builtInUiRatings: readonly Rating[] = ['Full', 'Partial'];
+
 export const compatibilityRows: readonly CompatibilityRow[] = data.rows.map((row) => ({
   id: row.id,
   section: row.section,
   feature: row.feature,
   ratings: {
     rendering: oneOf(ratingValues, row.rendering, 'rating'),
-    ui: oneOf(ratingValues, row.ui, 'rating'),
     api: oneOf(ratingValues, row.api, 'rating'),
     roundtrip: oneOf(ratingValues, row.roundtrip, 'rating'),
   },
+  builtInUi: builtInUiRatings.includes(oneOf(ratingValues, row.ui, 'rating')),
   note: row.note,
   ooxml: row.ooxml,
   docs: row.docs,
@@ -135,7 +138,6 @@ export const compatibilitySections: readonly string[] = [...new Set(compatibilit
 export type RatingSummary = {
   counts: Record<Rating, number>;
   applicable: number;
-  supportedPercent: number;
   fullPercent: number;
 };
 
@@ -143,12 +145,10 @@ function summarize(values: readonly Rating[]): RatingSummary {
   const counts: Record<Rating, number> = { Full: 0, Partial: 0, 'Not yet': 0, 'N/A': 0 };
   for (const value of values) counts[value] += 1;
   const applicable = values.length - counts['N/A'];
-  const percent = (count: number) => (applicable === 0 ? 0 : Math.round((100 * count) / applicable));
   return {
     counts,
     applicable,
-    supportedPercent: percent(counts.Full + counts.Partial),
-    fullPercent: percent(counts.Full),
+    fullPercent: applicable === 0 ? 0 : Math.round((100 * counts.Full) / applicable),
   };
 }
 
@@ -164,7 +164,6 @@ export const compatibilitySummary: {
   sections: compatibilitySections.length,
   columns: {
     rendering: summarize(ratingsIn('rendering')),
-    ui: summarize(ratingsIn('ui')),
     api: summarize(ratingsIn('api')),
     roundtrip: summarize(ratingsIn('roundtrip')),
   },
@@ -187,24 +186,24 @@ function markdownCell(text: string) {
 }
 
 export function renderWordCompatibilityMarkdown() {
-  const header = `| Feature | ${ratingColumns.map((column) => column.label).join(' | ')} | Notes |`;
-  const divider = `| --- | ${ratingColumns.map(() => '---').join(' | ')} | --- |`;
+  const header = `| Feature | ${ratingColumns.map((column) => column.label).join(' | ')} | Notes | ${builtInUiColumn.label} |`;
+  const divider = `| --- | ${ratingColumns.map(() => '---').join(' | ')} | --- | --- |`;
   const sections = compatibilitySections.map((section) => {
     const rows = compatibilityRows
       .filter((row) => row.section === section)
       .map(
         (row) =>
-          `| ${markdownCell(row.feature)} | ${ratingColumns.map((column) => row.ratings[column.key]).join(' | ')} | ${markdownCell(row.note)} |`,
+          `| ${markdownCell(row.feature)} | ${ratingColumns.map((column) => row.ratings[column.key]).join(' | ')} | ${markdownCell(row.note)} | ${builtInUiText(row)} |`,
       );
     return [`### ${section}`, '', header, divider, ...rows, ''].join('\n');
   });
   const { features, overall, columns } = compatibilitySummary;
   const summaryRow = (label: string, summary: RatingSummary) =>
-    `| ${label} | ${ratings.map((rating) => summary.counts[rating]).join(' | ')} | ${summary.supportedPercent}% |`;
+    `| ${label} | ${ratings.map((rating) => summary.counts[rating]).join(' | ')} | ${summary.fullPercent}% |`;
   const summary = [
-    `${overall.supportedPercent}% of ratings are Full or Partial across ${features} Word features in ${compatibilitySections.length} areas, and ${overall.fullPercent}% are Full. Percentages leave out ratings marked N/A.`,
+    `${overall.fullPercent}% of ratings are Full across ${features} Word features in ${compatibilitySections.length} areas. Percentages leave out ratings marked N/A.`,
     '',
-    `| Rating column | ${ratings.join(' | ')} | Full or Partial |`,
+    `| Rating column | ${ratings.join(' | ')} | Percent Full |`,
     `| --- | ${ratings.map(() => '---').join(' | ')} | --- |`,
     ...ratingColumns.map((column) => summaryRow(column.label, columns[column.key])),
     summaryRow('All ratings', overall),

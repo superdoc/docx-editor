@@ -1,4 +1,6 @@
 export const announcements = {
+  commentResolved: 'Comment resolved',
+  commentResolveFailed: 'Could not resolve this comment.',
   boldOn: 'Bold on',
   boldOff: 'Bold off',
   italicOn: 'Italic on',

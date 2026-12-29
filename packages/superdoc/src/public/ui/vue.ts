@@ -251,6 +251,7 @@ export function useSuperDocSlice<T>(
 }
 
 const EMPTY_SELECTION: SelectionSlice = {
+  selectedImage: null,
   status: 'pending',
   empty: true,
   target: null,

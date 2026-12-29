@@ -337,9 +337,15 @@ before applying it. Do not expose claim values in logs or accept the result just
 For own withdrawal, pass `reviewAdmission` only from the authenticated connection and while holding the same
 room write fence. `suggestionOwner` reads the immutable accepted creation owner, not the document's latest author
 label. A matching `review/own-suggestion-withdrawn` includes an operation with `action: 'withdraw'`, the same
-room-local `target.id` used by creation, the `target.reviewId` used by the Document API for this native insertion,
-and `target.ownerId` from the host's owner record. This path validates a simple whole tracked text insertion reject
-with its paired carriers and action audit in one update. The `isSuggestion` helper does not authorize a withdrawal.
+room-local `target.id` used by creation, the `target.reviewId` used by the Document API, and `target.ownerId` from
+the host's owner record. The example requires `canSuggest` and checks that the authenticated writer owns the
+suggestion. The `isSuggestion` helper does not authorize a withdrawal.
+
+A writer can withdraw a simple whole tracked text insertion by rejecting it with its paired carriers and action
+audit in one update. Without an `undoneSuggestion` lookup, Undo of the writer's own pending native bold
+suggestion is also a withdrawal. It removes the paired marks and source record without changing the text.
+Clear the suggestion's history on commit. This host cannot admit a subsequent Redo. If a client applies one
+locally, resynchronize it with the saved room before further edits.
 The same context can optionally read an immutable accepted `commentOwner`. A matching
 `review/own-comment-edited` changes the text of an active anchored root comment without changing its author or
 creation date. `review/own-comment-deleted` removes a supported active root with no replies. An admitted reply
@@ -367,17 +373,25 @@ client ID and keeps that ID until it closes the room. Yjs gives every client tha
 creator when it reopens the document, a new random 32-bit client ID. Have the creating session reopen the room
 before it writes through `reviewAdmission`.
 
-`review/own-suggestion-undone` applies to a supported own tracked insertion. A successful Undo can supply a
+`review/own-suggestion-undone` applies to a supported own tracked insertion and, on hosts supplying
+`undoneSuggestion`, to one pending native bold in a plain paragraph. Authorize `undo` and `redo` explicitly
+for the authenticated owner. A policy that grants only withdrawal cannot provide shared Redo. A successful Undo can supply a
 private `inverse` receipt with the exact accepted text, attribution and carrier references. Store that receipt
 with the accepted Undo, serve it only from the authoritative history record for that owner, and remove it when
 the matching `review/own-suggestion-redone` commits or history changes. Do not pass an inverse supplied by a
 client. Redo requires the same authenticated writer, preserved target and exactly covered restoration effects.
-A signed suggestion creation, extension or Redo can return a private `historyEvidence` receipt. Store it with
+For bold, the inverse identifies the marks removed by this Undo, the range, revision, author name, email and creation time.
+After garbage collection it cannot independently attest the original display initials. A separate paragraph
+can hold another pending bold. Two pending native bold changes in one paragraph remain unsupported.
+
+A suggestion creation, extension or Redo can return a private `historyEvidence` receipt. Native bold also
+supports the host-bound unsigned session described below. Store it with
 the authorized update and serve it through `suggestionHistory` for that room and target. It identifies the
 committed actor, session, revision and story write. When one reviewer displaces another reviewer’s recorded
 edit, the receipt preserves the previous actor value that Yjs may later garbage-collect. Undo can then restore
 the correct attribution, including across a claim renewal. Replace the receipt when a new one is emitted.
-Clear the target’s receipt on Undo, withdrawal, acceptance, rejection or a history reset.
+Clear the target’s receipt on Undo, withdrawal, acceptance, rejection or a history reset. Persist the update,
+receipt changes and ownership changes atomically. Retire any inverse when its target is settled or superseded.
 
 To recover a missing receipt, replay the authoritative journal starting before the relevant write, with the
 authenticated writer and ownership decisions recorded at commit. To replay a Redo, also restore its Undo inverse.
@@ -517,6 +531,59 @@ the refused bytes again. To recover:
    `denyAndResync` stands for this step.
 2. Have your application retry the user's valid edits explicitly on the fresh session. Each retry is a new update
    with its own decision. If your application cannot retry them, tell the user the refused work was not saved.
+
+For an executable client integration, see `examples/collaboration-server/src/agent/confirmed-review.ts`
+and the library regression `sd-10724-confirmed-refusal.typed-test.ts`. The example calls the public Document API,
+waits for `document.collaboration.waitForServerReceipt()`, and recovers from a transport error only when the application's
+`isRefusal(error)` recognizes a refusal that its transport actually reported. It then closes the rejected session
+with `discard: true`, freshly joins the accepted room, and returns its authoritative pending suggestions. Accepted
+peer edits remain in that room. It does not replay rejected bytes or repeat the user's decision automatically.
+
+For the Node SDK, a configured y-websocket refusal code is available under
+`error.details.diagnosticDetails.detail.code` on `COLLABORATION_CONNECTION_FAILED`. Match the exact code your
+application sends; do not treat every 4xxx code as a review refusal. For example, if your application uses 4003:
+
+```js
+import { SuperDocCliError } from '@superdoc/sdk';
+
+const result = await decideAllWithReceipt(document, {
+  decision: 'accept',
+  timeoutMs: 10_000,
+  isRefusal: (error) =>
+    error?.code === 'COLLABORATION_CONNECTION_FAILED' &&
+    error?.details?.diagnosticDetails?.detail?.providerFamily === 'y-websocket' &&
+    error?.details?.diagnosticDetails?.detail?.code === 4003,
+  isSessionReleased: (error) =>
+    error instanceof SuperDocCliError &&
+    error.details != null &&
+    typeof error.details === 'object' &&
+    'sessionReleased' in error.details &&
+    error.details.sessionReleased === true,
+  rejoin: openAcceptedRoom,
+});
+document = result.document;
+```
+
+`isSessionReleased` must recognize only a close failure that proves the old session was released. The SDK can
+release a handle and still throw its disposal error with `details.sessionReleased: true`. The example then rejoins
+and returns that error as `closeError`, while `error` retains the original refusal. If close throws without this
+proof, the helper throws that close error and does not rejoin. Do not treat a timeout or a truthy release flag as
+proof. Other document adapters must supply their own exact release predicate.
+
+`openAcceptedRoom` must create a fresh join of the same accepted room, without replaying a recovery bundle from
+the rejected session. Bind your review list to the returned document. A local `success: false` returns `incomplete`
+without waiting for a server receipt or discarding the session. Earlier edits may have succeeded. The pending list in this case shows local state.
+
+Serialize local writes while this operation is awaiting its receipt. If your application allows other unsaved local
+work at the same time, preserve that work before discarding the session and explicitly retry each valid operation
+on the fresh session. A timeout or an unknown error returns `unconfirmed` and keeps the original session and local
+work. A `received` result confirms receipt only; it is not a storage or permission guarantee.
+
+The transport must report a refusal before answering a subsequent receipt barrier. For example, an enforcing
+y-websocket transport can close the rejected connection with an application-defined 4xxx code, and the application
+can recognize that code in the library's transport error details. A silent drop has no refusal signal: neither a
+successful connection state nor a sync reply can reveal that it happened. The regression keeps this old-provider
+control explicit. Do not classify arbitrary disconnects or receipt timeouts as known permission refusals.
 
 Do not deny an `attribution` decision because it carries delete-set entries. `story-attribution-refreshed` and
 `revision-claims-retired` overwrite existing Yjs map entries, which always deletes the previous items.

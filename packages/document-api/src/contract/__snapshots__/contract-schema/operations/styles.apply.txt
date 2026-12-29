@@ -269,32 +269,64 @@
                       "type": "string"
                     },
                     "asciiTheme": {
-                      "minLength": 1,
-                      "type": "string"
+                      "oneOf": [
+                        {
+                          "minLength": 1,
+                          "pattern": "\\S",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "cs": {
                       "minLength": 1,
                       "type": "string"
                     },
                     "cstheme": {
-                      "minLength": 1,
-                      "type": "string"
+                      "oneOf": [
+                        {
+                          "minLength": 1,
+                          "pattern": "\\S",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "eastAsia": {
                       "minLength": 1,
                       "type": "string"
                     },
                     "eastAsiaTheme": {
-                      "minLength": 1,
-                      "type": "string"
+                      "oneOf": [
+                        {
+                          "minLength": 1,
+                          "pattern": "\\S",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "hAnsi": {
                       "minLength": 1,
                       "type": "string"
                     },
                     "hAnsiTheme": {
-                      "minLength": 1,
-                      "type": "string"
+                      "oneOf": [
+                        {
+                          "minLength": 1,
+                          "pattern": "\\S",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     },
                     "hint": {
                       "minLength": 1,

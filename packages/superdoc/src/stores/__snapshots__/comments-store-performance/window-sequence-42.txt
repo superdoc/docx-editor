@@ -53,7 +53,11 @@ step 0: apply rows row-1 row-2 row-3 row-4 row-5 row-6 row-7 row-8 row-9 row-10,
   pending: null
   text: ""
   mentions: []
-  selectionPosition: null
+  selectionPosition.left: 0
+  selectionPosition.top: 0
+  selectionPosition.width: 0
+  selectionPosition.height: 0
+  selectionPosition.source: null
   presentations: {}
   events: []
   order: foreign row-1 row-2 row-3 row-4 row-5 row-6 row-7 row-8 row-9 row-10 comment-1 comment-2 comment-3

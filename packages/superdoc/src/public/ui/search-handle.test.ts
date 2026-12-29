@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { createSearchHandle, SEARCH_REFRESH_DELAY_MS, type SearchCommandState } from './search-handle.js';
 import { SUPERDOC_UI_REASONS } from './reasons.js';
-import { searchIsPending } from '../../core/internal-search-progress.js';
 import type { SearchSnapshot, SelectionTarget, SnapshotSubscribable, Subscribable } from './types.js';
 
 const within: SelectionTarget = {
@@ -522,30 +521,19 @@ describe('createSearchHandle', () => {
     expect(search.getSnapshot()).toMatchObject({ query: 'new', total: 1, canReplace: true });
   });
 
-  it('tells the built-in Find surface while its latest query is still running', async () => {
-    const { env, search } = setup();
-    const pending = deferred<unknown>();
-    env.editSearch = shellSearch(() => pending.promise);
-    expect(searchIsPending(search)).toBe(false);
-    search.find('new');
-    expect(searchIsPending(search)).toBe(true);
-    pending.resolve({ query: 'new', total: 0, activeIndex: -1 });
-    await pending.promise;
-    await Promise.resolve();
-    expect(searchIsPending(search)).toBe(false);
-  });
-
-  it('stops reporting a query as running once it rejects', async () => {
-    const { env, search } = setup();
+  it('reports a rejected query as ready and unavailable', async () => {
+    const { env, search, emitted } = setup();
     const pending = deferred<unknown>();
     env.editSearch = { query: vi.fn(() => pending.promise), getState: vi.fn(() => null) };
-    search.find('new');
-    expect(searchIsPending(search)).toBe(true);
+    expect(search.find('new')).toMatchObject({ status: 'pending' });
     pending.reject(new Error('search failed'));
     await pending.promise.catch(() => {});
     await Promise.resolve();
-    expect(searchIsPending(search)).toBe(false);
-    expect(search.getSnapshot()).toMatchObject({ available: false, reason: SUPERDOC_UI_REASONS.searchUnavailable });
+    expect(emitted.at(-1)).toMatchObject({
+      status: 'ready',
+      available: false,
+      reason: SUPERDOC_UI_REASONS.searchUnavailable,
+    });
   });
 
   it('drops a fallback result that lands after close', async () => {
@@ -744,21 +732,23 @@ describe('createSearchHandle', () => {
     vi.useFakeTimers();
     const { env, search, controller } = setup();
     const refreshed = deferred<unknown>();
+    const refresh = vi.fn(() => refreshed.promise);
     env.editSearch = {
       ...shellSearch(() => ({ query: 'a', total: 2, activeIndex: 0 })),
-      refresh: vi.fn(() => refreshed.promise),
+      refresh,
     };
     expect(search.find('a')).toMatchObject({ status: 'ready', total: 2 });
     controller.scheduleRefresh();
     expect(search.getSnapshot()).toMatchObject({ status: 'stale', total: 2 });
     let settled: SearchSnapshot | null = null;
-    void search.whenSettled().then((snapshot) => (settled = snapshot));
+    const settlement = search.whenSettled().then((snapshot) => (settled = snapshot));
     vi.advanceTimersByTime(SEARCH_REFRESH_DELAY_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(search.getSnapshot()).toMatchObject({ status: 'stale', total: 2 });
     await Promise.resolve();
     expect(settled).toBeNull();
     refreshed.resolve({ query: 'a', total: 3, activeIndex: 0 });
-    await vi.waitFor(() => expect(settled).toMatchObject({ status: 'ready', total: 3 }));
+    expect(await settlement).toMatchObject({ status: 'ready', total: 3 });
   });
 
   it('is stale while navigation or a replacement is in flight', async () => {

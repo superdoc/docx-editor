@@ -14,6 +14,7 @@ import {
   validateRouteHistory,
   validateRedirectState,
 } from '../scripts/redirects.mts';
+import { isDraftPageSource } from '../lib/draft-pages.ts';
 
 type FixtureOptions = {
   redirects: unknown;
@@ -21,6 +22,7 @@ type FixtureOptions = {
   pages: string[];
   files?: string[];
   sources?: string[];
+  drafts?: string[];
   documentationRoot?: string;
 };
 type PriorState = { routes: string[]; pageMoves: Array<{ source: string }>; retiredRoutes: Array<{ path: string }> };
@@ -49,7 +51,7 @@ const isPriorState = (value: unknown): value is PriorState =>
 
 async function createFixture(
   t: TestContext,
-  { redirects, routes, pages, files = [], sources = [], documentationRoot }: FixtureOptions,
+  { redirects, routes, pages, files = [], sources = [], drafts = [], documentationRoot }: FixtureOptions,
 ) {
   const root = await mkdtemp(join(tmpdir(), 'superdoc-docs-redirects-'));
   t.after(() => rm(root, { force: true, recursive: true }));
@@ -78,6 +80,12 @@ async function createFixture(
     const sourcePath = join(contentRoot, source);
     await mkdir(dirname(sourcePath), { recursive: true });
     await writeFile(sourcePath, '# Page\n');
+  }
+
+  for (const draft of drafts) {
+    const draftPath = join(contentRoot, draft);
+    await mkdir(dirname(draftPath), { recursive: true });
+    await writeFile(draftPath, '---\ntitle: Page\ndraft: true\n---\n\n# Page\n');
   }
 
   return {
@@ -857,6 +865,99 @@ test('skips dot-prefixed source files and folders the way Fumadocs does', async 
   });
   await generateRouteManifest(fixture);
   assert.deepEqual(JSON.parse(await readFile(fixture.routesPath, 'utf8')), { routes: ['/', '/editor/visible/'] });
+});
+
+test("reads the draft flag from a page's frontmatter only", () => {
+  const page = (frontmatter: string, body = '# Page') => `---\n${frontmatter}\n---\n\n${body}\n`;
+
+  for (const draft of [
+    page('title: Page\ndraft: true'),
+    page('draft: true\ntitle: Page'),
+    page('title: Page\ndraft: True'),
+    page('title: Page\ndraft: true # not ready'),
+    page('title: Page\ndraft: true').replaceAll('\n', '\r\n'),
+  ]) {
+    assert.equal(isDraftPageSource(draft), true, JSON.stringify(draft));
+  }
+
+  for (const published of [
+    page('title: Page'),
+    page('title: Page\ndraft: false'),
+    page('title: Page\ndraft: trueish'),
+    page('title: Page\noptions:\n  draft: true'),
+    page('title: Page', 'draft: true'),
+    'draft: true\n',
+    '',
+  ]) {
+    assert.equal(isDraftPageSource(published), false, JSON.stringify(published));
+  }
+});
+
+test('needs no route or retirement for a draft page that has never shipped', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/'],
+    pages: ['/'],
+    sources: ['index.mdx'],
+    drafts: ['guides/unfinished.mdx'],
+  });
+
+  assert.deepEqual(await checkSourceRoutes(fixture), { sourceRouteCount: 1 });
+  assert.deepEqual(await generateRouteManifest(fixture), { addedRouteCount: 0, retiredRouteCount: 0, routeCount: 1 });
+  assert.deepEqual(JSON.parse(await readFile(fixture.routesPath, 'utf8')), { routes: ['/'] });
+  assert.deepEqual(await generateRedirects(fixture), {
+    outputPath: join(fixture.outputDirectory, '_redirects'),
+    redirectCount: 0,
+  });
+  assert.deepEqual(await checkRedirects(fixture), { activeRouteCount: 1, redirectCount: 0 });
+
+  await writeFile(join(fixture.contentRoot, 'guides/unfinished.mdx'), '---\ntitle: Page\n---\n\n# Page\n');
+  await assert.rejects(checkSourceRoutes(fixture), {
+    message: [
+      'Documentation source pages are missing from config/routes.json:',
+      '- /guides/unfinished/',
+      '',
+      'Run pnpm --filter @superdoc/docs generate:routes.',
+    ].join('\n'),
+  });
+});
+
+test('still requires a redirect or retirement when a shipped page becomes a draft', async (t) => {
+  const shippedThenDrafted = (retiredRoutes: Array<{ path: string; reason: string }>) =>
+    createFixture(t, {
+      redirects: { redirects: [], pageMoves: [], retiredRoutes },
+      routes: ['/', '/guides/shipped/'],
+      pages: ['/'],
+      sources: ['index.mdx'],
+      drafts: ['guides/shipped.mdx'],
+    });
+
+  const undecided = await shippedThenDrafted([]);
+  assert.deepEqual(await checkSourceRoutes(undecided), { sourceRouteCount: 1 });
+  await assert.rejects(generateRedirects(undecided), {
+    message: 'Known documentation route disappeared without a redirect or retirement: /guides/shipped/',
+  });
+
+  const retired = await shippedThenDrafted([{ path: '/guides/shipped/', reason: 'The page is a draft again.' }]);
+  assert.deepEqual(await generateRedirects(retired), {
+    outputPath: join(retired.outputDirectory, '_redirects'),
+    redirectCount: 0,
+  });
+  assert.deepEqual(await checkRedirects(retired), { activeRouteCount: 1, redirectCount: 0 });
+});
+
+test('routes an index page as the deployed site does when its sibling page is a draft', async (t) => {
+  const fixture = await createFixture(t, {
+    redirects: { redirects: [], ...emptyConfigSections },
+    routes: ['/guide/'],
+    pages: [],
+    sources: ['guide/index.mdx'],
+    drafts: ['guide.mdx'],
+  });
+
+  assert.deepEqual(await checkSourceRoutes(fixture), { sourceRouteCount: 1 });
+  await generateRouteManifest(fixture);
+  assert.deepEqual(JSON.parse(await readFile(fixture.routesPath, 'utf8')), { routes: ['/guide/'] });
 });
 
 test('accepts an exported dot-prefixed file as a redirect destination', async (t) => {

@@ -22,6 +22,22 @@ deletedLink {}
   en:    Deleted link
   pt-BR: Link excluído
   es:    Vínculo eliminado
+addedHeader {}
+  en:    Added header
+  pt-BR: Cabeçalho inserido
+  es:    Encabezado insertado
+deletedHeader {}
+  en:    Deleted header
+  pt-BR: Cabeçalho excluído
+  es:    Encabezado eliminado
+addedFooter {}
+  en:    Added footer
+  pt-BR: Rodapé inserido
+  es:    Pie de página insertado
+deletedFooter {}
+  en:    Deleted footer
+  pt-BR: Rodapé excluído
+  es:    Pie de página eliminado
 addedFootnote {}
   en:    Added footnote
   pt-BR: Nota de rodapé inserida
@@ -94,6 +110,10 @@ linkText {}
   en:    Link text
   pt-BR: Texto do link
   es:    Texto del vínculo
+addedPageBreak {}
+  en:    Added page break
+  pt-BR: Quebra de página adicionada
+  es:    Salto de página añadido
 deletedPageBreak {}
   en:    Deleted page break
   pt-BR: Quebra de página excluída

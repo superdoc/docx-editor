@@ -103,6 +103,7 @@
   --sd-ui-dialog-header-border: var(--sd-ui-surface-border);
   --sd-ui-dialog-footer-border: var(--sd-ui-surface-border);
   --sd-ui-input-disabled-bg: var(--sd-ui-dialog-input-disabled-bg);
+  --sd-ui-input-unit-color: var(--sd-ui-text-muted);
   --sd-ui-input-focus-ring: color-mix(in srgb, var(--sd-ui-action) 15%, transparent);
   --sd-ui-segmented-bg: var(--sd-ui-dialog-segmented-bg);
   --sd-ui-segmented-text: var(--sd-ui-dialog-text-muted);

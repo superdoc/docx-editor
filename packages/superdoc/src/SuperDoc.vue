@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createCommentContextMenu } from './components/CommentsLayer/comment-context-menu.js';
 import type { BuiltInToolbar } from './internal/toolbar/built-in-toolbar.js';
 import {
   recordInteraction,
@@ -92,6 +93,7 @@ import {
   V2_AUTHOR_REQUIRED_MESSAGE,
 } from './helpers/v2-author-required-rejection.js';
 import { toV2BulkDecisionEvent, type V2TrackedChangeBulkDecisionFact } from './helpers/v2-bulk-decision-event.js';
+import { toV2TrackedChangesRestoredEvent } from './helpers/v2-tracked-changes-restored-event.js';
 import {
   createV2KeyboardEditRejectionException,
   createV2KeyboardEditRejectionNotificationGate,
@@ -445,6 +447,7 @@ type V2EditorReadyPayload = {
   trackedChangesAdapter?: unknown;
   contextMenu?: unknown;
   viewportQuery?: unknown;
+  imageSelection?: unknown;
   documentApi?: V2DocumentApi | null;
   documentMutationReadiness?: { whenPainted?: (receipt: unknown) => unknown } | null;
   documentApiUnavailableReason?: string | null;
@@ -536,7 +539,6 @@ const resolveDocumentV2Collaboration = (doc: ShellDocument | null | undefined): 
 
 const superdocStore = useSuperdocStore();
 const commentsStore = useCommentsStore() as ShellCommentsStoreActions;
-const emit = defineEmits(['selection-update']);
 
 //prettier-ignore
 const {
@@ -797,12 +799,42 @@ const getPendingCommentTargetClientY = () => {
   return layers.value.getBoundingClientRect().top + top * zoom;
 };
 
-const handleCommentToolClick = async (): Promise<CommentComposerResult> => {
+let composerOpenRequest = 0;
+const handleCommentToolClick = async (revealSelection: boolean): Promise<CommentComposerResult> => {
+  const request = ++composerOpenRequest;
   if (!isCommentsEnabled.value) return { ok: false, reason: 'comments-disabled' };
   if (getConfig.value?.readOnly) return { ok: false, reason: 'read-only' };
+  if (commentsStore.hasCommentDraft) return { ok: false, reason: 'comment-draft-active' };
   if (isV2Mode.value) {
     cancelScheduledV2DomSelectionSync();
     if (applyCurrentV2DomSelection()?.ok === false) return { ok: false, reason: 'editing-range-required' };
+    if (revealSelection && v2HasRangeSelection.value) {
+      const ui = superdoc.ui;
+      const editor = superdoc.activeEditor;
+      const activation = commentsStore.commentActivationRevision;
+      const originalSelection = JSON.stringify(v2SelectionSnapshot.value);
+      const target = ui.selection.getSnapshot().target;
+      if (target) {
+        const revealed = await ui.viewport.scrollIntoView({ target, block: 'center', behavior: 'instant' });
+        if (
+          request !== composerOpenRequest ||
+          superdoc.activeEditor !== editor ||
+          commentsStore.hasCommentDraft ||
+          activation !== commentsStore.commentActivationRevision ||
+          JSON.stringify(v2SelectionSnapshot.value) !== originalSelection ||
+          JSON.stringify(ui.selection.getSnapshot().target) !== JSON.stringify(target)
+        ) {
+          return { ok: false, reason: 'pending-comment-superseded' };
+        }
+        if (!revealed.success) return { ok: false, reason: 'selection-not-visible' };
+      }
+      const anchor = findV2SelectionAnchorElement();
+      if (!anchor?.getClientRects().length) return { ok: false, reason: 'selection-not-visible' };
+      const bounds = anchor.getBoundingClientRect();
+      if (!target || bounds.bottom <= 0 || bounds.top >= anchor.ownerDocument.documentElement.clientHeight) {
+        anchor.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      }
+    }
   }
   const result = await showAddComment(proxy.$superdoc, getPendingCommentTargetClientY());
   if (result?.ok === false) return { ok: false, reason: result.reason };
@@ -813,9 +845,9 @@ const handleCommentToolClick = async (): Promise<CommentComposerResult> => {
   return { ok: true };
 };
 
-const handleToolClick = async (tool: string): Promise<CommentComposerResult> => {
+const handleToolClick = async (tool: string, revealSelection = false): Promise<CommentComposerResult> => {
   const toolOptions: Record<string, (selection?: unknown, position?: unknown) => Promise<CommentComposerResult>> = {
-    comments: () => handleCommentToolClick(),
+    comments: () => handleCommentToolClick(revealSelection),
   };
 
   const result =
@@ -829,8 +861,9 @@ const handleToolClick = async (tool: string): Promise<CommentComposerResult> => 
 };
 
 const commentComposerBridge: CommentComposerBridge = {
-  open: () => handleToolClick('comments'),
+  open: () => handleToolClick('comments', true),
   close: () => {
+    ++composerOpenRequest;
     if (pendingComment.value) commentsStore.removePendingComment(proxy.$superdoc);
     else commentsStore.cancelPendingCommentRequest();
   },
@@ -1225,6 +1258,7 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
     trackedChangesAdapter,
     contextMenu,
     viewportQuery,
+    imageSelection,
     documentApi,
     documentMutationReadiness,
     documentApiUnavailableReason,
@@ -1582,6 +1616,7 @@ const onV2EditorReady = (payload: V2EditorReadyPayload | null | undefined) => {
     v2TrackedChanges: trackedChangesAdapter ?? null,
     contextMenu: contextMenu ?? null,
     viewportQuery: viewportQuery ?? null,
+    imageSelection: imageSelection ?? null,
     rendering: rendering ?? null,
     pageMetrics: pageMetrics ?? null,
     pageLayout: pageLayout ?? null,
@@ -2232,6 +2267,9 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
   recordInteraction(proxy.$superdoc, event.type, () => ({ ...event, documentId: document?.id ?? null }));
   if (event.type === 'mutation:committed' && event.dryRun) return;
   const documentId = document?.id ?? null;
+  if (event.type === 'collaboration:document-replaced' || event.documentReplaced === true) {
+    commentsStore.discardReply(documentId);
+  }
   if (event.type === 'collaboration:document-replaced') retireInlineCommentDismissal(documentId);
   if (event.type === 'history:changed' && event.state) {
     proxy.$superdoc.emit('history-change', { documentId, history: event.state });
@@ -2323,6 +2361,10 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
     if (bulkDecisionEvent) {
       proxy.$superdoc.emit('tracked-changes:bulk-decision', bulkDecisionEvent);
     }
+    const restoredEvent = toV2TrackedChangesRestoredEvent(documentId, event);
+    if (restoredEvent) {
+      proxy.$superdoc.emit('tracked-changes:restored', restoredEvent);
+    }
     if (mutationCommittedEventChangedDocument(event)) emitV2EditorUpdate();
   }
   if (event.type !== 'mutation:committed') return;
@@ -2373,6 +2415,10 @@ const onV2HostEvent = (document: ShellDocument | null | undefined, event: V2Host
 
 const onV2LinkClick = (payload: Parameters<typeof linkPopover.handleLinkClick>[0]) => {
   linkPopover.handleLinkClick(payload);
+};
+
+const onV2DocumentModeChange = (mode: 'editing' | 'suggesting') => {
+  proxy.$superdoc.setDocumentMode(mode);
 };
 
 const onV2CommentCreated = async (payload: { commentId?: unknown } | null | undefined) => {
@@ -2678,6 +2724,7 @@ const editorOptions = (doc: ShellDocument) => {
     colors: proxy.$superdoc.colors,
     role: proxy.$superdoc.config.role,
     interaction: proxy.$superdoc.interactionConfig,
+    commentContextMenu: createCommentContextMenu(proxy.$superdoc, commentsStore, String(doc.id)),
     html: doc.html,
     markdown: doc.markdown,
     documentMode: proxy.$superdoc.config.documentMode,
@@ -2824,10 +2871,26 @@ const retireSidebarActiveCommentFromV2ReviewTarget = (
   previous: V2ReviewTarget | null | undefined,
   next: V2ReviewTarget | null | undefined,
 ) => {
-  if (previous?.origin !== 'api' && previous?.origin !== 'panel') return;
+  if (
+    previous?.origin !== 'api' &&
+    previous?.origin !== 'panel' &&
+    !(previous?.origin === 'document' && previous.entityType === 'trackedChange')
+  )
+    return;
   const previousCommentId = resolveV2ReviewTargetCommentId(previous, getComment);
   if (previousCommentId === resolveV2ReviewTargetCommentId(next, getComment)) return;
-  if (!isSameActiveCommentSelection(previousCommentId)) return;
+  if (!isSameActiveCommentSelection(previousCommentId)) {
+    const activeRow = activeComment.value ? getComment(activeComment.value) : null;
+    if (
+      previous?.origin !== 'document' ||
+      previous.entityType !== 'trackedChange' ||
+      typeof previous.entityId !== 'string' ||
+      (next?.entityType === previous.entityType && next.entityId === previous.entityId) ||
+      !activeRow?.trackedChange ||
+      activeRow.trackedChangeCanonicalId !== previous.entityId
+    )
+      return;
+  }
   activeComment.value = null;
 };
 
@@ -3299,6 +3362,8 @@ function isV2NativeSelectionIntent(e: KeyboardEvent) {
   } else if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'a' || key === 'z' || (!isMac && key === 'y')))
     return true;
   if (e.key === 'Backspace' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /Mac/.test(platform)) return true;
+  if (e.key === 'Backspace' && e.altKey && !e.ctrlKey && !e.metaKey && platform.startsWith('Win'))
+    return resolveKeyboardShortcut?.isCommandEnabled(e.shiftKey ? 'redo' : 'undo') !== false;
   return (
     e.key === 'Enter' ||
     ((e.key === 'Backspace' || e.key === 'Delete') && !e.metaKey && !e.shiftKey && (isMac ? !e.ctrlKey : !e.altKey))
@@ -3306,6 +3371,7 @@ function isV2NativeSelectionIntent(e: KeyboardEvent) {
 }
 
 function handleDocumentShortcut(e: KeyboardEvent) {
+  if (typeof e.key !== 'string') return;
   if (isV2NativeSelectionIntent(e)) retireInlineCommentDismissal();
   if (e.key === 'Escape' && activeCompactComment.value) {
     retireInlineCommentDismissal();
@@ -4063,6 +4129,7 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
             @v2-host-event="(event: V2HostEvent) => onV2HostEvent(doc, event)"
             @v2-link-click="onV2LinkClick"
             @v2-comment-created="onV2CommentCreated"
+            @v2-document-mode-change="onV2DocumentModeChange"
             @v2-page-metrics="onV2PageMetrics"
             @v2-render-readiness="(payload: V2DiagnosticsPayload) => onV2RenderReadiness(doc, payload)"
             @v2-open-diagnostics="(payload: V2DiagnosticsPayload) => onV2OpenDiagnostics(doc, payload)"
@@ -4178,6 +4245,20 @@ const whiteboardInteractive = computed(() => whiteboardEnabled.value);
   min-height: 100%;
   position: relative;
   z-index: 2;
+}
+
+.superdoc__layers:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+}
+
+.superdoc__layers:focus-visible::after,
+.superdoc__right-sidebar:focus-visible {
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: -2px;
 }
 
 .superdoc__compact-comment-popover {

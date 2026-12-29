@@ -97,6 +97,7 @@
       "{workspaceRoot}/superdoc/public/patches/**/*",
       "{workspaceRoot}/superdoc/public/scripts/install-canvas-system-dependencies.sh",
       "{workspaceRoot}/superdoc/public/scripts/__tests__/pnpm-config-ownership.test.mts",
+      "{workspaceRoot}/superdoc/public/scripts/__tests__/reset-preserves-consumer-lockfile.test.mts",
       "{workspaceRoot}/.github/workflows/superdoc-docs-next-deploy.yml",
       "{workspaceRoot}/scripts/docs-deploy-scope.mjs",
       "{workspaceRoot}/scripts/docs-build-closure.mjs",

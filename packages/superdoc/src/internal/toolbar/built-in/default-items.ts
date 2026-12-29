@@ -507,6 +507,7 @@ export const makeDefaultItems = ({
       {
         key: 'color',
         type: 'render',
+        rendersMenu: true,
         render: () => renderColorOptions(superToolbar, highlight, t, true),
       },
     ],
@@ -533,6 +534,7 @@ export const makeDefaultItems = ({
       {
         key: 'color',
         type: 'render',
+        rendersMenu: true,
         render: () => renderColorOptions(superToolbar, colorButton, t),
       },
     ],

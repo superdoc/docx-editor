@@ -1,4 +1,9 @@
-import { generateOrderedListIndex, legalNumberFormat, normalizeLvlTextChar } from '@superdoc/common/list-numbering';
+import {
+  formatBulletListTemplate,
+  generateOrderedListIndex,
+  legalNumberFormat,
+  normalizeLvlTextChar,
+} from '@superdoc/common/list-numbering';
 import type { NumberingManager } from './numbering-manager.js';
 import type { ListRenderingAttrs, WordListJustification } from './types.js';
 
@@ -87,11 +92,14 @@ export function computeWordListMarker(input: ComputeWordListMarkerInput): Comput
   let markerText = '';
   let omitMarker = false;
   if (numberingType === 'bullet') {
+    const template =
+      definition.isLegal || definition.pictureBulletId != null
+        ? definition.lvlText
+        : formatBulletListTemplate(definition.lvlText ?? '', path, definition.ilvl);
     const bulletText =
-      definition.isLegal ||
-      (definition.pictureBulletId == null && NUMERIC_LEVEL_REFERENCE.test(definition.lvlText ?? ''))
-        ? formatNumberingTemplate(definition, path, numberingType)
-        : definition.lvlText;
+      definition.isLegal || (definition.pictureBulletId == null && NUMERIC_LEVEL_REFERENCE.test(template ?? ''))
+        ? formatNumberingTemplate({ ...definition, lvlText: template }, path, numberingType)
+        : template;
     omitMarker = bulletText === null;
     markerText = normalizeLvlTextChar(bulletText ?? '') ?? '';
   } else {

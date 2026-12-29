@@ -1,4 +1,8 @@
 export const common = {
+  editorLoadFailed: 'Failed to load editor. Check console for details.',
+  pdfLoading: 'Loading PDF…',
+  pdfPageLoading: 'Loading page…',
+  pdfPage: 'Page {page} of {total}',
   cancel: 'Cancel',
   increase: 'Increase',
   decrease: 'Decrease',

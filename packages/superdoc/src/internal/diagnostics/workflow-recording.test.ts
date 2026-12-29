@@ -117,9 +117,10 @@ it.each([undefined, { enabled: false }, { enabled: 'true' }, { enabled: 1 }])(
     const owner = {};
     owners.push(owner);
     const root = document.createElement('div');
-    const windowAccess = vi.spyOn(root, 'ownerDocument', 'get').mockImplementation(() => {
+    const windowAccess = vi.fn(() => {
       throw new Error('disabled recording must not inspect the browser');
     });
+    Object.defineProperty(root, 'ownerDocument', { configurable: true, get: windowAccess });
     const api = createInteractionHistory(
       owner,
       { diagnostics: { history: { enabled: false }, recording } },

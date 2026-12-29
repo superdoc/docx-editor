@@ -29,7 +29,7 @@ export interface ParagraphMutationFailure {
 
 export type ParagraphMutationResult = ParagraphMutationSuccess | ParagraphMutationFailure;
 
-export const PARAGRAPH_ALIGNMENTS = ['left', 'center', 'right', 'justify'] as const;
+export const PARAGRAPH_ALIGNMENTS = ['left', 'center', 'right', 'justify', 'distributed'] as const;
 export type ParagraphAlignment = (typeof PARAGRAPH_ALIGNMENTS)[number];
 
 export const TAB_STOP_ALIGNMENTS = ['left', 'center', 'right', 'decimal', 'bar', 'clear'] as const;

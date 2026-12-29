@@ -2,7 +2,7 @@
   "name": "@superdoc/cdn-smoke-test",
   "private": true,
   "scripts": {
-    "test": "playwright test"
+    "test": "node ../../../../scripts/test-package-command.mts playwright test"
   },
   "devDependencies": {
     "@hocuspocus/server": "catalog:",

@@ -9,6 +9,7 @@ export interface TableResizeHandle {
   top: number;
   width: number;
   height: number;
+  guideLeft?: number;
 }
 
 export interface TableResizeTable {

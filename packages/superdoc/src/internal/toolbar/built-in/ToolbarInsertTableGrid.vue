@@ -3,7 +3,7 @@ import { inject, ref, onMounted } from 'vue';
 import FormButton from '@superdoc/common/components/ui/FormButton.vue';
 import { useHighContrastMode } from '../../../composables/use-high-contrast-mode';
 import { TOOLBAR_DROPDOWN_FOCUS_TRIGGER } from './toolbar-focus-helpers.js';
-const emit = defineEmits(['select', 'clickoutside', 'close']);
+const emit = defineEmits(['select', 'close']);
 
 const ROW_SIZE = 5;
 const selectedRows = ref(0);
@@ -113,9 +113,7 @@ onMounted(() => focusCell(1, 1));
       </template>
     </div>
 
-    <div class="toolbar-table-grid-value" :aria-valuetext="`${selectedRows} x ${selectedCols}`">
-      {{ selectedRows }} x {{ selectedCols }}
-    </div>
+    <div class="toolbar-table-grid-value">{{ selectedRows }} x {{ selectedCols }}</div>
   </div>
 </template>
 

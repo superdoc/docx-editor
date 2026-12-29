@@ -32,8 +32,7 @@
   },
   "dependencies": {
     "@superdoc/contracts": "workspace:*",
-    "@superdoc/font-utils": "workspace:*",
-    "xml-js": "catalog:"
+    "@superdoc/font-utils": "workspace:*"
   },
   "devDependencies": {
     "typescript": "catalog:",

@@ -3,8 +3,10 @@ import { templateFields } from './field-schema';
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.doUnmock('superdoc');
-  vi.resetModules();
+  if (!process.versions.bun) {
+    vi.doUnmock('superdoc');
+    vi.resetModules();
+  }
 });
 
 test('keeps the changed document exportable when the post-lock field read fails', async () => {
@@ -35,7 +37,7 @@ test('keeps the changed document exportable when the post-lock field read fails'
   });
   const exportDocument = vi.fn().mockResolvedValue(undefined);
   let notify = (_snapshot: { status: string }) => {};
-  vi.doMock('superdoc', () => ({
+  const superdocFixture = () => ({
     SuperDoc: class {
       activeEditor = {
         doc: { contentControls: { list, setLockMode, selectByTag: async () => ({ items: [items[1]] }) } },
@@ -54,7 +56,8 @@ test('keeps the changed document exportable when the post-lock field read fails'
         options.onReady({ superdoc: this });
       }
     },
-  }));
+  });
+  vi.doMock('superdoc', superdocFixture);
   await import('./filling');
   const exportButton = element('#export-filled-docx');
   expect(element('#client-legal-name').disabled).toBe(true);

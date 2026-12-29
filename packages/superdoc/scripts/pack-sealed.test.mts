@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -77,6 +86,10 @@ function createFixture(): Fixture {
     devDependencies: { vite: 'catalog:' },
     scripts: { prepack: 'rewrite-source', postpack: 'restore-source', test: 'vp test' },
   });
+  writeJson(path.join(packageRoot, 'dist', 'sbom.cdx.json'), {
+    bomFormat: 'CycloneDX',
+    components: [{ name: 'uuid', version: '11.1.1', purl: 'pkg:npm/uuid@11.1.1' }],
+  });
   const npmTree = hashPublicTree(path.join(packageRoot, 'dist'));
   const cdnTree = hashPublicTree(path.join(packageRoot, 'dist-cdn'));
   const receipt: FixtureReceipt = {
@@ -134,14 +147,15 @@ function dependencies(fixture: Fixture, observed: Observed = {}): PackDependenci
 
 describe('sealed public packing', () => {
   it('audits real archive contents before promoting the original compressed package', () => {
-    for (const leakPrivateSource of [false, true]) {
+    for (const change of ['none', 'leak', 'replace inventory']) {
       const fixture = createFixture();
       try {
         const adapters = dependencies(fixture);
         delete adapters.auditTarball;
         adapters.runPack = ({ stageRoot, packDestination }) => {
           mkdirSync(packDestination, { recursive: true });
-          if (leakPrivateSource) writeFileSync(path.join(stageRoot, 'dist', 'leak.js'), '"v2-host/src/private.ts";');
+          if (change === 'replace inventory') writeJson(path.join(stageRoot, 'dist', 'sbom.cdx.json'), {});
+          if (change === 'leak') writeFileSync(path.join(stageRoot, 'dist', 'leak.js'), '"v2-host/src/private.ts";');
           const archive = path.join(packDestination, 'superdoc-2.0.0.tgz');
           execFileSync('tar', ['-czf', archive, '-C', path.dirname(stageRoot), path.basename(stageRoot)]);
           return archive;
@@ -153,7 +167,10 @@ describe('sealed public packing', () => {
             packReceiptPath: fixture.packReceiptPath,
             ...adapters,
           });
-        if (leakPrivateSource) {
+        if (change === 'replace inventory') {
+          expect(pack).toThrow(/inventory differs from the sealed npm output/u);
+          expect(readFileSync(fixture.outputPath, 'utf8')).toBe('previous tarball bytes');
+        } else if (change === 'leak') {
           expect(pack).toThrow(/private v2 source-path marker/u);
           expect(readFileSync(fixture.outputPath, 'utf8')).toBe('previous tarball bytes');
         } else {
@@ -231,7 +248,7 @@ describe('sealed public packing', () => {
       expect(at(observed.stageManifest, 'peerDependencies')).toEqual({ yjs: '^13.6.19', react: '>=16.8.0' });
       expect(JSON.stringify(observed.stageManifest)).not.toMatch(/(?:catalog|workspace|link|file|portal):/u);
       expect(at(observed.stageManifest, 'devDependencies')).toBeUndefined();
-      expect(at(observed.stageManifest, 'scripts')).toEqual({ test: 'vp test' });
+      expect(at(observed.stageManifest, 'scripts')).toBeUndefined();
       expect(
         readPublicPackReceipt({
           packageRoot: fixture.packageRoot,
@@ -285,6 +302,23 @@ describe('sealed public packing', () => {
           expectedLocalOnly: true,
         }).localOnly,
       ).toBe(true);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a combined inventory when the local archive omits the CDN surface', () => {
+    const fixture = createFixture();
+    try {
+      expect(() =>
+        packSealedPublicPackage({
+          packageRoot: fixture.packageRoot,
+          localOnly: true,
+          npmOnly: true,
+          ...dependencies(fixture),
+        }),
+      ).toThrow(/npm-only producer receipt/u);
+      expect(readFileSync(fixture.outputPath, 'utf8')).toBe('previous tarball bytes');
     } finally {
       rmSync(fixture.root, { recursive: true, force: true });
     }
@@ -365,6 +399,50 @@ describe('sealed public packing', () => {
       expect(existsSync(tarball)).toBe(true);
       expect(existsSync(path.join(stageRoot, 'prepack-ran'))).toBe(false);
     } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('packs with the pnpm the public workspace pins, even from a stage outside the repository', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'pnpm-pack-pinned-'));
+    const originalPath = process.env.PATH;
+    try {
+      const stageRoot = path.join(root, 'stage');
+      const destination = path.join(root, 'packed');
+      const bin = path.join(root, 'bin');
+      mkdirSync(stageRoot);
+      mkdirSync(bin);
+      writeJson(path.join(stageRoot, 'package.json'), { name: 'pack-pin-proof', version: '1.0.0' });
+      writeFileSync(
+        path.join(bin, 'pnpm'),
+        [
+          '#!/usr/bin/env node',
+          "const fs = require('node:fs');",
+          "const path = require('node:path');",
+          'let dir = process.cwd();',
+          'let pinned;',
+          'for (;;) {',
+          "  const manifest = path.join(dir, 'package.json');",
+          "  if (fs.existsSync(manifest)) pinned = JSON.parse(fs.readFileSync(manifest, 'utf8')).packageManager;",
+          '  if (pinned || path.dirname(dir) === dir) break;',
+          '  dir = path.dirname(dir);',
+          '}',
+          "if (!pinned) { console.error('Cannot find module pnpm/bin/pnpm.cjs'); process.exit(1); }",
+          'const args = process.argv.slice(2);',
+          "fs.writeFileSync(path.join(args[args.indexOf('--pack-destination') + 1], 'pack-pin-proof-1.0.0.tgz'), pinned);",
+          '',
+        ].join('\n'),
+      );
+      chmodSync(path.join(bin, 'pnpm'), 0o755);
+      process.env.PATH = `${bin}${path.delimiter}${originalPath}`;
+      const tarball = runPnpmPack({ stageRoot, packDestination: destination });
+      const publicManifest: unknown = JSON.parse(
+        readFileSync(path.resolve(import.meta.dirname, '../../../package.json'), 'utf8'),
+      );
+      expect(isObjectRecord(publicManifest) && publicManifest.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/u);
+      expect(readFileSync(tarball, 'utf8')).toBe(isObjectRecord(publicManifest) && publicManifest.packageManager);
+    } finally {
+      process.env.PATH = originalPath;
       rmSync(root, { recursive: true, force: true });
     }
   });

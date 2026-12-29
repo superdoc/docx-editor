@@ -1,3 +1,4 @@
+import { actorIdentitiesMatch, getActorIdentity, normalizeActorName } from '@superdoc/common';
 import type { TrackChangeCustomAttribute } from '@superdoc/document-api';
 import type { TrackedChangeLabelMessage } from '@superdoc/contracts';
 import type { StoryLocator } from '../../core/types/index.js';
@@ -86,4 +87,27 @@ export type CommentInputParams = CommentIdentity & {
 
 export function isCommentResolved(comment?: Pick<CommentInputParams, 'isResolved' | 'resolvedTime'> | null): boolean {
   return comment?.isResolved ?? Boolean(comment?.resolvedTime);
+}
+
+export function isCommentOwnedByCurrentUser(
+  comment: Pick<CommentInputParams, 'creatorId' | 'creatorEmail' | 'creatorName' | 'importedAuthor'> & {
+    origin?: unknown;
+  },
+  currentUser: Parameters<typeof getActorIdentity>[0],
+): boolean {
+  const otherUser = { id: comment?.creatorId, email: comment?.creatorEmail };
+  if (actorIdentitiesMatch({ current: currentUser, other: otherUser })) return true;
+
+  const currentIdentity = getActorIdentity(currentUser);
+  const otherIdentity = getActorIdentity(otherUser);
+  if (currentIdentity.hasId || currentIdentity.hasEmail || otherIdentity.hasId || otherIdentity.hasEmail) {
+    return false;
+  }
+
+  const hasImportOrigin = comment?.origin != null || Boolean(comment?.importedAuthor?.name);
+  if (hasImportOrigin) return false;
+
+  const currentName = normalizeActorName(currentUser?.name);
+  const commentName = normalizeActorName(comment?.creatorName);
+  return Boolean(currentName && commentName && currentName === commentName);
 }

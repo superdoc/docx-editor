@@ -30,7 +30,10 @@ export type CapabilityState = { canWrite?: boolean; canDecide?: boolean; reason?
 
 export type V2CommentsAdapter = {
   documentId?: string | null;
-  focusComment(comment: CommentModel): Promise<MutationOutcome | undefined>;
+  focusComment(
+    comment: CommentModel,
+    options?: { selectRange?: boolean; isCurrent?: () => boolean },
+  ): Promise<(MutationOutcome & { isSelectionCurrent?: () => boolean }) | undefined>;
   getCapabilityState?(command: string | null): CapabilityState | null | undefined;
 };
 
@@ -77,6 +80,8 @@ export type TrackedChangeDecision = 'accept' | 'reject';
 export type TrackedChangeDecisionFailure = { decision: TrackedChangeDecision; reason: string | null };
 
 export type DialogCommentsStore = {
+  readonly activeComment: string | null;
+  readonly commentActivationRevision: number;
   addComment(params: {
     superdoc: DialogSuperDoc;
     comment: CommentModel;
@@ -87,6 +92,7 @@ export type DialogCommentsStore = {
     superdoc: DialogSuperDoc;
     commentId: string | undefined;
     builtInAction?: boolean;
+    isCurrent?: (phase?: 'confirm-handled') => boolean;
   }): Promise<MutationOutcome> | MutationOutcome;
   getCommentAliasIds(commentOrId: CommentModel | string): Array<string | null>;
   getCommentDocumentId(comment: CommentModel): string | null;
@@ -118,7 +124,7 @@ export type DialogCommentsStore = {
     trackedChangeTarget?: V2TrackedChangeCommentTarget;
     actionIsCurrent?: () => boolean;
     actionDraft?: object;
-  }): Promise<MutationOutcome>;
+  }): Promise<V2CommentMutationOutcome>;
   editCommentV2(params: {
     superdoc: DialogSuperDoc;
     commentId: string | undefined;

@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vp test run",
-    "test:memory": "NODE_OPTIONS=--expose-gc vp test run src/memory-profile.test.ts --pool forks --no-file-parallelism",
-    "test:parity": "vp test run --grep 'Parity'",
-    "test:integration": "vp test run --grep 'Integration'"
+    "test": "node ../../../scripts/test-package-command.mts vp test run",
+    "test:memory": "NODE_OPTIONS=--expose-gc node ../../../scripts/test-package-command.mts vp test run src/memory-profile.test.ts --pool forks --no-file-parallelism",
+    "test:parity": "node ../../../scripts/test-package-command.mts vp test run --grep 'Parity'",
+    "test:integration": "node ../../../scripts/test-package-command.mts vp test run --grep 'Integration'"
   },
   "dependencies": {
     "@superdoc/layout-engine": "workspace:*",

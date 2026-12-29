@@ -55,6 +55,16 @@ Both versions follow the same loop:
 The composer stays locked until the create receipt settles. A repeated submit cannot send the same draft twice, and a
 receipt that settles late cannot close a draft the reader opened afterwards.
 
+## Open a custom sidebar from the floating comment button
+
+If you keep SuperDoc’s floating comment button, listen for the `comments-update` event with
+`type === 'pending'`. Save its `pendingSelection`, then call `superdoc.ui.comments.closeComposer()`
+in the same listener before focusing your sidebar input. The capture identifies the passage the
+reader selected before focus moved.
+
+On submit, pass that capture and the draft text to `superdoc.ui.comments.createFromCapture()`.
+On cancel, clear the saved capture and draft. The next click provides a new capture.
+
 ## Wait for the comments to load
 
 SuperDoc reads the document's comments asynchronously, so the first snapshot can arrive before the list has loaded. Each
@@ -87,9 +97,21 @@ ui.comments.observe(({ listStatus, items }) => {
 
 ## Keep the comment target stable
 
-Capture the selection when the composer opens. The pointer path captures on `mousedown`, before focus moves to the
-button. Keyboard activation captures in the click handler. Submitting the saved capture keeps the draft anchored to the
-text that started it, even if the selection changes while someone writes.
+Call `ui.selection.capture()` when the composer opens. For pointer input, capture on `mousedown`, before focus moves
+to the button. For keyboard activation, capture in the click handler. The capture preserves the selected passage
+when focus moves into the composer.
+
+When you submit the draft, `ui.comments.createFromCapture()` checks whether it can still verify the original target.
+For example, select a word in the first paragraph and start a comment. If a collaborator edits another paragraph,
+you can submit once from the same editor while SuperDoc can verify that the original paragraph is unchanged.
+Pass the capture back as you received it. You don't need to track the collaborator's edits or adjust any offsets.
+
+If `receipt.success` is `false` and `receipt.failure.code` is `PRECONDITION_FAILED`, SuperDoc hasn't added the
+comment. Keep the draft and ask the reviewer to reselect the passage. Capture the new selection, show its
+`quotedText` alongside the draft, and wait for the reviewer to confirm before submitting again. Matching the words
+alone can attach a comment to the wrong occurrence.
+
+To try this recovery flow, open `review-grouping.html` in the [custom UI example](https://go.superdoc.dev/examples/custom-ui).
 
 Use `ui.comments.createFromSelection()` only for an immediate action that does not move focus into a composer. If you
 keep SuperDoc's comments panel and only need an **Add comment** button, call

@@ -18,7 +18,17 @@
       button, select { padding: 5px 9px; font: inherit; }
       article { background: #fff; border: 1px solid #dce0ec; border-radius: 8px; margin-block: 8px; padding: 11px; }
       article h3 { margin: 0 0 5px; font-size: 1rem; }
-      details summary { cursor: pointer; }
+      button:enabled { cursor: pointer; }
+      button[aria-pressed="true"], #add-comment, #reselect-comment { background: #3248a3; color: white; }
+      #comment-composer { width: min(24rem, 80vw); border: 0; border-radius: 12px; padding: 24px; color: inherit; }
+      #comment-composer::backdrop { background: #17254466; }
+      #comment-composer textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-block: 6px; }
+      #comment-quote { border-left: 3px solid #3248a3; padding-left: 12px; margin: 12px 0; max-height: 6em; overflow: auto; }
+      #comment-quote, #comment-list { overflow-wrap: anywhere; }
+      #comment-list { list-style: none; padding: 0; }
+      #comment-list li { background: white; padding: 10px; border-radius: 8px; }
+      #comments-status { font-size: .9rem; }
+      #comments-status:empty { display: none; }
       li + li { margin-top: 10px; }
       ul { padding-inline-start: 20px; }
       [role='status'] { min-height: 1.4em; color: #404b70; }
@@ -29,11 +39,27 @@
     <header>
       <a href="/">Custom UI examples</a>
       <h1>Custom tracked-change grouping</h1>
-      <p>Show related revisions together while keeping each decision available.</p>
+      <p>Format a selection, comment on a passage, or review each revision in a group.</p>
     </header>
     <main>
-      <section aria-label="Document"><div id="editor"></div></section>
+      <section aria-label="Document">
+        <div class="controls">
+          <button id="bold" type="button" aria-pressed="false" disabled>Bold</button>
+          <button id="export" type="button" disabled>Export DOCX</button>
+          <span id="connection"></span>
+        </div>
+        <div id="editor"></div>
+      </section>
       <aside aria-labelledby="review-heading">
+        <section aria-labelledby="comments-heading">
+          <h2 id="comments-heading">Comments</h2>
+          <div id="comment-toolbar" class="controls">
+            <button id="start-comment" type="button" aria-keyshortcuts="Control+Alt+M Meta+Alt+M" disabled>Comment on selection</button>
+            <span id="comment-count">Loading comments…</span>
+          </div>
+          <p id="comments-status" role="status">Select text to comment, then press Ctrl or ⌘ + Alt + M.</p>
+          <ul id="comment-list"></ul>
+        </section>
         <h2 id="review-heading" tabindex="-1">Review changes</h2>
         <div class="controls">
           <label for="view">View</label>
@@ -41,13 +67,26 @@
             <option value="grouped">Grouped cards</option>
             <option value="individual">Individual changes</option>
           </select>
-          <button id="export" type="button" disabled>Export DOCX</button>
         </div>
         <p id="count">Loading changes…</p>
         <p id="status" role="status"></p>
         <div id="cards"></div>
       </aside>
     </main>
+    <dialog id="comment-composer" aria-labelledby="composer-heading" aria-describedby="comment-quote">
+      <form>
+        <h2 id="composer-heading">New comment</h2>
+        <blockquote id="comment-quote"></blockquote>
+        <label for="comment-text">Comment text</label>
+        <textarea id="comment-text" rows="4" autofocus required></textarea>
+        <p role="status"></p>
+        <div class="controls">
+          <button id="add-comment" type="submit" disabled>Add comment</button>
+          <button id="reselect-comment" type="button" hidden>Reselect text</button>
+          <button id="cancel-comment" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/review-grouping.ts"></script>
   </body>
 </html>

@@ -54,6 +54,12 @@ import {
   waitForTrackedDecisionCanonicalPaint,
 } from './helpers/tracked-change-decision.js';
 import { normalizeV2CommentDraftText } from './helpers/comment-draft-text.js';
+import {
+  commentReplySessions,
+  interruptedReplies,
+  replyAuthor,
+  type CommentReplySession,
+} from '../components/CommentsLayer/comment-dialog-sessions.js';
 import { commentBodyAsHtml, isBlankCommentBody } from '../components/CommentsLayer/comment-text-html.js';
 import { createCommentIdentity, trackedChangeThreadParentIdForComment } from './helpers/comment-identity.js';
 import type { TrackedChangeSideGroup } from './helpers/tracked-change-thread-index.js';
@@ -88,6 +94,7 @@ import {
 } from './helpers/tracked-change-compaction.js';
 import {
   isV2CommentsAdapter,
+  getPendingCommentRange,
   isV2TrackedChangesAdapter,
   type V2CommentMutationOutcome,
   type V2CommentsAdapter,
@@ -95,6 +102,8 @@ import {
   type V2TrackedChangesAdapter,
 } from './helpers/v2-review-adapters.js';
 import type { CommentPositionEntry, CommentPositions } from './helpers/comment-identity.js';
+import { captureDeletedCommentSelection } from './helpers/deleted-comment-selection.js';
+import type { SelectionTarget } from '../public/ui/types.js';
 import type { CommittedReviewPresentation } from './helpers/review-presentation.js';
 
 export type CommentId = string | number;
@@ -123,12 +132,23 @@ export type CommentsStoreEditor = Pick<Editor, 'editorVersion' | 'options'> & {
     trackChanges?: Partial<Pick<BrowserDocumentApi['trackChanges'], 'decide'>>;
     selection?: Partial<Pick<BrowserDocumentApi['selection'], 'current'>>;
   } | null;
-  host?: { getHandles?: () => { selection?: { clear?: () => unknown } | null } | null | undefined } | null;
+  focus?: (options: { restoreSelection: boolean }) => unknown;
+  host?: {
+    getForegroundInteractionLifetime?: () => AbortSignal;
+    getHandles?: () =>
+      | {
+          selection?: { clear?: () => unknown; selectionRequestGeneration?: () => number } | null;
+          editing?: { sourceRevision?: () => Promise<string> } | null;
+        }
+      | null
+      | undefined;
+  } | null;
   documentMutationReadiness?: { whenPainted?: (receipt: TrackedChangeDecisionReceipt) => unknown } | null;
 };
 
 export type CommentsStoreHost = {
   activeEditor?: CommentsStoreEditor | null;
+  ui?: { selection?: { applyAndWait: (target: SelectionTarget) => Promise<{ ok: boolean }> } };
   user?: { id?: string | null; name?: string | null; email?: string | null } | null;
   config: { isInternal?: boolean; modules?: Modules; ui?: Config['ui']; user?: User };
   interactionConfig?: { trackedChanges?: { allowDecisions?: boolean } };
@@ -258,12 +278,36 @@ const requireHost = (superdoc: CommentsStoreHost | null | undefined, action: str
   return superdoc;
 };
 
+const commentSelection = (editor: CommentsStoreHost['activeEditor']) => {
+  const currentHost = () => editor?.host;
+  const host = currentHost();
+  const handles = host?.getHandles?.();
+  const selection = handles?.selection;
+  return {
+    clear: () => selection?.clear?.(),
+    get generation() {
+      return selection?.selectionRequestGeneration?.bind(selection);
+    },
+    get sourceRevision() {
+      return handles?.editing?.sourceRevision;
+    },
+    getLifetime: () => (currentHost() === host ? host?.getForegroundInteractionLifetime?.() : undefined),
+  };
+};
+
 const PARENT_LINK_FIELDS: readonly (
   | 'trackedChangeThreadParentId'
   | 'trackedChangeParentId'
   | 'threadingParentCommentId'
   | 'parentCommentId'
 )[] = ['trackedChangeThreadParentId', 'trackedChangeParentId', 'threadingParentCommentId', 'parentCommentId'];
+
+const hasCommentParentId = (value: unknown): boolean => Boolean(normalizeCommentId(value));
+
+const commentHasThreadParent = (comment: CommentModel): boolean =>
+  hasCommentParentId(comment.parentCommentId) ||
+  hasCommentParentId(comment.threadingParentCommentId) ||
+  hasCommentParentId(trackedChangeThreadParentIdForComment(comment));
 
 const isPresent = <Value>(value: Value): value is NonNullable<Value> => Boolean(value);
 
@@ -287,7 +331,7 @@ export const useCommentsStore = defineStore('comments', () => {
     adapter: Parameters<CommentActionRunner['run']>[2],
     proposal: Parameters<CommentActionRunner['run']>[3],
     operation: Parameters<CommentActionRunner['run']>[4],
-    isCurrent: (() => boolean) | undefined,
+    isCurrent: Parameters<CommentActionRunner['run']>[5] | undefined,
     draft?: object,
   ) => {
     const handler = commentActionHandler(owner);
@@ -299,7 +343,7 @@ export const useCommentsStore = defineStore('comments', () => {
         adapter,
         proposal,
         operation,
-        () => commentActionHandler(owner) === handler && isCurrent(),
+        (phase) => commentActionHandler(owner) === handler && isCurrent(phase),
         draft,
       ),
     );
@@ -359,6 +403,7 @@ export const useCommentsStore = defineStore('comments', () => {
   const hasInitializedLocations = ref(false);
   const activeComment = ref<string | null>(null);
   const caretActivatedCommentId = ref<string | null>(null);
+  let resolvedCommentDismissedFromCaret: CommentModel | null = null;
   const isCommentsListVisible = ref(false);
   const commentsListActivatedCommentId = ref<string | null>(null);
   const commentActivationRevision = ref(0);
@@ -434,8 +479,18 @@ export const useCommentsStore = defineStore('comments', () => {
     () => commentActivationRevision.value++,
     { deep: true, flush: 'sync' },
   );
+  watch(
+    [commentsList, hasCommentDraft, commentsAreReadOnly],
+    ([rows, drafting, readOnly]) => {
+      const interrupted = interruptedReplies.get(superdocStore);
+      if (interrupted && (drafting || readOnly || !rows.includes(interrupted.thread))) {
+        interruptedReplies.delete(superdocStore);
+      }
+    },
+    { flush: 'sync' },
+  );
   const pendingV2CommentTarget = shallowRef<unknown>(null);
-  let pendingActionSelection: SelectionInfo | null = null;
+  let pendingCapture: { snapshot: SelectionInfo | null; isCurrent: () => boolean } | null = null;
   let pendingCommentRequest = 0;
   const isViewingMode = computed(() => viewingVisibility.documentMode === 'viewing');
 
@@ -447,7 +502,10 @@ export const useCommentsStore = defineStore('comments', () => {
   const v2CommentsAdapter = shallowRef<V2CommentsAdapter | null>(null);
   const setV2CommentsAdapter = (adapter: unknown) => {
     const next = isV2CommentsAdapter(adapter) ? adapter : null;
-    if (v2CommentsAdapter.value !== next) pendingCommentRequest += 1;
+    if (v2CommentsAdapter.value !== next) {
+      pendingCommentRequest += 1;
+      interruptedReplies.delete(superdocStore);
+    }
     v2CommentsAdapter.value = next;
   };
   const getV2CommentsAdapter = (superdoc: CommentsStoreHost | null | undefined): V2CommentsAdapter | null => {
@@ -591,6 +649,7 @@ export const useCommentsStore = defineStore('comments', () => {
       return;
     }
 
+    resolvedCommentDismissedFromCaret = null;
     const comment = getComment(id);
     if (!comment) {
       return;
@@ -1051,26 +1110,33 @@ export const useCommentsStore = defineStore('comments', () => {
     if (v2Adapter) {
       const cap = v2Adapter.getCapabilityState?.();
       if (cap && cap.canWrite === false) return { ok: false, reason: cap.reason };
-      const includeText = Boolean(commentActionHandler(superdoc));
-      let actionSelection: SelectionInfo | null = null;
+
+      const document = editor?.doc;
+      const sameDocument = () =>
+        superdoc.activeEditor === editor && editor?.doc === document && getV2CommentsAdapter(superdoc) === v2Adapter;
+      const publishText = Boolean(commentActionHandler(superdoc));
+      let selectionSnapshot: SelectionInfo | null = null;
       return Promise.resolve(
         v2Adapter.captureCurrentSelection?.({
-          ...(includeText ? { includeText } : {}),
+          includeText: true,
+          retainPendingComment: !publishText,
           beforeReady: (snapshot: SelectionInfo) => {
-            if (includeText) actionSelection = structuredClone(snapshot);
-            if (superdoc?.activeEditor === editor && getV2CommentsAdapter(superdoc) === v2Adapter)
-              emitPending(snapshot);
+            selectionSnapshot = structuredClone(snapshot);
+            if (sameDocument()) {
+              const pendingSelection = { ...snapshot };
+              if (!publishText) delete pendingSelection.text;
+              emitPending(pendingSelection);
+            }
           },
         }),
       )
         .then((capture) => {
           if (!ownsRequest()) return { ok: false, reason: 'pending-comment-superseded' };
-          if (superdoc?.activeEditor !== editor || getV2CommentsAdapter(superdoc) !== v2Adapter)
-            return { ok: false, reason: 'document-replaced' };
+          if (!sameDocument()) return { ok: false, reason: 'document-replaced' };
           if (!capture?.ok)
             return { ok: false, reason: capture?.reason ?? 'editing-range-required', detail: capture?.detail };
           pendingV2CommentTarget.value = capture.target ?? null;
-          pendingActionSelection = actionSelection;
+          pendingCapture = { snapshot: selectionSnapshot, isCurrent: sameDocument };
           const docId = v2Adapter.documentId ?? superdoc?.activeEditor?.options?.documentId ?? null;
           pendingComment.value = getPendingComment({
             selection: {
@@ -1179,7 +1245,7 @@ export const useCommentsStore = defineStore('comments', () => {
     currentCommentMentions.value = [];
     pendingComment.value = null;
     pendingV2CommentTarget.value = null;
-    pendingActionSelection = null;
+    pendingCapture = null;
     superdocStore.selectionPosition = null;
 
     if (hadPending) {
@@ -1189,7 +1255,7 @@ export const useCommentsStore = defineStore('comments', () => {
     if (isV2EditorActive(superdoc)) {
       if (hadPending && clearViewingSelection && isViewingMode.value) {
         try {
-          superdoc?.activeEditor?.host?.getHandles?.()?.selection?.clear?.();
+          commentSelection(superdoc?.activeEditor).clear();
         } catch {}
       }
     }
@@ -1256,7 +1322,7 @@ export const useCommentsStore = defineStore('comments', () => {
           const handler =
             builtInAction && pendingDraft && !parentCommentId ? commentActionHandler(superdoc) : undefined;
           if (handler) {
-            const snapshot = pendingActionSelection;
+            const snapshot = pendingCapture?.snapshot ?? null;
             const { create } = await loadCommentActions();
             return await create(
               handler,
@@ -1276,9 +1342,33 @@ export const useCommentsStore = defineStore('comments', () => {
               pendingDraft,
             );
           }
-          return await (parentCommentId
-            ? v2Adapter.reply({ parentCommentId, text, ...(mentions.length ? { mentions } : {}) })
-            : v2Adapter.commitPendingComment({ text, target, ...(mentions.length ? { mentions } : {}) }));
+          const body = { text, ...(mentions.length ? { mentions } : {}) };
+          if (parentCommentId) return await v2Adapter.reply({ ...body, parentCommentId });
+          const capture = pendingCapture;
+          const original = capture?.snapshot;
+          if (pendingDraft && capture && !capture.isCurrent()) return { ok: false, reason: 'document-replaced' };
+          const outcome = await v2Adapter.commitPendingComment({ ...body, target });
+          if (
+            !builtInAction ||
+            !original?.text ||
+            outcome.ok ||
+            outcome.committed ||
+            outcome.reason !== 'receipt-failure' ||
+            outcome.code !== 'PRECONDITION_FAILED'
+          )
+            return outcome;
+
+          const originalRange = getPendingCommentRange(original, target);
+          if (
+            !originalRange ||
+            commentsAreReadOnly() ||
+            !capture?.isCurrent() ||
+            pendingCommentRequest !== submittedPendingRequest ||
+            pendingComment.value !== pendingDraft ||
+            commentDraftRevision !== draftRevision
+          )
+            return outcome;
+          return await v2Adapter.commitPendingComment({ ...body, ...originalRange, rebasePendingComment: true });
         } catch (err) {
           return { ok: false, reason: 'adapter-threw', detail: errorDetail(err) };
         }
@@ -1372,7 +1462,7 @@ export const useCommentsStore = defineStore('comments', () => {
     commentsList.value.push(newComment);
 
     const hadPendingComment = !preserveDraft && !!pendingComment.value;
-    if (!preserveDraft) removePendingComment(superdoc);
+    if (!isHydration || hadPendingComment) removePendingComment(superdoc);
     if (hadPendingComment) {
       activeComment.value = newComment.commentId;
       setActiveFloatingCommentInstance(newComment.commentId);
@@ -1409,11 +1499,14 @@ export const useCommentsStore = defineStore('comments', () => {
     commentId: commentIdToDelete,
     superdoc,
     builtInAction = false,
+    isCurrent,
   }: {
     commentId: string | null | undefined;
     superdoc: CommentsStoreHost;
     builtInAction?: boolean;
+    isCurrent?: (phase?: 'confirm-handled') => boolean;
   }) => {
+    if (isCurrent && !isCurrent()) return Promise.resolve({ ok: false, reason: 'comment-action-superseded' });
     if (commentsAreReadOnly()) return Promise.resolve(readOnlyMutationOutcome());
 
     const commentIndex = commentsList.value.findIndex((c) => c.commentId === commentIdToDelete);
@@ -1426,15 +1519,38 @@ export const useCommentsStore = defineStore('comments', () => {
 
     const v2Adapter = getV2CommentsAdapter(superdoc);
     if (v2Adapter && !comment.trackedChange) {
+      const editor = superdoc.activeEditor;
+      const editorDoc = editor?.doc;
+      const isDeleteCurrent = (phase?: 'confirm-handled') =>
+        !commentsAreReadOnly() &&
+        superdoc.activeEditor === editor &&
+        editor?.doc === editorDoc &&
+        getV2CommentsAdapter(superdoc) === v2Adapter &&
+        (!isCurrent || isCurrent(phase));
+      let deletedSelection: Awaited<ReturnType<typeof captureDeletedCommentSelection>> = null;
       const invocation = (async () => {
         try {
           if (builtInAction && commentId != null) {
+            if (!commentHasThreadParent(comment)) {
+              deletedSelection = await captureDeletedCommentSelection(
+                superdoc,
+                v2Adapter,
+                String(commentId),
+                () => getV2CommentsAdapter(superdoc) === v2Adapter && isCurrentV2CommentsAdapter(v2Adapter),
+                commentSelection,
+              ).catch(() => null);
+            }
+            if (!isDeleteCurrent()) return { ok: false, reason: 'comment-action-superseded' };
             return await runBuiltInCommentAction(
               superdoc,
               v2Adapter,
               { type: 'delete', commentId: String(commentId) },
-              () => v2Adapter.delete({ commentId }),
-              () => !commentsAreReadOnly() && getV2CommentsAdapter(superdoc) === v2Adapter,
+              async () => {
+                await deletedSelection?.refresh();
+                if (!isDeleteCurrent()) return { ok: false, reason: 'comment-action-superseded' };
+                return v2Adapter.delete({ commentId });
+              },
+              isDeleteCurrent,
             );
           }
           return await v2Adapter.delete({ commentId });
@@ -1442,51 +1558,54 @@ export const useCommentsStore = defineStore('comments', () => {
           return { ok: false, reason: 'adapter-threw', detail: errorDetail(err) };
         }
       })();
-      return invocation.then(async (outcome) => {
-        if (!isCurrentV2CommentsAdapter(v2Adapter)) {
-          return { ok: false, reason: 'adapter-stale' };
-        }
-        if (!outcome?.ok) {
+      return invocation
+        .then(async (outcome) => {
+          if (!isCurrentV2CommentsAdapter(v2Adapter)) {
+            return { ok: false, reason: 'adapter-stale' };
+          }
+          if (!outcome?.ok) {
+            superdoc.emit('comments-update', {
+              type: COMMENT_EVENTS.DELETED,
+              rejected: true,
+              comment: comment.getValues(),
+              reason: outcome?.reason ?? 'v2-delete-failed',
+              ...(outcome?.code !== undefined ? { code: outcome.code } : {}),
+              ...(outcome?.detail !== undefined ? { detail: outcome.detail } : {}),
+              ...(outcome?.committed ? { committed: true } : {}),
+            });
+            return outcome;
+          }
+          const { pruneRemovedCommentThread } = await import('./helpers/comment-mutation.js');
+          if (!isCurrentV2CommentsAdapter(v2Adapter)) return { ok: false, reason: 'adapter-stale' };
+          const pruned = pruneRemovedCommentThread(
+            commentsList.value,
+            outcome.removedCommentIds,
+            commentId,
+            importedId,
+            normalizeCommentId,
+          );
+          if (pruned) {
+            commentsList.value = pruned.rows;
+            if (pruned.ids.has(normalizeCommentId(activeComment.value) ?? '')) clearActiveCommentSelection();
+          } else {
+            reconcileCommentsFromV2({
+              superdoc,
+              adapter: v2Adapter,
+              documentId: v2Adapter.documentId ?? fileId,
+              items: outcome.items ?? [],
+              pruneStale: outcome.complete !== false,
+            });
+          }
+          const payload = comment.getValues();
           superdoc.emit('comments-update', {
             type: COMMENT_EVENTS.DELETED,
-            rejected: true,
-            comment: comment.getValues(),
-            reason: outcome?.reason ?? 'v2-delete-failed',
-            ...(outcome?.code !== undefined ? { code: outcome.code } : {}),
-            ...(outcome?.detail !== undefined ? { detail: outcome.detail } : {}),
-            ...(outcome?.committed ? { committed: true } : {}),
+            comment: payload,
+            changes: getDeletedCommentChanges([{ commentId, importedId }, payload], fileId),
           });
-          return outcome;
-        }
-        const { pruneRemovedCommentThread } = await import('./helpers/comment-mutation.js');
-        if (!isCurrentV2CommentsAdapter(v2Adapter)) return { ok: false, reason: 'adapter-stale' };
-        const pruned = pruneRemovedCommentThread(
-          commentsList.value,
-          outcome.removedCommentIds,
-          commentId,
-          importedId,
-          normalizeCommentId,
-        );
-        if (pruned) {
-          commentsList.value = pruned.rows;
-          if (pruned.ids.has(normalizeCommentId(activeComment.value) ?? '')) clearActiveCommentSelection();
-        } else {
-          reconcileCommentsFromV2({
-            superdoc,
-            adapter: v2Adapter,
-            documentId: v2Adapter.documentId ?? fileId,
-            items: outcome.items ?? [],
-            pruneStale: outcome.complete !== false,
-          });
-        }
-        const payload = comment.getValues();
-        superdoc.emit('comments-update', {
-          type: COMMENT_EVENTS.DELETED,
-          comment: payload,
-          changes: getDeletedCommentChanges([{ commentId, importedId }, payload], fileId),
-        });
-        return { ok: true };
-      });
+          await deletedSelection?.apply();
+          return { ok: true };
+        })
+        .finally(() => deletedSelection?.dispose());
     }
 
     commentsList.value.splice(commentIndex, 1);
@@ -1886,6 +2005,7 @@ export const useCommentsStore = defineStore('comments', () => {
     });
   };
 
+  const localResolutions = new WeakSet<CommentModel>();
   const resolveCommentV2 = async ({
     superdoc,
     commentId,
@@ -1905,6 +2025,7 @@ export const useCommentsStore = defineStore('comments', () => {
     const existing = commentsList.value.find((c) => String(c.commentId) === id);
     const fileId = existing?.fileId ?? v2Adapter.documentId ?? null;
 
+    if (existing) localResolutions.add(existing);
     const result = await runV2CommentMutation({
       superdoc,
       adapter: v2Adapter,
@@ -1922,6 +2043,8 @@ export const useCommentsStore = defineStore('comments', () => {
           comment: getCommentEventPayload(refreshed),
         };
       },
+    }).finally(() => {
+      if (existing) localResolutions.delete(existing);
     });
 
     if (result?.ok) {
@@ -1929,6 +2052,7 @@ export const useCommentsStore = defineStore('comments', () => {
       const isResolved = isCommentResolved(refreshed);
       const activeKey = activeComment.value != null ? String(activeComment.value) : null;
       if (isResolved && activeKey === id) {
+        resolvedCommentDismissedFromCaret = refreshed ?? null;
         clearActiveCommentSelection();
       }
     }
@@ -2026,6 +2150,7 @@ export const useCommentsStore = defineStore('comments', () => {
     const retainedIds = new Set(
       [
         ...visibleIds,
+        interruptedReplies.get(superdocStore)?.threadId,
         activeComment.value,
         activeFloatingCommentInstanceId.value,
         editingCommentId.value,
@@ -2303,6 +2428,59 @@ export const useCommentsStore = defineStore('comments', () => {
       },
     );
 
+  const closeReply = (session: CommentReplySession, reason?: 'peer-resolution') => {
+    session.open = false;
+    session.publish(session, reason);
+    commentReplySessions.delete(superdocStore);
+    replyingCommentId.value = null;
+    currentCommentText.value = '';
+    currentCommentMentions.value = [];
+  };
+
+  const discardReply = (documentId?: string | null) => {
+    const matchesDocument = (fileId?: string | null) => !documentId || !fileId || fileId === documentId;
+    if (matchesDocument(interruptedReplies.get(superdocStore)?.fileId)) interruptedReplies.delete(superdocStore);
+    const session = commentReplySessions.get(superdocStore);
+    if (session && matchesDocument(session.fileId) && !pendingComment.value && !editingCommentId.value) {
+      closeReply(session);
+    }
+  };
+  watch(
+    () => replyAuthor(superdocStore.user),
+    () => {
+      if (!commentReplySessions.get(superdocStore)?.canResume()) discardReply();
+    },
+  );
+
+  const interruptResolvedReply = (thread: CommentModel) => {
+    const session = commentReplySessions.get(superdocStore);
+    if (
+      !thread.commentId ||
+      replyingCommentId.value !== thread.commentId ||
+      session?.threadId !== thread.commentId ||
+      session.fileId !== thread.fileId ||
+      !session.open ||
+      pendingComment.value ||
+      editingCommentId.value
+    )
+      return;
+
+    const interruptedByPeer = !localResolutions.has(thread) && session.canResume();
+    if (interruptedByPeer && (currentCommentText.value || currentCommentMentions.value.length)) {
+      interruptedReplies.set(superdocStore, {
+        threadId: thread.commentId,
+        fileId: thread.fileId,
+        thread,
+        ownsReply: session.ownsReply,
+        submission: session.submission?.revision === session.draftRevision ? session.submission : null,
+        text: currentCommentText.value,
+        mentions: currentCommentMentions.value,
+        selection: session.readSelection() ?? session.selection,
+      });
+    }
+    closeReply(session, interruptedByPeer ? 'peer-resolution' : undefined);
+  };
+
   const reconcileCommentsFromV2 = ({
     superdoc,
     adapter,
@@ -2451,6 +2629,16 @@ export const useCommentsStore = defineStore('comments', () => {
           existing.mentions = Array.isArray(input.mentions) ? input.mentions : [];
           existing.isInternal = typeof input.isInternal === 'boolean' ? input.isInternal : existing.isInternal;
           const resolved = isCommentResolved(input);
+          if (
+            resolved &&
+            !isCommentResolved(existing) &&
+            !isTrackedChangeThread(existing) &&
+            activeComment.value === existing.commentId
+          ) {
+            interruptResolvedReply(existing);
+            resolvedCommentDismissedFromCaret = existing;
+            clearActiveCommentSelection();
+          }
           existing.isResolved = input.isResolved;
           existing.resolvedTime = resolved ? (input.resolvedTime ?? null) : null;
           existing.resolvedById = resolved ? (input.resolvedById ?? null) : null;
@@ -3650,14 +3838,20 @@ export const useCommentsStore = defineStore('comments', () => {
     editorCommentPositions.value = {};
   };
 
+  const resolvedOrdinaryRoots = computed(() =>
+    getGroupedComments.value.resolvedComments.filter((c) => !c.parentCommentId && !isTrackedChangeThread(c)),
+  );
+
   const getFloatingComments = computed(() => {
-    const comments = getGroupedComments.value?.parentComments
-      .filter((c) => !isCommentResolved(c))
-      .filter((c) => {
-        if (!isEditorBackedComment(c)) return true;
-        if (isTrackedChangeThread(c)) return true;
-        return Boolean(resolveCommentPositionEntry(c).entry);
-      });
+    const comments = [
+      ...getGroupedComments.value.parentComments,
+      ...resolvedOrdinaryRoots.value.filter((c) => c.commentId === activeComment.value),
+    ].filter((c) => {
+      if (isCommentResolved(c)) return Boolean(resolveCommentPositionEntry(c).entry);
+      if (!isEditorBackedComment(c)) return true;
+      if (isTrackedChangeThread(c)) return true;
+      return Boolean(resolveCommentPositionEntry(c).entry);
+    });
     return comments;
   });
 
@@ -3714,6 +3908,16 @@ export const useCommentsStore = defineStore('comments', () => {
     activeChangeIds: readonly string[] = [],
   ) => {
     if (hasCommentDraft.value) return;
+    const dismissed = resolvedCommentDismissedFromCaret;
+    if (
+      dismissed &&
+      (!commentsList.value.includes(dismissed) ||
+        !isCommentResolved(dismissed) ||
+        !belongsToDocument(dismissed, documentId) ||
+        !ids.some((id) => getCommentAliasIds(dismissed).includes(id)))
+    ) {
+      resolvedCommentDismissedFromCaret = null;
+    }
     const active = getComment(activeComment.value);
     if (
       !isActiveCommentFromCaret.value &&
@@ -3723,10 +3927,10 @@ export const useCommentsStore = defineStore('comments', () => {
     )
       return;
     const candidates = ids.flatMap((id) => {
-      const comment = getGroupedComments.value.parentComments.find(
+      const comment = [...getGroupedComments.value.parentComments, ...resolvedOrdinaryRoots.value].find(
         (row) =>
-          !row.trackedChange &&
-          !isCommentResolved(row) &&
+          !isTrackedChangeThread(row) &&
+          row !== resolvedCommentDismissedFromCaret &&
           belongsToDocument(row, documentId) &&
           getCommentAliasIds(row).includes(id),
       );
@@ -3774,6 +3978,8 @@ export const useCommentsStore = defineStore('comments', () => {
   };
 
   const release = () => {
+    discardReply();
+    resolvedCommentDismissedFromCaret = null;
     for (const timer of Object.values(debounceTimers)) clearTimeout(timer);
     committedReviewPresentations.value = {};
     commentsList.value = [];
@@ -3786,6 +3992,7 @@ export const useCommentsStore = defineStore('comments', () => {
 
   return {
     release,
+    discardReply,
     COMMENT_EVENTS,
     hasSyncedCollaborationComments,
     editingCommentId,

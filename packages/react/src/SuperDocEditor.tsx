@@ -28,8 +28,11 @@ import type {
   SuperDocPageMarginsChangeEvent,
 } from './types';
 
+const DEFAULT_LOAD_ERROR = 'Failed to load editor. Check console for details.';
+
 function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<SuperDocRef>) {
   const [hasError, setHasError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState(DEFAULT_LOAD_ERROR);
 
   const {
     id,
@@ -171,6 +174,7 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
   useEffect(() => {
     setIsLoading(true);
     setHasError(false);
+    setErrorMessage(DEFAULT_LOAD_ERROR);
     isInitializingRef.current = true;
     mountedLanguageRef.current = { locale, translations };
 
@@ -178,8 +182,9 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
     let instance: SuperDocInstance | null = null;
 
     const initSuperDoc = async () => {
+      let superdocModule: typeof import('superdoc') | undefined;
       try {
-        const superdocModule = await import('superdoc');
+        superdocModule = await import('superdoc');
         const SuperDoc = superdocModule.SuperDoc as new (config: SuperDocConfig) => SuperDocInstance;
         const coreUi = await renderIconComponents(resolvedUi);
 
@@ -266,10 +271,20 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
       } catch (error) {
         if (!destroyed) {
           isInitializingRef.current = false;
+          console.error('[SuperDocEditor] Failed to initialize SuperDoc:', error);
           setIsLoading(false);
           setHasError(true);
-          console.error('[SuperDocEditor] Failed to initialize SuperDoc:', error);
           callbacksRef.current.onException?.({ error: error as Error });
+          let message = DEFAULT_LOAD_ERROR;
+          try {
+            if (superdocModule?.getSuperDocMessage) {
+              message = await superdocModule.getSuperDocMessage('common.editorLoadFailed', { locale, translations });
+            }
+          } catch (localizationError) {
+            console.warn('[SuperDocEditor] Failed to localize startup error:', localizationError);
+          }
+          if (destroyed) return;
+          setErrorMessage(message);
         }
       }
     };
@@ -323,7 +338,7 @@ function SuperDocEditorInner(props: SuperDocEditorProps, ref: ForwardedRef<Super
         style={{ ...hideEditorWhenLoading, ...(contained && { flex: 1, minHeight: 0 }) }}
       />
       {isLoading && !hasError && renderLoading && <div className='superdoc-loading-container'>{renderLoading()}</div>}
-      {hasError && <div className='superdoc-error-container'>Failed to load editor. Check console for details.</div>}
+      {hasError && <div className='superdoc-error-container'>{errorMessage}</div>}
     </div>
   );
 }

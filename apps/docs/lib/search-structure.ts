@@ -4,6 +4,7 @@ import {
   remarkStructureDefaultOptions,
   type StringifyOptions,
   type StructureOptions,
+  type StructuredData,
 } from 'fumadocs-core/mdx-plugins';
 
 type MdastProcessor = ThisParameterType<typeof remarkStructure>;
@@ -59,3 +60,24 @@ export const searchStructureOptions: StructureOptions = {
     stringify: (node) => (node.type === 'table' ? tableIndexedByRows : undefined),
   },
 };
+
+export function groupYjsSearchParagraphs(url: string, data: StructuredData): StructuredData {
+  if (!url.startsWith('/editor/collaboration/yjs-')) return data;
+
+  const contents: StructuredData['contents'] = [];
+  for (const entry of data.contents) {
+    const last = contents.at(-1);
+    if (
+      last &&
+      last.heading === entry.heading &&
+      last.content.length + 1 + entry.content.length <= 600 &&
+      !last.content.includes(rowCellSeparator) &&
+      !entry.content.includes(rowCellSeparator)
+    ) {
+      last.content += '\n' + entry.content;
+    } else {
+      contents.push({ ...entry });
+    }
+  }
+  return { ...data, contents };
+}

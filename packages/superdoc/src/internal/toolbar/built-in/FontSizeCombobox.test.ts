@@ -103,6 +103,45 @@ describe('FontSizeCombobox', () => {
     expect(document.body.querySelector('.sd-selected')?.textContent).toContain('12');
   });
 
+  it('only references the mounted list and an existing option', async () => {
+    mockScrollIntoView();
+    const { input, item } = mountCombobox();
+    expect(input.attributes('aria-controls')).toBeUndefined();
+    expect(input.attributes('aria-activedescendant')).toBeUndefined();
+
+    await openViaChevron();
+    const list = document.body.querySelector('[role="listbox"]')!;
+    expect(input.attributes('aria-controls')).toBe(list.id);
+    expect(input.attributes('aria-activedescendant')).toBe(optionByLabel('12')!.id);
+
+    item.nestedOptions.value = [];
+    await nextTick();
+    expect(input.attributes('aria-activedescendant')).toBeUndefined();
+
+    await input.trigger('keydown', { key: 'Escape' });
+    expect(list.isConnected).toBe(false);
+    expect(input.attributes('aria-controls')).toBeUndefined();
+  });
+
+  it('keeps focus and selects the applied size for correction when Enter rejects the input', async () => {
+    const { input } = mountCombobox();
+    input.element.focus();
+    await input.setValue('x');
+    await input.trigger('keydown', { key: 'Enter' });
+
+    expect(document.activeElement).toBe(input.element);
+    expect(input.element.value).toBe('12');
+    expect(input.element.selectionStart).toBe(0);
+    expect(input.element.selectionEnd).toBe(2);
+    expect(wrapper!.emitted('command')).toBeUndefined();
+    expect(wrapper!.emitted('editor-handoff')).toBeUndefined();
+
+    await input.setValue('18');
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(wrapper!.emitted<[FontSizeCommand]>('command')?.[0]?.[0].argument).toBe('18');
+    expect(wrapper!.emitted('editor-handoff')).toHaveLength(1);
+  });
+
   it('applies a typed size on Enter via setFontSize and hands off to the editor', async () => {
     const { input } = mountCombobox();
 

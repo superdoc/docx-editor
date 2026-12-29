@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { defineComponent, h, nextTick, Teleport } from 'vue';
+import { nextTick } from 'vue';
 
 vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./v2-integration/v2-integration.js')>()),
@@ -9,6 +9,7 @@ vi.mock('./v2-integration/v2-integration.js', async (importOriginal) => ({
 }));
 
 vi.mock('../SuperDoc.vue', async () => {
+  const { defineComponent, h, Teleport } = await import('vue');
   const { usePortalTarget } = await import('./theme/theme-scope.js');
   const { useUiFontFamily } = await import('../composables/useUiFontFamily.js');
   return {
@@ -39,6 +40,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
 const systemScheme = { dark: false, listeners: new Set<() => void>() };
 
 function stubMatchMedia() {
@@ -52,6 +54,7 @@ function stubMatchMedia() {
     },
     removeEventListener: (_type: string, listener: () => void) => systemScheme.listeners.delete(listener),
   }));
+  window.matchMedia = globalThis.matchMedia;
 }
 
 function setSystemDark(dark: boolean) {
@@ -60,6 +63,8 @@ function setSystemDark(dark: boolean) {
 }
 
 afterEach(() => {
+  if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+  else Reflect.deleteProperty(window, 'matchMedia');
   systemScheme.dark = false;
   systemScheme.listeners.clear();
 });

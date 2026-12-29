@@ -1,4 +1,4 @@
-div.sd-color-picker role="group"
+div.sd-color-picker role="menu" aria-label="Highlight"
   button.sd-color-picker__none role="menuitem" aria-label="Clear color selection"
     span "None"
   button.sd-color-picker__swatch role="menuitemradio" aria-label="black" aria-checked="false" title="black"

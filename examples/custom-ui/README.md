@@ -1,19 +1,16 @@
 # Custom UI
 
-Keep the SuperDoc canvas and replace its built-in toolbar with one application-owned Bold button.
-
-The toolbar example implements one control. The review example shows how a Custom UI can also organize revisions visually.
+Use SuperDoc with your own text and image toolbar, comment composer and tracked-change cards. This example owns the Bold button and font-size picker while using SuperDoc's public command and font-option handles. See [Build your first custom control](https://docs.superdoc.dev/editor/custom-ui/controller-setup) for vanilla JavaScript and React setup.
 
 ## Run it
 
-Requires Node 22.12 or newer and pnpm 11.
+With Node 22.12 or newer and pnpm 11, run `pnpm install --ignore-scripts` and `pnpm dev`. Select text, choose **Bold** or a table size, and export the DOCX. The controls are application-owned and use the public command and selection APIs. Open **Try custom tracked-change review and comments** to review a sample document. Open **Image sample**, click a picture, then choose **Crop left 25%**, or edit Width and Height and choose **Resize image**. These synthetic inline and floating pictures retain selection while the application controls take focus.
 
-```bash
-pnpm install --ignore-scripts
-pnpm dev
-```
+## Comment with a collaborator
 
-Select text, choose **Bold**, and export the DOCX. Follow **Try custom tracked-change grouping** from the home page to open the review example.
+Run `pnpm room` in another terminal. Open `/review-grouping.html?room=example&create` in one window and `/review-grouping.html?room=example` in another. This local server keeps rooms in memory and has no authentication.
+
+Select a word and choose **Comment on selection** or press **Ctrl/Command + Alt + M**. Start a draft, edit another paragraph in the second window, then submit. The comment should appear on the original word in both windows. Repeat with a new draft and replace the selected word in the second window. The example keeps the draft. Reselect the passage, choose **Resume comment**, check the quote and submit again.
 
 ## Group tracked changes
 
@@ -32,7 +29,4 @@ pnpm browsers
 pnpm test
 ```
 
-Browser tests exercise the real editor, verify the application-owned formatting command, switch review views, and confirm that an individual decision survives DOCX export and reopening while the other changes remain open.
-
-See [Build your first custom control](https://docs.superdoc.dev/editor/custom-ui/controller-setup) for the Vanilla and
-React setup.
+The browser tests check formatting, both image placements, crop pixels, resizing, selection lifecycle, review decisions after reopening, focus restoration, draft recovery and the exact comment range in the exported DOCX. Peer image coverage lives in the collaboration example.

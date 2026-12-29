@@ -128,18 +128,31 @@ try {
   const doc = await client.open({ doc: './contract.docx' });
 } catch (error) {
   if (error instanceof SuperDocCliError && error.code === 'MEMORY_LIMIT_EXCEEDED') {
-    // error.details: { limitMb, rssMb, phase }
+    // error.details: { limitMb, rssMb, phase }, plus waitedMs for a before-open refusal
   }
 }
 ```
 
-With a limit set, the host loads a document or joins a room in pieces, and builds and writes a save in pieces, checking its memory between pieces. It also checks before an open starts and after the working copy is written. When a check fails, the open is undone and its session is discarded, or the save writes no output and the session stays open. The host stays connected, runs garbage collection, and accepts the next request. Closing a session and the host's background checkpoints never fail on the limit, so a close always releases the session's memory.
+With a limit set, the host loads a document or joins a room in pieces, and builds and writes a save in pieces, checking its memory between pieces. It also checks before an open starts and after the working copy is written. If the host is over the limit when an open starts, for example while it is still freeing a failed open's memory, the open waits up to 3 seconds for memory to fall back under the limit before it fails at `before-open`. The wait ends sooner if the request would otherwise time out, so a refused open still fails with `MEMORY_LIMIT_EXCEEDED`, not a timeout. When a check fails, the open is undone and its session is discarded, or the save writes no output and the session stays open. The host stays connected, runs garbage collection, and accepts the next request. Closing a session and the host's background checkpoints never fail on the limit, so a close always releases the session's memory.
 
 `phase` names the step that was running: `open` while loading or joining, `save` while building the Word file (an open does this too when it writes the session's working copy), or a check between steps such as `before-open` or `after-open`.
 
 This is a soft limit. A step that cannot be split, such as applying a room's first update or finishing an open, can go several hundred megabytes past it before the next check, so keep the container limit well above it. The value must be a whole number of at least 64; the SDK rejects other values, and the host does not start with them.
 
-The limit counts everything the host holds, not one document. With two large documents open in the same host, both saves can fail with `MEMORY_LIMIT_EXCEEDED`, even though each would succeed on its own. Under a limit, save large documents one at a time, or retry a save that failed after the other save finishes. Each client starts its own host with its own limit, so two clients in one container can still use more memory together than the container has.
+The limit counts everything the host holds, not one document. With two large documents open in the same host, both saves can fail with `MEMORY_LIMIT_EXCEEDED`, even though each would succeed on its own. Under a limit, save large documents one at a time, or retry a save that failed after the other save finishes. Each client starts its own host with its own limit, so two clients in one container can still use more memory together than the container has. To limit one document instead, use `openMemoryLimitMb` below.
+
+### Set a memory limit for each open
+
+Set `openMemoryLimitMb` to make an `open` fail with `MEMORY_LIMIT_EXCEEDED` when that open grows the host's memory (RSS) by more than that many megabytes from when it started. Unlike `hostMemoryLimitMb`, it doesn't refuse other opens while the host is large, so one big document doesn't block the other rooms on the same client. The SDK passes it to the host as `--open-memory-limit-mb`. Without it, the host reads `SUPERDOC_OPEN_MEMORY_LIMIT_MB` from its environment.
+
+```ts
+const client = createSuperDocClient({ openMemoryLimitMb: 600 });
+// error.details for an open over it: { openLimitMb, openGrowthMb, rssMb, phase }
+```
+
+You can set both limits. The open limit uses the same checks between pieces as the host limit, so it's soft in the same way, and the value must be a whole number of at least 64.
+
+The host measures its whole memory, so anything else it does during the open counts too, such as updates arriving for other rooms on the same client. The first open or two after the host starts also count the engine's one-time load, which was about 100 MB on our machines. Set the limit with that headroom, or open a small document first.
 
 <Callout variant='warning' title='Leave memory for the first step of a room join'>
   The host checks the limit only between steps. Joining a room starts with applying the room's first update, a step that
@@ -291,6 +304,32 @@ Measured on Linux with SDK 2.33.0, joining and saving a 15.7 MB test room that h
 In a 31.5 MB room, 1,024 MB still lowered the peak by 25% but the join took up to 2.8 times as long, because the
 host collects garbage more often once the document's live data passes the size. The saved files were identical in
 every run.
+
+For a worker that joins a room, saves, and closes, the first save after the join sets the peak, because it builds
+the save writer. For that workload, start at 512 MB. The peak is lower and the first save takes 15–25% longer.
+
+Measured on Linux x64 (4 vCPUs, 8 GB) with SDK 2.37.0, joining a test room and saving it:
+
+| Room                                       | Host memory growth, default | Host memory growth, 512 MB |
+| ------------------------------------------ | --------------------------- | -------------------------- |
+| 10 MB, generated report                    | 1,140–1,160 MB              | 760–775 MB                 |
+| 13.8 MB, same report with content controls | 1,410–1,650 MB              | 875–920 MB                 |
+
+With the default, the peak grows with the machine's memory. On a 32 GB machine the 10 MB room grew by about
+1,500 MB, and 512 MB brought it to about 740 MB.
+
+A smaller heap also slows edits, by more than it slows saves. Measured on Linux arm64 (13.7 GB) with SDK 2.37.0,
+making 200 tracked edits in a 5 MB document, one at a time, then saving:
+
+| Heap size | Median edit time | Host memory with the document open |
+| --------- | ---------------- | ---------------------------------- |
+| Default   | 171–175 ms       | 1,108–1,120 MB                     |
+| 1,024 MB  | 319 ms           | 988 MB                             |
+| 512 MB    | 303 ms           | 945 MB                             |
+
+Each edit took 75–85% longer, for 120–175 MB less host memory. The 512 MB and 1,024 MB rows are one run each, so
+their 16 ms difference is within run-to-run noise. For a worker that makes many edits in one document, keep the
+default unless the container is short of memory.
 
 This is not a memory cap. A document that needs more memory still uses it, so keep headroom in the container. The
 option starts with each new host process and has no effect on a host that is already running. If the host's

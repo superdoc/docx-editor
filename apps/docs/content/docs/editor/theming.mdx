@@ -54,8 +54,9 @@ text fields (`--sd-ui-field-border`). Theme them with their own variables from [
 or `--sd-ui-header-footer-border`, see [text field borders](/editor/built-in-ui/styling-hooks#text-field-borders).
 
 `--sd-layout-page-bg` paints the document page. With the theme on `<html>`, it follows `--sd-ui-bg`: pin it to
-`#ffffff` whenever `bg` is not near-white, so pages without an explicit DOCX background keep their own look. An Editor
-with [its own theme](#theme-one-editor) keeps the page background unless you set it.
+`#ffffff` whenever `bg` is not near-white, so pages without an explicit DOCX background keep their own look. A page
+color saved in the document with an explicit six-digit `w:background w:color` value (Word's Design > Page Color)
+takes precedence over `--sd-layout-page-bg`. An Editor with [its own theme](#theme-one-editor) keeps the page background unless you set it.
 
 ## Try a theme
 

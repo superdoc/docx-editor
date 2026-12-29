@@ -2,6 +2,7 @@
 import { ref, computed, watch, markRaw } from 'vue';
 import type { PropType } from 'vue';
 import type { PDFPageProxy } from 'pdfjs-dist';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { floor } from '../../core/pdf/helpers/floor';
 import { readFileAsArrayBuffer } from '../../core/pdf/helpers/read-file';
 import { OUTPUT_SCALE } from '../../core/pdf/helpers/constants';
@@ -58,6 +59,8 @@ const pdfConfig = createPDFConfig({
 
 const pdfAdapter = PDFAdapterFactory.create(pdfConfig);
 
+const { t } = useSuperDocI18n();
+const loading = ref(false);
 const rootRef = ref<HTMLDivElement | null>(null);
 const documentRef = ref<InstanceType<typeof PdfViewerDocument> | null>(null);
 
@@ -111,42 +114,27 @@ defineExpose({
   updateScale,
 });
 
-async function getDocument(file: Blob | null) {
-  if (!file) return;
-
+async function getDocument(file: Blob, stale: () => boolean) {
   try {
     const result = await readFileAsArrayBuffer(file);
+    if (stale()) return;
     const documentId = props.fileId || generateDocumentId('document');
     const pdfjsDocument = await pdfAdapter.getDocument(result);
 
+    if (stale()) return;
     pdf.value = {
       documentId,
       pdfjsDocument: markRaw(pdfjsDocument),
     };
 
     emit('document-loaded', file);
-  } catch (e) {
-    emit('document-error', e);
-    console.error(e);
-  }
-}
-
-async function getPages() {
-  if (!pdf.value) return;
-
-  const { pdfjsDocument } = pdf.value;
-  const firstPageNum = 1;
-  const lastPageNum = pdfjsDocument.numPages;
-
-  try {
-    const pdfjsPages = await pdfAdapter.getPages(pdfjsDocument, firstPageNum, lastPageNum);
+    const pdfjsPages = await pdfAdapter.getPages(pdfjsDocument, 1, pdfjsDocument.numPages);
+    if (stale()) return;
 
     const mapPages = (pdfjsPage: PDFPageProxy): PdfViewerPageData => {
-      const currentPdf = pdf.value;
-      if (!currentPdf) throw new TypeError('PdfViewer has no document to map pages for');
       return {
-        documentId: currentPdf.documentId,
-        pageId: generatePageId(currentPdf.documentId, pdfjsPage.pageNumber),
+        documentId,
+        pageId: generatePageId(documentId, pdfjsPage.pageNumber),
         pageNumber: pdfjsPage.pageNumber,
         pageIsRendered: false,
         pdfjsPage: markRaw(pdfjsPage),
@@ -157,14 +145,12 @@ async function getPages() {
     updatePages(pages);
     emit('pages-loaded', pages);
   } catch (e) {
+    if (stale()) return;
     emit('document-error', e);
     console.error(e);
+  } finally {
+    if (!stale()) loading.value = false;
   }
-}
-
-function resetValues() {
-  pages.value = [];
-  scale.value = 1;
 }
 
 function generateDocumentId(fileName: string) {
@@ -177,22 +163,25 @@ function generatePageId(documentId: string, pageNumber: number) {
 
 watch(
   () => props.file,
-  (file) => {
-    getDocument(file);
+  (file, _, onCleanup) => {
+    let stale = false;
+    onCleanup(() => {
+      stale = true;
+    });
+    if (pdf.value) scale.value = 1;
+    pdf.value = null;
+    updatePages([]);
+    loading.value = Boolean(file);
+    if (file) void getDocument(file, () => stale);
   },
   { immediate: true },
 );
-
-watch(pdf, (nextPdf, oldPdf) => {
-  if (!nextPdf) return;
-  if (oldPdf) resetValues();
-  getPages();
-});
 </script>
 
 <template>
   <div class="sd-pdf-viewer" ref="rootRef">
-    <div class="sd-pdf-viewer__main">
+    <div class="sd-pdf-viewer__main" :aria-busy="loading">
+      <span v-if="loading">{{ t('common.pdfLoading') }}</span>
       <PdfViewerDocument
         v-bind="{
           pdf,

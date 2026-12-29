@@ -6,6 +6,7 @@ import { remarkSearchTableRows, searchStructureOptions } from './lib/search-stru
 const docsPageSchema = pageSchema.extend({
   navTitle: pageSchema.shape.title.optional(),
   searchCatalog: pageSchema.shape.full,
+  draft: pageSchema.shape.full,
 });
 
 const text = pageSchema.shape.title;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { PropType } from 'vue';
-import type { PageViewport, RenderTask } from 'pdfjs-dist';
+import type { PageViewport, RenderTask, TextLayer } from 'pdfjs-dist';
+import { useSuperDocI18n } from '../../composables/use-superdoc-i18n.js';
 import { OUTPUT_SCALE, PDF_TO_CSS_UNITS } from '../../core/pdf/helpers/constants';
 import type { PdfViewerConfig, PdfViewerPageData } from './pdf-viewer-types';
 
@@ -45,11 +46,17 @@ const props = defineProps({
   },
 });
 
+const { t, formatNumber } = useSuperDocI18n();
+const initialLoading = ref(true);
+const canvasSettled = ref(false);
+const renderingText = ref(false);
 const viewport = shallowRef<PageViewport>(createInitialViewport());
 const pageRef = ref<HTMLDivElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 const textLayerRef = ref<HTMLDivElement | null>(null);
 
+const textLayerKey = ref(0);
+let renderedTextLayer: TextLayer | null = null;
 let renderTask: RenderTask | null = null;
 
 const pageIdx = computed(() => props.pages.findIndex((page) => page.pageId === props.page.pageId));
@@ -199,21 +206,20 @@ async function renderPage() {
   }
 }
 
-async function renderTextLayer() {
-  if (!props.hasTextLayer) return;
-
-  const container = textLayerRef.value;
-  if (!container) return;
-
-  container.innerHTML = '';
-
+async function renderTextLayer(container: HTMLDivElement | null) {
   const TextLayer = props.config?.pdfLib?.TextLayer;
-  if (!TextLayer) return;
-
   try {
-    const scale = (props.scale ?? 1) * PDF_TO_CSS_UNITS;
-    const textViewport = props.page.pdfjsPage.getViewport({ scale });
+    if (!container || !TextLayer) return;
+    renderingText.value = true;
+    const textViewport = props.page.pdfjsPage.getViewport({ scale: getScaleFactor() });
+    if (renderedTextLayer) {
+      renderedTextLayer.update({ viewport: textViewport });
+      emit('text-layer-rendered', props.page);
+      return;
+    }
+
     const textContent = await props.page.pdfjsPage.getTextContent();
+    if (container !== textLayerRef.value) return;
 
     const textLayer = new TextLayer({
       textContentSource: textContent,
@@ -222,16 +228,20 @@ async function renderTextLayer() {
     });
 
     await textLayer.render();
+    if (container !== textLayerRef.value) return;
+    renderedTextLayer = textLayer;
     emit('text-layer-rendered', props.page);
   } catch (e) {
+    if (container !== textLayerRef.value) return;
+    renderedTextLayer = null;
     emit('text-layer-error', props.page);
     console.error(e);
+  } finally {
+    if (container === textLayerRef.value) {
+      renderingText.value = false;
+      initialLoading.value = false;
+    }
   }
-}
-
-async function render() {
-  await renderPage();
-  await renderTextLayer();
 }
 
 function destroyPage(page: PdfViewerPageData) {
@@ -248,12 +258,22 @@ function destroyRenderTask() {
 watch(
   () => props.scale,
   () => {
-    renderTextLayer();
+    if (!renderedTextLayer?.update) textLayerKey.value++;
   },
 );
 
-onMounted(() => {
-  render();
+watch(
+  [canvasSettled, textLayerRef, () => props.scale],
+  ([settled, container], [, previousContainer]) => {
+    if (container !== previousContainer) renderedTextLayer = null;
+    if (settled) void renderTextLayer(container);
+  },
+  { flush: 'post' },
+);
+
+onMounted(async () => {
+  await renderPage();
+  canvasSettled.value = true;
 });
 
 onBeforeUnmount(() => {
@@ -267,6 +287,10 @@ onBeforeUnmount(() => {
     :data-page-id="page.pageId"
     :data-page-number="pageNumber"
     :style="pageStyle"
+    role="document"
+    tabindex="0"
+    :aria-label="t('common.pdfPage', { page: formatNumber(pageNumber), total: formatNumber(pages.length) })"
+    :aria-busy="initialLoading || renderingText"
     data-pdf-page
     ref="pageRef"
     @mousedown="onMouseDown"
@@ -275,7 +299,8 @@ onBeforeUnmount(() => {
     <div class="sd-pdf-viewer-page__canvas-wrapper">
       <canvas class="sd-pdf-viewer-page__canvas" v-bind="canvasAttrs" ref="canvasRef"> </canvas>
     </div>
-    <div class="sd-pdf-viewer-page__text-layer" v-if="hasTextLayer" ref="textLayerRef"></div>
+    <div class="sd-pdf-viewer-page__text-layer" v-if="hasTextLayer" :key="textLayerKey" ref="textLayerRef"></div>
+    <span v-if="initialLoading" class="sd-pdf-viewer-page__loading">{{ t('common.pdfPageLoading') }}</span>
   </div>
 </template>
 
@@ -286,16 +311,31 @@ onBeforeUnmount(() => {
   --scale-round-x: 1px;
   --scale-round-y: 1px;
 
-  width: 816px;
-  height: 1056px;
-  /* margin: 1px auto -8px; */
   position: relative;
-  overflow: visible;
-  /* border: 9px solid transparent; */
   background-clip: content-box;
   background-color: var(--sd-ui-pdf-page-bg, #fff);
   box-sizing: content-box;
   margin: 0 0 calc(var(--scale-factor) * 10px);
+}
+
+.sd-pdf-viewer-page:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  outline: 2px solid var(--sd-ui-focus-ring, var(--sd-ui-action, #1355ff));
+  outline-offset: -2px;
+}
+
+.sd-pdf-viewer-page__loading {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 4px 8px;
+  color: var(--sd-ui-text, #47484a);
+  background: var(--sd-ui-bg, #fff);
+  pointer-events: none;
+  user-select: none;
 }
 
 .sd-pdf-viewer-page:last-child {
@@ -323,17 +363,15 @@ onBeforeUnmount(() => {
 <style>
 /* Text layer style */
 .sd-pdf-viewer-page__text-layer {
-  --csstools-color-scheme--light: initial;
+  --min-font-size: 1;
   color-scheme: only light;
 
   position: absolute;
   text-align: initial;
   inset: 0;
   overflow: clip;
-  opacity: 1;
   line-height: 1;
   -webkit-text-size-adjust: none;
-  -moz-text-size-adjust: none;
   text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
@@ -353,22 +391,15 @@ onBeforeUnmount(() => {
   transform-origin: 0% 0%;
 }
 
-.sd-pdf-viewer-page__text-layer {
-  --min-font-size: 1;
-  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
-  --min-font-size-inv: calc(1 / var(--min-font-size));
-}
-
 .sd-pdf-viewer-page__text-layer > :not(.markedContent),
 .sd-pdf-viewer-page__text-layer .markedContent span:not(.markedContent) {
-  z-index: 1;
-
   --font-height: 0;
-  font-size: calc(var(--text-scale-factor) * var(--font-height));
-
   --scale-x: 1;
   --rotate: 0deg;
-  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+
+  z-index: 1;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
 }
 
 .sd-pdf-viewer-page__text-layer .markedContent {
@@ -377,61 +408,35 @@ onBeforeUnmount(() => {
 
 .sd-pdf-viewer-page__text-layer span[role='img'] {
   -webkit-user-select: none;
-  -moz-user-select: none;
   user-select: none;
   cursor: default;
 }
 
 .sd-pdf-viewer-page__text-layer .highlight {
-  --highlight-bg-color: var(--sd-ui-pdf-highlight-bg, rgb(180 0 170 / 0.25));
-  --highlight-selected-bg-color: var(--sd-ui-pdf-highlight-selected-bg, rgb(0 100 0 / 0.25));
-  --highlight-backdrop-filter: none;
-  --highlight-selected-backdrop-filter: none;
-}
-
-@media screen and (forced-colors: active) {
-  .sd-pdf-viewer-page__text-layer.highlight {
-    --highlight-bg-color: transparent;
-    --highlight-selected-bg-color: transparent;
-    --highlight-backdrop-filter: var(--hcm-highlight-filter);
-    --highlight-selected-backdrop-filter: var(--hcm-highlight-selected-filter);
-  }
-}
-
-.sd-pdf-viewer-page__text-layer .highlight {
   margin: -1px;
   padding: 1px;
-  background-color: var(--highlight-bg-color);
-  -webkit-backdrop-filter: var(--highlight-backdrop-filter);
-  backdrop-filter: var(--highlight-backdrop-filter);
+  background-color: var(--sd-ui-pdf-highlight-bg, rgb(180 0 170 / 0.25));
   border-radius: var(--sd-ui-pdf-highlight-radius, 4px);
 }
 
-.appended:is(.sd-pdf-viewer-page__text-layer .highlight) {
+.sd-pdf-viewer-page__text-layer .highlight.appended {
   position: initial;
 }
 
-.begin:is(.sd-pdf-viewer-page__text-layer .highlight) {
+.sd-pdf-viewer-page__text-layer .highlight.begin {
   border-radius: var(--sd-ui-pdf-highlight-radius, 4px) 0 0 var(--sd-ui-pdf-highlight-radius, 4px);
 }
 
-.end:is(.sd-pdf-viewer-page__text-layer .highlight) {
+.sd-pdf-viewer-page__text-layer .highlight.end {
   border-radius: 0 var(--sd-ui-pdf-highlight-radius, 4px) var(--sd-ui-pdf-highlight-radius, 4px) 0;
 }
 
-.middle:is(.sd-pdf-viewer-page__text-layer .highlight) {
+.sd-pdf-viewer-page__text-layer .highlight.middle {
   border-radius: 0;
 }
 
-.selected:is(.sd-pdf-viewer-page__text-layer .highlight) {
-  background-color: var(--highlight-selected-bg-color);
-  -webkit-backdrop-filter: var(--highlight-selected-backdrop-filter);
-  backdrop-filter: var(--highlight-selected-backdrop-filter);
-}
-
-.sd-pdf-viewer-page__text-layer ::-moz-selection {
-  background: rgba(0 0 255 / 0.25);
-  background: color-mix(in srgb, AccentColor, transparent 75%);
+.sd-pdf-viewer-page__text-layer .highlight.selected {
+  background-color: var(--sd-ui-pdf-highlight-selected-bg, rgb(0 100 0 / 0.25));
 }
 
 .sd-pdf-viewer-page__text-layer ::selection {
@@ -439,26 +444,7 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, AccentColor, transparent 75%);
 }
 
-.sd-pdf-viewer-page__text-layer br::-moz-selection {
-  background: transparent;
-}
-
 .sd-pdf-viewer-page__text-layer br::selection {
   background: transparent;
-}
-
-.sd-pdf-viewer-page__text-layer .endOfContent {
-  display: block;
-  position: absolute;
-  inset: 100% 0 0;
-  z-index: 0;
-  cursor: default;
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  user-select: none;
-}
-
-.textLayer.selecting .endOfContent {
-  top: 0;
 }
 </style>

@@ -1,0 +1,109 @@
+---
+title: Secure browser document workflows
+navTitle: Secure integration
+description: Define trusted boundaries for document access, identity, persistence, integrations, and browser policy.
+---
+
+SuperDoc runs document editing in the browser. That improves data locality, but it does not make every integration private or make client code a trusted authorization boundary.
+
+## Identify every data boundary
+
+- A URL document is fetched by the browser from its origin.
+- A local `File` or `Blob` stays in browser memory until application code sends or persists it.
+- Exported bytes remain local unless downloaded, uploaded, cached, or passed to another API.
+- Collaboration providers transmit document updates and awareness data.
+- Network proofing, AI, telemetry, logging, and upload handlers may transmit document content or metadata.
+
+Publish this behavior in product privacy language. Minimize data, retention, and logs. Never log document bodies, clauses, comment text, credentials, signed URLs, or mutation payloads by default.
+
+## Keep trusted decisions on trusted services
+
+Document mode, disabled buttons, permission resolvers, read-only comments, and hidden review controls guide normal browser interaction. They do not enforce access against a user who controls the browser. Authenticate document requests and enforce read, write, export, collaboration, and agent approval policy on trusted services. Content-control locks, Word protection, permission ranges, and the document lock have the same limit; see [Locks, protection, and authorization](/editor/locks-and-protection).
+
+Treat names and emails supplied in `user` as display identity unless they came from an authenticated application session. Validate uploaded DOCX files, set size and timeout limits, and isolate sensitive processing where your threat model requires it.
+
+## Configure the browser boundary
+
+Check [Telemetry](/editor/telemetry) separately: it is enabled by default, and its destination and metadata are
+configuration decisions. The [Editor license](/editor/license) is client-visible identity, not an access credential.
+
+Use HTTPS, restrictive CORS, and a Content Security Policy that permits only the scripts, workers, connections, images, and fonts your deployment needs. Avoid unversioned third-party runtime dependencies, and decide whether Editor assets are self-hosted before production.
+
+### Load the Editor from a CDN
+
+The script-tag build loads its exact DOCX Engine version from `https://unpkg.com`. If you load SuperDoc from
+jsDelivr, allow both hosts for scripts and styles in your Content Security Policy. The editor runs on the page
+and starts no document worker, so the policy needs no `worker-src` entry for the document.
+
+```http
+Content-Security-Policy: script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src-elem 'self' https://cdn.jsdelivr.net https://unpkg.com
+```
+
+Pin an exact `superdoc` version in the script URL.
+
+### Serve the Editor from your origin
+
+To load nothing from a third-party CDN, copy the script-tag build and the DOCX Engine into your site. `superdoc`
+already depends on the exact engine version it needs, so do not install `@superdoc/docx-engine` yourself.
+
+1. Install `superdoc` and copy the files in its `dist-cdn` folder into your site, for example to `vendor/superdoc/`.
+2. Copy the engine's `dist-cdn` folder, for example to `vendor/docx-engine/dist-cdn/`. pnpm does not link the engine
+   at the top of `node_modules`, so find it from `superdoc`'s own folder:
+
+   ```bash
+   node -p "require('path').dirname(require.resolve('@superdoc/docx-engine/package.json', { paths: [require('fs').realpathSync('node_modules/superdoc')] }))"
+   ```
+
+3. Before the SuperDoc script, set `window.SUPERDOC_ENGINE_CDN_BASE_URL` to the absolute URL of the folder that
+   contains the engine's `dist-cdn` folder. Set it in a script file, not an inline script, so `script-src 'self'`
+   allows it:
+
+   ```js title="engine-url.js"
+   window.SUPERDOC_ENGINE_CDN_BASE_URL = new URL('vendor/docx-engine/', document.baseURI).href;
+   ```
+
+   ```html
+   <link rel="stylesheet" href="vendor/superdoc/superdoc.min.css" />
+   <script src="engine-url.js"></script>
+   <script src="vendor/superdoc/superdoc.min.js"></script>
+   ```
+
+4. Call `new SuperDoc(...)` from a script file too, loaded after `superdoc.min.js` and after the Editor element.
+   `script-src 'self'` blocks an inline call such as the one in the
+   [Quickstart](/editor/quickstart#try-it-without-a-build-step).
+
+The policy then needs only your origin for scripts and stylesheets, `script-src 'self'; style-src-elem 'self'`, plus
+the rules for the styles SuperDoc creates at runtime in [Pass a nonce to runtime styles](#pass-a-nonce-to-runtime-styles).
+If the engine is on another origin, serve it with CORS enabled and allow that origin instead.
+
+### Allow a collaboration worker
+
+A [provider extension](/editor/collaboration/use-your-own-provider#write-a-provider-extension) runs your own
+collaboration worker from `workerUrls.collaboration`. Serve it from your page's origin and allow it in `worker-src`
+(for example `worker-src 'self'`). Built-in collaboration providers start no worker.
+
+## Pass a nonce to runtime styles
+
+Leave `cspNonce` unset unless the page's CSP requires a nonce for `<style>` elements. SuperDoc creates layout, caret, search highlight, and proofing underline styles at runtime. The browser blocks those styles when their nonce does not match the page's policy.
+
+Generate a nonce for each HTML response. Include it in the response policy and pass the same value to every SuperDoc Editor mounted in that browser document, including remounts. The relevant policy directives look like this:
+
+```http
+Content-Security-Policy: style-src-elem 'self' 'nonce-{response-nonce}'; style-src-attr 'unsafe-inline'
+```
+
+Pass the server-provided value when you create the Editor:
+
+```ts
+function createEditor(file: File, responseNonce: string) {
+  return new SuperDoc({
+    selector: '#editor',
+    document: file,
+    cspNonce: responseNonce,
+  });
+}
+```
+
+`cspNonce` applies only to SuperDoc's runtime `<style>` elements. It does not configure CSP, authorize scripts or workers, or apply to styles created by your application. SuperDoc uses inline style attributes for document layout, so account for them in `style-src-attr`. For a custom theme, use [`buildTheme()`](/editor/theming) and inject its CSS with the same nonce.
+
+In the deployed application, confirm that the browser reports no `style-src` violations and that SuperDoc runtime `<style>` elements carry the response nonce.

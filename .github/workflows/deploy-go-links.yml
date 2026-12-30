@@ -1,0 +1,59 @@
+name: Deploy Go Links
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-go-links.yml'
+      - 'go-links/**'
+      - 'scripts/check-go-links.mts'
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-go-links
+  cancel-in-progress: false
+
+env:
+  LINKKEEPER_VERSION: 0.2.0
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: go-links
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
+      - name: Validate the permanent registry
+        working-directory: .
+        env:
+          GO_LINKS_HISTORY_REF: HEAD
+        run: node scripts/check-go-links.mts
+
+      - name: Check every destination resolves
+        run: npx --yes --package="linkkeeper@${LINKKEEPER_VERSION}" linkkeeper check --commit "${GITHUB_SHA}"
+
+      - name: Build the redirect table
+        run: npx --yes --package="linkkeeper@${LINKKEEPER_VERSION}" linkkeeper build --commit "${GITHUB_SHA}"
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: go-links
+          command: pages deploy ./dist --project-name=linkkeeper --branch=main

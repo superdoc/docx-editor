@@ -1,0 +1,294 @@
+---
+title: Turn AI findings into tracked suggestions
+navTitle: Review findings
+description: Save an application-owned AI finding with its source text, then propose a document edit as a tracked change.
+---
+
+An AI response can flag a risk without changing the document. Save it as a finding so your application can return to the
+same text. If the finding leads to a rewrite, add that rewrite as a tracked suggestion.
+
+## Try the review flow
+
+1. Select `the fees Customer paid in the twelve months before the claim`, then choose **Ask AI**.
+2. Ask `What should I review?`, then choose **Save as finding**.
+3. Choose **Show in document** to return to the risk.
+4. Choose **Suggest edit**. The application paint disappears, and SuperDoc shows the rewrite as a tracked change. The
+   finding stays in the panel as the reason for the edit.
+
+<CustomReviewFindingsDemo />
+
+The response is simulated locally. Saving the finding and creating the tracked change use the real Document API. To keep
+either after a reload, export the changed DOCX and save it through your application's storage flow.
+
+## Give each layer one job
+
+| Responsibility                      | Public surface                                | Included in export |
+| ----------------------------------- | --------------------------------------------- | ------------------ |
+| Finding, text anchor, and JSON data | `doc.metadata`                                | Yes                |
+| Risk paint over the resolved text   | `superdoc.ui.decorations.highlight()`         | No                 |
+| Proposed rewrite for human review   | `doc.replace(..., { changeMode: 'tracked' })` | Yes                |
+
+Metadata does not render by itself. List and resolve findings when the document opens, then paint their current ranges.
+Use tracked changes for edits because SuperDoc already renders and exports them as reviewable revisions.
+
+## Paint highlights from your UI
+
+`superdoc.ui.decorations.highlight(id, options)` creates a render-only highlight layer once the document is ready. It
+needs no extension. Pass your own `id`; the handle keeps it:
+
+```ts
+const finding = superdoc.ui.decorations.highlight('finding-7', { className: 'review-risk' });
+finding.replace([riskTarget]);
+```
+
+It throws if no document is ready, so call it from `onReady` or later. Replacing the document or switching the active
+editor disposes the handles created for the previous document; create them again for the new one. Handles created after
+the replacement are kept. To remove highlights together when a panel closes, create them
+from a scope and dispose the scope:
+
+```ts
+const scope = superdoc.ui.createScope();
+scope.decorations.highlight('finding-7', { className: 'review-risk' }).replace([riskTarget]);
+// Later, when the panel closes:
+scope.dispose();
+```
+
+To open a finding when someone clicks or hovers its highlight, subscribe to pointer events. Each event carries the id
+and `data` you passed to `highlight()`:
+
+```ts
+const unsubscribe = superdoc.ui.decorations.subscribe((event) => {
+  if (event.type === 'click') openFindingCard(event.id);
+  if (event.type === 'hover-enter') emphasizeCard(event.id);
+  if (event.type === 'hover-leave') clearCardEmphasis(event.id);
+});
+```
+
+`superdoc.ui.viewport.entityAt({ x, y })` also reports these highlights as `{ type: 'decoration', id }`, so a custom
+context menu can tell which finding was right-clicked.
+
+Extensions keep using `ctx.visuals.highlight()` inside `activate(ctx)`. Both create the same kind of handle; pointer
+events and `entityAt` report highlights created through `superdoc.ui`.
+
+## Compose overlapping highlights
+
+A highlight supplies a host CSS class through `ui.decorations.highlight(id, { className })` or
+`ctx.visuals.highlight(id, { className })`. Overlapping highlights keep
+both classes on their shared text. Define their appearance in your stylesheet; registering a provider later is not a
+visual priority setting. When two classes set the same CSS property, the normal CSS cascade decides the result.
+
+For example, combine a background and an underline so both findings remain visible regardless of registration order.
+Use public targets from the Document API:
+
+```ts
+const risk = superdoc.ui.decorations.highlight('risk', { className: 'review-risk' });
+const definedTerm = superdoc.ui.decorations.highlight('defined-term', { className: 'review-defined-term' });
+risk.replace([riskTarget]);
+definedTerm.replace([definedTermTarget]);
+```
+
+```css
+.review-risk {
+  background-color: rgba(255, 180, 0, 0.45);
+}
+.review-defined-term {
+  text-decoration-line: underline;
+  text-decoration-color: rgb(40, 100, 255);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+```
+
+`replace()` changes a handle's targets. `invalidate()` requests that its decoration provider run again, and `dispose()`
+removes that handle. A disposed handle ignores further calls. These render-only styles do not add document edits or export to DOCX.
+
+The [Track changes](/editor/custom-ui/tracked-changes) page owns navigation and accept/reject controls. Use
+[comments](/editor/custom-ui/comments) instead when people need a Word comment thread.
+
+## Run the complete example
+
+Use the Vanilla project from [Custom UI setup](/editor/custom-ui/controller-setup). Save this sample as
+`public/contract.docx`:
+
+<FileDownload
+  href='/fixtures/custom-selection-workflow.docx'
+  label='Download the selection sample'
+  description='Two pages of selectable contract text'
+  fileType='DOCX'
+/>
+
+Copy the two files under [Controller implementation](#controller-implementation) into `src/`.
+Replace the contents of `<body>` in `index.html` with:
+
+<include>../../../../snippets/editor/review-findings-app.html</include>
+
+Replace `src/main.ts` with:
+
+<include>../../../../snippets/editor/review-findings-app.ts</include>
+
+Select a short phrase, choose **Ask AI about selection**, and save the simulated response as a finding. Then choose
+**Suggest edit** and **Download DOCX**. The example uses no model service. Edit the suggested wording before saving;
+the supplied response only demonstrates the workflow, not legal advice.
+
+This standalone example opens one document. It disables review actions and download while an action is pending.
+Keep the replacement guards below if you add file switching.
+
+## Extend an existing selection workflow
+
+This advanced recipe builds on [Selection and position](/editor/custom-ui/selection-and-viewport). It reuses the captured
+selection and sample document. Your application supplies the model response and finding panel; the controller below
+owns saving findings, resolving their anchors, and creating tracked suggestions.
+
+Keep the implementation to three actions: save a finding, show its text, and suggest an edit. Add more controls only when
+your workflow needs them.
+
+Create `src/review-highlights.ts` and `src/review-highlights.css` from the [controller implementation](#controller-implementation)
+at the end of this guide. The integration fragments below belong in your existing selection workflow; they are not a
+second standalone Editor.
+
+Create one controller for each Editor. Pass its extension through `extensions`, not the removed `editorExtensions`
+option. Set `user` to the identity that should author tracked suggestions from this Editor:
+
+<include>../../../../snippets/editor/review-findings-setup.ts#example</include>
+
+The controller calls `onFindingsChanged` after an edit moves a finding's anchor and it re-resolves the finding.
+Only the newest `refresh()` publishes. `showRefreshError` ignores an older call's expected rejection and reports real
+failures through your application's `showError` handler.
+
+Bind the selection before sending the model request. The controller checks this binding before issuing a write and
+rejects it if the document has changed:
+
+```ts
+const reviewSelection = reviewFindings.bindSelection(capture);
+if (!reviewSelection) {
+  showError('Select plain body text before asking AI.');
+  return;
+}
+```
+
+Do not call `replaceFile()` while `save()`, `suggest()`, or `remove()` is pending. Await pending review actions before
+replacing the document, and prevent new review actions until replacement finishes. Binding rejects stale work before
+dispatch; it does not cancel a write already sent to the Editor. `expectedRevision` guards edits within one document,
+not document identity across replacements.
+
+Every action also carries the `doc` it runs against. Once `refresh()` has named this controller's document, an action
+carrying a different Editor's `doc` is refused: two Editors showing copies of one DOCX share block IDs, so the wrong
+document would accept the target and attach the finding to unrelated content.
+
+`refresh()` may bind a different document — that is how a replacement is adopted — but doing so retires the rows and
+captures from the previous binding. Re-render the panel from the value the new `refresh()` returns; a row or selection
+held across the swap is refused even though it carries the same activation.
+
+Before replacement, call `renderFindingPanel(await reviewFindings.refresh(null))` to clear the panel and retire pending
+reads. After `replaceFile()` resolves, refresh `superdoc.activeEditor?.doc` and pass the result to `renderFindingPanel`,
+using `showRefreshError` for failures. Do not rely on the initial `onReady` callback to load the replacement's findings.
+
+Refresh on both outcomes, not only on success. `replaceFile()` reports its result through `state`: a value other than
+`review-ready` or `editing-ready` means the replacement was rejected and the previous document was reopened and
+remounted. The panel has already been cleared by then, so skipping the refresh leaves that restored document with an
+empty panel and leaves the controller with no document to run its mutation refreshes against.
+
+Save the model's analysis and proposed replacement in one typed payload. `save()` persists the record; it does not
+re-render your panel, so refresh on success and show the message on failure:
+
+```ts
+const doc = superdoc.activeEditor?.doc;
+const result = await reviewFindings.save(doc, reviewSelection, {
+  question,
+  quote: reviewSelection.capture.quotedText,
+  summary: answer.summary,
+  suggestedText: answer.suggestedText,
+});
+
+if (result.success) {
+  void reviewFindings.refresh(doc).then(renderFindingPanel, showRefreshError);
+} else {
+  showError(result.message);
+}
+```
+
+`save()` refuses a selection that the reader edited while the model request was in flight, because the captured offsets
+no longer describe the same text. Ask for the selection again when that happens.
+
+When the reader chooses **Suggest edit**, resolve the finding's current anchor and create a tracked replacement:
+
+```ts
+const result = await reviewFindings.suggest(superdoc.activeEditor?.doc, finding);
+
+if (!result.success) {
+  showError(result.message);
+}
+```
+
+Use `superdoc.ui.metadata.scrollIntoView({ id: finding.id, block: 'center' })` for **Show in document**. Disable that
+control, and **Suggest edit**, while `finding.anchorStatus` is not `resolved`: neither can act on a finding whose anchor
+the document no longer contains.
+
+Also disable **Suggest edit** when `finding.payload.suggestionStatus` is set. The controller saves `pending` before
+requesting the edit, then `created` after it succeeds. This status travels with the exported DOCX, so reopening does not
+offer the same suggestion again. If a request is interrupted, show **Check document** for `pending`: the edit may have
+succeeded even though its final status was not saved. Inspect the document before creating a new finding.
+
+Use the controller's `remove()` method to delete the finding without deleting its text or any tracked suggestion already
+created from it. Like `save()`, it returns a result rather than re-rendering, so refresh the panel the same way:
+
+```ts
+const doc = superdoc.activeEditor?.doc;
+const result = await reviewFindings.remove(doc, finding);
+
+if (result.success) {
+  void reviewFindings.refresh(doc).then(renderFindingPanel, showRefreshError);
+} else {
+  showError(result.message);
+}
+```
+
+The sample accepts one-paragraph body-text selections, and enforces it: `save()` rejects a selection that spans
+paragraphs, because `suggest()` can only replace text inside one. See
+[Store application data in DOCX](/document-api/application-data) for all metadata target rules, collaboration behavior,
+and the application-data trust boundary.
+
+## Verify the result
+
+Save one finding and confirm that a risk mark and panel card appear. Choose **Suggest edit** and confirm that SuperDoc
+replaces the mark with a tracked revision. The finding card should remain available to explain the change.
+
+If the same application action will appear in more than one control, use
+[Custom commands](/editor/custom-ui/custom-commands) to share its behavior and state. Otherwise, return to the
+[Custom UI overview](/editor/custom-ui/overview).
+
+## Controller implementation
+
+The controller uses `defineSuperDocExtension()` to register its visual layer and document lifecycle handlers. It validates
+stored data, re-resolves anchors after edits, and rejects stale selections. Keep these checks when adapting it.
+
+- **Capture limits.** `save()` accepts only captures `suggest()` can act on: one paragraph of plain body text with at
+  least one segment. `suggest()` re-reads the anchored text with `ranges.resolve()` and refuses the edit when the
+  preview is `truncated`, since a cut-off preview cannot confirm the quote. So `save()` resolves the capture the same
+  way and refuses it when the preview is `truncated`. The preview holds 2,000 characters; checking the flag instead of
+  a copied length keeps the two checks in step. If the anchored text later grows past that, `suggest()` asks the
+  reader to remove the finding first, because a shorter selection inside it would overlap the saved record.
+- **Quote checks.** `save()` refuses a quote that differs from the captured text. The record anchors to the capture, so
+  a different quote would make every later `suggest()` report a changed document.
+- **Bound captures.** A bound capture holds fixed block offsets, so the controller records the edit count when it
+  binds and refuses to save across a later edit. The document identity does not change when text moves.
+- **Provenance.** Every listed row carries the activation that listed it and the document binding it came from, so
+  a copied row (`{ ...finding }`) stays valid while a row kept across a document swap does not. Activation tokens are
+  unique across controllers, because two Editors showing copies of one DOCX share metadata IDs.
+- **Refreshes.** Only the newest `refresh()` publishes, and a rejected older call reports `isSupersededRefresh`. Edits
+  run at most one re-resolve at a time with one queued behind it, so a typing burst does not start a listing and a
+  `get` and `resolve` per finding on every keystroke. Highlights re-resolve after each edit because their painted
+  targets do not move with the text.
+- **Suggestions.** An empty `suggestedText` proposes deleting the anchored text; only an absent value means the
+  finding carries no edit. Before editing, `suggest()` reads the stored payload back instead of trusting the panel's
+  copy, which can predate another writer's update, and reserves the action as `pending`. If the quote changes after
+  the reservation, it releases the reservation and stops instead of applying an edit the finding no longer describes,
+  and it marks the finding `created` only when the quote still matches the one the replacement came from.
+
+Save as `src/review-highlights.ts`:
+
+<include>../../../../snippets/editor/review-highlights.ts</include>
+
+Save as `src/review-highlights.css`:
+
+<include>../../../../snippets/editor/review-highlights.css</include>

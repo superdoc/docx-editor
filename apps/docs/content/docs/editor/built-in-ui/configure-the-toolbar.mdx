@@ -1,0 +1,283 @@
+---
+title: Configure the built-in toolbar
+navTitle: Toolbar
+description: Show only the controls your workflow needs and keep them reachable as the Editor narrows.
+---
+
+Choose which built-in controls appear without building a toolbar yourself. Keep your existing document loading and
+saving code; this page changes only the toolbar configuration.
+
+## Try the toolbar configurations
+
+Expand the Editor and switch between the three configurations:
+
+1. **Focus** shows only the controls named in `items`, placed in the left, center, and right regions.
+2. **Remove** starts with the default toolbar and removes Bold and Italic with `excludeItems`.
+3. **Add** keeps the focused toolbar and appends an **Add note** action with `customItems`. Place the caret in the
+   document, then run it to insert `Review note: `.
+
+<EditorDemo fixture='/fixtures/getting-started.docx' preset='toolbar' title='Shape the built-in toolbar' />
+
+Switching configurations recreates the Editor from its current DOCX state because toolbar composition is a startup
+option. Edits and document mode remain; the current selection resets.
+
+## Build the focused toolbar
+
+Start with Undo, Redo, Bold, Italic, and Zoom. Add the matching configuration beside your Editor setup. In React, keep
+it outside the component so rerenders do not recreate the Editor.
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/basic-built-in-toolbar.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-basic-built-in-toolbar.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+In Vanilla, add `<div id="toolbar"></div>` before your Editor mount and pass `ui: { toolbar }` to `new SuperDoc()`.
+In React, pass `ui={ui}` to `SuperDocEditor`; the wrapper creates the toolbar mount. If you already configure `ui`,
+keep its other fields and replace only `toolbar`.
+
+Reload, select text, and choose **Bold**. The five controls should be visible or reachable through the overflow menu
+at narrow widths. Your existing save or export button stays separate.
+
+## Add images and tables (optional)
+
+The following standalone example uses `/sample.docx` from the [Quickstart](/editor/quickstart). It replaces the Editor
+setup to demonstrate image uploads and table controls; it does not include your backend save flow.
+
+For Vanilla, replace the contents of `<body>` in `index.html` with the toolbar and Editor mounts below:
+
+<include>../../../../snippets/editor/focused-built-in-toolbar.html</include>
+
+React's `SuperDocEditor` creates the toolbar mount for you. Replace the matching file:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/focused-built-in-toolbar.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-focused-built-in-toolbar.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+Reload the application. The toolbar should contain eleven controls across the three regions. Select text and choose
+**Bold** to confirm that the control follows the current selection.
+
+**Table** inserts a table at the current selection. **Table actions** becomes available when the selection is inside a table;
+use it to add or remove rows and columns, merge or split cells, change borders, or remove the table.
+
+Select **Image** to choose a local file. SuperDoc invokes `handleImageUpload`. These examples return data URLs, so the
+workflow needs no backend or temporary object URL. `withImageMimeType` keeps extension-accepted PNG and JPEG files
+insertable when the browser leaves `file.type` empty. SuperDoc immediately fetches object or HTTP URLs returned by a
+handler and embeds the image in the DOCX. The URL only needs to remain readable until that fetch completes. Same-origin
+URLs need no extra server configuration. For another origin, return a public or presigned URL that the browser can read
+without cross-origin cookies or custom authorization headers. Configure cross-origin requests (CORS) to allow the
+application's origin.
+
+For reusable document fields rather than toolbar actions, [Configure content controls](/editor/built-in-ui/content-controls).
+
+## Configure the toolbar
+
+Choose a group, then choose a field. Each entry shows its type, default, and a configuration fragment you can copy.
+Leave `container` unset to let React's `SuperDocEditor` create the toolbar mount. Set it in either Vanilla or React when
+your application provides an external toolbar container.
+
+<ToolbarConfigReference />
+
+Use `items` for a focused allowlist, `excludeItems` to remove a few controls from the default toolbar, and `customItems`
+to add application actions. Controls listed in `items` render in the order given within each region.
+
+For a custom item, use `command` when it can run one built-in action directly. Use `onSelect` for registered commands or
+workflows that need more input; its context includes `execute` and `executeAsync`.
+
+Custom dropdown options can include an optional `description` string. The supporting text appears below the option's
+label in both the toolbar dropdown and the overflow menu. It is rendered as plain text. For example:
+
+```ts
+const sidebarOption = {
+  id: 'sidebar',
+  label: 'Sidebar',
+  value: 'sidebar',
+  description: 'Show comments beside the document.',
+};
+```
+
+Keep `satisfies ToolbarConfig` from the examples. It checks control IDs, icon and string slots, font options, and custom
+item shapes without widening the object. Prefer one composition strategy instead of combining a long `items` allowlist
+with a long `excludeItems` list.
+
+## Change toolbar text
+
+Set `locale` to show the toolbar in the reader's language. To replace a built-in label, pass `translations` to
+`new SuperDoc()`. It sets text for the toolbar, menus, dialogs, comments, and search in one place, per language.
+
+These entries set the Font family label in English and Portuguese:
+
+<include>../../../../snippets/editor/toolbar-translations.ts</include>
+
+Pass `translations` next to `ui`, not inside it: `new SuperDoc({ translations, ui: { toolbar } })`. In React, pass it as
+the `translations` prop.
+
+`ui.toolbar.strings` is the older, toolbar-only option. It still works, and it wins over `translations` in every
+language for the text it controls. It names a control by its toolbar ID: `ui.toolbar.strings['font-family']` sets the
+same tooltip as `translations.en['toolbar.fontFamily']`. Don't set both for one control. With
+`strings: { 'font-family': 'Typeface' }`, a `pt-BR` reader still sees the tooltip `Typeface`. When you move a label to
+`translations`, remove it from `ui.toolbar.strings`.
+
+To find a `translations` key, add the `toolbar.` prefix to the ID in camel case, so `'line-height'` becomes
+`toolbar.lineHeight`. These IDs use a different name:
+
+| `ui.toolbar.strings` key           | `translations` key                 |
+| ---------------------------------- | ---------------------------------- |
+| `'highlight-color'`                | `'toolbar.highlight'`              |
+| `'text-color'`                     | `'toolbar.color'`                  |
+| `'insert-row-before'`              | `'toolbar.addRowBefore'`           |
+| `'insert-row-after'`               | `'toolbar.addRowAfter'`            |
+| `'insert-column-before'`           | `'toolbar.addColumnBefore'`        |
+| `'insert-column-after'`            | `'toolbar.addColumnAfter'`         |
+| `'indent-decrease'`                | `'toolbar.indentLeft'`             |
+| `'indent-increase'`                | `'toolbar.indentRight'`            |
+| `'track-changes-accept-selection'` | `'toolbar.trackChangesAccept'`     |
+| `'track-changes-reject-selection'` | `'toolbar.trackChangesReject'`     |
+| `'document-mode-editing'`          | `'toolbar.documentEditingMode'`    |
+| `'document-mode-suggesting'`       | `'toolbar.documentSuggestingMode'` |
+| `'document-mode-viewing'`          | `'toolbar.documentViewingMode'`    |
+| `'linked-style'`                   | `'toolbar.linkedStyles'`           |
+| `'linked-style-label'`             | `'toolbar.formatText'`             |
+
+The document mode descriptions follow the same pattern: `'document-mode-editing-description'` becomes
+`'toolbar.documentEditingModeDescription'`.
+
+For most buttons, such as Bold and Font family, `ui.toolbar.strings` sets only the tooltip. The accessible name comes
+from `translations` or the language pack, so set the `translations` key to change both. Watermark, Page number, and
+Comments layout use the toolbar text for both. See [Which value wins](/editor/localization/reference#which-value-wins) for the full order.
+
+## Use Word highlight choices
+
+Replace the built-in Highlight control with a custom dropdown to offer Word's named text-highlight colors. This example
+keeps the rest of the default toolbar and maps Word labels such as **Turquoise** to the native highlight value `cyan`.
+
+<include>../../../../snippets/editor/word-highlight-toolbar.ts</include>
+
+Pass this configuration as `ui: { toolbar }` in your existing Editor setup and provide a toolbar element with
+`id="toolbar"`. Toolbar composition is a startup option; recreate the Editor to change the available choices.
+
+The dropdown remembers the last option you chose; it does not show the effective highlight of newly selected text.
+These choices configure ordinary text highlighting. Tracked-change author colors, comment highlights, and the global
+`colors` option have separate purposes.
+
+### `highlight-color` command
+
+Select text in the editor, then call `superdoc.ui.commands.executeAsync('highlight-color', payload)`. Pass a Word color
+name or a six-digit RGB string (`#RRGGBB` or `RRGGBB`), either directly or in a `{ value }` object:
+
+```js
+await superdoc.ui.commands.executeAsync('highlight-color', 'yellow');
+// Equivalent with a value object:
+await superdoc.ui.commands.executeAsync('highlight-color', { value: 'yellow' });
+```
+
+The Word color names are `black`, `blue`, `cyan`, `green`, `magenta`, `red`, `yellow`, `white`, `darkBlue`, `darkCyan`,
+`darkGreen`, `darkMagenta`, `darkRed`, `darkYellow`, `darkGray`, and `lightGray`. Use `none` for **No Color**. `white` is a
+color, not a way to clear highlighting.
+
+When you export a DOCX, Word treats a text highlight differently from run shading:
+
+| Example payload        | DOCX export                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| `'yellow'`             | Native Word highlight (`w:highlight`).                                       |
+| `{ value: '#FFFF00' }` | The same native Word highlight: the hex value exactly matches the palette.   |
+| `{ value: '#ECCF35' }` | Run shading (`w:shd`): the color is outside the palette, so its RGB is kept. |
+
+Word's **Text Highlight Color → No Color** clears native highlighting, not run shading. In SuperDoc 2.29.0, hex values
+exported as shading even when they matched a Word highlight color. On that version, pass `'yellow'` instead of `'#FFFF00'`
+if you want a native Word highlight.
+
+To clear highlighting in SuperDoc, choose the payload based on what should happen to highlighting inherited from a style:
+
+```js
+// Remove direct highlighting. A style's highlight can show through again.
+await superdoc.ui.commands.executeAsync('highlight-color', null);
+
+// Explicitly turn off highlighting, including highlight inherited from a style.
+await superdoc.ui.commands.executeAsync('highlight-color', { value: 'none' });
+```
+
+## Check the narrow layout
+
+`responsiveTo: 'container'` measures the toolbar mount instead of the browser window. With the default
+`overflow: 'menu'`, controls that no longer fit move into the overflow menu. SuperDoc adds its trigger when needed; do
+not list it in `items`.
+
+Set `overflowPriority` on a custom button or dropdown to give it space before less important controls:
+
+```ts
+const customItems = [
+  { type: 'button', id: 'approve', label: 'Approve', overflowPriority: 10, onSelect: approveDocument },
+];
+```
+
+Higher numbers receive space first. Built-in controls and custom controls without a priority use zero; equal priorities
+keep their existing allocation order. Priorities affect which controls fit, while region and display order stay the
+same. If a prioritized control cannot fit, it moves into the overflow menu too. Other controls can still use the remaining
+space. With priorities enabled, even controls normally kept on the toolbar can move into overflow to make room.
+
+The whole-toolbar `overflow: 'visible'` policy ignores priorities and keeps all controls on the toolbar. It can produce
+horizontal overflow at narrow widths.
+
+Resize the Editor to your narrowest supported width. Every required control should remain reachable, and the toolbar
+should not add horizontal page overflow. See [Layout](/editor/built-in-ui/responsive-layout) for document scaling,
+contained scrolling, and fullscreen behavior.
+
+The toolbar reads state from the Editor. Controls become active or disabled as the selection, document mode, and current
+content change.
+
+## Continue to comments
+
+[Add the built-in comments UI](/editor/built-in-ui/comments) and preserve comment threads in the exported DOCX.
+
+## Add the Watermark dialog
+
+Enable the optional Watermark button with `ui.toolbar.includeItems: ['watermark']`. It opens the text and picture
+watermark dialog and uses the toolbar's existing overflow menu in narrow containers. See
+[Configure document watermarks](/editor/built-in-ui/watermarks) for runnable Vanilla and React examples.
+
+## Add page numbers
+
+Enable the optional Page number control with `ui.toolbar.includeItems: ['page-number']`, or place `'page-number'` in `items`.
+It opens a menu for the page numbers of the section under the cursor, from anywhere in the document.
+Pick the top or bottom of the page and an alignment, then choose **Add page numbers**.
+Clear **Show on first page** to keep the number off the section's first page.
+That page keeps the rest of its header and footer.
+**Format** sets the number style, such as `i, ii, iii`, and **Start at** sets the first number of the section.
+Leave **Start at** cleared to continue from the previous section.
+SuperDoc writes a Word `PAGE` field, so each page shows its own number, and one undo removes the change.
+Sections that share a header or footer are numbered together.
+
+Open the menu again to change the numbers.
+It shows their current position and options.
+**Apply** moves or realigns them, and **Remove** deletes them while keeping the rest of the header and footer.
+Text you typed next to a number moves with it when you change its alignment.
+To move such a number between the header and the footer, edit that line directly.
+
+While you edit a header or footer, **Insert at cursor** puts a page number where you are typing.
+Changing page numbers from the menu is unavailable in suggesting mode, because header and footer structure can't be tracked.
+Inserting at the cursor still works there as a tracked change.
+The control uses the toolbar's overflow menu in narrow containers.
+
+Custom items can run the same actions.
+`command: 'page-numbers-apply'` adds or changes the numbers, `command: 'page-numbers-remove'` removes them, and `command: 'page-number-insert'` inserts at the header or footer cursor.
+To choose the placement from code, pass it to the UI controller.
+Options you leave out keep the section's current settings:
+
+```js
+await superdoc.ui.commands.executeAsync('page-numbers-apply', {
+  position: 'top',
+  alignment: 'center',
+  showOnFirstPage: false,
+  format: 'lowerRoman',
+  start: 1,
+});
+```

@@ -1,0 +1,16 @@
+proofing.loadingSuggestions
+  en:    Loading suggestions…
+  pt-BR: Carregando sugestões…
+  es:    Cargando sugerencias…
+proofing.suggestionsUnavailable
+  en:    Suggestions unavailable
+  pt-BR: Sugestões indisponíveis
+  es:    Sugerencias no disponibles
+proofing.noSuggestions
+  en:    No suggestions
+  pt-BR: Sem sugestões
+  es:    No hay sugerencias
+proofing.ignore
+  en:    Ignore
+  pt-BR: Ignorar
+  es:    Omitir

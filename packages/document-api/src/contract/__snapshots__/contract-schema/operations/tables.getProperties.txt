@@ -1,0 +1,399 @@
+{
+  "definition": {
+    "description": "Retrieve layout, style, and authored row and grid column dimensions of a table.",
+    "expectedResult": "Returns a TablesGetPropertiesOutput with direct table layout and style state and optional indexed rows and columns. Row heightPt and grid widthPt are authored points, not rendered sizes. Unspecified dimensions and unstored heightRule are omitted; explicit zero and auto are retained. Existing style options, borders, default cell margins, cell spacing, and left indent are included when explicitly set. With includeResolved, resolved.leftIndentPt reports the left indent that applies after the table style and the default table style.",
+    "memberPath": "tables.getProperties",
+    "metadata": {
+      "deterministicTargetResolution": true,
+      "idempotency": "idempotent",
+      "mutates": false,
+      "possibleFailureCodes": [],
+      "supportsDryRun": false,
+      "supportsTrackedMode": false,
+      "throws": {
+        "postApplyForbidden": true,
+        "preApply": [
+          "TARGET_NOT_FOUND"
+        ]
+      },
+      "trackedSupport": "never"
+    },
+    "referenceDocPath": "tables/get-properties.mdx",
+    "referenceGroup": "tables",
+    "requiresDocumentContext": true
+  },
+  "schemas": {
+    "input": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "target"
+          ]
+        },
+        {
+          "required": [
+            "nodeId"
+          ]
+        }
+      ],
+      "properties": {
+        "includeResolved": {
+          "description": "Include resolved values that apply after the table style and the default table style. Default false.",
+          "type": "boolean"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/TableAddress"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/TableAddress"
+        },
+        "alignment": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "autoFitMode": {
+          "enum": [
+            "fixedWidth",
+            "fitContents",
+            "fitWindow"
+          ]
+        },
+        "borders": {
+          "additionalProperties": false,
+          "properties": {
+            "bottom": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "pattern": "^(#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})|auto)$",
+                      "type": "string"
+                    },
+                    "lineStyle": {
+                      "type": "string"
+                    },
+                    "lineWeightPt": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lineStyle",
+                    "lineWeightPt",
+                    "color"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "insideH": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "pattern": "^(#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})|auto)$",
+                      "type": "string"
+                    },
+                    "lineStyle": {
+                      "type": "string"
+                    },
+                    "lineWeightPt": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lineStyle",
+                    "lineWeightPt",
+                    "color"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "insideV": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "pattern": "^(#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})|auto)$",
+                      "type": "string"
+                    },
+                    "lineStyle": {
+                      "type": "string"
+                    },
+                    "lineWeightPt": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lineStyle",
+                    "lineWeightPt",
+                    "color"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "left": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "pattern": "^(#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})|auto)$",
+                      "type": "string"
+                    },
+                    "lineStyle": {
+                      "type": "string"
+                    },
+                    "lineWeightPt": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lineStyle",
+                    "lineWeightPt",
+                    "color"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "right": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "pattern": "^(#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})|auto)$",
+                      "type": "string"
+                    },
+                    "lineStyle": {
+                      "type": "string"
+                    },
+                    "lineWeightPt": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lineStyle",
+                    "lineWeightPt",
+                    "color"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "top": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "pattern": "^(#?([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})|auto)$",
+                      "type": "string"
+                    },
+                    "lineStyle": {
+                      "type": "string"
+                    },
+                    "lineWeightPt": {
+                      "exclusiveMinimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lineStyle",
+                    "lineWeightPt",
+                    "color"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "cellSpacingPt": {
+          "type": "number"
+        },
+        "columns": {
+          "description": "Authored grid columns in logical order, with zero-based indices. No widths are inferred from cells or layout.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "columnIndex": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "widthPt": {
+                "description": "Direct authored grid column width in points, normalized to twip precision. Omitted when unspecified; explicit zero is retained. Not a cell preferred width or rendered width.",
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "columnIndex"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "defaultCellMargins": {
+          "additionalProperties": false,
+          "properties": {
+            "bottomPt": {
+              "type": "number"
+            },
+            "leftPt": {
+              "type": "number"
+            },
+            "rightPt": {
+              "type": "number"
+            },
+            "topPt": {
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "direction": {
+          "enum": [
+            "ltr",
+            "rtl"
+          ]
+        },
+        "leftIndentPt": {
+          "description": "The table's own left indent (tblInd) in points, measured from the text margin. Absent when the table has no tblInd of its own, even when its table style sets one; request includeResolved for the indent that applies.",
+          "type": "number"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "preferredWidth": {
+          "type": "number"
+        },
+        "preferredWidthType": {
+          "enum": [
+            "dxa",
+            "auto",
+            "pct"
+          ]
+        },
+        "resolved": {
+          "additionalProperties": false,
+          "description": "Values after inheritance from the table style and the default table style. Present with includeResolved.",
+          "properties": {
+            "leftIndentPt": {
+              "description": "Left indent in points that applies to the table: its own tblInd, else the indent from its table style (following basedOn), else 0. A table that names no table style, or one the document does not define, uses the default table style. A tblInd of its own with a w:type other than dxa (such as pct) counts as 0, and a style indent counts only as a plain number of twentieths of a point with w:type dxa, matching where SuperDoc draws the table. This is the value stored in the document, not where Word draws the left border: in documents with compatibilityMode below 15, Word measures the indent to the text of the first cell, so the border sits further left by the left cell margin.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "leftIndentPt"
+          ],
+          "type": "object"
+        },
+        "rows": {
+          "description": "Rows in logical table order, with zero-based indices and optional authored dimensions. These are source values, not rendered heights.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "heightPt": {
+                "description": "Direct authored row height in points, normalized to twip precision. Omitted when unspecified; explicit zero is retained.",
+                "minimum": 0,
+                "type": "number"
+              },
+              "heightRule": {
+                "description": "Direct authored height rule. Omitted when not stored, independently of heightPt.",
+                "enum": [
+                  "atLeast",
+                  "exact",
+                  "auto"
+                ]
+              },
+              "rowIndex": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "rowIndex"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "styleId": {
+          "type": "string"
+        },
+        "styleOptions": {
+          "additionalProperties": false,
+          "properties": {
+            "bandedColumns": {
+              "type": "boolean"
+            },
+            "bandedRows": {
+              "type": "boolean"
+            },
+            "firstColumn": {
+              "type": "boolean"
+            },
+            "headerRow": {
+              "type": "boolean"
+            },
+            "lastColumn": {
+              "type": "boolean"
+            },
+            "lastRow": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "nodeId",
+        "address"
+      ],
+      "type": "object"
+    }
+  }
+}

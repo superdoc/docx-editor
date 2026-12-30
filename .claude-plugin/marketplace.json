@@ -1,0 +1,25 @@
+{
+  "name": "superdoc",
+  "description": "SuperDoc plugins for coding agents.",
+  "owner": {
+    "name": "SuperDoc",
+    "url": "https://www.superdoc.dev"
+  },
+  "plugins": [
+    {
+      "name": "superdoc",
+      "displayName": "SuperDoc",
+      "description": "Open, edit and review Word documents (.docx) with SuperDoc.",
+      "author": {
+        "name": "SuperDoc",
+        "url": "https://www.superdoc.dev"
+      },
+      "homepage": "https://docs.superdoc.dev",
+      "repository": "https://github.com/superdoc/docx-editor",
+      "license": "AGPL-3.0",
+      "keywords": ["docx", "word", "document-editor", "superdoc"],
+      "category": "development",
+      "source": "./plugins/superdoc"
+    }
+  ]
+}

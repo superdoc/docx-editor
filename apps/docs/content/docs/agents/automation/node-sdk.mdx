@@ -1,0 +1,482 @@
+---
+title: Automate a DOCX with Node.js
+navTitle: Node.js SDK
+description: Query a DOCX, accept its tracked changes, and save the result from Node.js.
+---
+
+Use the SDK when application code knows the operation it needs. No model is involved: the script queries, mutates, and saves deterministically.
+
+## 1. Install the Node.js SDK
+
+```bash
+pnpm add @superdoc/sdk@latest
+```
+
+The SDK embeds the SuperDoc runtime. You do not need a separate CLI installation to use `SuperDocClient`.
+
+## 2. Prepare a document
+
+Download the [tracked-changes fixture](/fixtures/tracked-changes.docx). Save it as `contract.docx` in your working directory. It contains the word `termination` and one tracked change. Any document meeting those two conditions also works.
+
+<FileDownload
+  href='/fixtures/tracked-changes.docx'
+  label='Download the tracked-changes fixture'
+  description='Synthetic NDA with one tracked change'
+  fileType='DOCX'
+/>
+
+![A DOCX file enters a headless SuperDoc workflow, the SDK queries and accepts its tracked changes, and a separate DOCX file is saved.](./_media/node-sdk/headless-lifecycle.svg)
+
+<Callout variant='warning' title='Keep the source file'>
+  Write the first result to a separate path so you can compare the output with the original document.
+</Callout>
+
+## 3. Query, mutate, and save
+
+Create `accept-changes.mts`:
+
+<include>../../../../snippets/headless/accept-changes.mts</include>
+
+The script is TypeScript. Node.js 22.18 or later in the 22 line, or 23.6 or later, runs it directly, with no build step:
+
+```bash
+node accept-changes.mts
+```
+
+## 4. Verify the output
+
+Open `contract.accepted.docx` in Word or the SuperDoc editor. The tracked changes should be accepted. The original `contract.docx` remains unchanged.
+
+Saving to a separate path leaves the source session dirty by design. After the output succeeds, `close({ discard: true })` closes that in-memory session without overwriting the source file.
+
+<Callout variant='success' title='Verification target'>
+  The output should contain the same document content and formatting, with every tracked change accepted. The source
+  file should remain unchanged.
+</Callout>
+
+For the contract behind each step, read the [Document API mental model](/document-api/mental-model).
+
+## Reuse one client across many operations
+
+One `SuperDocClient` owns one SuperDoc host process. `connect()` starts that process once. Every `open()` adds a document session inside the same process, and every method on a document handle is one request to it. The SDK never starts a process per operation.
+
+A client created per operation pays the whole cold path every time: process start, engine load, and for a collaboration document the room connect and initial sync. That cost is the same for a read, a search, or a comment, so it dominates any workflow that issues many small operations. Hoist the client and the open out of the per-operation path:
+
+```js
+import { createSuperDocClient } from '@superdoc/sdk';
+
+// Once per service, or once per collaboration room you serve.
+const client = createSuperDocClient({ user: { name: 'AI Assistant', email: 'agent@example.com' } });
+await client.connect();
+const document = await client.open({
+  doc: 'contract-123',
+  collaboration: { providerType: 'hocuspocus', url: 'wss://collaboration.example.com', documentId: 'contract-123' },
+});
+
+// Many times per agent turn. Each call reuses the open session.
+const info = await document.info();
+const matches = await document.query.match({ select: { type: 'text', pattern: 'termination' }, require: 'all' });
+
+// When the room or the service shuts down.
+await document.close();
+await client.dispose();
+```
+
+What that lifetime means in practice:
+
+- **A handle is a session.** Open a document once and keep the handle for as long as the workflow needs it. One client can hold several open documents; each handle is its own session.
+- **One host runs one request at a time.** Operations on the same client queue. For parallel throughput across documents, run a small pool of clients and lease one per in-flight workflow. A client's `requestTimeoutMs` is fixed when its host starts; individual calls can still pass their own `timeoutMs`.
+- **The host restarts on the next request.** A handle opened with `roomMode: 'join'` can rejoin from its saved room profile. Rooms using per-open credentials require an authenticated reopen. A local session recovers from its last on-disk checkpoint, so save at a point you choose.
+- **Refs expire, node ids do not.** A `query.match` ref is bound to the revision that produced it and stops resolving after any mutation. Block `nodeId` values stay stable across edits, so target follow-up work with `{ kind: 'block', nodeType, nodeId }` and re-run `query.match` only when you need a text range.
+
+Typical cost of each lifecycle for a 53-operation agent turn on a mid-sized document:
+
+| Lifecycle                                | Median per call | Whole turn |
+| ---------------------------------------- | --------------- | ---------- |
+| New client per operation                 | ~460 ms         | ~24 s      |
+| One client, open and close per operation | ~140 ms         | ~8 s       |
+| One client, one open document            | ~40 ms          | ~3 s       |
+
+### Recover from a timeout
+
+`requestTimeoutMs` sets the host's default request budget, and a per-call `{ timeoutMs }` overrides it. The SDK watchdog waits longer than that budget so the host can return a structured `TIMEOUT`. A timeout is a response deadline, not a rollback: a mutation can still commit after the error reaches you.
+
+`TIMEOUT` details say whether the request ran and whether retrying is safe:
+
+| `executionState` | `retrySafe` | Meaning                                                | What to do                                                                                                                                                                       |
+| ---------------- | ----------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'not-started'`  | `true`      | The request expired in the host queue and will not run | Retry. It cannot duplicate edits                                                                                                                                                 |
+| `'unknown'`      | `false`     | The invocation started and may still finish            | Do not replay it. Read the same document's text and tracked changes with a sufficient budget; those reads wait for the timed-out call to settle. Plan only the work that remains |
+| `'unknown'`      | `true`      | A read-only change-list long poll had started          | Retry. A read cannot duplicate edits                                                                                                                                             |
+
+Treat missing details as an unknown outcome, including errors from older hosts.
+
+If the SDK watchdog expires, the triggering call receives `HOST_TIMEOUT`. Other requests already sent on that client receive `HOST_DISCONNECTED` as the SDK stops the shared host. Both errors carry `executionState: 'unknown'` and `retrySafe: false`. Either write may already have committed, including one on a different document. Other SDK clients have their own hosts.
+
+For each in-flight JSON-RPC request, `details.requestId` and `details.requestMethod` identify that request. `details.triggerRequestId`, `details.method`, and `details.timeoutMs` identify the request and watchdog budget that triggered the restart. These IDs are diagnostic and scoped to the client. During startup, calls waiting for `host.capabilities` share the handshake error and request ID. Their document requests have yet to be sent.
+
+Keep the session state. For a local document, inspect the recoverable working document. For a collaboration room, read the authoritative stored state with an authorized client after the old writer has stopped and outstanding updates have settled. If the original handle created the room, reopen it with `roomMode: 'join'`. If a handle returns `COLLABORATION_AUTH_REQUIRED`, reopen the same room using `client.open` with a fresh per-open credential. Reconcile each pending edit separately. Retry only work you can establish is still missing. An early read or another timeout leaves the outcome unknown.
+
+### Set a host memory limit
+
+Set `hostMemoryLimitMb` to make `open` and `save` fail with `MEMORY_LIMIT_EXCEEDED` when the host's memory (RSS) is over that many megabytes. The SDK passes it to the host as `--memory-limit-mb`. Without it, the host reads `SUPERDOC_HOST_MEMORY_LIMIT_MB` from its environment, which is how the Python and Rust clients set it through `env`.
+
+```ts
+const client = createSuperDocClient({ hostMemoryLimitMb: 1200 });
+
+try {
+  const doc = await client.open({ doc: './contract.docx' });
+} catch (error) {
+  if (error instanceof SuperDocCliError && error.code === 'MEMORY_LIMIT_EXCEEDED') {
+    // error.details: { limitMb, rssMb, phase }, plus waitedMs for a before-open refusal
+  }
+}
+```
+
+With a limit set, the host loads a document or joins a room in pieces, and builds and writes a save in pieces, checking its memory between pieces. It also checks before an open starts and after the working copy is written. If the host is over the limit when an open starts, for example while it is still freeing a failed open's memory, the open waits up to 3 seconds for memory to fall back under the limit before it fails at `before-open`. The wait ends sooner if the request would otherwise time out, so a refused open still fails with `MEMORY_LIMIT_EXCEEDED`, not a timeout. When a check fails, the open is undone and its session is discarded, or the save writes no output and the session stays open. The host stays connected, runs garbage collection, and accepts the next request. Closing a session and the host's background checkpoints never fail on the limit, so a close always releases the session's memory.
+
+`phase` names the step that was running: `open` while loading or joining, `save` while building the Word file (an open does this too when it writes the session's working copy), or a check between steps such as `before-open` or `after-open`.
+
+This is a soft limit. A step that cannot be split, such as applying a room's first update or finishing an open, can go several hundred megabytes past it before the next check, so keep the container limit well above it. The value must be a whole number of at least 64; the SDK rejects other values, and the host does not start with them.
+
+The limit counts everything the host holds, not one document. With two large documents open in the same host, both saves can fail with `MEMORY_LIMIT_EXCEEDED`, even though each would succeed on its own. Under a limit, save large documents one at a time, or retry a save that failed after the other save finishes. Each client starts its own host with its own limit, so two clients in one container can still use more memory together than the container has. To limit one document instead, use `openMemoryLimitMb` below.
+
+### Set a memory limit for each open
+
+Set `openMemoryLimitMb` to make an `open` fail with `MEMORY_LIMIT_EXCEEDED` when that open grows the host's memory (RSS) by more than that many megabytes from when it started. Unlike `hostMemoryLimitMb`, it doesn't refuse other opens while the host is large, so one big document doesn't block the other rooms on the same client. The SDK passes it to the host as `--open-memory-limit-mb`. Without it, the host reads `SUPERDOC_OPEN_MEMORY_LIMIT_MB` from its environment.
+
+```ts
+const client = createSuperDocClient({ openMemoryLimitMb: 600 });
+// error.details for an open over it: { openLimitMb, openGrowthMb, rssMb, phase }
+```
+
+You can set both limits. The open limit uses the same checks between pieces as the host limit, so it's soft in the same way, and the value must be a whole number of at least 64.
+
+The host measures its whole memory, so anything else it does during the open counts too, such as updates arriving for other rooms on the same client. The first open or two after the host starts also count the engine's one-time load, which was about 100 MB on our machines. Set the limit with that headroom, or open a small document first.
+
+<Callout variant='warning' title='Leave memory for the first step of a room join'>
+  The host checks the limit only between steps. Joining a room starts with applying the room's first update, a step that
+  cannot be split, so the first check runs only after it. On Linux, that step alone took the host to about 1,010 MB for
+  a 15 MB room with 9,000 content controls, and to about 600 MB for a document whose `document.xml` is 5 MB. If the
+  container has less memory than that, the operating system still stops the host during that step, and the limit cannot
+  prevent it. Size the container for the first step of the largest room you open, plus a few hundred megabytes for the
+  steps that run past the limit.
+</Callout>
+
+### Agent action deadlines
+
+Core `superdoc_perform_action` dispatches also accept `{ timeoutMs }` as one
+whole-action budget, including revision fencing, planning, writes and evidence
+reads. It must be a positive finite number; omission preserves the existing
+request budgets. Expiry throws `SuperDocCliError` with code `ACTION_TIMEOUT`.
+Its frozen `details` contain `toolName`, `action`, `timeoutMs`, `executionState`,
+`retrySafe`, `completedMutatingOperations`, `uncertainMutatingOperations` and
+`recovery: 'reinspect'`. Counts describe document operations with confirmed
+revision changes or uncertain outcomes, not formatted ranges or logical revisions.
+
+An action timeout reports `not-started` / `retrySafe: true` only when no issued
+mutation can still apply. `partial` / `false` means confirmed mutations exist
+but the action has not finished verification; `unknown` / `false` means an
+issued mutation may still apply or its outcome could not be confirmed. The SDK
+stops issuing further operations from that action; an active host operation may
+finish after the response. This neither cancels nor rolls back host work. The
+response is delivered at the next event-loop opportunity; synchronous work cannot
+be preempted. Keep the same live document, inspect its text, formatting and tracked
+changes with fresh sufficient request budgets, then save/reopen and build a fresh
+action for inspected missing changes. Do not blindly replay replacements or inserts.
+
+### Batch many operations into one request
+
+Two document-level batches collapse several operations into one request:
+
+- `document.mutations.apply(plan)` commits several text or formatting steps as one atomic transaction. Selector targets re-resolve before each step, so you do not re-search between them. See [Mutation plans](/document-api/mutation-plans).
+- `document.plan.execute({ entries })` runs a list of arbitrary operations in one request. Each entry is its own transaction, so a failure partway through keeps the earlier entries committed. Later entries can reference earlier results through `captureAs` and `capture-ref` markers.
+
+For example, anchor a batch of comments in a single request instead of one request per comment:
+
+```js
+const result = await document.plan.execute({
+  entries: reviewNotes.map(({ quote, note }) => ({
+    operationId: 'comments.create',
+    input: { target: { text: quote }, text: note },
+  })),
+});
+
+// plan.execute reports a failed entry in `failure` rather than throwing. An
+// ignored result is an ignored batch: it stops at the first hard failure, so
+// later entries never ran.
+if (result.failure) {
+  const { entryIndex, operationId, message } = result.failure;
+  throw new Error(`comment batch stopped at entry ${entryIndex} (${operationId}): ${message}`);
+}
+```
+
+<Callout variant='warning' title='Tracked-change ids need the per-call path'>
+  A `{ kind: 'trackedChange', trackedChangeId }` comment target does not resolve inside a `plan.execute` entry on the
+  default CLI-backed host. `trackChanges.list` returns host-stable ids, and the translation back to engine ids runs as a
+  hook on the top-level `comments.create` call, which plan entries bypass. Anchor comments to tracked changes with
+  individual `document.comments.create` calls instead.
+</Callout>
+
+## Open a token-authenticated collaboration document
+
+Pass a Hocuspocus or y-websocket token in the options for that document's open request:
+
+```js
+const document = await client.open(
+  {
+    doc: './contract.docx',
+    collaboration: {
+      providerType: 'hocuspocus',
+      url: 'wss://collaboration.example.com',
+      documentId: 'contract-123',
+    },
+  },
+  { collaborationAuth: { type: 'token', token: userToken } },
+);
+```
+
+The credential is separate from the collaboration profile and command-line arguments. It applies to the provider
+created for this open request. Per-open token authentication is not supported for Liveblocks.
+
+To initialize a new room from a DOCX, set `roomMode: 'create'` for one worker. Later SDK sessions and editors use `roomMode: 'join'`. If multiple backend workers can start the same document, [coordinate room creation](/editor/collaboration/coordinate-room-creation) in your backend and collaboration server before calling `create`.
+
+### Plan memory for collaborative work
+
+Direct creation from a DOCX is the supported initialization path. Creating a blank room and calling `replaceFile()`
+is also a document replacement: it changes the room for every participant. It is not a recovery step for an
+unsuccessful join or an existing room with edits. The two paths share the document bootstrap; neither avoids loading
+the document engine, media, and collaboration state.
+
+One open handle retains a document session even while it is idle. A second SDK join opens another session; it does
+not borrow the first handle's engine. Reuse a handle throughout a batch, then close it when the workflow finishes.
+For infrequent backend work, join an existing room for the batch instead of keeping an SDK session open between
+batches. Save any required DOCX output and confirm the required server or storage boundary before closing. Use
+`close({ discard: true })` when the local source file should remain unchanged, and call `client.dispose()` when the
+worker no longer needs its host process. Browser viewers remain separate participants, and the server still needs
+[room storage](/editor/collaboration/save-and-restore-a-room) after everyone disconnects.
+
+For a backend that writes database changes into reports, group the changes in one `mutations.apply` call per batch.
+List the content controls once at the start of each batch and pass their fresh `selectionTarget` values to
+`text.rewrite`. These targets contain offsets. Refresh them after edits by your writer or a peer move, resize, or
+replace a target, and after rejoining. You can keep the handle open while resolving targets against the current
+source revision and ranges.
+
+For frequent updates, cap the number of retained handles, serialize batches for each report, and close idle handles
+after pending operations finish. Measure both the batch and the following idle period when setting that cap. After
+about three seconds without another write, the host checkpoints the local working DOCX. Each new write restarts the
+timer. The checkpoint can recover a local edit if the host exits before the room acknowledges it.
+
+When a worker joins with only `collaboration` and no `doc` source, both `document.close()` and
+`close({ discard: true })` wait for the server's receipt and skip the local close snapshot. Committed edits in
+the room survive discard-close. Handle receipt errors before disposing the client. For durable storage, wait for
+the storage commitment when the server supports it. Export any required standalone DOCX before closing the handle.
+
+There is no universal DOCX-size limit or fixed memory allowance per room. Compressed file size and encoded room
+size do not measure engine memory: uncompressed XML, media, document structure, and the number of open sessions all
+matter. Profile the SDK caller and its host descendants separately from the collaboration server and browsers.
+Measure seeding, an independent join, the intended edit batch, export, idle retention, and repeated close/reopen
+cycles. Closing a session releases its context; the host's allocator may retain memory for reuse, so RSS remaining
+above its starting value alone does not establish a leak.
+
+Limit concurrent seeding, editing, and exports using measured peaks with headroom for already open sessions and
+server storage. A larger timeout does not reduce memory or the WebSocket message size. Configure transport payload
+limits for the actual synchronized state, and isolate expensive backend jobs so one oversized document cannot
+exhaust the collaboration service. Retest the largest representative XML-heavy and media-heavy documents before
+choosing production limits.
+
+### Lower peak host memory
+
+The host sizes its heap from the machine or container memory. In a memory-limited container, a smaller heap size lowers the peak during large joins and saves, at some cost in time. 1,024 MB is a good starting point.
+
+```ts
+const client = createSuperDocClient({ hostHeapSizeMb: 1024 });
+```
+
+Measured on Linux with SDK 2.33.0, joining and saving a 15.7 MB test room that holds 9,000 content controls:
+
+| Heap size | Peak host memory | Join time        |
+| --------- | ---------------- | ---------------- |
+| Default   | about 1,700 MB   | baseline         |
+| 1,024 MB  | 20–22% lower     | 0 to 9% longer   |
+| 512 MB    | 29% lower        | about 30% longer |
+
+In a 31.5 MB room, 1,024 MB still lowered the peak by 25% but the join took up to 2.8 times as long, because the
+host collects garbage more often once the document's live data passes the size. The saved files were identical in
+every run.
+
+For a worker that joins a room, saves, and closes, the first save after the join sets the peak, because it builds
+the save writer. For that workload, start at 512 MB. The peak is lower and the first save takes 15–25% longer.
+
+Measured on Linux x64 (4 vCPUs, 8 GB) with SDK 2.37.0, joining a test room and saving it:
+
+| Room                                       | Host memory growth, default | Host memory growth, 512 MB |
+| ------------------------------------------ | --------------------------- | -------------------------- |
+| 10 MB, generated report                    | 1,140–1,160 MB              | 760–775 MB                 |
+| 13.8 MB, same report with content controls | 1,410–1,650 MB              | 875–920 MB                 |
+
+With the default, the peak grows with the machine's memory. On a 32 GB machine the 10 MB room grew by about
+1,500 MB, and 512 MB brought it to about 740 MB.
+
+A smaller heap also slows edits, by more than it slows saves. Measured on Linux arm64 (13.7 GB) with SDK 2.37.0,
+making 200 tracked edits in a 5 MB document, one at a time, then saving:
+
+| Heap size | Median edit time | Host memory with the document open |
+| --------- | ---------------- | ---------------------------------- |
+| Default   | 171–175 ms       | 1,108–1,120 MB                     |
+| 1,024 MB  | 319 ms           | 988 MB                             |
+| 512 MB    | 303 ms           | 945 MB                             |
+
+Each edit took 75–85% longer, for 120–175 MB less host memory. The 512 MB and 1,024 MB rows are one run each, so
+their 16 ms difference is within run-to-run noise. For a worker that makes many edits in one document, keep the
+default unless the container is short of memory.
+
+This is not a memory cap. A document that needs more memory still uses it, so keep headroom in the container. The
+option starts with each new host process and has no effect on a host that is already running. If the host's
+environment already sets `BUN_JSC_forceRAMSize`, that value is used instead.
+
+### When an opened room is ready to read
+
+When `client.open()` resolves for a Hocuspocus or y-websocket room, the document already holds everything the collaboration
+server it connected to had for that room. Your agent can read and decide right away; it doesn't need a delay or a
+poll first. After `create`, a fresh `join` can read the new room at once.
+
+That guarantee covers one server. If several server processes can hold the same room, `open()` doesn't wait for
+edits that reached another process but not this one. Route every connection for a room to one process, or share
+rooms between processes, for example with Hocuspocus's Redis extension, and treat edits that are still crossing
+between processes as not yet in the room.
+
+Being ready to read doesn't mean your agent's edits are stored. Storage depends on your collaboration server.
+
+### Confirm the server received your edits
+
+An edit's result means the edit was applied in your agent's copy of the room. To know the collaboration server has
+it too, wait for a server receipt:
+
+```js
+await document.insert({ value: ' Approved by the review agent.' });
+await document.collaboration.waitForServerReceipt({ timeoutMs: 10_000 });
+```
+
+It resolves once the server has received every edit this document made before the call. If the server doesn't confirm
+within `timeoutMs` (the collaboration profile's `syncTimeoutMs`, 30 seconds by default, when you leave it out), it
+throws `COLLABORATION_SYNC_TIMEOUT`. The edits stay in your agent's copy and are sent again when the connection
+recovers, so you can call it again later. A document opened without a collaboration room throws
+`CAPABILITY_UNSUPPORTED`.
+
+Received is not stored. Your server writes rooms to storage on its own schedule, so a receipt doesn't confirm that the
+edit survives a server crash. If you need that, have your storage flow confirm it. The connection states that
+SuperDoc reports, such as `synced`, describe the connection, not a single edit.
+
+If a Hocuspocus server rejects a message as too large, the SDK stops sending edits from that session.
+`waitForServerReceipt()` and `waitForStorageCommit()` throw `COLLABORATION_CONNECTION_FAILED`.
+The error's `details.recovery` gives the DOCX `path`, the SDK `stateDir`, and a `status` of `preparing`, `ready`, or `failed`.
+While the session is open, you can check the receipt again for the latest status or export to your own path
+with `document.save({ out: './recovery.docx' })`. The retained copy and its SDK state survive `client.dispose()`.
+
+To continue editing a ready copy after restarting the application, use the returned state directory.
+
+```ts
+const offline = createSuperDocClient({ stateDir: recovery.stateDir });
+const document = await offline.open({ doc: recovery.path });
+```
+
+This opens a separate local document. When an image exceeds the SDK's DOCX import limit, keep the returned
+state directory alongside your recovery workflow. It holds the local state for the original recovery DOCX,
+byte-identical copies, and review-preserving saves from the recovered document. The exported DOCX includes the image.
+Each distinct recovery DOCX or review-preserving save can use about one additional room's worth of disk in
+`stateDir/recovery/sdk`. Byte-identical files share one stored snapshot. Keep these snapshots for as long as
+you need to reopen those files in the SDK. Once you have finished recovering all files that use that directory,
+you can remove `stateDir/recovery/sdk`.
+
+### Await committed storage and cross-instance initial state
+
+The [collaboration server template](/editor/collaboration/deploy-a-server) supports an explicit storage contract:
+
+```js
+await writer.insert({ value: ' Terms approved.' });
+const { commitId } = await writer.collaboration.waitForStorageCommit({ timeoutMs: 10_000 });
+await agent.collaboration.waitForInitialSync({ timeoutMs: 10_000 });
+const currentText = await agent.getText();
+```
+
+The storage commitment covers edits completed by `writer` before that call. Its `commitId` correlates the response
+with that commitment call; success is returned after the backing store accepts the write. `waitForInitialSync`
+then integrates the latest committed state before the agent reads or decides, including when it is connected to
+another server process. Edits still held only in another client's memory are outside this boundary.
+
+For the qualified multi-instance topology, run multiple template server processes on **one host**, all using the
+same local SQLite database. The template README explains `COLLABORATION_SQLITE_FILE`, transaction and generation
+handling. This contract does not cover separate hosts, network filesystems or Redis deployments.
+
+Storage errors throw `COLLABORATION_STORAGE_FAILED`; a missing acknowledgement before the deadline throws
+`COLLABORATION_SYNC_TIMEOUT`. A timeout leaves the store outcome uncertain, so keep the document and retry or verify
+its state through a fresh reader. These calls require a server implementing the template's storage protocol;
+ordinary connection readiness and server receipts retain their existing meaning.
+
+## Show the agent to people in the room
+
+A collaborative SDK session is invisible to people in the room by default. Turn on `collaboration.presence` to show
+it like any other participant: people in the browser see its name in the participant list, and its cursor moves to
+the end of each edit it makes. With `presence: true`, the name comes from the client's `user` (the email is its stable
+id). Without a user, the session appears as "CLI".
+
+Pass an object instead of `true` to set an explicit identity:
+
+```js
+const document = await client.open({
+  doc: './contract.docx',
+  collaboration: {
+    providerType: 'hocuspocus',
+    url: 'wss://collaboration.example.com',
+    documentId: 'contract-123',
+    presence: { name: 'Contract Bot', color: '#22AA66', userId: 'contract-bot' },
+  },
+});
+```
+
+| Field         | Default                        | Meaning                                 |
+| ------------- | ------------------------------ | --------------------------------------- |
+| `name`        | client user name, or "CLI"     | Label shown next to the cursor          |
+| `color`       | a palette color                | Cursor color as `#RRGGBB`               |
+| `userId`      | client user email, or the name | Stable identity across sessions         |
+| `followEdits` | `true`                         | Move the cursor to the end of each edit |
+
+Omit `presence` or pass `false` to keep the session invisible. To show where the agent is working before it edits,
+place its cursor yourself:
+
+```js
+await document.presence.set({ blockId: 'p1', start: 0, end: 12 });
+await document.presence.set({ clear: true });
+```
+
+The cursor stays on that text while other people edit around it. Only body text can hold the cursor. When the
+session closes, the agent leaves the room.
+
+## Reject stale writes from other hosts
+
+`expectedRevision` checks one session by default.
+When several backend workers or browsers write to the same Hocuspocus room, set `expectedRevisionScope: 'room'` and run the write admission extension on the server.
+A write that started from a revision another host has already changed then fails with `REVISION_MISMATCH` instead of merging.
+See [Reject stale writes across hosts](/editor/collaboration/reject-stale-writes) for the server setup and the `REVISION_UNVERIFIED` reasons.
+
+## Close a collaboration session
+
+In a Hocuspocus or Liveblocks room, `close()` waits until the server confirms it has every change from the session,
+then leaves the room. You can close right after your last edit; you don't need a delay or a poll of the room first.
+
+The wait ends at the collaboration profile's `syncTimeoutMs` (30 seconds by default) or shortly before the close
+request's own timeout, whichever comes first. If confirmation times out before teardown, `close()` throws
+`COLLABORATION_SYNC_TIMEOUT` and keeps the document open. You can read your edits through the same handle and
+retry `close()` after the connection recovers. If the error includes `details.sessionReleased: true`, teardown
+has already closed the handle. Check which edits reached the room before reapplying any of them.
+
+To run an agent next to people editing in the browser, follow [Add an agent](/editor/collaboration/deploy-a-server#add-an-agent)
+in the collaboration server guide.
+
+## Record who changed what
+
+A Node.js backend can join a room as an observer and copy attributed change records into its own store with `await doc.changes.list({ after, waitMs: 30000, includeUpdate: true })`. A cursor is valid only in the session that returned it. See [Copy records to your own store](/editor/collaboration/copy-records-to-your-own-store) for a complete observer.
+
+Prefer Python? Follow the [Python SDK guide](/agents/automation/python-sdk) for the same deterministic workflow.
+For Rust, follow the [Rust SDK guide](/agents/automation/rust-sdk).

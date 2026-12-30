@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "insertedText": {
+      "$ref": "#/$defs/TextMutationEffect"
+    },
+    "kind": {
+      "const": "insertedBlock"
+    },
+    "reviewGroup": {
+      "$ref": "#/$defs/TrackedChangeAddress"
+    },
+    "reviewMember": {
+      "$ref": "#/$defs/TrackedChangeAddress"
+    },
+    "sourcePath": {
+      "items": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "target": {
+      "$ref": "#/$defs/BlockNodeAddress"
+    }
+  },
+  "required": [
+    "kind",
+    "target"
+  ],
+  "type": "object"
+}

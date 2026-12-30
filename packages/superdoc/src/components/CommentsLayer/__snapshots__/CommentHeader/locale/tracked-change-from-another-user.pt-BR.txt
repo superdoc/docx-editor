@@ -1,0 +1,7 @@
+div.avatar-stub "Alice"
+div.user-name lang="" "Alice"
+div.user-timestamp "15:05 5 de jan."
+button.sd-icon-button aria-label="Aceitar Alteração"
+  span.overflow-menu__label "Aceitar"
+button.sd-icon-button aria-label="Rejeitar Alteração"
+  span.overflow-menu__label "Rejeitar"

@@ -1,0 +1,283 @@
+---
+title: Work with tracked changes
+navTitle: Tracked changes
+description: Create reviewable edits, inspect open changes, and accept or reject an explicit change.
+---
+
+Tracked changes connect programmatic editing to human review. Operations that report tracked-mode support can request it. The review API then lists, inspects, accepts, or rejects the resulting logical changes.
+
+For a successful content mutation, inspect `receipt.appliedChangeMode` to learn the effective mode. The requested `changeMode` and the Editor's suggesting `documentMode` describe intent and defaults; neither proves how that call committed. The field is absent for dry runs and no-op results. Edits absorbed into your own existing tracked insertion report `tracked` even when no new change ID is created.
+
+## Create a reviewable edit
+
+Pass `changeMode: 'tracked'` as the mutation options argument. There is no separate operation for creating a tracked change:
+
+```ts
+const result = await doc.query.match({
+  select: { type: 'text', pattern: 'Amazing' },
+  require: 'exactlyOne',
+});
+const match = result.items[0];
+
+if (!match || match.matchKind !== 'text') {
+  throw new Error('The company name was not found.');
+}
+
+const receipt = await doc.replace(
+  { target: match.target, text: 'Northstar' },
+  { changeMode: 'tracked', expectedRevision: result.evaluatedRevision },
+);
+
+if (!receipt.success) {
+  throw new Error(receipt.failure?.message ?? 'The tracked replacement failed.');
+}
+```
+
+The replacement remains open for review. Saving the DOCX preserves that review state until a person or programmatic workflow accepts or rejects it.
+
+### Hyperlinks inside a pending insertion
+
+Tracked `hyperlinks.insert` and `hyperlinks.wrap` join an existing insertion when its author matches the caller. This also applies after reopening a document, to an insertion from another peer, and to an imported insertion. The link and its text stay in the original suggestion: accepting keeps them, and rejecting removes them. A tracked hyperlink inside another author's insertion is refused; a direct edit can instead split the insertion around the link.
+
+For authoring, SuperDoc compares email addresses when both are present, ignoring case and surrounding whitespace. A conflicting email is never overridden by a matching name. When the insertion has no email, a matching name is used instead, ignoring case and repeated whitespace; this supports Word documents that record only a name. If the insertion has an email but the caller does not, the match cannot be established. Empty or unknown authors do not match. This is the same authoring rule used for tracked typing inside an insertion and lets an agent refine its suggestion across sessions.
+
+Author names and emails in documents and session configuration are unverified attribution. They can be copied or spoofed, so matching authorship is not authentication or permission to edit. Integrations must authenticate callers and enforce their own access controls. Review permissions are separate: an application's permission resolver can distinguish own and other revisions using its stricter identity classification, which does not use name fallback when the current user has an email and the imported revision does not. Some structural operations also require proof that the current session created the revision, because they rewrite more than hyperlink content.
+
+Undo history belongs to each editing session. Sharing author attribution does not give a session ownership of another session's history.
+
+### Attribute one tracked edit
+
+Use `author: { name }` and an optional `date` to attribute one tracked insert, delete, replace, inline format, list edit, paragraph creation, or clipboard insertion without changing the session user. Inserts and replacements can be plain text, HTML, Markdown, or a structured fragment:
+
+```ts
+const author = { name: 'Automated Reviewer' };
+await doc.insert({ value: 'Suggested text' }, { changeMode: 'tracked', author });
+const toReplace = await doc.query.match({ select: { type: 'text', pattern: 'Amazing' }, require: 'first' });
+if (!toReplace.items[0]) throw new Error('No text to replace.');
+await doc.replace({ ref: toReplace.items[0].handle.ref, text: 'Northstar' }, { changeMode: 'tracked', author });
+const toDelete = await doc.query.match({ select: { type: 'text', pattern: 'Suggested text' }, require: 'first' });
+if (!toDelete.items[0]) throw new Error('No text to delete.');
+await doc.delete({ ref: toDelete.items[0].handle.ref }, { changeMode: 'tracked', author });
+
+const { items } = await doc.lists.list({});
+await doc.lists.indent({ target: items[0].address }, { changeMode: 'tracked', author, date: '2026-05-01T12:00:00Z' });
+
+await doc.insert({ type: 'html', value: '<p><strong>New clause.</strong></p>' }, { changeMode: 'tracked', author });
+```
+
+Resolve a fresh target and revision before each dependent edit; refs from an earlier mutation may be stale. The name is copied when you call the method, before a browser worker queues it. Without `author`, the session's startup author is used. `date` is an ISO 8601 UTC timestamp written as the revision date; without it, the time of the call is used. Separate sessions with different startup users remain an alternative.
+
+Some tracked writes do not accept `author` or `date` in the options argument. Block deletion with `blocks.delete`, heading creation, paragraph formatting such as `format.paragraph.applyBatch` and `format.paragraph.setIndentation`, table creation, and table row insertion reject with `INVALID_INPUT` before changing the document or its pending changes. They never record the session user in place of the requested author. To attribute those edits to an agent, run them in a session whose startup author is the agent. Tracked text-only plans take their author in the plan instead; see [Attribute a tracked text plan](/document-api/mutation-plans#attribute-a-tracked-text-plan).
+
+### Keep agent suggestions out of the local undo history
+
+In V2, pass `addToHistory: false` in the options argument for tracked plain-text inserts and replacements. The suggestion remains pending for review while the local user undoes and redoes their own edits. The same behavior applies in shared rooms, where each participant retains their own undo history. Omitting the option keeps the usual undo behavior.
+
+```ts
+await doc.insert(
+  { target, value: 'Suggested text' },
+  {
+    changeMode: 'tracked',
+    author: { name: 'Automated Reviewer' },
+    addToHistory: false,
+  },
+);
+await doc.replace(
+  { target, text: 'Revised text' },
+  {
+    changeMode: 'tracked',
+    author: { name: 'Automated Reviewer' },
+    addToHistory: false,
+  },
+);
+```
+
+The option also works on `doc.mutations.apply(plan, { addToHistory: false })` for atomic tracked plans containing text insert, delete, rewrite, and assertion steps. Direct text inserts and replacements, rich or structural content, and other plan steps do not support this option and are rejected. Direct content-control creation, text updates, and lock changes are the exception; see [Lock template fields](/editor/content-controls/lock-template-fields). Attribution identifies the revision's author; it does not itself change undo ownership.
+
+Only a non-empty `name` is accepted. This is application-provided display attribution, **not** a verified identity or permission grant: the integration remains responsible for authenticating callers and authorizing edits. `email`, `initials`, and `authorImage` are not accepted in this option. It is not supported for direct edits or `mutations.apply/preview`; those option combinations return `INVALID_INPUT`. To check an HTML or Markdown write with `doc.capabilities.check` first, pass the same `author` and `date` to the check: the returned `supportCheck` guard only accepts a write with the same attribution. Cross-paragraph replacements that restructure the document, cross-cell deletions, and appended control payloads that create paragraphs may be rejected instead of silently changing attribution. In a shared room, presence identifies the session participant, while each surviving tracked revision records the author of its mutation. Concurrent edits can still be rejected by the document's normal conflict rules; the author option does not decide conflicts.
+
+### Supply source provenance
+
+The current Editor, Headless, and SDK interfaces accept `revisionId` with a tracked plain-text insertion, `create.paragraph`, or a single text/paragraph clipboard insertion. It is the exact numeric Word `w:id`, represented as a canonical integer string from `0` through `2147483647`. SuperDoc's logical `trackChanges.id` remains separate; inspect `sourceIds` and `wordRevisionIds` to read the Word provenance.
+
+```ts
+await doc.create.paragraph(
+  { text: 'Restored proposal.' },
+  { changeMode: 'tracked', author: { name: 'External reviewer' }, date: '2024-01-02T03:04:05Z', revisionId: '420001' },
+);
+
+await doc.clipboard.insert(
+  {
+    payload: { items: [{ kind: 'string', type: 'text/plain', data: 'Imported proposal.' }] },
+    target: { kind: 'documentEnd' },
+  },
+  { changeMode: 'tracked', author: { name: 'External reviewer' }, date: '2024-01-02T03:04:05Z', revisionId: '420002' },
+);
+```
+
+In the Node SDK, put `author`, `date`, and `revisionId` in the operation input. These fields are not transport `InvokeOptions`:
+
+```ts
+await document.create.paragraph({
+  text: 'Restored proposal.',
+  changeMode: 'tracked',
+  author: { name: 'External reviewer' },
+  date: '2024-01-02T03:04:05Z',
+  revisionId: '420003',
+});
+```
+
+One requested ID identifies one logical revision, including a paragraph's insertion mark and text carriers. Compound replacements, multiline clipboard content, and insertion inside pending revisions can require distinct revision slots and refuse the single-ID option before changing content. Existing author/date options remain available without an explicit ID. Omitted provenance keeps the ordinary allocator and attribution defaults.
+
+To restore several supplied revisions, use explicit native XML with `preserveRevisionIds: true` on `insert` or `replace`. The supported native fragment retains incoming `w:ins`/`w:del` IDs, authors, dates, and review state while remapping other copied package identities. It uses direct mode because the fragment already contains its revisions. Omit the flag, or set it to `false`, for ordinary fresh copy identities. Portable captures keep their copy semantics.
+
+A whole-paragraph native replacement can retain an unchanged pending revision from its target when the revision ID is unique in the document. The caller can change the surrounding content while keeping that revision's original contents and attribution. A replacement that would add a second tracked insertion while retaining the existing one is rejected in both preview and commit. Use a separate native insertion to add that revision. A source ID that belongs to another carrier stays reserved.
+
+```ts
+await doc.insert({
+  type: 'ooxml',
+  namespaces: { w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' },
+  preserveRevisionIds: true,
+  value:
+    '<w:p><w:ins w:id="420010" w:author="External reviewer" w:date="2024-01-02T03:04:05Z"><w:r><w:t>Supplied proposal.</w:t></w:r></w:ins></w:p>',
+});
+```
+
+This creates a new, actor-owned history operation. It does not recover an expired Undo journal or grant review permissions. Normal viewing, protection, and transport permissions still apply, and supplied display attribution never changes the session participant or Undo ownership.
+
+The trusted host must allocate source IDs unique across concurrent writers. An observed live or history-reserved collision rejects the complete operation with `PRECONDITION_FAILED`; dry runs do not claim IDs. Simultaneous reuse before peers observe each other is detected after synchronization. Both edits remain present, and affected review decisions and export fail while distinct live revisions share that ID. An originating actor can undo their operation, or a direct edit can remove a conflicting carrier. Restoring the carrier restores the conflict. This detection does not provide a central, linearizable ID claim service. An older runtime that cannot honor these options reports `CAPABILITY_UNAVAILABLE`.
+
+Historical IDs remain reserved for the originating editor session. Before reinstating a decided ID in a shared room, close that session cleanly, await completion, and let the restoring peer observe the retirement. Live revisions remain protected after close and storage restart. A lost session that cannot retire its journal leaves a conservative reservation.
+
+Exact provenance describes SuperDoc's saved DOCX and its reopen behavior. Microsoft Word can renumber revision IDs and normalize timestamps when it resaves a document; do not use a Word resave as an exact source-ID journal.
+
+## Review the result in the Editor
+
+The Editor owns document rendering, selection, and human review controls. Follow [Review tracked changes](/editor/track-changes) to open the sample DOCX and accept or reject a proposal visually.
+
+The underlying tracked-change operations remain the same in Editor and Headless hosts.
+
+## List and inspect changes
+
+`trackChanges.list()` returns a compact, paginated result. Call `trackChanges.get()` when the workflow needs full before/after details for one logical change:
+
+```ts
+const changes = await doc.trackChanges.list({ limit: 20, offset: 0 });
+const change = changes.items[0];
+
+if (!change) {
+  throw new Error('The document has no open tracked changes.');
+}
+
+const detail = await doc.trackChanges.get({ id: change.id });
+
+console.log({
+  id: detail.id,
+  type: detail.type,
+  author: detail.author,
+  before: detail.before,
+  after: detail.after,
+});
+```
+
+The list searches the document body by default. Pass `in: 'all'` when the workflow must include supported headers, footers, footnotes, and endnotes.
+
+When SuperDoc synthesizes both first-paint IDs for an imported inline text replacement in the document body,
+pass either span's `data-track-change-id` to `doc.trackChanges.get({ id })`. From `onReady`, the returned
+`id` matches the same `list()` item for both sides when the revision has a unique replacement owner.
+This also works in shared rooms. Revisions with explicitly stored IDs (RSIDs) can resolve to individual
+sides. A legacy `imported:N` alias resolves when it identifies a unique listed change.
+
+For an ordinary bookmark, read its pending logical changes without moving the live selection.
+
+```ts
+const bookmark = await doc.bookmarks.get({ target: bookmarkAddress, includeLogicalChanges: true });
+if (!bookmark.logicalChangeIds) throw new Error('Bookmark review inventory is unavailable');
+const pendingChangeIds = bookmark.logicalChangeIds;
+```
+
+A bookmark’s visible endpoints may be shared by multiple pending deletions. The inventory uses the bookmark
+markers, so it includes deleted text inside the bookmark and excludes deletions just outside. It includes intersecting formatting and structural changes, such as a paragraph mark crossed by the
+bookmark. IDs are the same ones returned by `trackChanges.list()`; a partly covered change appears once.
+An empty bookmark returns an empty array. A table-column bookmark or one with unresolved endpoints reports
+`CAPABILITY_UNAVAILABLE`. Read the inventory again after a document change.
+
+For an explicit text range, [redline projection annotations](/document-api/output-projections#handle-comments-and-tracked-change-annotations)
+describe changes represented in that excerpt. Use tracked coordinates to address deleted text and check the
+projection status before using its annotations. For a complete live-selection inventory, including structural
+and property changes, use [the logical selection inventory](/document-api/selection-ooxml#find-every-selected-revision).
+
+### Quote a replacement safely
+
+A tracked replacement is one logical change with two sides, and the API always keeps them in separate fields. A `trackChanges.list` entry carries `insertedText` (the new text) and `deletedText` (the struck text). `trackChanges.get({ id })` returns the full `TrackChangeInfo`, which adds `replacement.inserted.excerpt` and `replacement.deleted.excerpt` for grouped replacements. None of these fields ever contains the other side.
+
+Both shapes also carry a flat `excerpt`. It is a single preview string, not a pair: for a grouped replacement it is the inserted text, falling back to the deleted text when there is no inserted side. Read it to label a change in a list; read the side-specific fields when you need to know what the change did.
+
+If a consumer sees the struck text and the inserted text run together in one string, it is reading a text projection, not the change. A `redline` projection deliberately renders both sides in sequence, deleted then inserted, because that is what a redline is. To quote what a change did, read the side you want from the entry; to quote what the document now says, project with `reviewMode: 'final'`.
+
+## Read final, original, or redline output
+
+Use `projectHtml()` or `projectMarkdown()` when a workflow needs a serialized review view rather than the tracked-change
+catalog. `final` emits accepted-side content, `original` emits the before-side, and `redline` identifies representable
+before/after content with the same logical change IDs returned here. The view applies to structural paragraph, list, and
+table changes as well as inline text. Moves distinguish source and destination; formatting-only changes emit one content
+copy with an annotation carrier.
+
+The projection result records annotations removed by the selected view instead of silently dropping their identity.
+Source targets and maps use tracked coordinates and are valid only at `evaluatedRevision`. Read the
+[HTML and Markdown projection guide](/document-api/output-projections) before saving a map for a later review action.
+
+## Accept or reject one change
+
+Decide against the logical change ID, and guard the decision with the revision returned by the list operation:
+
+```ts
+const decisionReceipt = await doc.trackChanges.decide(
+  {
+    decision: 'accept',
+    target: { kind: 'id', id: detail.id },
+  },
+  {
+    expectedRevision: changes.evaluatedRevision,
+  },
+);
+
+if (!decisionReceipt.success) {
+  throw new Error(`${decisionReceipt.failure.code}: ${decisionReceipt.failure.message}`);
+}
+
+console.log('Resolved change:', decisionReceipt.removed);
+```
+
+Use `decision: 'reject'` to restore the change's before-state instead. A review decision resolves an existing change, so `changeMode` and `dryRun` do not apply.
+
+Re-list changes after each decision. The receipt can invalidate or remap references, and partial range decisions can create successor fragments with new IDs.
+
+<Callout variant='success' title='Verification target'>
+  After the decision succeeds, a fresh `trackChanges.list()` result should no longer contain the resolved logical change
+  ID. The saved DOCX should preserve the accepted or rejected document state.
+</Callout>
+
+Export normalization preserves public pending tracked-change refs through SuperDoc
+save and reopen. DOCX export uses Word-compatible numeric revision IDs and retains SuperDoc review identities in
+ignorable metadata. Word and other editors may rewrite or discard that metadata;
+re-list changes after an external editor saves the document. Diagnostic-aware
+export and sink-save results report numeric normalization as `revision-id-normalized`;
+byte-only save methods return the DOCX bytes without export warnings.
+
+For a complete code-to-human handoff, follow [Review tracked changes](/agents/workflows/review-tracked-changes). The generated [`trackChanges` reference](/document-api/reference/track-changes) covers range, side, bulk, and story-specific targets.
+
+## Finish a review saved with SuperDoc 2.29.0
+
+A paragraph insertion listed as one change in 2.29.0 can appear as several changes after an upgrade. A rewrite can also acquire a different ID. To finish a pending decision on the original file, use the ID, the review-preserving DOCX, and its SHA-256 digest recorded together when the ID was saved. The digest ties the decision to the specific document version the reviewer saw. On that snapshot, the 2.29.0 runtime can resolve a saved member ID such as `imported:5` to the listed change that owns it. Accepting or rejecting that change settles the whole group.
+
+This is a one-time recovery step. Run it with `@superdoc/cli@0.49.0`, the CLI release that ships the 2.29.0 runtime. `npx` runs it without adding it to your application. The CLI doesn't check the digest, so the shell checks it first and runs the decision only when the file matches:
+
+```bash
+echo "<saved-sha256>  review-snapshot.docx" | shasum -a 256 -c - &&
+  npx -y @superdoc/cli@0.49.0 track-changes accept review-snapshot.docx --id 'imported:5' --out decided.docx
+```
+
+Use `reject` instead of `accept` to reject the change. Keep the ID in single quotes; IDs can contain `|`. The command writes a review-preserving DOCX and doesn't overwrite an existing `--out` file. On Linux without `shasum`, pipe the same line to `sha256sum -c -`. In Windows PowerShell, run `npx` only after `(Get-FileHash review-snapshot.docx -Algorithm SHA256).Hash -eq '<saved-sha256>'` returns `True`. Open the result with the upgraded application and list the remaining changes to obtain their current IDs.
+
+This produces a separate version based on the saved snapshot. If editing continued elsewhere, keep the newer document and review its current changes there. When the original snapshot or its binding to the saved ID is missing, list the changes in the current document and have the reviewer select the intended change again. Author, list position, and paragraph IDs can coincide across different proposals.

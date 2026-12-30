@@ -1,0 +1,52 @@
+{
+  "name": "@superdoc/common",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./icons/registry": "./icons/registry.ts",
+    "./icons/*": "./icons/*",
+    "./data/*": "./data/*",
+    "./styles/*": "./styles/*",
+    "./components/*": "./components/*",
+    "./collaboration/*": "./collaboration/*.ts",
+    "./helpers/*": "./helpers/*.ts",
+    "./list-numbering": "./list-numbering/index.ts",
+    "./list-numbering/*": "./list-numbering/*.ts",
+    "./list-rendering": "./list-rendering.ts",
+    "./layout-constants": "./layout-constants.ts",
+    "./ui-strings": "./ui-strings/index.ts",
+    "./ui-strings/*": "./ui-strings/*.ts",
+    "./migration/*": "./migration/*.ts",
+    "./list-marker-utils": "./list-marker-utils.ts",
+    "./*.ts": "./*.ts",
+    "./*": {
+      "source": "./*"
+    }
+  },
+  "files": [
+    "*.ts",
+    "icons",
+    "data",
+    "styles",
+    "components",
+    "collaboration",
+    "helpers",
+    "list-numbering",
+    "ui-strings"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json --emitDeclarationOnly",
+    "test": "node ../../scripts/test-package-command.mts bun test",
+    "test:watch": "node ../../scripts/test-package-command.mts bun test --watch",
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vue": "catalog:"
+  }
+}

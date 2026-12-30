@@ -1,0 +1,119 @@
+---
+title: Style documents with an agent
+navTitle: Document styling
+description: Route full-preset styling goals through shared styles, heading styles, Word table presets, page setup, and templates.
+---
+
+Use the [full preset](/agents/build/full-preset) for document styling. Keep its returned tools, prompt, and dispatch together:
+
+```ts
+import { createAgentToolkit } from '@superdoc/sdk';
+
+const toolkit = await createAgentToolkit({ provider: 'generic', preset: 'full' });
+// Give toolkit.tools and toolkit.systemPrompt to the model.
+// Execute its tool requests with toolkit.dispatch(document, toolName, args).
+```
+
+The full preset is experimental: pin the SDK version and inspect the advertised schemas after upgrading. It extends core with API discovery and dispatch. It does not make every operation trackable or every input supported. Search with `superdoc_api_search` for the exact operation parameters and capability flags before using an unfamiliar operation. Respect failure receipts and tracked-only policy refusals.
+
+## Choose the styling path
+
+| Goal                                          | Path                                                                                                                                                                                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Change a shared paragraph or character style  | Read `doc.styles.getCatalog`, then use `doc.styles.create`. Through the full toolkit, `conflictPolicy: 'replace'` preserves properties you omit. `null` removes a property. Raw Document API replacement requires a complete definition.    |
+| Make paragraphs use the company heading style | Read existing style IDs and inspect headings. Use `apply_style` with that `styleId` and the selected paragraphs. `insert_heading` uses the document's Heading N style for new content.                                                      |
+| Apply a Word table design                     | Read `doc.styles.getTheme` and `doc.tables.listPresets` with `source: 'word'`, then `doc.tables.applyPreset` with the returned preset ID. Use `doc.tables.applyStyle` for a table style already in the document.                            |
+| Change margins, size, or orientation          | Read `doc.sections.list`, then `doc.sections.setPageMargins` or `doc.sections.setPageSetup` for the returned section ID.                                                                                                                    |
+| Reuse a template's styles                     | Preview `doc.templates.apply` with a path or base64 source and `dryRun: true`, inspect its receipt, then apply once. It also adopts numbering, theme, page setup, and header/footer substrate when present. It keeps the draft's body text. |
+
+Prefer style definitions for a repeated company design and table presets for a complete table design. Use `format_text` or `doc.format.apply` for a local exception. Direct formatting can override a style, so inspect the target before promising that a style change will alter its appearance.
+
+Style definitions use Word units: a 12-point font is `run: { fontSize: 24 }`, and RGB color is `run: { color: { val: '1F3864' } }`. Direct text formatting uses points instead. `styles.create` writes paragraph and character styles, not table styles. Linked styles cannot be redefined one half at a time. Use an existing company style or an appropriate template rather than silently replacing a linked heading definition. See [Style guides](/document-api/style-guides) for conversions and limits.
+
+## Company headings and a banded table
+
+For “make all headings use the company style and apply a banded table style”:
+
+1. Inspect the document and read `doc.styles.getCatalog`. Identify the actual heading paragraphs and the existing company style ID. Do not assume every bold paragraph is a heading or create a second Heading 1 style.
+2. Call `superdoc_perform_action` with `apply_style` for each heading paragraph. This example's `CompanyHeading` must already exist in the document:
+
+```json
+{
+  "action": "apply_style",
+  "styleId": "CompanyHeading",
+  "selector": { "kind": "nodeId", "nodeId": "<heading paragraph id>" }
+}
+```
+
+3. Read `doc.styles.getTheme`, then call `superdoc_api_call` to discover Word presets:
+
+```json
+{ "operationId": "doc.tables.listPresets", "args": { "source": "word", "query": "Grid Table 4" } }
+```
+
+Follow `nextOffset` if needed. Choose a returned preset whose `appearance.bandedRows.effect` includes shading and whose colors match the request. Resolve theme colors through this document's palette and color-scheme mapping. An accent slot has no universal color. Border-only banding does not produce alternating fills.
+
+4. Apply the returned preset ID to the inspected table ID:
+
+```json
+{
+  "operationId": "doc.tables.applyPreset",
+  "args": {
+    "nodeId": "<table id>",
+    "preset": "<returned preset id>",
+    "styleOptions": { "headerRow": true, "bandedRows": true, "bandedColumns": false }
+  }
+}
+```
+
+Word presets are direct edits. Do not silently weaken a tracked-only policy to apply one. Existing direct cell formatting is preserved and may hide the preset's fills or borders. Inspect it and ask for an explicit change if necessary. Read failure receipts, check the resulting heading style and table design, and save the document through your normal workflow.
+
+## Page setup and templates
+
+Discover the exact schemas before changing page layout:
+
+```json
+{
+  "operationIds": [
+    "doc.sections.list",
+    "doc.sections.setPageMargins",
+    "doc.sections.setPageSetup",
+    "doc.templates.apply"
+  ]
+}
+```
+
+Send this to `superdoc_api_search`. Read `doc.sections.list` and use a returned `address.sectionId`. For one-inch margins and landscape orientation, send this batch to `superdoc_api_call` (page margins are in inches):
+
+```json
+{
+  "calls": [
+    {
+      "operationId": "doc.sections.setPageMargins",
+      "args": {
+        "target": { "kind": "section", "sectionId": "<returned section id>" },
+        "top": 1,
+        "right": 1,
+        "bottom": 1,
+        "left": 1
+      }
+    },
+    {
+      "operationId": "doc.sections.setPageSetup",
+      "args": { "target": { "kind": "section", "sectionId": "<returned section id>" }, "orientation": "landscape" }
+    }
+  ]
+}
+```
+
+Check both receipts: a batch stops at the first failure and does not roll back earlier successful calls. A template preview uses `superdoc_api_call`:
+
+```json
+{
+  "operationId": "doc.templates.apply",
+  "args": { "source": { "kind": "path", "path": "house-style.docx" } },
+  "dryRun": true
+}
+```
+
+Review `appliedScopes`, `skippedScopes`, `unsupportedItems`, and `warnings` before repeating without `dryRun`. Relative paths resolve beside the open document. A browser needs a base64 source. Apply once: repeated adoption can add more header/footer and numbering definitions. Consult [Templates](/document-api/templates) for environment and shared-room limits, and the catalog for tracked-mode support. Report any policy refusal to the caller.

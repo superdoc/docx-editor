@@ -1,0 +1,22 @@
+{
+  "title": "Document API",
+  "root": true,
+  "pages": [
+    "mental-model",
+    "application-data",
+    "query-content",
+    "selection-ooxml",
+    "output-projections",
+    "rich-content",
+    "replace-delete-content",
+    "mutation-plans",
+    "tracked-changes",
+    "document-comparison",
+    "comments",
+    "templates",
+    "style-guides",
+    "table-styles",
+    "receipts-and-errors",
+    "reference"
+  ]
+}

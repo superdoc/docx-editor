@@ -1,0 +1,102 @@
+---
+title: Configure hyperlink behavior
+navTitle: Hyperlinks
+description: Keep SuperDoc's defaults, suppress activation, or handle one hyperlink activation in your application.
+---
+
+Clicking a hyperlink can open SuperDoc's built-in editor, follow the link, or run behavior from your application.
+
+## Try hyperlink activation
+
+Expand the Editor. Choose an activation behavior, then click **SuperDoc documentation**:
+
+1. **Default** opens the built-in hyperlink editor in Editing mode.
+2. **Do nothing** suppresses activation.
+3. **Custom action** renders an action from your application beside the hyperlink.
+
+<EditorDemo fixture='/fixtures/hyperlinks-sample.docx' preset='hyperlinks' title='Try hyperlink activation' />
+
+Changing the behavior recreates the Editor from its current DOCX. Document edits remain, while the open hyperlink
+surface and selection reset.
+
+## Use the mode-aware default
+
+Omit `hyperlinks` when SuperDoc should choose the behavior from the document mode:
+
+| Document mode | Default activation                      |
+| ------------- | --------------------------------------- |
+| Editing       | Open the built-in hyperlink editor.     |
+| Suggesting    | Open the built-in hyperlink editor.     |
+| Viewing       | Navigate to the URL or document anchor. |
+
+Links outside editable text, such as linked images and links in headers or footers, navigate in every mode.
+
+Set `hyperlinks: false` only when every hyperlink activation should do nothing.
+
+## Handle activation in your application
+
+Use `hyperlinks.onActivate` when your application needs to route, measure, suppress, or render an action for one
+activation. Create `src/hyperlink-activation.ts`:
+
+<include>../../../../snippets/editor/hyperlink-activation.ts</include>
+
+In the [Quickstart](/editor/quickstart) project, download this sample as `public/hyperlinks-sample.docx`. It contains a
+link you can activate:
+
+<FileDownload
+  href='/fixtures/hyperlinks-sample.docx'
+  label='Download the hyperlink sample'
+  description='Document with a link to SuperDoc documentation'
+  fileType='DOCX'
+/>
+
+Replace `src/main.ts` or `src/App.tsx` with this standalone example. Both variants import the handler above:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/built-in-hyperlinks.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-built-in-hyperlinks.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+For Vanilla, replace the contents of `<body>` in `index.html` with the toolbar and Editor mounts below:
+
+<include>../../../../snippets/editor/built-in-hyperlinks.html</include>
+
+Click **SuperDoc documentation**. The application action should show **Open hyperlink** and **Close**. Choose **Close**
+to dismiss it without navigating away.
+
+Return one of these values:
+
+- `undefined` or `{ type: 'default' }` uses the mode-aware default.
+- `{ type: 'suppress' }` stops the activation.
+- `{ type: 'render', render }` mounts an application-owned action beside the hyperlink.
+
+The render callback receives an empty positioned `container` and `close()`. Return `destroy()` when the application
+adds listeners or mounts a framework root.
+
+## Configure activation
+
+Choose the field to see its generated TypeScript signature and copy a focused configuration fragment.
+
+<HyperlinksConfigReference />
+
+The context includes the `href`, current `documentMode`, and `defaultAction`. The default action is `edit` when SuperDoc
+can edit the link and `navigate` otherwise.
+
+`onActivate` must return synchronously. Work started by the handler may continue asynchronously. Call
+`await context.getDocumentTarget()` from that work to resolve the exact `HyperlinkTarget` for
+`editor.doc.hyperlinks.get()`, `patch()`, or `remove()`. It returns `null` when the activated link cannot be matched.
+
+If `onActivate` throws, returns a Promise, returns an invalid result, or its render callback throws, SuperDoc suppresses
+the activation and reports the failure through `onException`.
+
+## Choose the right extension point
+
+Use `onActivate` for behavior tied to one activation. Use [Custom UI](/editor/custom-ui/overview) for a persistent
+toolbar, sidebar, dialog, or complete hyperlink workflow. The handler can open that custom UI.
+
+Use the [Document API hyperlink reference](/document-api/reference/hyperlinks) when code needs to list, create, update,
+or remove hyperlinks without a visual interaction.

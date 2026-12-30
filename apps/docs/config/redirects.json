@@ -1,0 +1,357 @@
+{
+  "pageMoves": [
+    {
+      "source": "/agents/quickstart/",
+      "destination": "/agents/build/build-an-agent/",
+      "reason": "The agent setup now starts with the supported SDK toolkit."
+    },
+    {
+      "source": "/editor/platform/security-and-privacy/",
+      "destination": "/editor/secure-integration/",
+      "reason": "The guide now uses a title that distinguishes integration security from SuperDoc trust and compliance information."
+    },
+    {
+      "source": "/editor/platform/configuration/",
+      "destination": "/editor/configuration/",
+      "reason": "Configuration now belongs to the Essentials stage."
+    },
+    {
+      "source": "/editor/platform/lifecycle-and-events/",
+      "destination": "/editor/lifecycle-and-events/",
+      "reason": "Lifecycle guidance now belongs to the Essentials stage."
+    },
+    {
+      "source": "/editor/platform/document-management/",
+      "destination": "/editor/load-and-save-documents/",
+      "reason": "Document management was merged into the complete load and save workflow."
+    },
+    {
+      "source": "/editor/platform/dialogs-and-floating-surfaces/",
+      "destination": "/editor/dialogs-and-surfaces/",
+      "reason": "Dialogs and surfaces now belong to the Interface stage."
+    },
+    {
+      "source": "/editor/platform/themes-and-fonts/",
+      "destination": "/editor/theming/",
+      "reason": "Editor UI theming now has a focused guide in the Interface stage."
+    },
+    {
+      "source": "/editor/themes-and-fonts/",
+      "destination": "/editor/theming/",
+      "reason": "Editor UI theming and document font resolution are separate tasks; theming links on to /editor/fonts/."
+    },
+    {
+      "source": "/editor/platform/accessibility-and-keyboard/",
+      "destination": "/editor/accessibility/",
+      "reason": "Accessibility now belongs to the Production stage."
+    },
+    {
+      "source": "/editor/platform/secure-integration/",
+      "destination": "/editor/secure-integration/",
+      "reason": "Secure integration now belongs to the Production stage."
+    },
+    {
+      "source": "/editor/review/tracked-changes/",
+      "destination": "/editor/track-changes/",
+      "reason": "The tracked-change workflow now appears directly in Features."
+    },
+    {
+      "source": "/editor/ui/choose-an-interface/",
+      "destination": "/editor/who-renders-the-ui/",
+      "reason": "The interface decision now appears directly in the Interface stage."
+    },
+    {
+      "source": "/editor/custom-ui/failures-and-capabilities/",
+      "destination": "/editor/custom-ui/commands-and-state/",
+      "reason": "Failure handling was merged into the command state contract."
+    },
+    {
+      "source": "/editor/custom-ui/react-setup/",
+      "destination": "/editor/custom-ui/controller-setup/",
+      "reason": "Vanilla and React now share one custom UI setup guide."
+    },
+    {
+      "source": "/start/choose-your-path/",
+      "destination": "/",
+      "reason": "The documentation home now owns the choice between Editor and automation workflows."
+    },
+    {
+      "source": "/start/what-superdoc-does/",
+      "destination": "/resources/how-superdoc-works/",
+      "reason": "The product overview was condensed into the cross-product architecture guide."
+    },
+    {
+      "source": "/start/how-superdoc-works/",
+      "destination": "/resources/how-superdoc-works/",
+      "reason": "The architecture guide now lives with cross-product resources."
+    },
+    {
+      "source": "/start/features-and-surfaces/",
+      "destination": "/resources/how-superdoc-works/",
+      "reason": "Surface ownership and architecture now share one cross-product guide."
+    },
+    {
+      "source": "/editor/telemetry-and-licensing/",
+      "destination": "/editor/telemetry/",
+      "reason": "Telemetry and Editor license configuration now have separate guides."
+    },
+    {
+      "source": "/editor/frameworks/react/",
+      "destination": "/editor/quickstart/",
+      "reason": "The Quickstart now owns the complete React setup alongside Vanilla."
+    },
+    {
+      "source": "/editor/frameworks/sveltekit/",
+      "destination": "/editor/quickstart/",
+      "reason": "Framework-specific guides are deferred until the documentation supports a broader tested set."
+    },
+    {
+      "source": "/editor/built-in-ui/links-and-context-menus/",
+      "destination": "/editor/built-in-ui/hyperlinks/",
+      "reason": "Hyperlink behavior and context-menu actions now have focused guides."
+    },
+    {
+      "source": "/editor/built-in-ui/structured-content/",
+      "destination": "/editor/built-in-ui/configure-the-toolbar/",
+      "reason": "Toolbar configuration owns image, table, and link actions; content controls now have a focused guide."
+    },
+    {
+      "source": "/editor/content-controls/prepare-a-docx-template/",
+      "destination": "/editor/content-controls/",
+      "reason": "The Content controls overview now explains the supported template patterns without a separate preparation guide."
+    },
+    {
+      "source": "/editor/content-controls/populate-a-docx-template/",
+      "destination": "/editor/content-controls/fill-a-docx-template/",
+      "reason": "The task title now uses the direct verb developers use for supplying template values."
+    },
+    {
+      "source": "/editor/content-controls/build-a-clause-library/",
+      "destination": "/editor/content-controls/replace-clauses-from-your-application/",
+      "reason": "The guide now names the document operation instead of implying that SuperDoc owns the clause library."
+    },
+    {
+      "source": "/editor/interface-strings/",
+      "destination": "/editor/localization/interface-strings/",
+      "reason": "Interface strings now sits with the localization guide, recipes and reference."
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/md/start/choose-your-path.md",
+      "destination": "/llms.txt",
+      "status": 301,
+      "reason": "The machine-readable documentation index now owns the choice between Editor and automation workflows."
+    },
+    {
+      "source": "/changelog/2025-12-25-superdoc-v1-0/",
+      "destination": "/changelog/superdoc-v1/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2025-12-25-superdoc-v1-0",
+      "destination": "/changelog/superdoc-v1/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-10-custom-context-menu/",
+      "destination": "/changelog/custom-context-menu/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-10-custom-context-menu",
+      "destination": "/changelog/custom-context-menu/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-13-expanded-rendering-support/",
+      "destination": "/changelog/watermarks-and-footnotes/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-13-expanded-rendering-support",
+      "destination": "/changelog/watermarks-and-footnotes/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-28-font-resolution-events/",
+      "destination": "/changelog/missing-font-detection/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-01-28-font-resolution-events",
+      "destination": "/changelog/missing-font-detection/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-07-granular-review-permissions/",
+      "destination": "/changelog/review-permissions/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-07-granular-review-permissions",
+      "destination": "/changelog/review-permissions/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-24-react-wrapper-for-superdoc/",
+      "destination": "/changelog/react-docx-editor/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-02-24-react-wrapper-for-superdoc",
+      "destination": "/changelog/react-docx-editor/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-05-comments-revamped/",
+      "destination": "/changelog/comments-redesign/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-05-comments-revamped",
+      "destination": "/changelog/comments-redesign/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-22-document-engine/",
+      "destination": "/changelog/docx-sdk-cli-and-mcp/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-03-22-document-engine",
+      "destination": "/changelog/docx-sdk-cli-and-mcp/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-04-10-headless-toolbar/",
+      "destination": "/changelog/headless-toolbar/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-04-10-headless-toolbar",
+      "destination": "/changelog/headless-toolbar/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-05-01-bring-your-own-ui/",
+      "destination": "/changelog/custom-editor-ui/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-05-01-bring-your-own-ui",
+      "destination": "/changelog/custom-editor-ui/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-06-12-font-support/",
+      "destination": "/changelog/font-picker-and-fallback-fonts/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-06-12-font-support",
+      "destination": "/changelog/font-picker-and-fallback-fonts/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-07-28-superdoc-v2/",
+      "destination": "/changelog/superdoc-v2/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-07-28-superdoc-v2",
+      "destination": "/changelog/superdoc-v2/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-25-collaboration-connection-state/",
+      "destination": "/changelog/collaboration-connection-state/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-25-collaboration-connection-state",
+      "destination": "/changelog/collaboration-connection-state/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-29-word-level-redlines/",
+      "destination": "/changelog/word-level-redlines/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-09-29-word-level-redlines",
+      "destination": "/changelog/word-level-redlines/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-16-word-styles-api/",
+      "destination": "/changelog/word-styles-api/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-16-word-styles-api",
+      "destination": "/changelog/word-styles-api/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-21-rust-sdk/",
+      "destination": "/changelog/rust-sdk/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/2026-10-21-rust-sdk",
+      "destination": "/changelog/rust-sdk/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/v2-34-0/",
+      "destination": "/changelog/reviewer-roles-and-page-breaks/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    },
+    {
+      "source": "/changelog/v2-34-0",
+      "destination": "/changelog/reviewer-roles-and-page-breaks/",
+      "status": 301,
+      "reason": "Changelog entries are named after their feature, without a date or version."
+    }
+  ],
+  "retiredRoutes": [
+    {
+      "path": "/resources/word-compatibility/",
+      "reason": "The Word compatibility page is a draft: it is served by the local dev server and left out of the deployed site until it is ready to publish again."
+    }
+  ]
+}

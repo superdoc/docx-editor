@@ -1,0 +1,20 @@
+{
+  "title": "Built-in UI",
+  "defaultOpen": false,
+  "pages": [
+    "overview",
+    "configure-the-toolbar",
+    "comments",
+    "search-and-replace",
+    "hyperlinks",
+    "watermarks",
+    "context-menus",
+    "content-controls",
+    "ruler",
+    "responsive-layout",
+    "loading",
+    "---Reference---",
+    "icons",
+    "styling-hooks"
+  ]
+}

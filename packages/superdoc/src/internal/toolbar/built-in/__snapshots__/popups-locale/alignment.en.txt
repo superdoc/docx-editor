@@ -1,0 +1,5 @@
+div.alignment-buttons role="menu"
+  button.sd-icon-button role="menuitem" aria-label="Align left"
+  button.sd-icon-button role="menuitem" aria-label="Align center"
+  button.sd-icon-button role="menuitem" aria-label="Align right"
+  button.sd-icon-button role="menuitem" aria-label="Justify"

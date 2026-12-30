@@ -1,0 +1,102 @@
+---
+title: Build an AI prompt menu for selected text
+navTitle: Selection and position
+description: Capture selected document text, place an application-owned AI prompt beside it, and keep the target when focus moves.
+---
+
+Show a small **Ask AI** action beside selected text, then expand it into a prompt that keeps the same document range as
+context.
+
+## Try the selection prompt
+
+1. Select the liability cap on the first page. A small **Ask AI** action appears above it.
+2. Choose **Ask AI**. The action expands into a question field without losing the captured context.
+3. Enter `What does this limit?`, then choose **Ask**.
+4. Scroll the document or change its zoom. The prompt follows the selected text while it is visible.
+5. Choose **Show selection** to reapply the captured range in the document.
+
+<CustomSelectionDemo />
+
+The demo creates its response locally and sends no text to a model. In your application, send the question and captured
+text through your own server-side model integration.
+
+## Build the same interaction
+
+Start from [Custom UI setup](/editor/custom-ui/controller-setup). Copy this sample to your application's `public`
+directory as `contract.docx`, or use another DOCX with selectable text.
+
+<FileDownload
+  href='/fixtures/custom-selection-workflow.docx'
+  label='Download the selection sample'
+  description='Two pages of selectable contract text'
+  fileType='DOCX'
+/>
+
+### Add the prompt
+
+Vanilla places the application-owned prompt inside a positioned shell with the Editor. React renders that shell and
+prompt in the component below and keeps the quickstart `index.html`. For Vanilla, replace the contents of `<body>` in
+`index.html` with:
+
+<include>../../../../snippets/editor/selection-and-viewport.html</include>
+
+### Capture its context and position
+
+Replace the setup guide's Editor code:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/selection-and-viewport.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-selection-and-viewport.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+`ui.selection.capture()` preserves two things the prompt needs: `quotedText` for model context and a document target
+that remains available when the **Ask AI** button and question field take browser focus. The example sends the captured
+text, not the live browser selection. A new selection closes the composer and clears its previous question and response.
+
+`ui.viewport.getRect({ target, relativeTo: editorShell })` resolves the target against the current painted layout and
+returns coordinates for the prompt's containing block. `ui.viewport.observe()` tells the application to measure again
+after scrolling, zooming, resizing, pagination, or repainting changes that geometry. Stop the observer when the custom UI
+unmounts.
+
+When the captured text scrolls out of view, the example hides the prompt. If a prompt control had focus, the browser
+moves focus to the page body, so the example records which control it was and returns focus to that control when the
+text scrolls back. It leaves focus alone if the reader has moved it somewhere else, and the prompt never takes focus from
+the Editor when it first appears. The React example renders new prompt elements when the text scrolls back, so it records
+the control's `data-prompt-control` name and looks the control up again.
+
+The example expects this application-owned endpoint:
+
+```http
+POST /api/selection-prompt
+Content-Type: application/json
+
+{ "context": "the fees Customer paid in the twelve months before the claim", "question": "What does this limit?" }
+```
+
+Return a JSON object with an `answer` string. Keep provider credentials and document-access checks on the server.
+SuperDoc does not choose a model or send the captured text for you.
+
+<Callout variant='warning' title='Keep the target, not its coordinates'>
+  Do not cache rectangle coordinates as document identity. Coordinates become stale when layout changes. Keep the
+  capture and call `getRect()` again.
+</Callout>
+
+## Verify the prompt
+
+Select text and confirm that only the compact **Ask AI** action appears. Open it and type a question. Confirm that the
+request contains the captured `quotedText`, even after the textarea takes focus. Scroll or zoom while the text remains
+visible and confirm that the prompt moves with it. Show the selection, then select text on the other page and confirm
+that the composer closes and its previous question and response are cleared.
+
+Continue with [Review findings](/editor/custom-ui/review-highlights) when a model result or another application finding
+needs durable data anchored to document text.
+
+## Advanced target handling
+
+For explicit selections and pointer hit-testing, see the
+[Selection and position reference](/editor/custom-ui/selection-reference). It covers target shapes, entity hits,
+citation listeners, and story limitations.

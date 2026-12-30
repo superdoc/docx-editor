@@ -1,0 +1,225 @@
+# AIDEV-NOTE: This is the required public-repository gate. Every validation
+# lane that can run after projection must feed the final `validate` job.
+name: Validate
+
+on:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-public-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Validate pnpm ownership
+        run: pnpm run check:pnpm-config
+      - name: Validate Vite+ ownership
+        run: pnpm run check:vite-plus
+  core:
+    name: Core
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check formatting
+        run: pnpm run format:check
+      - name: Lint
+        run: pnpm run lint
+      - name: Build SuperDoc
+        run: pnpm run build:superdoc
+      - name: Typecheck public workspace
+        run: pnpm run type-check
+      - name: Validate removed dependency patches
+        run: pnpm run check:removed-patches
+      - name: Validate release scripts
+        run: pnpm run check:release-scripts
+      - name: Validate workflow paths
+        run: pnpm run check:workflow-paths:tests && pnpm run check:workflow-paths
+      - name: Validate contributor generation
+        run: pnpm run check:contributors
+      - name: Validate consumer installs
+        run: pnpm run check:consumer-install
+      - name: Validate public boundary
+        run: pnpm run check:public-boundary:tests && pnpm run check:public-boundary
+      - name: Validate SuperDoc package surface
+        run: pnpm check:public:superdoc --skip-build
+      - name: Validate font curation
+        run: pnpm --filter @superdoc/fonts --fail-if-no-match run check:families
+
+  packages:
+    name: Packages
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.13
+
+      - name: Install canvas system dependencies
+        run: bash scripts/install-canvas-system-dependencies.sh
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build SuperDoc
+        run: pnpm run build:superdoc
+      - name: Test other Vitest packages
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          SUPERDOC_V2_RUNTIME_MODE: package
+          VITEST_MAX_WORKERS: '1'
+          VITEST_MIN_WORKERS: '1'
+        run: pnpm exec vp test run
+      - name: Test public layout contracts from source
+        run: pnpm run test:layout-contracts
+
+      - name: Test Bun packages
+        run: |
+          pnpm -r --parallel \
+            --filter @superdoc/document-api \
+            --filter @superdoc/layout-engine \
+            --filter @superdoc/common \
+            test
+      - name: Test slow layout cases
+        run: pnpm test:slow
+      - name: Install Chromium for the CDN smoke test
+        run: pnpm --filter @superdoc/cdn-smoke-test exec playwright install --with-deps chromium
+      - name: Test the CDN build
+        working-directory: packages/superdoc/tests/cdn-smoke
+        run: pnpm test
+
+  docs:
+    name: Docs
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Install pinned Rust SDK toolchains
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          rust_sdk_install() {
+            timeout 90 rustup toolchain install "$@" && return
+            echo "::warning::Retrying the Rust $1 toolchain download"
+            timeout 90 rustup toolchain install "$@"
+          }
+          rust_sdk_install 1.96.1 --profile minimal --component rustfmt --component clippy
+          rust_sdk_install 1.85.0 --profile minimal
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.3.13
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck docs
+        run: pnpm --filter @superdoc/docs typecheck
+      - name: Test docs fixtures
+        run: pnpm --filter @superdoc/docs test:fixtures
+      - name: Test migration catalog
+        run: pnpm --filter @superdoc/docs test:migration-catalog
+      - name: Test migration explorer
+        run: pnpm --filter @superdoc/docs test:migration-explorer
+      - name: Test migration explorer contrast
+        run: pnpm --filter @superdoc/docs test:migration-explorer-contrast
+      - name: Test migration snippet contracts
+        run: pnpm --filter @superdoc/docs test:migration-snippets:contract
+      - name: Test docs links
+        run: pnpm --filter @superdoc/docs test:links
+      - name: Test docs redirects
+        run: pnpm --filter @superdoc/docs test:redirects
+      - name: Build docs
+        run: pnpm --filter @superdoc/docs build
+      - name: Validate docs links
+        run: pnpm --filter @superdoc/docs check:links
+      - name: Validate docs redirects
+        env:
+          DOCS_REDIRECT_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: pnpm --filter @superdoc/docs check:redirects
+      - name: Test the static docs export
+        run: pnpm --filter @superdoc/docs test:export
+      - name: Test the migration agent prompt
+        run: pnpm --filter @superdoc/docs test:migration-agent-prompt
+      - name: Check docs formatting
+        run: pnpm exec vp fmt --check apps/docs
+
+  declarations:
+    uses: ./.github/workflows/declarations.yml
+
+  document-api:
+    needs: preflight
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/document-api.yml
+
+  examples:
+    needs: preflight
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/examples.yml
+
+  react:
+    needs: preflight
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/react.yml
+
+  vscode:
+    needs: preflight
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/vscode.yml
+
+  validate:
+    name: CI V2 Public / validate
+    if: always()
+    needs: [preflight, core, packages, docs, declarations, document-api, examples, react, vscode]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" == "true" ]]; then
+            echo "One or more required public CI jobs did not succeed."
+            exit 1
+          fi

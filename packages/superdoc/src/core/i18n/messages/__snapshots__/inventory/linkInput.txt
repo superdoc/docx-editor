@@ -1,0 +1,52 @@
+linkInput.addLinkTitle
+  en:    Add link
+  pt-BR: Adicionar Link
+  es:    Agregar vínculo
+linkInput.editLinkTitle
+  en:    Edit link
+  pt-BR: Editar Link
+  es:    Editar vínculo
+linkInput.textPlaceholder
+  en:    Text
+  pt-BR: Texto
+  es:    Texto
+linkInput.urlPlaceholder
+  en:    Type or paste a link
+  pt-BR: Digite ou cole um link
+  es:    Escriba o pegue un vínculo
+linkInput.openLink
+  en:    Open link
+  pt-BR: Abrir Link
+  es:    Abrir vínculo
+linkInput.remove
+  en:    Remove
+  pt-BR: Remover
+  es:    Quitar
+linkInput.apply
+  en:    Apply
+  pt-BR: Aplicar
+  es:    Aplicar
+linkInput.multiBlockUnsupported
+  en:    Multi-block link selection is unsupported
+  pt-BR: Não é possível criar um link em uma seleção com vários blocos
+  es:    No se admite un vínculo que abarque varios bloques
+linkInput.pageAnchorTitle
+  en:    Page anchor
+  pt-BR: Âncora da página
+  es:    Delimitador de página
+linkInput.linkDetailsTitle
+  en:    Link details
+  pt-BR: Detalhes do link
+  es:    Detalles del vínculo
+linkInput.applyFailed
+  en:    Could not apply link. Check the selection and try again.
+  pt-BR: Não foi possível aplicar o link. Verifique a seleção e tente novamente.
+  es:    No se pudo aplicar el vínculo. Compruebe la selección e inténtelo de nuevo.
+linkInput.goToAnchor
+  en:    Go to {anchor}
+  pt-BR: Ir para {anchor}
+  es:    Ir a {anchor}
+linkInput.anchorUnavailable
+  en:    Reference target is unavailable
+  pt-BR: O destino da referência não está disponível
+  es:    El destino de la referencia no está disponible

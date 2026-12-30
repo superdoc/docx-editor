@@ -1,0 +1,75 @@
+---
+title: Build your first custom control
+navTitle: First control
+description: Move Bold into your application while SuperDoc renders the document and remaining toolbar.
+---
+
+Start from the [Editor quickstart](/editor/quickstart). Remove Bold from SuperDoc's toolbar, then render a Bold button in
+your application. This is the smallest step from configuring the built-in UI to owning part of it.
+
+## Try the ownership handoff
+
+Select text in the document. Use **Bold** under **Your application**, then use **Italic** under **SuperDoc UI**. Both
+controls should follow the same selection.
+
+<CustomBoldDemo variant='handoff' />
+
+Only the visible Bold control changed owner. SuperDoc still renders the DOCX canvas and the remaining toolbar.
+
+## Build the same handoff
+
+Choose Vanilla or React below. Your choice stays active across the examples.
+
+If you chose React in the quickstart, add `superdoc` as a direct dependency. The custom UI hooks come from its
+`superdoc/ui/react` entry point:
+
+```bash
+pnpm add superdoc
+```
+
+## 1. Move Bold into your application
+
+Vanilla needs a button next to its existing Editor container. React renders the button inside the component in the next
+step and keeps the quickstart's `index.html`. Vanilla also needs a mount for the remaining built-in toolbar. If you use
+Vanilla, replace the contents of `<body>` in `index.html` with:
+
+<include>../../../../snippets/editor/custom-ui-controller.html</include>
+
+## 2. Connect Bold to the Editor
+
+Replace the quickstart Editor code:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/custom-ui-controller.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-custom-toolbar.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+Both versions make the same ownership change:
+
+- `toolbar.excludeItems` removes the built-in Bold button. The Bold command remains available.
+- The application-owned button reads that command's state and runs it through `superdoc.ui`.
+- The Editor owns the controller. Your application releases only the subscription and event handlers it created.
+
+The `mousedown` handler keeps the document selection active when the custom button receives a mouse click. Keyboard
+activation continues to use the button's normal focus and click behavior. [Selection and position](/editor/custom-ui/selection-and-viewport)
+explains that pattern for menus, popovers, and other application UI.
+
+## 3. Run the control
+
+Run the project:
+
+```bash
+pnpm dev
+```
+
+Select text in the DOCX. **Bold** becomes enabled and reflects whether the selection is bold. Choose it and confirm that
+the status reports whether bold was applied or removed. The remaining built-in toolbar controls should still render.
+
+The [runnable custom UI example](https://go.superdoc.dev/examples/custom-ui) also verifies the exported DOCX.
+
+Continue with [Commands and state](/editor/custom-ui/commands-and-state) to apply the same state and execution pattern to
+other controls.

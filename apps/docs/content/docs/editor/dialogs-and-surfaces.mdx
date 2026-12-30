@@ -1,0 +1,168 @@
+---
+title: Open dialogs and floating surfaces
+navTitle: Dialogs and surfaces
+description: Open temporary application UI over the Editor and handle every way it can finish.
+---
+
+Use a surface when your application needs temporary UI over the Editor. Choose a dialog when the user must respond
+before returning to the document. Choose a floating surface when the document should remain usable.
+
+For text and picture watermarks, use the [built-in Watermark dialog](/editor/built-in-ui/watermarks). Your application
+opens it without constructing a custom surface or adding a default toolbar control.
+
+## Try both surface modes
+
+1. Open **confirmation**. Continue submits it. Cancel, Escape, or the backdrop closes it.
+2. Open **inspector** and keep editing the document. Open it again to replace the first inspector.
+
+<SurfaceLifecycleDemo />
+
+The status line reports `submitted`, `closed`, or `replaced`. Destroying the Editor produces the remaining outcome,
+`destroyed`.
+
+## Choose the right positioning API
+
+| Need                          | API                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| A modal decision              | `openSurface({ mode: 'dialog' })`                                       |
+| A fixed, non-modal helper     | `openSurface({ mode: 'floating' })`                                     |
+| UI that follows selected text | [Selection and viewport APIs](/editor/custom-ui/selection-and-viewport) |
+
+A floating surface stays in one of the Editor viewport's placement slots. It does not follow a document range. Use the
+selection and viewport APIs for a selection toolbar, AI prompt, or other text-anchored UI.
+
+## Open a dialog
+
+This standalone Vanilla recipe uses `public/sample.docx` from the [Quickstart](/editor/quickstart).
+Replace the body of `index.html` with:
+
+<include>../../../snippets/editor/external-surface.html</include>
+
+Replace `src/main.ts` below. This example mounts plain DOM in the surface, but `render()` can mount your framework instead.
+
+<include>../../../snippets/editor/external-surface.ts</include>
+
+Choose **Open confirmation**, then **Continue** or **Cancel**. The status reports your choice; it does not change the DOCX.
+
+SuperDoc owns the dialog shell, position, and focus behavior. Your `render()` callback owns the content. It receives an
+empty `container` plus `resolve()` and `close()`. Return `{ destroy() {} }` to remove listeners or unmount a framework
+root when the surface closes.
+
+## Handle every outcome
+
+`handle.result` resolves once. `resolve(data)` produces `submitted`. `close(reason)`, Escape, and backdrop clicks produce
+`closed`. Opening another surface in the same mode produces `replaced` for the previous handle. Destroying the Editor
+produces `destroyed`.
+
+Dialog and floating modes have separate active slots, so one of each can be open. Opening a second surface in either
+mode replaces only the surface in that mode.
+
+Invalid requests throw synchronously. Normal lifecycle outcomes resolve `handle.result`; they do not reject it.
+
+## Use the interaction defaults deliberately
+
+Dialogs cover the browser viewport with a backdrop, trap focus, restore it when they close, and close on Escape or
+backdrop clicks by default. Floating surfaces stay within the visible Editor viewport, default to the top-right, focus
+their first control, close on Escape, and stay open after outside pointer events.
+
+The dialog's trap covers keystrokes inside its own backdrop. Controls your application renders outside the dialog
+backdrop are not part of it, so moving focus to one takes the reader out of the dialog and Escape stops closing it.
+While a dialog is open, make the rest of your interface unreachable — `inert` on the surrounding region is enough — and
+do not rely on the trap alone to contain focus.
+
+The trap also needs something to hold. It cycles between the first and last enabled focusable elements inside the
+backdrop, so a dialog whose `render()` adds none — text-only content, or controls that are all disabled — has no cycle
+to enforce and Tab leaves it on the first press. The shell itself takes initial focus but does not retain it. Give every
+dialog at least one enabled control, such as a confirm or close button, even when its content is only a message.
+
+Give every surface a visible `title`, `ariaLabel`, or `ariaLabelledBy`. Override the close and focus defaults only when
+the workflow needs different behavior. These options control interaction, not authorization or transaction safety.
+
+Configure `surfaces` for shared defaults or intent resolution. Direct `openSurface()` calls do not need a resolver.
+
+## Replace Vue components with `render()`
+
+Older options pass a Vue component for SuperDoc to mount. They still work, but they are deprecated and will be removed
+in SuperDoc 3.0. The Editor logs a console warning the first time it uses each one.
+
+| Deprecated                                                                              | Use instead                                                                                      |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `openSurface({ component, props })`                                                     | `openSurface({ render })`                                                                        |
+| A `surfaces.resolver` that returns `{ type: 'custom', component }`                      | Return `{ type: 'external', render }`                                                            |
+| `modules.surfaces.passwordPrompt.component` and `props`                                 | `modules.surfaces.passwordPrompt.render`                                                         |
+| A `modules.surfaces.passwordPrompt.resolver` that returns `{ type: 'custom' }`          | Return `{ type: 'external', render }`                                                            |
+| The Search `component` option, or a Search `resolver` that returns `{ type: 'custom' }` | [`superdoc.ui.search`](/editor/custom-ui/search) with your own controls                          |
+| A link `popoverResolver` that returns `{ type: 'custom', component }`                   | [`hyperlinks.onActivate`](/editor/built-in-ui/hyperlinks) returning `{ type: 'render', render }` |
+
+To keep a surface or password prompt Vue component, mount it yourself in the `container` that `render()` receives. Pass
+the custom props you used to pass as `props`, plus `surfaceId`, `mode`, `request`, `resolve`, and `close` from the
+render context, so the component receives the same props as before. A `passwordPrompt.render` context has `passwordPrompt` in place of
+`request`; forward it, because the component calls `passwordPrompt.attemptPassword()` to submit the password.
+
+```ts
+import { createApp } from 'vue';
+
+superdoc.openSurface({
+  mode: 'dialog',
+  title: 'Confirm',
+  render({ container, ...surfaceProps }) {
+    const app = createApp(ConfirmDialog, { message: 'Delete this clause?', ...surfaceProps });
+    app.mount(container);
+    return { destroy: () => app.unmount() };
+  },
+});
+```
+
+A link popover component received `editor`, `href`, and `closePopover`. The `hyperlinks.onActivate` render context has
+`container`, `editor`, `href`, and `close`, so pass `close` as `closePopover`.
+
+`onActivate` also runs for links outside editable text, such as linked images and links in headers or footers. A
+`popoverResolver` never saw those links; SuperDoc navigated directly. The example below keeps them navigating by
+returning `{ type: 'default' }` whenever `defaultAction` is `'navigate'`, so it shows your component only when
+`defaultAction` is `'edit'`.
+
+`'navigate'` also covers table of contents entries and every link in Viewing mode, including body text links your
+`popoverResolver` used to receive. If your resolver showed UI for those links, for example to confirm before opening a
+URL, check `documentMode === 'viewing'` and apply the same rule before falling back to `{ type: 'default' }`. In
+Viewing mode, that check also sees linked images and header or footer links.
+
+```ts
+import { createApp } from 'vue';
+
+const superdoc = new SuperDoc({
+  // ...
+  hyperlinks: {
+    onActivate({ defaultAction }) {
+      if (defaultAction === 'navigate') return { type: 'default' };
+      return {
+        type: 'render',
+        render({ container, close, editor, href }) {
+          const app = createApp(LinkPopover, { theme: 'compact', editor, href, closePopover: close });
+          app.mount(container);
+          return { destroy: () => app.unmount() };
+        },
+      };
+    },
+  },
+});
+```
+
+### Other Vue and Pinia APIs
+
+These APIs expose SuperDoc's own Vue or Pinia objects. They still work in SuperDoc 2, and the Editor logs a console
+warning the first time an application uses each one. SuperDoc 3.0 removes them.
+
+| Deprecated                                                                            | Use instead                                                                                                                                                             |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `superdoc.pinia`                                                                      | No replacement. Read and observe state through [`superdoc.ui`](/editor/custom-ui/overview).                                                                             |
+| The `disablePiniaDevtools` option                                                     | Remove it. It does nothing, because SuperDoc no longer ships Pinia or Vue devtools.                                                                                     |
+| A `customButtons` dropdown option whose `icon` is a Vue VNode or a function           | [`ui.toolbar.customItems`](/editor/built-in-ui/configure-the-toolbar#configure-the-toolbar), with SVG markup as each option's `icon`                                    |
+| A `customButtons` dropdown row with `type: 'render'`                                  | [`ui.toolbar.customItems`](/editor/built-in-ui/configure-the-toolbar#configure-the-toolbar), or your own toolbar built with [`superdoc.ui`](/editor/custom-ui/overview) |
+| The `FindReplaceHandle` a custom Search component receives, whose fields are Vue refs | [`superdoc.ui.search`](/editor/custom-ui/search), as in the Search row above                                                                                            |
+
+## Verify the lifecycle
+
+Open a confirmation and complete it each way. Open the inspector twice and confirm the first handle reports `replaced`.
+Confirm focus returns to the control that opened a dialog.
+
+Next, [apply your product theme to the Editor UI](/editor/theming).

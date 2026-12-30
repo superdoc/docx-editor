@@ -1,0 +1,24 @@
+diff --git a/dist/object-c0c9435b.cjs b/dist/object-c0c9435b.cjs
+index 6ec90d2..30bbb38 100644
+--- a/dist/object-c0c9435b.cjs
++++ b/dist/object-c0c9435b.cjs
+@@ -148,6 +148,7 @@ const freeze = Object.freeze;
+  * @return {Readonly<T>}
+  */
+ const deepFreeze = (o) => {
++  if (ArrayBuffer.isView(o)) return o
+   for (const key in o) {
+     const c = o[key];
+     if (typeof c === 'object' || typeof c === 'function') {
+diff --git a/object.js b/object.js
+index f0e52ca..2d91224 100644
+--- a/object.js
++++ b/object.js
+@@ -146,6 +146,7 @@ export const freeze = Object.freeze
+  * @return {Readonly<T>}
+  */
+ export const deepFreeze = (o) => {
++  if (ArrayBuffer.isView(o)) return o
+   for (const key in o) {
+     const c = o[key]
+     if (typeof c === 'object' || typeof c === 'function') {

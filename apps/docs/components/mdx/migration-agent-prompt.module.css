@@ -1,0 +1,73 @@
+.card {
+  margin-block: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-lg);
+  background: var(--site-canvas);
+}
+
+.header {
+  margin-bottom: 1rem;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--site-text-primary);
+}
+
+.summary {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--site-text-secondary);
+}
+
+.promptShell {
+  position: relative;
+  border: 1px solid var(--site-border-soft);
+  border-radius: var(--site-radius-md);
+  background: var(--site-surface);
+}
+
+.copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-md);
+  background: var(--site-canvas);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--site-text-secondary);
+  cursor: pointer;
+}
+
+.copy:hover {
+  color: var(--site-text-primary);
+  border-color: var(--site-text-tertiary);
+}
+
+.copy:focus-visible {
+  outline: 2px solid var(--site-blue-500);
+  outline-offset: 2px;
+}
+
+.prompt {
+  margin: 0;
+  padding: 2.25rem 0.875rem 0.875rem;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--site-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--site-text-tertiary);
+}

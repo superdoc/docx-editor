@@ -1,0 +1,26 @@
+---
+title: SuperDoc v1.0
+description: A new layout engine, a TypeScript core, and provider-agnostic collaboration.
+date: '2025-12-25'
+version: 'superdoc@1.0.0'
+cover: /changelog/covers/superdoc-v1.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+- **Layout engine.** CSS pagination was replaced by an engine that computes page geometry, measures content, and
+  paints the result. Tables paginate, images follow anchoring rules, multi-column sections work, and headers and
+  footers render per section.
+- **TypeScript.** The monorepo moved to TypeScript, with typed commands and events.
+- **Collaboration.** A generic provider interface accepted any Yjs provider and `ydoc`, with examples for Hocuspocus,
+  Liveblocks, TipTap Cloud, and Y-Sweet.
+- **Lists.** Lists were modeled as paragraph numbering properties, as in DOCX, instead of nested list nodes.
+- **Performance.** Editing large documents became 5 to 10 times faster by batching decoration updates, deferring layout
+  until idle, and skipping rendering work in headless mode.
+- **Also:** vector shapes and groups, WMF and EMF images, anchored image wrapping, compressed DOCX export, and Markdown
+  serialization.
+
+## Current guides
+
+- [How SuperDoc works](/resources/how-superdoc-works)
+- [Migrate from v1](/editor/migrate-from-v1/overview)

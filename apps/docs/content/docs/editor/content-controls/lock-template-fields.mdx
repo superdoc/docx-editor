@@ -1,0 +1,77 @@
+---
+title: Lock template fields
+navTitle: Lock template fields
+description: Keep a content control, its contents, or both from being changed during normal DOCX editing.
+---
+
+Content-control locks use the same two choices as Word. Protect the field wrapper when it must remain in the template,
+and protect its contents when people should not change the value.
+
+## Try both locks
+
+Expand the editor, toggle either lock, then click the client address and type. Use **Delete field** to test whether the
+control itself can be removed.
+
+<ContentControlLocksDemo />
+
+## Set the lock mode
+
+In the [runnable Fill example](https://go.superdoc.dev/examples/content-controls?workflow=fill), update the address,
+then select **Lock address after filling**. Export the DOCX to keep both the value and its lock. Clear the checkbox to
+allow edits again.
+
+Continue with the [filled template](/editor/content-controls/fill-a-docx-template). After `onReady`, pass
+`superdoc.activeEditor.doc`, the tag `client.address`, and a mode below to this helper. That tag identifies the single
+address control used in the demo. The helper requires exactly one match; `client.legalName` has three occurrences.
+It uses the types shipped with `superdoc`; no separate Document API package is needed.
+
+Find the field by tag and apply the matching DOCX lock:
+
+<include>../../../../snippets/editor/set-template-field-lock.ts</include>
+
+| Content control cannot be deleted | Contents cannot be edited | `lockMode`         |
+| --------------------------------- | ------------------------- | ------------------ |
+| Off                               | Off                       | `unlocked`         |
+| On                                | Off                       | `sdtLocked`        |
+| Off                               | On                        | `contentLocked`    |
+| On                                | On                        | `sdtContentLocked` |
+
+Set a content lock after filling the field. `contentLocked` and `sdtContentLocked` reject text changes inside the
+control.
+
+Export with your existing [load and save flow](/editor/load-and-save-documents), then reopen the file and try the same
+edit or deletion. Check the lock on the saved control, not just the state of your application's checkbox.
+
+## Update a locked field outside Undo
+
+To keep application-driven field maintenance out of the user's Undo and Redo history, pass `{ addToHistory: false }` to
+each step: unlock, set the text, and restore the original lock, even if the text update fails. Check every mutation
+receipt: an unsuccessful receipt does not throw automatically. Earlier user edits and any pending redo stay intact.
+
+```ts
+const options = { addToHistory: false };
+const { lockMode } = await doc.contentControls.get({ target });
+const unlocked = await doc.contentControls.setLockMode({ target, lockMode: 'unlocked' }, options);
+if (!unlocked.success) throw new Error(unlocked.failure.message);
+try {
+  const updated = await doc.contentControls.text.setValue({ target, value: 'Updated address' }, options);
+  if (!updated.success) throw new Error(updated.failure.message);
+} finally {
+  const restored = await doc.contentControls.setLockMode({ target, lockMode }, options);
+  if (!restored.success) throw new Error(restored.failure.message);
+}
+```
+
+Excluded text updates are direct plain-text writes to a control in body text. Tracked changes, atomic plans, and
+paragraphs where this session can still undo or redo a split, an inserted paragraph, a recorded control change, or an
+edit in or at a boundary of the control's text return `CAPABILITY_UNAVAILABLE`; retry after that history is gone or use a normal, undoable update.
+
+## Keep authorization separate
+
+Locks travel with the DOCX and constrain normal editing in SuperDoc and Word. They do not authenticate users or decide
+who may access or save the file. Enforce those permissions in a trusted backend. See
+[Locks, protection, and authorization](/editor/locks-and-protection) and
+[Secure your integration](/editor/secure-integration).
+
+Use the [`contentControls.setLockMode()` reference](/document-api/reference/content-controls/set-lock-mode/) for the
+complete operation contract.

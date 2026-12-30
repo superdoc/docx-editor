@@ -1,0 +1,456 @@
+toolbar.disabledSuffix
+  en:    (disabled)
+  pt-BR: (desabilitado)
+  es:    (deshabilitado)
+toolbar.toolbarAriaLabel
+  en:    Toolbar
+  pt-BR: Barra de ferramentas
+  es:    Barra de herramientas
+toolbar.separatorAriaLabel
+  en:    Toolbar separator
+  pt-BR: Separador da barra de ferramentas
+  es:    Separador de la barra de herramientas
+toolbar.optionsAriaLabel
+  en:    {label} options
+  pt-BR: Opções de {label}
+  es:    Opciones de {label}
+toolbar.applyingListAriaLabel
+  en:    Applying list
+  pt-BR: Aplicando lista
+  es:    Aplicando lista
+toolbar.bold
+  en:    Bold
+  pt-BR: Negrito
+  es:    Negrita
+toolbar.fontFamily
+  en:    Font family
+  pt-BR: Fonte
+  es:    Fuente
+toolbar.ai
+  en:    AI text generation
+  pt-BR: Geração de texto com IA
+  es:    Generación de texto con IA
+toolbar.aiAriaLabel
+  en:    AI
+  pt-BR: IA
+  es:    IA
+toolbar.fontSize
+  en:    Font size
+  pt-BR: Tamanho da Fonte
+  es:    Tamaño de fuente
+toolbar.italic
+  en:    Italic
+  pt-BR: Itálico
+  es:    Cursiva
+toolbar.underline
+  en:    Underline
+  pt-BR: Sublinhado
+  es:    Subrayado
+toolbar.highlight
+  en:    Highlight color
+  pt-BR: Cor de realce
+  es:    Color de resaltado del texto
+toolbar.highlightAriaLabel
+  en:    Highlight
+  pt-BR: Realce
+  es:    Resaltado
+toolbar.strikethrough
+  en:    Strikethrough
+  pt-BR: Tachado
+  es:    Tachado
+toolbar.color
+  en:    Text color
+  pt-BR: Cor do Texto
+  es:    Color de fuente
+toolbar.colorAriaLabel
+  en:    Color
+  pt-BR: Cor
+  es:    Color
+toolbar.search
+  en:    Search
+  pt-BR: Localizar
+  es:    Buscar
+toolbar.link
+  en:    Link
+  pt-BR: Link
+  es:    Vínculo
+toolbar.linkAriaLabel
+  en:    Link dropdown
+  pt-BR: Menu de link
+  es:    Menú de vínculo
+toolbar.image
+  en:    Image
+  pt-BR: Imagem
+  es:    Imagen
+toolbar.tableOfContents
+  en:    Table of contents
+  pt-BR: Sumário
+  es:    Tabla de contenido
+toolbar.watermark
+  en:    Watermark
+  pt-BR: Marca d'água
+  es:    Marca de agua
+toolbar.pageNumber
+  en:    Page number
+  pt-BR: Número de página
+  es:    Número de página
+toolbar.pageNumberOptions
+  en:    Page number options
+  pt-BR: Opções de número de página
+  es:    Opciones de número de página
+toolbar.table
+  en:    Insert table
+  pt-BR: Inserir Tabela
+  es:    Insertar tabla
+toolbar.tableAriaLabel
+  en:    Table
+  pt-BR: Tabela
+  es:    Tabla
+toolbar.tableActions
+  en:    Table options
+  pt-BR: Opções de Tabela
+  es:    Opciones de tabla
+toolbar.tableActionsAriaLabel
+  en:    Table actions
+  pt-BR: Ações de tabela
+  es:    Acciones de tabla
+toolbar.addRowBefore
+  en:    Insert row above
+  pt-BR: Inserir Linha Acima
+  es:    Insertar fila encima
+toolbar.addRowBeforeAriaLabel
+  en:    Add row before
+  pt-BR: Inserir linha antes
+  es:    Insertar fila antes
+toolbar.addRowAfter
+  en:    Insert row below
+  pt-BR: Inserir Linha Abaixo
+  es:    Insertar fila debajo
+toolbar.addRowAfterAriaLabel
+  en:    Add row after
+  pt-BR: Inserir linha depois
+  es:    Insertar fila después
+toolbar.addColumnBefore
+  en:    Insert column left
+  pt-BR: Inserir Coluna à Esquerda
+  es:    Insertar columna a la izquierda
+toolbar.addColumnBeforeAriaLabel
+  en:    Add column before
+  pt-BR: Inserir coluna antes
+  es:    Insertar columna antes
+toolbar.addColumnAfter
+  en:    Insert column right
+  pt-BR: Inserir Coluna à Direita
+  es:    Insertar columna a la derecha
+toolbar.addColumnAfterAriaLabel
+  en:    Add column after
+  pt-BR: Inserir coluna depois
+  es:    Insertar columna después
+toolbar.deleteRow
+  en:    Delete row
+  pt-BR: Excluir Linha
+  es:    Eliminar fila
+toolbar.deleteColumn
+  en:    Delete column
+  pt-BR: Excluir Coluna
+  es:    Eliminar columna
+toolbar.deleteTable
+  en:    Delete table
+  pt-BR: Excluir Tabela
+  es:    Eliminar tabla
+toolbar.removeBorders
+  en:    Remove borders
+  pt-BR: Remover Bordas
+  es:    Quitar bordes
+toolbar.removeBordersAriaLabel
+  en:    Delete cell and table borders
+  pt-BR: Remover bordas da célula e da tabela
+  es:    Eliminar los bordes de celda y de tabla
+toolbar.mergeCells
+  en:    Merge cells
+  pt-BR: Mesclar Células
+  es:    Combinar celdas
+toolbar.splitCell
+  en:    Split cell
+  pt-BR: Dividir Célula
+  es:    Dividir celdas
+toolbar.splitCellAriaLabel
+  en:    Split cells
+  pt-BR: Dividir células
+  es:    Dividir celdas
+toolbar.fixTables
+  en:    Fix tables
+  pt-BR: Corrigir Tabelas
+  es:    Corregir tablas
+toolbar.textAlign
+  en:    Alignment
+  pt-BR: Alinhamento
+  es:    Alineación
+toolbar.textAlignAriaLabel
+  en:    Text align
+  pt-BR: Alinhamento do texto
+  es:    Alineación del texto
+toolbar.bulletList
+  en:    Bullet list
+  pt-BR: Lista com marcadores
+  es:    Viñetas
+toolbar.numberedList
+  en:    Numbered list
+  pt-BR: Lista Numerada
+  es:    Numeración
+toolbar.indentLeft
+  en:    Left indent
+  pt-BR: Diminuir Recuo
+  es:    Disminuir sangría
+toolbar.indentRight
+  en:    Right indent
+  pt-BR: Aumentar Recuo
+  es:    Aumentar sangría
+toolbar.directionLtr
+  en:    Left-to-right
+  pt-BR: Da esquerda para a direita
+  es:    De izquierda a derecha
+toolbar.directionRtl
+  en:    Right-to-left
+  pt-BR: Da direita para a esquerda
+  es:    De derecha a izquierda
+toolbar.overflowAriaLabel
+  en:    Overflow items
+  pt-BR: Mais itens
+  es:    Más elementos
+toolbar.zoom
+  en:    Zoom
+  pt-BR: Zoom
+  es:    Zoom
+toolbar.measurementUnit
+  en:    Measurement unit
+  pt-BR: Unidade de medida
+  es:    Unidad de medida
+toolbar.measurementUnitInches
+  en:    Inches
+  pt-BR: Polegadas
+  es:    Pulgadas
+toolbar.measurementUnitCentimeters
+  en:    Centimeters
+  pt-BR: Centímetros
+  es:    Centímetros
+toolbar.commentsLayout
+  en:    Comments layout
+  pt-BR: Exibição dos comentários
+  es:    Diseño de los comentarios
+toolbar.commentsLayoutSidebar
+  en:    Sidebar
+  pt-BR: Barra lateral
+  es:    Barra lateral
+toolbar.commentsLayoutInline
+  en:    Inline
+  pt-BR: No texto
+  es:    En línea
+toolbar.commentsLayoutAuto
+  en:    Auto
+  pt-BR: Automático
+  es:    Automático
+toolbar.undo
+  en:    Undo
+  pt-BR: Desfazer
+  es:    Deshacer
+toolbar.redo
+  en:    Redo
+  pt-BR: Refazer
+  es:    Rehacer
+toolbar.trackChanges
+  en:    Track Changes
+  pt-BR: Controlar Alterações
+  es:    Control de cambios
+toolbar.trackChangesAccept
+  en:    Accept changes under selection
+  pt-BR: Aceitar alterações na seleção
+  es:    Aceptar los cambios de la selección
+toolbar.trackChangesAcceptAriaLabel
+  en:    Accept tracked changes
+  pt-BR: Aceitar alterações controladas
+  es:    Aceptar cambios con seguimiento
+toolbar.trackChangesReject
+  en:    Reject changes under selection
+  pt-BR: Rejeitar alterações na seleção
+  es:    Rechazar los cambios de la selección
+toolbar.trackChangesRejectAriaLabel
+  en:    Reject tracked changes
+  pt-BR: Rejeitar alterações controladas
+  es:    Rechazar cambios con seguimiento
+toolbar.trackChangesOriginal
+  en:    Toggle Show Original
+  pt-BR: Mostrar ou ocultar o original
+  es:    Mostrar u ocultar el original
+toolbar.trackChangesFinal
+  en:    Toggle Show Final
+  pt-BR: Mostrar ou ocultar a versão final
+  es:    Mostrar u ocultar la versión final
+toolbar.clearFormatting
+  en:    Clear formatting
+  pt-BR: Limpar Formatação
+  es:    Borrar formato
+toolbar.copyFormat
+  en:    Format painter
+  pt-BR: Pincel de Formatação
+  es:    Copiar formato
+toolbar.copyFormatAriaLabel
+  en:    Copy formatting
+  pt-BR: Copiar formatação
+  es:    Copiar formato
+toolbar.deletedTextFormattingUnsupported
+  en:    Select kept text, or accept or reject the deletion before formatting.
+  pt-BR: Selecione um texto mantido ou aceite ou rejeite a exclusão antes de formatar.
+  es:    Seleccione texto que se conserve, o acepte o rechace la eliminación antes de aplicar formato.
+toolbar.lineHeight
+  en:    Line height
+  pt-BR: Espaçamento entre linhas
+  es:    Interlineado
+toolbar.formatText
+  en:    Format text
+  pt-BR: Formatar Texto
+  es:    Dar formato al texto
+toolbar.ruler
+  en:    Show or hide ruler
+  pt-BR: Mostrar ou Ocultar Régua
+  es:    Mostrar u ocultar la regla
+toolbar.rulerAriaLabel
+  en:    Ruler
+  pt-BR: Régua
+  es:    Regla
+toolbar.formattingMarks
+  en:    Show or hide formatting marks
+  pt-BR: Mostrar ou Ocultar Marcas de Formatação
+  es:    Mostrar u ocultar marcas de formato
+toolbar.formattingMarksAriaLabel
+  en:    Formatting marks
+  pt-BR: Marcas de Formatação
+  es:    Marcas de formato
+toolbar.pageBreak
+  en:    Insert page break
+  pt-BR: Inserir Quebra de Página
+  es:    Insertar salto de página
+toolbar.documentModeAriaLabel
+  en:    Document mode
+  pt-BR: Modo do documento
+  es:    Modo del documento
+toolbar.documentEditingMode
+  en:    Editing
+  pt-BR: Editando
+  es:    Edición
+toolbar.documentSuggestingMode
+  en:    Suggesting
+  pt-BR: Sugerindo
+  es:    Revisión
+toolbar.documentViewingMode
+  en:    Viewing
+  pt-BR: Exibindo
+  es:    Visualización
+toolbar.documentEditingModeDescription
+  en:    Edit document directly
+  pt-BR: Editar o documento diretamente
+  es:    Editar el documento directamente
+toolbar.documentSuggestingModeDescription
+  en:    Edits become suggestions
+  pt-BR: As edições se tornam sugestões
+  es:    Las modificaciones se convierten en sugerencias
+toolbar.documentViewingModeDescription
+  en:    View clean version of document only
+  pt-BR: Ver apenas a versão final do documento
+  es:    Ver solo la versión final del documento
+toolbar.linkedStyles
+  en:    Linked styles
+  pt-BR: Estilos vinculados
+  es:    Estilos vinculados
+toolbar.updateLinkedStyle
+  en:    Update to match selection
+  pt-BR: Atualizar para Corresponder à Seleção
+  es:    Actualizar para que coincida con la selección
+toolbar.linkedStylesLoading
+  en:    Loading styles…
+  pt-BR: Carregando estilos…
+  es:    Cargando estilos…
+toolbar.linkedStylesEmpty
+  en:    No styles available
+  pt-BR: Nenhum estilo disponível
+  es:    No hay estilos disponibles
+toolbar.aiPromptUpdate
+  en:    Insert prompt to update text
+  pt-BR: Digite um comando para atualizar o texto
+  es:    Escriba una instrucción para actualizar el texto
+toolbar.aiPromptGenerate
+  en:    Insert prompt to generate text
+  pt-BR: Digite um comando para gerar texto
+  es:    Escriba una instrucción para generar texto
+toolbar.aiGenerate
+  en:    Generate
+  pt-BR: Gerar
+  es:    Generar
+toolbar.aiGenerating
+  en:    Generating
+  pt-BR: Gerando
+  es:    Generando
+toolbar.aiRequestFailed
+  en:    AI request failed with {status}
+  pt-BR: A solicitação de IA falhou com {status}
+  es:    Error en la solicitud de IA: {status}
+toolbar.aiNoText
+  en:    AI returned no text.
+  pt-BR: A IA não retornou nenhum texto.
+  es:    La IA no devolvió texto.
+toolbar.aiDocumentUnavailable
+  en:    Document API is unavailable.
+  pt-BR: A API do documento não está disponível.
+  es:    La API de documentos no está disponible.
+toolbar.aiInsertUnavailable
+  en:    Document text insertion is unavailable.
+  pt-BR: A inserção de texto no documento não está disponível.
+  es:    No se puede insertar texto en el documento.
+toolbar.aiInsertFailed
+  en:    Unable to insert generated text.
+  pt-BR: Não foi possível inserir o texto gerado.
+  es:    No se pudo insertar el texto generado.
+toolbar.aiFailed
+  en:    The AI request failed. Try again.
+  pt-BR: A solicitação de IA falhou. Tente novamente.
+  es:    Error en la solicitud de IA. Inténtelo de nuevo.
+toolbar.colorNone
+  en:    None
+  pt-BR: Nenhuma
+  es:    Ninguno
+toolbar.colorNoneAriaLabel
+  en:    Clear color selection
+  pt-BR: Limpar a seleção de cor
+  es:    Borrar la selección de color
+toolbar.customColors
+  en:    Custom colors
+  pt-BR: Cores Personalizadas
+  es:    Colores personalizados
+toolbar.alignLeft
+  en:    Align left
+  pt-BR: Alinhar à Esquerda
+  es:    Alinear a la izquierda
+toolbar.alignCenter
+  en:    Align center
+  pt-BR: Centralizar
+  es:    Centrar
+toolbar.alignRight
+  en:    Align right
+  pt-BR: Alinhar à Direita
+  es:    Alinear a la derecha
+toolbar.alignJustify
+  en:    Justify
+  pt-BR: Justificar
+  es:    Justificar
+toolbar.bulletDisc
+  en:    Opaque circle
+  pt-BR: Círculo preenchido
+  es:    Círculo relleno
+toolbar.bulletCircle
+  en:    Outline circle
+  pt-BR: Círculo vazado
+  es:    Círculo sin relleno
+toolbar.bulletSquare
+  en:    Opaque square
+  pt-BR: Quadrado preenchido
+  es:    Cuadrado relleno

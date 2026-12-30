@@ -1,0 +1,126 @@
+---
+title: Insert HTML and Markdown
+navTitle: Rich content
+description: Convert, inspect, and apply bounded HTML or Markdown content to an open DOCX.
+---
+
+The Document API accepts HTML and Markdown as structured input. You can inspect the canonical fragment first, or pass the source directly to `insert()` or `replace()`.
+
+HTML and Markdown are not Word package fragments. SuperDoc preserves the supported structure listed below, normalizes representation details, and reports anything it drops or downgrades.
+
+## Convert before applying
+
+Use `htmlToFragment()` or `markdownToFragment()` when your application needs to inspect diagnostics or reuse the canonical fragment:
+
+<include>../../../snippets/document-api/rich-content.ts</include>
+
+Each result contains:
+
+- `fragment`: the canonical structured content.
+- `lossy`: `true` when conversion normalized, downgraded, or dropped source content.
+- `diagnostics`: ordered, source-located conversion findings.
+
+A warning-bearing result can still be applied. An error means there is no safe rich fragment to apply. Check diagnostic `severity` and `disposition` instead of treating every lossy result as a failure.
+
+## Check an exact workflow before applying
+
+Use `doc.capabilities()` for a cheap synchronous snapshot of general operation availability. Use
+`doc.capabilities.check()` when the answer must account for exact HTML or Markdown, the current target, the requested
+change mode, and the current document revision. A check does not mutate package bytes, history, tracked changes, or the
+public revision.
+
+A supported write that would change the document returns a guard. Pass it to the unchanged rich `insert()` or
+`replace()` request. The write fails closed when the source, format, target, placement, story, nesting policy, mode,
+analysis result, or document revision no longer matches. The guard digest detects accidental reuse; it is not a
+security signature.
+
+The common `outcome` is `preserved`, `preserved-with-warnings`, `simplified`, `rejected`, `no-op`, `invalid-target`, or
+`outdated`. Read the complete conversion diagnostics and final mutation receipt before choosing application-specific
+fallback behavior.
+
+## Insert or replace raw source
+
+Pass `value` with `type: 'html'` or `type: 'markdown'` to convert and apply in one call. Rich insert supports a selection, a block with `before` or `after`, a ref, or no target for append. Rich replace accepts a selection, paragraph or heading block, whole table block, ref, or the explicit `{ kind: 'story', storyType: 'body' }` target.
+
+The body target replaces all main-body blocks in one direct mutation while retaining the destination DOCX package and terminal section properties. It does not replace the DOCX file. Tracked mode is supported for selection and block workflows, but tracked whole-body replacement returns `CAPABILITY_UNSUPPORTED`.
+
+Use `dryRun: true` to resolve and preflight without creating IDs, history, or document changes. Pair a mutation with `expectedRevision` when it depends on an earlier read.
+
+Successful raw-source receipts include the final `outcome` and a `conversion` report. They may also include created entity identities, source-path effects, affected stories, text-range shifts, and a transaction ID. Check `success` before using any success-only field.
+
+## Insert a native page break at the browser caret
+
+For a custom button in a mounted browser editor, insert one page-break node without a target or placement:
+
+```ts
+button.addEventListener('mousedown', (event) => event.preventDefault());
+button.addEventListener('click', async () => {
+  const receipt = await superdoc.activeEditor.doc.insert({
+    content: { kind: 'break', break: { type: 'page' } },
+  });
+  if (!receipt.success) {
+    showError(receipt.failure?.message ?? 'Page break could not be inserted.');
+    return;
+  }
+  console.log(receipt.txId, receipt.evaluatedRevision);
+});
+```
+
+The button preserves focus so the operation uses the existing collapsed caret in an ordinary body paragraph. A successful mutation returns `success: true`, `outcome: 'preserved'`, a transaction ID, and the evaluated revisions. It inserts one native Word page break (`w:br` with `w:type="page"`), preserves the surrounding text, and leaves the caret after the break. The operation also works in a shared document, with synchronized history and export.
+
+This browser default applies to a single page-break node (or a one-element array containing it). Untargeted text and other rich inserts keep their append behavior. A range, table selection, or unavailable text caret returns a failure. Existing page-start rules can share a page boundary with a manual break, so inserting a break does not always increase the page count immediately.
+
+## Native Word XML
+
+Use the same `insert()` and `replace()` APIs for native Word markup:
+
+```ts
+const captured = await doc.selection.extractOoxml({ at: sourceSelection });
+const copied = await doc.insert(
+  { target: destinationParagraph, placement: 'after', capture: captured },
+  { changeMode: 'direct' },
+);
+
+const replaced = await doc.replace(
+  {
+    target: destinationParagraph,
+    type: 'ooxml',
+    value: '<w:p><w:r><w:t>Native alternative</w:t></w:r></w:p>',
+    namespaces: { w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' },
+  },
+  { replaceMode: 'contents', changeMode: 'direct' },
+);
+```
+
+Raw OOXML accepts namespace bindings, optional `sourcePartUri` and the same `dependencies` as a portable capture. Native block insertion supports before/after or append; a visible single-paragraph text selection supports inline insertion/replacement. Cross-paragraph selection writes, tracked mode and collaboration are currently unavailable. `replaceMode: 'contents'` preserves an explicitly addressed paragraph/heading/list item's container; ordinary replacement keeps its existing structural semantics.
+
+Native writes validate supported nesting, resolve dependencies and remap identities before one atomic commit. Unsupported markup is rejected rather than stripped. Limits are 4 MiB of main XML, 50,000 elements, 256 dependency relationships and 16 MiB of total decoded input. The native subset is narrower than selection extraction; see [capture selection as OOXML](/document-api/selection-ooxml). Native copies remint review identities. Exact original restoration uses a retained handle, as described in [replace and delete content](/document-api/replace-delete-content).
+
+## Supported inbound constructs
+
+| Source construct                                                                                          | Result                                                                  |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Paragraphs, headings, bold, italic, underline, strike, hard breaks                                        | Preserved as canonical blocks and runs                                  |
+| Ordered and unordered lists, including bounded nesting and ordered starts                                 | Preserved with canonical list levels                                    |
+| Tables with a complete leading header row and column spans                                                | Preserved; explicit widths and broad table styling are not              |
+| Safe `http`, `https`, and `mailto` links                                                                  | Preserved as external hyperlinks                                        |
+| Horizontal rules                                                                                          | Preserved as durable horizontal-rule blocks                             |
+| Safe bounded color, font, spacing, indentation, cell shading, and padding                                 | Normalized to typed canonical properties                                |
+| Code, block quotes, task markers, and unsupported inline forms                                            | Downgraded or dropped with diagnostics                                  |
+| Scripts, event handlers, unsafe URLs, raw images, nested tables, row spans, malformed or over-limit input | Sanitized with warnings when safe structure remains; otherwise rejected |
+
+The limits are deliberate. Arbitrary CSS, embedded active content, and full DOCX package fidelity are outside the HTML/Markdown contract.
+
+For tracked hyperlinks inside pending insertions, see [hyperlink authorship and review](/document-api/tracked-changes#hyperlinks-inside-a-pending-insertion).
+
+## Projection and persistence
+
+Direct changes are immediately part of the document. This inbound API creates review markup that can be accepted or
+rejected through the tracked-changes API. Detailed outbound HTML and Markdown reads can then project `redline`, `final`,
+or `original` views. Save and reopen the DOCX before treating a mutation workflow as complete.
+
+Standalone outbound conversion of an `SDFragment` to HTML or Markdown is not part of this inbound API. Document reads
+have a separate [HTML and Markdown projection contract](/document-api/output-projections), including compact string
+getters and detailed reads with review, fidelity, and provenance metadata.
+
+For target discovery, start with [query content](/document-api/query-content). For failure handling, see [receipts and errors](/document-api/receipts-and-errors). The generated [HTML conversion reference](/document-api/reference/html-to-fragment), [insert reference](/document-api/reference/insert), and [replace reference](/document-api/reference/replace) list the complete shapes.

@@ -1,0 +1,21 @@
+{
+  "title": "Custom UI",
+  "defaultOpen": false,
+  "pages": [
+    "overview",
+    "controller-setup",
+    "commands-and-state",
+    "formatting-controls",
+    "zoom-and-document-state",
+    "comments",
+    "tracked-changes",
+    "content-controls",
+    "search",
+    "context-menus",
+    "tables",
+    "selection-and-viewport",
+    "review-highlights",
+    "custom-commands",
+    "contract-matrix"
+  ]
+}

@@ -1,0 +1,4596 @@
+import type {
+  ColumnLayout,
+  ColumnRegion,
+  FlowBlock,
+  Fragment,
+  HeaderFooterLayout,
+  ImageBlock,
+  ImageMeasure,
+  ImageFragment,
+  ImageFragmentMetadata,
+  Layout,
+  ListMeasure,
+  Measure,
+  Page,
+  ParaFragment,
+  PageBreakBlock,
+  PageMargins,
+  SectionPageBorders,
+  ParagraphBlock,
+  ParagraphMeasure,
+  SectionBreakBlock,
+  SectionVerticalAlign,
+  TableBlock,
+  TableMeasure,
+  TableFragment,
+  SectionMetadata,
+  DrawingBlock,
+  DrawingMeasure,
+  DrawingFragment,
+  SectionNumbering,
+  FlowMode,
+  NormalizedColumnLayout,
+  ColumnGeometry,
+  DocumentBackground,
+  PageNumberFormat,
+  ParagraphLineRegion,
+} from '@superdoc/contracts';
+import {
+  normalizeColumnLayout,
+  getFragmentZIndex,
+  getColumnGeometry,
+  getColumnWidth,
+  getColumnX,
+  columnRenderLayoutsEqual,
+  hasGenuinelyUnequalExplicitColumnWidths,
+  resolveColumnCount,
+  resolveColumnLayout,
+  resolveAnchoredGraphicY,
+  resolveAnchoredGraphicX,
+  createHeaderFooterResolutionIndex,
+  selectHeaderFooterVariantForPage,
+  isPagePositionedParagraphFrame,
+  collectSectionBoundaryFillerBlockIdsSteps,
+  isInvisibleSectionBoundaryMarkerBlock,
+} from '@superdoc/contracts';
+import { createFloatingObjectManager } from './floating-objects.js';
+import { computeNextSectionPropsAtBreakSteps } from './section-props';
+import {
+  scheduleSectionBreak as scheduleSectionBreakExport,
+  type SectionState,
+  applyPendingToActive,
+  isInitialSectionBreak,
+} from './section-breaks.js';
+import { layoutParagraphBlock, layoutParagraphBlockSteps, type FootnoteAnchorRef } from './layout-paragraph.js';
+import { buildFootnoteAnchorIndexSteps } from './footnote-anchor-index.js';
+import {
+  coupledFootnoteBodyBottom,
+  footnoteQueueDemand,
+  maxFootnoteBand,
+  type FootnotePageFlow,
+} from './footnote-page-flow.js';
+export type { FootnotePageFlow } from './footnote-page-flow.js';
+export { maxFootnoteBand } from './footnote-page-flow.js';
+import { layoutImageBlock } from './layout-image.js';
+import { layoutDrawingBlock } from './layout-drawing.js';
+import { alignInlineZeroHeightDrawingFragments } from './inline-drawing-alignment.js';
+import { resolveTextboxContentMeasures } from './layout-textbox.js';
+import {
+  layoutTableBlockSteps,
+  createAnchoredTableFragment,
+  isAnchoredTableFullWidth,
+  type TableLayoutCursor,
+} from './layout-table.js';
+import {
+  readTableLayoutResume,
+  writeTableLayoutResumeCheckpoints,
+  type TableLayoutResumeCheckpoint,
+} from './table-resume.js';
+import {
+  collectAnchoredDrawingsSteps,
+  collectAnchoredTablesSteps,
+  collectPreRegisteredAnchorsSteps,
+  collectPreRegisteredTablesSteps,
+  isPageRelativeAnchor,
+} from './anchors.js';
+import { clampPageRelativeFloatingTableY } from './floating-table-anchor.js';
+import {
+  collectNonFlowPagePositionedParagraphFrameIds,
+  computeFragmentBottom,
+  finalizeHeaderFooterLayout,
+} from './header-footer-layout.js';
+import { createPaginator, isPaginationEarlyStop, type PageState, type ConstraintBoundary } from './paginator.js';
+import { formatPageNumber } from './pageNumbering.js';
+import { shouldSuppressOwnSpacing, computeFragmentPmRange, findLineIndexForRunOrdinal } from './layout-utils.js';
+export { findLineIndexForRunOrdinal, findKeepNextChainStart, isOutOfFlowDrawing } from './layout-utils.js';
+import { retainParagraphLayoutFacts, shouldSkipParagraphDuringLayout } from './paragraph-layout-eligibility.js';
+import {
+  calculateChainHeight,
+  computeKeepNextChainSteps,
+  getMeasureHeight,
+  getParagraphSpacingAfter,
+  getParagraphSpacingBefore,
+  keptAnchorLineCount,
+} from './keep-next-chain.js';
+import {
+  balanceSectionOnPage,
+  type BalancingFragment,
+  type MeasureData,
+  type SectionColumnLayout,
+} from './column-balancing.js';
+import { cloneColumnLayout } from './column-utils.js';
+import {
+  createPreparedPaginationMetadataView,
+  isPaginationPreparationCandidate,
+  readPaginationSourceScan,
+  retainPaginationSourceScan,
+} from './source-preparation.js';
+import {
+  checkpointLayoutExecution,
+  throwIfLayoutExecutionAborted,
+  layoutExecutionCheckpointEveryBlocks,
+  type LayoutExecutionCheckpoint,
+  type LayoutExecutionControl,
+  type LayoutExecutionPhase,
+  type LayoutWorkCheckpoint,
+} from './execution.js';
+
+type PageSize = { w: number; h: number };
+type Margins = {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+  header?: number;
+  footer?: number;
+};
+
+type NormalizedColumns = NormalizedColumnLayout;
+
+const getColumnWidthAt = (columns: NormalizedColumns, columnIndex: number): number => {
+  if (Array.isArray(columns.widths) && columns.widths.length > 0) {
+    return columns.widths[Math.max(0, Math.min(columnIndex, columns.widths.length - 1))] ?? columns.width;
+  }
+  return columns.width;
+};
+
+const DEFAULT_PARAGRAPH_LINE_HEIGHT_PX = 20;
+
+export const SEMANTIC_PAGE_HEIGHT_PX = 1_000_000;
+
+function hasHeight(fragment: Fragment): fragment is ImageFragment | DrawingFragment | TableFragment {
+  return fragment.kind === 'image' || fragment.kind === 'drawing' || fragment.kind === 'table';
+}
+
+function buildSectionAwareReferenceKey(refId: string, sectionIndex: number): string {
+  return `${refId}::s${sectionIndex}`;
+}
+
+export type LayoutOptions = {
+  /** @internal Exact forward body/note pagination; never supplied by document authors. */
+  footnotePageFlow?: FootnotePageFlow;
+  pageSize?: PageSize;
+  margins?: Margins;
+  documentBackground?: DocumentBackground;
+  columns?: ColumnLayout;
+  flowMode?: FlowMode;
+  semantic?: {
+    contentWidth?: number;
+    marginLeft?: number;
+    marginRight?: number;
+    marginTop?: number;
+    marginBottom?: number;
+  };
+  remeasureParagraph?: (
+    block: ParagraphBlock,
+    maxWidth: number,
+    firstLineIndent?: number,
+    lineRegions?: readonly (readonly ParagraphLineRegion[])[],
+  ) => ParagraphMeasure;
+  /** @internal Positioned paragraph frames that render without advancing the story cursor. */
+  nonFlowPositionedParagraphFrameIds?: ReadonlySet<string>;
+  /** @internal Physical page height used for page-relative tables laid out on a synthetic region canvas. */
+  pagePositionedTableFitHeight?: number;
+  sectionMetadata?: SectionMetadata[];
+  footnoteReservedByPageIndex?: number[];
+  footnoteIncomingByPageIndex?: ReadonlyArray<{ height: number; refs: number } | undefined>;
+  trailingNotePageCount?: number;
+  footnotes?: {
+    refs?: Array<{ id: string; pos: number; blockId?: string; runOrdinal?: number | null }>;
+    bodyHeightById?: Map<string, number>;
+    firstLineHeightById?: Map<string, number>;
+    [key: string]: unknown;
+  };
+  headerContentHeights?: Partial<Record<'default' | 'first' | 'even' | 'odd', number>>;
+  footerContentHeights?: Partial<Record<'default' | 'first' | 'even' | 'odd', number>>;
+  headerContentHeightsByRId?: Map<string, number>;
+  headerContentHeightsBySectionRef?: Map<string, number>;
+  footerContentHeightsByRId?: Map<string, number>;
+  footerContentHeightsBySectionRef?: Map<string, number>;
+  allowParagraphlessAnchoredTableFallback?: boolean;
+  allowParagraphlessAnchoredDrawingFallback?: boolean;
+  allowSectionBreakOnlyPageFallback?: boolean;
+  alternateHeaders?: boolean;
+  startContext?: {
+    pageNumberOffset?: number;
+    startsAfterPageBreakBefore?: boolean;
+    activePageCounter?: number;
+    activeSectionIndex?: number;
+    activeSectionFirstPageNumber?: number;
+    activeSectionRefs?: {
+      headerRefs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>;
+      footerRefs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>;
+    };
+    activeOrientation?: 'portrait' | 'landscape' | null;
+    activeSectionBaseMargins?: { top: number; bottom: number };
+    activeSectionSideMargins?: { left: number; right: number };
+    activeHeaderFooterDistances?: { header: number; footer: number };
+    activePageSize?: { w: number; h: number };
+    activeColumns?: ColumnLayout;
+    initialPageState?: {
+      prefixFragments: readonly Page['fragments'][number][];
+      cursorY: number;
+      maxCursorY: number;
+      committedBodyBottom?: number;
+      columnIndex: number;
+      trailingSpacing: number;
+      lastParagraphStyleId?: string;
+      lastParagraphContextualSpacing: boolean;
+      lastParagraphBorderHash?: string;
+      constraintBoundaries: readonly ConstraintBoundary[];
+      activeConstraintIndex: number;
+      footnoteDemandThisPage: number;
+      footnoteRefsThisPage: number;
+      footnoteAnchorsThisPage: readonly PageState['footnoteAnchorsThisPage'][number][];
+      footnoteRequiredStartRefId?: string;
+    };
+  };
+  pageBoundary?: {
+    shouldStopBeforeNewPage?: (input: { completedPageIndex: number; pages: readonly Page[] }) => boolean;
+  };
+};
+
+export type HeaderFooterConstraints = {
+  width: number;
+  height: number;
+  pageWidth?: number;
+  pageHeight?: number;
+  margins?: {
+    left: number;
+    right: number;
+    top?: number;
+    bottom?: number;
+    header?: number;
+    footer?: number;
+  };
+  overflowBaseHeight?: number;
+};
+
+const DEFAULT_PAGE_SIZE: PageSize = { w: 612, h: 792 };
+const DEFAULT_MARGINS: Margins = { top: 72, right: 72, bottom: 72, left: 72 };
+
+const COLUMN_EPSILON = 0.0001;
+const PAGE_START_EPSILON = 0.0001;
+const SECTION_BOUNDARY_FURNITURE_EPSILON_PX = 2;
+
+const asBoolean = (value: unknown): boolean => {
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const normalized = value.toLowerCase();
+    return normalized === 'true' || normalized === '1' || normalized === 'on';
+  }
+  return false;
+};
+
+const normalizeNonNegativeInteger = (value: unknown, fallback: number): number => {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+};
+
+const normalizeInitialColumnIndex = (columns: ColumnLayout | undefined, value: unknown): number | null => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const columnCount = resolveColumnCount(columns);
+  return Math.max(0, Math.min(Math.floor(value), columnCount - 1));
+};
+
+const shouldSkipRedundantPageBreakBefore = (block: PageBreakBlock, state: PageState | undefined): boolean => {
+  if (block.attrs?.source !== 'pageBreakBefore') {
+    return false;
+  }
+
+  if (!state) {
+    return true;
+  }
+
+  const isAtTopOfFreshPage =
+    state.page.fragments.length === 0 &&
+    state.columnIndex === 0 &&
+    Math.abs(state.cursorY - state.topMargin) <= PAGE_START_EPSILON;
+
+  return isAtTopOfFreshPage;
+};
+
+const isExplicitPageBreakBlock = (block: FlowBlock | undefined): boolean => {
+  return block?.kind === 'pageBreak' && (block as PageBreakBlock).attrs?.source !== 'pageBreakBefore';
+};
+
+const isEmptyParagraphBlock = (block: FlowBlock | undefined): boolean => {
+  if (block?.kind !== 'paragraph') return false;
+  const paragraph = block as ParagraphBlock;
+  if (paragraph.attrs?.numberingProperties || paragraph.attrs?.wordLayout?.marker) return false;
+  const runs = paragraph.runs ?? [];
+  return runs.every((run) => (run.kind === undefined || run.kind === 'text') && run.text === '');
+};
+
+const isSyntheticExplicitPageBreakRemnant = (blocks: readonly FlowBlock[], index: number): boolean => {
+  const paragraph = blocks[index];
+  const pageBreak = blocks[index - 1];
+  if (!isEmptyParagraphBlock(paragraph) || !isExplicitPageBreakBlock(pageBreak)) return false;
+  if (pageBreak.id.startsWith(`${paragraph.id}-pageBreak-`)) return true;
+  const leadingParagraph = blocks[index - 2];
+  return (
+    leadingParagraph?.kind === 'paragraph' &&
+    sourceParagraphKey(leadingParagraph) != null &&
+    sourceParagraphKey(leadingParagraph) === sourceParagraphKey(paragraph)
+  );
+};
+
+const isEditableExplicitPageBreakContinuation = (blocks: readonly FlowBlock[], index: number): boolean => {
+  const paragraph = blocks[index];
+  const leadingParagraph = blocks[index - 2];
+  if (!isEmptyParagraphBlock(paragraph) || !isExplicitPageBreakBlock(blocks[index - 1])) return false;
+  const sourceKey = sourceParagraphKey(paragraph);
+  return sourceKey != null && sourceParagraphKey(leadingParagraph) === sourceKey;
+};
+
+const isTinyInlineBoundaryDrawingCandidate = (block: FlowBlock | undefined, measure: Measure | undefined): boolean => {
+  if (block?.kind !== 'drawing' || measure?.kind !== 'drawing') return false;
+  const drawing = block as DrawingBlock;
+  if (drawing.anchor?.isAnchored === true) return false;
+  if (drawing.drawingKind !== 'vectorShape' && drawing.drawingKind !== 'shapeGroup') return false;
+  return Math.max(0, measure.height) <= SECTION_BOUNDARY_FURNITURE_EPSILON_PX;
+};
+
+const pageHasMeaningfulBodyContent = (
+  page: Page,
+  blocksById: ReadonlyMap<string, FlowBlock>,
+  boundaryFillerBlockIds: ReadonlySet<string>,
+): boolean => {
+  for (const fragment of page.fragments) {
+    if (boundaryFillerBlockIds.has(fragment.blockId)) continue;
+    const block = blocksById.get(fragment.blockId);
+    if (isInvisibleSectionBoundaryMarkerBlock(block)) continue;
+    return true;
+  }
+  return false;
+};
+
+const isLineBreakOnlyParagraphBlock = (block: FlowBlock | undefined): block is ParagraphBlock => {
+  if (block?.kind !== 'paragraph') return false;
+  const runs = block.runs ?? [];
+  return runs.length > 0 && runs.every((run) => run.kind === 'lineBreak');
+};
+
+const hasPositiveParagraphSpacing = (block: ParagraphBlock): boolean => {
+  const spacing = block.attrs?.spacing as Record<string, unknown> | undefined;
+  const before = Number(spacing?.before ?? spacing?.lineSpaceBefore ?? 0);
+  const after = Number(spacing?.after ?? spacing?.lineSpaceAfter ?? 0);
+  return before > 0 || after > 0;
+};
+
+const sourceParagraphKey = (block: FlowBlock | undefined): string | null => {
+  const sourceRef = (block as { sourceAnchor?: { sourceRef?: { partUri?: unknown; xpathLikePath?: unknown } } })
+    ?.sourceAnchor?.sourceRef;
+  if (typeof sourceRef?.partUri !== 'string' || typeof sourceRef?.xpathLikePath !== 'string') {
+    return null;
+  }
+  return `${sourceRef.partUri}::${sourceRef.xpathLikePath}`;
+};
+
+type SplitLineBreakAnchorCarrierMode = 'layoutOnly' | 'spaced';
+
+const splitLineBreakAnchorCarrierMode = (
+  blocks: readonly FlowBlock[],
+  index: number,
+): SplitLineBreakAnchorCarrierMode | null => {
+  const current = blocks[index];
+  const sibling = blocks[index + 1];
+  const trailingParagraph = blocks[index + 2];
+  if (!isLineBreakOnlyParagraphBlock(current)) return null;
+  if (sibling?.kind !== 'image' && sibling?.kind !== 'drawing') return null;
+  if (sibling.anchor?.isAnchored !== true) return null;
+  if (trailingParagraph?.kind !== 'paragraph') return null;
+  const currentKey = sourceParagraphKey(current);
+  if (currentKey == null || currentKey !== sourceParagraphKey(trailingParagraph)) return null;
+  return hasPositiveParagraphSpacing(current) ? 'spaced' : 'layoutOnly';
+};
+
+// SD-3366: Word ignores pageBreakBefore right after an explicit page break.
+const isPageBreakBeforeSatisfiedByExplicitBreak = (blocks: readonly FlowBlock[], index: number): boolean => {
+  const block = blocks[index];
+  if (block?.kind !== 'pageBreak' || (block as PageBreakBlock).attrs?.source !== 'pageBreakBefore') {
+    return false;
+  }
+  return isEmptyParagraphBlock(blocks[index - 1]) && isExplicitPageBreakBlock(blocks[index - 2]);
+};
+
+const hasOnlySectionBreakBlocks = (blocks: readonly FlowBlock[]): boolean => {
+  return blocks.length > 0 && blocks.every((block) => block.kind === 'sectionBreak');
+};
+
+const layoutDebugEnabled =
+  typeof process !== 'undefined' && typeof process.env !== 'undefined' && Boolean(process.env.SD_DEBUG_LAYOUT);
+
+const layoutLog = (...args: unknown[]): void => {
+  if (!layoutDebugEnabled) return;
+
+  console.log(...args);
+};
+
+function* mapLayoutWorkCheckpoints<T>(
+  steps: Generator<LayoutWorkCheckpoint, T, void>,
+  phase: LayoutExecutionPhase,
+): Generator<LayoutExecutionCheckpoint, T, void> {
+  while (true) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    yield {
+      phase,
+      index: step.value.index,
+      ...(step.value.total == null ? {} : { total: step.value.total }),
+    };
+  }
+}
+
+type FootnoteAnchorEntry = FootnoteAnchorRef;
+
+const V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER = Symbol.for('superdoc.v2.render-diagnostic.pagination-owner');
+const V2_RENDER_DIAGNOSTIC_PAGINATION_PREFIX = Symbol.for('superdoc.v2.render-diagnostic.pagination-prefix');
+
+type V2RenderDiagnosticPaginationProgress = {
+  blocks: FlowBlock[];
+  measures: Measure[];
+  layout: Layout;
+  failedBlockId: string;
+  sourcePageRange: { firstPage: number; lastPage: number };
+};
+
+type V2RenderDiagnosticPaginationOwner = (input: {
+  blockIds: readonly string[];
+  debugDetail: unknown;
+  phase: 'input' | 'dispatch';
+  progress?: V2RenderDiagnosticPaginationProgress;
+}) => Error | null;
+
+function paginationInputFailure(block: FlowBlock, measure: Measure | undefined): Error | null {
+  if (!measure) return new Error(`layoutDocument: missing measure for block ${block.id}`);
+  const expectedKind =
+    block.kind === 'paragraph' ||
+    block.kind === 'image' ||
+    block.kind === 'drawing' ||
+    block.kind === 'table' ||
+    block.kind === 'pageBreak' ||
+    block.kind === 'columnBreak' ||
+    block.kind === 'sectionBreak'
+      ? block.kind
+      : null;
+  if (expectedKind == null) {
+    return new Error(`layoutDocument: unsupported block kind for ${block.id}`);
+  }
+  if (measure.kind !== expectedKind) {
+    return new Error(`layoutDocument: expected ${expectedKind} measure for block ${block.id}`);
+  }
+  if (block.kind === 'table' && measure.kind === 'table') {
+    if (!Array.isArray(block.rows) || !Array.isArray(measure.rows)) {
+      return new Error(`layoutDocument: invalid table row plane for block ${block.id}`);
+    }
+    if (measure.rows.length > 0 && measure.rows.length < block.rows.length) {
+      return new Error(
+        `layoutDocument: incomplete table row measure plane for block ${block.id} (rows=${block.rows.length}, measures=${measure.rows.length})`,
+      );
+    }
+  }
+  return null;
+}
+
+function pageBordersForPage(
+  bordersBySection: ReadonlyMap<number, SectionPageBorders>,
+  page: Pick<Page, 'sectionIndex' | 'sectionPageNumber'>,
+): SectionPageBorders | undefined {
+  const borders = typeof page.sectionIndex === 'number' ? bordersBySection.get(page.sectionIndex) : undefined;
+  return borders?.display === 'firstPage' && page.sectionPageNumber !== 1 ? undefined : borders;
+}
+
+type ContinuationInputPreflight = {
+  blockIndexById: Map<string, number>;
+  pageBorders: Map<number, SectionPageBorders>;
+  publicationBlocker: string | null;
+  complete(blocker: string | null): void;
+};
+
+function* collectPreparedSectionBoundaryFillerIds(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  candidates: readonly number[],
+  checkpointEveryBlocks: number | null,
+): Generator<LayoutExecutionCheckpoint, ReadonlySet<string>, void> {
+  const result = new Set<string>();
+  for (const index of candidates) {
+    const section = blocks[index];
+    if (section?.kind !== 'sectionBreak') continue;
+    let start = index;
+    while (start > 0) {
+      const preceding = blocks[start - 1];
+      if (preceding?.kind !== 'paragraph' && preceding?.kind !== 'drawing') break;
+      start -= 1;
+      if (preceding.kind === 'paragraph' && !isEmptyParagraphBlock(preceding) && preceding.attrs?.sectPrMarker !== true)
+        break;
+      if (checkpointEveryBlocks != null && start % checkpointEveryBlocks === 0) {
+        yield { phase: 'layout-document:preflight-section', index: start, total: blocks.length };
+      }
+    }
+    if (start > 0 && blocks[start - 1]?.kind === 'sectionBreak') start -= 1;
+    const window = blocks.slice(start, index + 1);
+    const ids = yield* mapLayoutWorkCheckpoints(
+      collectSectionBoundaryFillerBlockIdsSteps(
+        window,
+        {
+          isTinyInlineBoundaryDrawing: (block, localIndex) =>
+            isTinyInlineBoundaryDrawingCandidate(block, measures[start + localIndex]),
+        },
+        checkpointEveryBlocks,
+      ),
+      'layout-document:preflight-section',
+    );
+    for (const id of ids) result.add(id);
+  }
+  return result;
+}
+
+function* layoutDocumentSteps(
+  ...args: Parameters<typeof layoutDocumentBodySteps>
+): Generator<LayoutExecutionCheckpoint, Layout, void> {
+  const source = readPaginationSourceScan(args[0], args[1]);
+  const release =
+    args[3] == null || source?.isCurrent?.() === true
+      ? retainParagraphLayoutFacts(args[0], source?.isCurrent ?? (() => true))
+      : null;
+  try {
+    return yield* layoutDocumentBodySteps(...args);
+  } finally {
+    release?.();
+  }
+}
+
+function* layoutDocumentBodySteps(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  options: LayoutOptions,
+  checkpointEveryBlocks: number | null,
+  onSealedPage?: (
+    page: Page,
+    state: PageState,
+    blocks: ReadonlyMap<string, import('@superdoc/contracts').LayoutBlockResumeCheckpoint>,
+    tables: ReadonlyMap<string, readonly TableLayoutResumeCheckpoint[]>,
+    pageStartColumns: ReadonlyMap<number, ColumnLayout>,
+  ) => void,
+  continuationInput?: ContinuationInputPreflight,
+): Generator<LayoutExecutionCheckpoint, Layout, void> {
+  const renderDiagnosticOwner = (
+    options as LayoutOptions & {
+      [V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER]?: V2RenderDiagnosticPaginationOwner;
+    }
+  )[V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER];
+  if (checkpointEveryBlocks != null) {
+    yield { phase: 'layout-document:prepare', index: 0, total: blocks.length };
+  }
+  if (blocks.length !== measures.length) {
+    throw new Error(
+      `layoutDocument expected measures for every block (blocks=${blocks.length}, measures=${measures.length})`,
+    );
+  }
+
+  const blocksById = new Map<string, FlowBlock>();
+  const measuresById = new Map<string, Measure>();
+  const paragraphIndexById = new Map<string, number>();
+  let preparedSourceScan =
+    paginationOptionsPublicationBlocker(options, false) == null ? readPaginationSourceScan(blocks, measures) : null;
+  const ownedScan = preparedSourceScan;
+  let preparationBlocks = preparedSourceScan ? createPreparedPaginationMetadataView(blocks, measures) : blocks;
+  const sourceCandidateIds: string[] = [];
+  let candidateIndices = ownedScan?.candidateIds.flatMap((id) => {
+    const index = ownedScan.indexById.get(id);
+    const local = index == null ? -1 : index - ownedScan.offset;
+    return local >= 0 && local < blocks.length ? [local] : [];
+  });
+  if (
+    candidateIndices?.some(
+      (index) => paginationBlockPublicationBlocker(preparationBlocks, index, preparationBlocks[index]!) != null,
+    )
+  ) {
+    preparedSourceScan = null;
+    preparationBlocks = blocks;
+    candidateIndices = undefined;
+  }
+  const validationIndices = candidateIndices ?? Array.from({ length: blocks.length }, (_, index) => index);
+  for (const index of validationIndices) {
+    if (checkpointEveryBlocks != null && index % checkpointEveryBlocks === 0) {
+      yield { phase: 'layout-document:preflight-section', index, total: blocks.length };
+    }
+    const block = (preparedSourceScan ? preparationBlocks : blocks)[index]!;
+    let inputFailure: Error | null;
+    try {
+      inputFailure = paginationInputFailure(block, measures[index]);
+    } catch (error) {
+      inputFailure = error instanceof Error ? error : new Error('layoutDocument: unreadable pagination input');
+    }
+    if (inputFailure) {
+      const owned = renderDiagnosticOwner?.({ blockIds: [block.id], debugDetail: inputFailure, phase: 'input' });
+      if (owned) throw owned;
+      throw inputFailure;
+    }
+    blocksById.set(block.id, block);
+    measuresById.set(block.id, measures[index]!);
+    if (block.kind === 'paragraph') paragraphIndexById.set(block.id, index);
+    if (isPaginationPreparationCandidate(block)) sourceCandidateIds.push(block.id);
+    if (continuationInput) {
+      continuationInput.blockIndexById.set(block.id, index);
+      if (block.kind === 'sectionBreak' && block.pageBorders && typeof block.attrs?.sectionIndex === 'number') {
+        continuationInput.pageBorders.set(block.attrs.sectionIndex, block.pageBorders);
+      }
+      continuationInput.publicationBlocker ??= paginationBlockPublicationBlocker(
+        preparedSourceScan ? preparationBlocks : blocks,
+        index,
+        block,
+      );
+    }
+  }
+  if (preparedSourceScan) {
+    const localIndex = (id: string): number | null => {
+      const fullIndex = preparedSourceScan.indexById.get(id);
+      if (fullIndex == null) return null;
+      const index = fullIndex - preparedSourceScan.offset;
+      return index >= 0 && index < blocks.length ? index : null;
+    };
+    blocksById.get = (id) => {
+      const index = localIndex(id);
+      return index == null ? undefined : blocks[index];
+    };
+    measuresById.get = (id) => {
+      const index = localIndex(id);
+      return index == null ? undefined : measures[index];
+    };
+    paragraphIndexById.get = (id) => {
+      const index = localIndex(id);
+      return index == null || preparationBlocks[index]?.kind !== 'paragraph' ? undefined : index;
+    };
+    if (continuationInput) continuationInput.blockIndexById.get = (id) => localIndex(id) ?? undefined;
+  } else {
+    const fullIndex = new Map<string, number>();
+    let ordinal = 0;
+    for (const id of blocksById.keys()) fullIndex.set(id, ordinal++);
+    retainPaginationSourceScan(blocks, measures, fullIndex, sourceCandidateIds);
+  }
+  if (continuationInput) {
+    continuationInput.complete(continuationInput.publicationBlocker);
+    if (continuationInput.publicationBlocker != null) onSealedPage = undefined;
+  }
+  const sectionBoundaryFillerBlockIds = candidateIndices
+    ? yield* collectPreparedSectionBoundaryFillerIds(
+        preparationBlocks,
+        measures,
+        candidateIndices,
+        checkpointEveryBlocks,
+      )
+    : yield* mapLayoutWorkCheckpoints(
+        collectSectionBoundaryFillerBlockIdsSteps(
+          blocks,
+          {
+            isTinyInlineBoundaryDrawing: (block, index) => isTinyInlineBoundaryDrawingCandidate(block, measures[index]),
+          },
+          checkpointEveryBlocks,
+        ),
+        'layout-document:preflight-section',
+      );
+
+  const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
+  const pageNumberOffset = normalizeNonNegativeInteger(options.startContext?.pageNumberOffset, 0);
+  const margins = {
+    top: options.margins?.top ?? DEFAULT_MARGINS.top,
+    right: options.margins?.right ?? DEFAULT_MARGINS.right,
+    bottom: options.margins?.bottom ?? DEFAULT_MARGINS.bottom,
+    left: options.margins?.left ?? DEFAULT_MARGINS.left,
+    header: options.margins?.header ?? options.margins?.top ?? DEFAULT_MARGINS.top,
+    footer: options.margins?.footer ?? options.margins?.bottom ?? DEFAULT_MARGINS.bottom,
+  };
+
+  const baseContentWidth = pageSize.w - (margins.left + margins.right);
+  if (baseContentWidth <= 0) {
+    throw new Error('layoutDocument: pageSize and margins yield non-positive content area');
+  }
+
+  const validateContentHeight = (height: number | undefined): number => {
+    if (height === undefined) return 0;
+    if (!Number.isFinite(height) || height < 0) return 0;
+    return height;
+  };
+
+  const headerContentHeights = options.headerContentHeights;
+  const footerContentHeights = options.footerContentHeights;
+  const headerContentHeightsByRId = options.headerContentHeightsByRId;
+  const headerContentHeightsBySectionRef = options.headerContentHeightsBySectionRef;
+  const footerContentHeightsByRId = options.footerContentHeightsByRId;
+  const footerContentHeightsBySectionRef = options.footerContentHeightsBySectionRef;
+
+  const getHeaderHeightForPage = (
+    variantType: 'default' | 'first' | 'even' | 'odd',
+    headerRef?: string,
+    sectionIndex?: number,
+  ): number => {
+    if (headerRef && sectionIndex != null) {
+      const sectionKey = buildSectionAwareReferenceKey(headerRef, sectionIndex);
+      if (headerContentHeightsBySectionRef?.has(sectionKey)) {
+        return validateContentHeight(headerContentHeightsBySectionRef.get(sectionKey));
+      }
+    }
+    if (headerRef && headerContentHeightsByRId?.has(headerRef)) {
+      return validateContentHeight(headerContentHeightsByRId.get(headerRef));
+    }
+    if (headerContentHeights) {
+      return validateContentHeight(headerContentHeights[variantType]);
+    }
+    return 0;
+  };
+
+  const getFooterHeightForPage = (
+    variantType: 'default' | 'first' | 'even' | 'odd',
+    footerRef?: string,
+    sectionIndex?: number,
+  ): number => {
+    if (footerRef && sectionIndex != null) {
+      const sectionKey = buildSectionAwareReferenceKey(footerRef, sectionIndex);
+      if (footerContentHeightsBySectionRef?.has(sectionKey)) {
+        return validateContentHeight(footerContentHeightsBySectionRef.get(sectionKey));
+      }
+    }
+    if (footerRef && footerContentHeightsByRId?.has(footerRef)) {
+      return validateContentHeight(footerContentHeightsByRId.get(footerRef));
+    }
+    if (footerContentHeights) {
+      return validateContentHeight(footerContentHeights[variantType]);
+    }
+    return 0;
+  };
+
+  const calculateEffectiveTopMargin = (
+    headerContentHeight: number,
+    currentHeaderDistance: number,
+    baseTopMargin: number,
+  ): number => {
+    if (headerContentHeight > 0) {
+      return Math.max(baseTopMargin, currentHeaderDistance + headerContentHeight);
+    }
+    return baseTopMargin;
+  };
+
+  const calculateEffectiveBottomMargin = (
+    footerContentHeight: number,
+    currentFooterDistance: number,
+    baseBottomMargin: number,
+  ): number => {
+    if (footerContentHeight > 0) {
+      return Math.max(baseBottomMargin, currentFooterDistance + footerContentHeight);
+    }
+    return baseBottomMargin;
+  };
+
+  const MIN_BODY_CONTENT_HEIGHT = 1;
+  const clampHeaderFooterInflatedMargins = (
+    topMargin: number,
+    bottomMargin: number,
+    baseTopMargin: number,
+    baseBottomMargin: number,
+    currentPageHeight: number,
+  ): { top: number; bottom: number } => {
+    const maxMarginTotal = currentPageHeight - MIN_BODY_CONTENT_HEIGHT;
+    if (topMargin + bottomMargin <= maxMarginTotal) return { top: topMargin, bottom: bottomMargin };
+
+    const baseMarginTotal = baseTopMargin + baseBottomMargin;
+    if (baseMarginTotal >= maxMarginTotal) return { top: topMargin, bottom: bottomMargin };
+
+    const topInflation = Math.max(0, topMargin - baseTopMargin);
+    const bottomInflation = Math.max(0, bottomMargin - baseBottomMargin);
+    const totalInflation = topInflation + bottomInflation;
+    if (totalInflation <= 0) return { top: topMargin, bottom: bottomMargin };
+
+    const availableInflation = maxMarginTotal - baseMarginTotal;
+    return {
+      top: baseTopMargin + availableInflation * (topInflation / totalInflation),
+      bottom: baseBottomMargin + availableInflation * (bottomInflation / totalInflation),
+    };
+  };
+
+  const maxHeaderContentHeight = headerContentHeights
+    ? Math.max(
+        0,
+        validateContentHeight(headerContentHeights.default),
+        validateContentHeight(headerContentHeights.first),
+        validateContentHeight(headerContentHeights.even),
+        validateContentHeight(headerContentHeights.odd),
+      )
+    : 0;
+  const maxFooterContentHeight = footerContentHeights
+    ? Math.max(
+        0,
+        validateContentHeight(footerContentHeights.default),
+        validateContentHeight(footerContentHeights.first),
+        validateContentHeight(footerContentHeights.even),
+        validateContentHeight(footerContentHeights.odd),
+      )
+    : 0;
+
+  const headerDistance = margins.header ?? margins.top;
+  const footerDistance = margins.footer ?? margins.bottom;
+  const initialHeaderHeight = 0;
+  const initialFooterHeight = 0;
+  const effectiveMargins = clampHeaderFooterInflatedMargins(
+    calculateEffectiveTopMargin(initialHeaderHeight, headerDistance, margins.top),
+    calculateEffectiveBottomMargin(initialFooterHeight, footerDistance, margins.bottom),
+    margins.top,
+    margins.bottom,
+    pageSize.h,
+  );
+
+  const startContext = options.startContext;
+  let activeTopMargin = startContext?.activeSectionBaseMargins?.top ?? effectiveMargins.top;
+  let activeBottomMargin = startContext?.activeSectionBaseMargins?.bottom ?? effectiveMargins.bottom;
+  let activeLeftMargin = startContext?.activeSectionSideMargins?.left ?? margins.left;
+  let activeRightMargin = startContext?.activeSectionSideMargins?.right ?? margins.right;
+  let pendingTopMargin: number | null = null;
+  let pendingBottomMargin: number | null = null;
+  let pendingLeftMargin: number | null = null;
+  let pendingRightMargin: number | null = null;
+  let activeSectionBaseTopMargin = startContext?.activeSectionBaseMargins?.top ?? margins.top;
+  let activeSectionBaseBottomMargin = startContext?.activeSectionBaseMargins?.bottom ?? margins.bottom;
+  let pendingSectionBaseTopMargin: number | null = null;
+  let pendingSectionBaseBottomMargin: number | null = null;
+  let activeHeaderDistance = startContext?.activeHeaderFooterDistances?.header ?? margins.header ?? margins.top;
+  let pendingHeaderDistance: number | null = null;
+  let activeFooterDistance = startContext?.activeHeaderFooterDistances?.footer ?? margins.footer ?? margins.bottom;
+  let pendingFooterDistance: number | null = null;
+
+  let activePageSize = startContext?.activePageSize
+    ? { w: startContext.activePageSize.w, h: startContext.activePageSize.h }
+    : { w: pageSize.w, h: pageSize.h };
+  let pendingPageSize: { w: number; h: number } | null = null;
+
+  let activeColumns = cloneColumnLayout(startContext?.activeColumns ?? options.columns);
+  let pendingColumns: ColumnLayout | null = null;
+  const allowParagraphlessAnchoredTableFallback = options.allowParagraphlessAnchoredTableFallback !== false;
+  const allowParagraphlessAnchoredDrawingFallback = options.allowParagraphlessAnchoredDrawingFallback !== false;
+  const allowSectionBreakOnlyPageFallback = options.allowSectionBreakOnlyPageFallback !== false;
+
+  let activeOrientation: 'portrait' | 'landscape' | null = options.startContext?.activeOrientation ?? null;
+  let pendingOrientation: 'portrait' | 'landscape' | null = null;
+
+  let activeVAlign: SectionVerticalAlign | null = null;
+  let pendingVAlign: SectionVerticalAlign | null | undefined = undefined;
+
+  const paginatorMargins = { left: activeLeftMargin, right: activeRightMargin };
+  const floatManager = createFloatingObjectManager(
+    normalizeColumns(activeColumns, activePageSize.w - (activeLeftMargin + activeRightMargin)),
+    { left: activeLeftMargin, right: activeRightMargin },
+    activePageSize.w,
+  );
+
+  const nextSectionPropsAtBreak = yield* mapLayoutWorkCheckpoints(
+    computeNextSectionPropsAtBreakSteps(preparationBlocks, checkpointEveryBlocks, candidateIndices),
+    'layout-document:preflight-section',
+  );
+
+  const resolveEffectiveSectionBreakBlock = (block: SectionBreakBlock, index: number): SectionBreakBlock => {
+    const ahead = nextSectionPropsAtBreak.get(index);
+    const hasSectionIndex = typeof block.attrs?.sectionIndex === 'number';
+    if (!ahead || block.attrs?.source !== 'sectPr' || hasSectionIndex) {
+      return block;
+    }
+    return {
+      ...block,
+      margins: ahead.margins ? { ...block.margins, ...ahead.margins } : (block.margins ?? {}),
+      pageSize: ahead.pageSize ?? block.pageSize,
+      columns: ahead.columns ?? block.columns,
+      orientation: ahead.orientation ?? block.orientation,
+      vAlign: ahead.vAlign ?? block.vAlign,
+    };
+  };
+
+  const scheduleSectionBreakCompat = (
+    block: SectionBreakBlock,
+    state: SectionState,
+    baseMargins: { top: number; bottom: number; left: number; right: number },
+  ): {
+    decision: {
+      forcePageBreak: boolean;
+      forceColumnBreak?: boolean;
+      forceMidPageRegion: boolean;
+      requiredParity?: 'even' | 'odd';
+    };
+    state: SectionState;
+  } => {
+    if (typeof scheduleSectionBreakExport === 'function') {
+      return scheduleSectionBreakExport(block, state, baseMargins, maxHeaderContentHeight, maxFooterContentHeight);
+    }
+    const next = { ...state };
+    if (isInitialSectionBreak(block, next.hasAnyPages)) {
+      if (block.pageSize) {
+        next.activePageSize = { w: block.pageSize.w, h: block.pageSize.h };
+        next.pendingPageSize = null;
+      }
+      if (block.orientation) {
+        next.activeOrientation = block.orientation;
+        next.pendingOrientation = null;
+      }
+      const headerDistance =
+        typeof block.margins?.header === 'number' ? Math.max(0, block.margins.header) : next.activeHeaderDistance;
+      const footerDistance =
+        typeof block.margins?.footer === 'number' ? Math.max(0, block.margins.footer) : next.activeFooterDistance;
+      const sectionTop = typeof block.margins?.top === 'number' ? Math.max(0, block.margins.top) : baseMargins.top;
+      const sectionBottom =
+        typeof block.margins?.bottom === 'number' ? Math.max(0, block.margins.bottom) : baseMargins.bottom;
+      if (block.margins?.header !== undefined) {
+        next.activeHeaderDistance = headerDistance;
+        next.pendingHeaderDistance = headerDistance;
+      }
+      if (block.margins?.footer !== undefined) {
+        next.activeFooterDistance = footerDistance;
+        next.pendingFooterDistance = footerDistance;
+      }
+      if (block.margins?.top !== undefined || block.margins?.header !== undefined) {
+        const requiredTop = maxHeaderContentHeight > 0 ? headerDistance + maxHeaderContentHeight : 0;
+        next.activeTopMargin = Math.max(sectionTop, requiredTop);
+        next.pendingTopMargin = next.activeTopMargin;
+      }
+      if (block.margins?.bottom !== undefined || block.margins?.footer !== undefined) {
+        const requiredBottom = maxFooterContentHeight > 0 ? footerDistance + maxFooterContentHeight : 0;
+        next.activeBottomMargin = Math.max(sectionBottom, requiredBottom);
+        next.pendingBottomMargin = next.activeBottomMargin;
+      }
+      if (block.margins?.left !== undefined) {
+        const leftMargin = Math.max(0, block.margins.left);
+        next.activeLeftMargin = leftMargin;
+        next.pendingLeftMargin = leftMargin;
+      }
+      if (block.margins?.right !== undefined) {
+        const rightMargin = Math.max(0, block.margins.right);
+        next.activeRightMargin = rightMargin;
+        next.pendingRightMargin = rightMargin;
+      }
+      if (block.columns) {
+        next.activeColumns = cloneColumnLayout(block.columns);
+        next.pendingColumns = null;
+      } else {
+        next.activeColumns = cloneColumnLayout(undefined);
+        next.pendingColumns = null;
+      }
+      if (block.headerRefs || block.footerRefs) {
+        const baseSectionRefs = pendingSectionRefs ?? activeSectionRefs;
+        const nextSectionRefs = {
+          ...(block.headerRefs && { headerRefs: block.headerRefs }),
+          ...(block.footerRefs && { footerRefs: block.footerRefs }),
+        };
+        pendingSectionRefs = mergeSectionRefs(baseSectionRefs, nextSectionRefs);
+        layoutLog(`[Layout] First section: Scheduled pendingSectionRefs:`, pendingSectionRefs);
+      }
+      const firstSectionIndexRaw = block.attrs?.sectionIndex;
+      const firstMetadataIndex =
+        typeof firstSectionIndexRaw === 'number' ? firstSectionIndexRaw : Number(firstSectionIndexRaw ?? NaN);
+      if (Number.isFinite(firstMetadataIndex)) {
+        activeSectionIndex = firstMetadataIndex;
+      }
+      const firstSectionMetadata = Number.isFinite(firstMetadataIndex)
+        ? getSectionMetadata(firstMetadataIndex)
+        : undefined;
+      if (firstSectionMetadata?.numbering) {
+        if (firstSectionMetadata.numbering.format) activeNumberFormat = firstSectionMetadata.numbering.format;
+        if (typeof firstSectionMetadata.numbering.start === 'number') {
+          activePageCounter = firstSectionMetadata.numbering.start;
+        }
+      }
+      return { decision: { forcePageBreak: false, forceMidPageRegion: false }, state: next };
+    }
+    const headerPx = block.margins?.header;
+    const footerPx = block.margins?.footer;
+    const topPx = block.margins?.top;
+    const bottomPx = block.margins?.bottom;
+    const leftPx = block.margins?.left;
+    const rightPx = block.margins?.right;
+    const nextTop = next.pendingTopMargin ?? next.activeTopMargin;
+    const nextBottom = next.pendingBottomMargin ?? next.activeBottomMargin;
+    const nextLeft = next.pendingLeftMargin ?? next.activeLeftMargin;
+    const nextRight = next.pendingRightMargin ?? next.activeRightMargin;
+    const nextHeader = next.pendingHeaderDistance ?? next.activeHeaderDistance;
+    const nextFooter = next.pendingFooterDistance ?? next.activeFooterDistance;
+
+    next.pendingHeaderDistance = typeof headerPx === 'number' ? Math.max(0, headerPx) : nextHeader;
+    next.pendingFooterDistance = typeof footerPx === 'number' ? Math.max(0, footerPx) : nextFooter;
+
+    if (typeof headerPx === 'number' || typeof topPx === 'number') {
+      const sectionTop = typeof topPx === 'number' ? Math.max(0, topPx) : baseMargins.top;
+      const sectionHeader = next.pendingHeaderDistance;
+      const requiredTop = maxHeaderContentHeight > 0 ? sectionHeader + maxHeaderContentHeight : sectionHeader;
+      next.pendingTopMargin = Math.max(sectionTop, requiredTop);
+    } else {
+      next.pendingTopMargin = nextTop;
+    }
+
+    if (typeof footerPx === 'number' || typeof bottomPx === 'number') {
+      const sectionFooter = next.pendingFooterDistance;
+      const sectionBottom = typeof bottomPx === 'number' ? Math.max(0, bottomPx) : baseMargins.bottom;
+      const requiredBottom = maxFooterContentHeight > 0 ? sectionFooter + maxFooterContentHeight : sectionFooter;
+      next.pendingBottomMargin = Math.max(sectionBottom, requiredBottom);
+    } else {
+      next.pendingBottomMargin = nextBottom;
+    }
+    next.pendingLeftMargin = typeof leftPx === 'number' ? Math.max(0, leftPx) : nextLeft;
+    next.pendingRightMargin = typeof rightPx === 'number' ? Math.max(0, rightPx) : nextRight;
+    if (block.pageSize) next.pendingPageSize = { w: block.pageSize.w, h: block.pageSize.h };
+    if (block.orientation) next.pendingOrientation = block.orientation;
+    const sectionType = block.type ?? 'continuous';
+    const isColumnsChanging =
+      (block.columns && !columnRenderLayoutsEqual(block.columns, next.activeColumns)) ||
+      (!block.columns && (resolveColumnCount(next.activeColumns) > 1 || Boolean(next.activeColumns.withSeparator)));
+    const sectionIndexRaw = block.attrs?.sectionIndex;
+    const metadataIndex = typeof sectionIndexRaw === 'number' ? sectionIndexRaw : Number(sectionIndexRaw ?? NaN);
+    if (Number.isFinite(metadataIndex)) {
+      pendingSectionIndex = metadataIndex;
+    }
+    const sectionMetadata = Number.isFinite(metadataIndex) ? getSectionMetadata(metadataIndex) : undefined;
+    if (sectionMetadata?.numbering) {
+      pendingNumbering = { ...sectionMetadata.numbering };
+    } else if (block.numbering) {
+      pendingNumbering = { ...block.numbering };
+    }
+    if (block.headerRefs || block.footerRefs) {
+      const baseSectionRefs = pendingSectionRefs ?? activeSectionRefs;
+      const nextSectionRefs = {
+        ...(block.headerRefs && { headerRefs: block.headerRefs }),
+        ...(block.footerRefs && { footerRefs: block.footerRefs }),
+      };
+      pendingSectionRefs = mergeSectionRefs(baseSectionRefs, nextSectionRefs);
+      layoutLog(`[Layout] Compat fallback: Scheduled pendingSectionRefs:`, pendingSectionRefs);
+    }
+    const getColumnConfig = () => cloneColumnLayout(block.columns);
+
+    if (block.attrs?.requirePageBoundary) {
+      next.pendingColumns = getColumnConfig();
+      return {
+        decision: {
+          forcePageBreak: true,
+          forceMidPageRegion: false,
+          ...(sectionType === 'nextPage' && block.requiredPageParity
+            ? { requiredParity: block.requiredPageParity }
+            : {}),
+        },
+        state: next,
+      };
+    }
+    if (sectionType === 'nextPage') {
+      next.pendingColumns = getColumnConfig();
+      return {
+        decision: {
+          forcePageBreak: true,
+          forceMidPageRegion: false,
+          ...(block.requiredPageParity ? { requiredParity: block.requiredPageParity } : {}),
+        },
+        state: next,
+      };
+    }
+    if (sectionType === 'nextColumn') {
+      next.pendingColumns = getColumnConfig();
+      return {
+        decision: { forcePageBreak: false, forceColumnBreak: true, forceMidPageRegion: false },
+        state: next,
+      };
+    }
+    if (sectionType === 'evenPage') {
+      next.pendingColumns = getColumnConfig();
+      return { decision: { forcePageBreak: true, forceMidPageRegion: false, requiredParity: 'even' }, state: next };
+    }
+    if (sectionType === 'oddPage') {
+      next.pendingColumns = getColumnConfig();
+      return { decision: { forcePageBreak: true, forceMidPageRegion: false, requiredParity: 'odd' }, state: next };
+    }
+    if (isColumnsChanging) {
+      next.pendingColumns = getColumnConfig();
+      return { decision: { forcePageBreak: false, forceMidPageRegion: true }, state: next };
+    }
+    next.pendingColumns = getColumnConfig();
+    return { decision: { forcePageBreak: false, forceMidPageRegion: false }, state: next };
+  };
+
+  const pageStartColumns = new Map<number, ColumnLayout>();
+  const createPage = (number: number, pageMargins: PageMargins, pageSizeOverride?: { w: number; h: number }): Page => {
+    pageStartColumns.set(number - 1 - pageNumberOffset, cloneColumnLayout(activeColumns));
+    const page: Page = {
+      number,
+      fragments: [],
+      margins: pageMargins,
+      baseMargins: {
+        top: activeSectionBaseTopMargin,
+        bottom: activeSectionBaseBottomMargin,
+      },
+    };
+    if (pageSizeOverride) {
+      page.size = pageSizeOverride;
+    }
+    if (activeOrientation) {
+      page.orientation = activeOrientation;
+    }
+
+    if (resolveColumnCount(activeColumns) > 1) {
+      page.columns = resolveColumnLayout(activeColumns);
+    }
+
+    if (activeVAlign && activeVAlign !== 'top') {
+      page.vAlign = activeVAlign;
+    }
+    page.baseMargins = {
+      top: activeSectionBaseTopMargin,
+      bottom: activeSectionBaseBottomMargin,
+    };
+    return page;
+  };
+
+  const footnoteAnchorsByBlockId = yield* mapLayoutWorkCheckpoints(
+    buildFootnoteAnchorIndexSteps(
+      blocks,
+      options.footnotes ? { ...options.footnotes, nativeRunOwnership: options.footnotePageFlow != null } : undefined,
+      checkpointEveryBlocks,
+    ),
+    'layout-document:preflight-footnote',
+  );
+
+  if (checkpointEveryBlocks != null) {
+    yield { phase: 'layout-document:prepare', index: blocks.length, total: blocks.length };
+  }
+
+  const getFootnoteAnchorsForBlockId = (blockId: string, pmStart?: number, pmEnd?: number): FootnoteAnchorEntry[] => {
+    const entries = footnoteAnchorsByBlockId.get(blockId);
+    if (!entries || entries.length === 0) return [];
+    if (pmStart == null || pmEnd == null) return entries;
+    const out: FootnoteAnchorEntry[] = [];
+    for (const e of entries) {
+      if (e.pmPos >= pmStart && e.pmPos <= pmEnd) out.push(e);
+    }
+    return out;
+  };
+
+  const getFootnoteDemandForBlockId = (
+    blockId: string,
+    pmStart?: number,
+    pmEnd?: number,
+    committed?: ReadonlyArray<FootnoteAnchorEntry>,
+  ): number => {
+    const candidate = getFootnoteAnchorsForBlockId(blockId, pmStart, pmEnd);
+    if (candidate.length === 0 && (!committed || committed.length === 0)) return 0;
+    const cluster = committed && committed.length > 0 ? [...committed, ...candidate] : candidate;
+    if (cluster.length === 0) return 0;
+    let total = 0;
+    for (let i = 0; i < cluster.length - 1; i += 1) total += cluster[i].fullHeight;
+    total += cluster[cluster.length - 1].firstLineHeight;
+    return total;
+  };
+
+  const getFootnoteRefCountForBlockId = (blockId: string, pmStart?: number, pmEnd?: number): number => {
+    const entries = footnoteAnchorsByBlockId.get(blockId);
+    if (!entries || entries.length === 0) return 0;
+    if (pmStart == null || pmEnd == null) return entries.length;
+    let count = 0;
+    for (const e of entries) {
+      if (e.pmPos >= pmStart && e.pmPos <= pmEnd) count += 1;
+    }
+    return count;
+  };
+
+  const getFootnoteBandOverhead = (() => {
+    const fn = options.footnotes as
+      | {
+          topPadding?: number;
+          dividerHeight?: number;
+          separatorSpacingBefore?: number;
+          gap?: number;
+        }
+      | undefined;
+    const safeNum = (v: number | undefined, fallback: number): number =>
+      typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+    const topPadding = safeNum(fn?.topPadding, 6);
+    const dividerHeight = safeNum(fn?.dividerHeight, 6);
+    const separatorSpacingBefore = safeNum(fn?.separatorSpacingBefore, 12);
+    const gap = safeNum(fn?.gap, 2);
+    return (refsTotal: number): number => {
+      if (refsTotal <= 0) return 0;
+      return topPadding + dividerHeight + separatorSpacingBefore + Math.max(0, refsTotal - 1) * gap;
+    };
+  })();
+
+  let pageCount = 0;
+  let activeNumberFormat: PageNumberFormat = 'decimal';
+  let activePageCounter = 1;
+  let activeSectionPageCounterStart = activePageCounter;
+  let pendingNumbering: SectionNumbering | null = null;
+  type SectionRefs = {
+    headerRefs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>;
+    footerRefs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>;
+  };
+  const normalizeRefs = (
+    refs?: Partial<Record<'default' | 'first' | 'even' | 'odd', string>>,
+  ): Partial<Record<'default' | 'first' | 'even' | 'odd', string>> | undefined =>
+    refs && Object.keys(refs).length > 0 ? refs : undefined;
+  const mergeSectionRefs = (base: SectionRefs | null, next: SectionRefs | null): SectionRefs | null => {
+    if (!base && !next) return null;
+    const headerRefs = normalizeRefs(next?.headerRefs) ?? normalizeRefs(base?.headerRefs);
+    const footerRefs = normalizeRefs(next?.footerRefs) ?? normalizeRefs(base?.footerRefs);
+    if (!headerRefs && !footerRefs) return null;
+    return {
+      ...(headerRefs && { headerRefs }),
+      ...(footerRefs && { footerRefs }),
+    };
+  };
+  const sectionMetadataList = options.sectionMetadata ?? [];
+  const sectionMetadataByIndex = new Map<number, SectionMetadata>();
+  sectionMetadataList.forEach((section, fallbackIndex) => {
+    const sectionIndex = section.sectionIndex ?? fallbackIndex;
+    if (!sectionMetadataByIndex.has(sectionIndex)) sectionMetadataByIndex.set(sectionIndex, section);
+  });
+  const getSectionMetadata = (sectionIndex: number) => sectionMetadataByIndex.get(sectionIndex);
+  const headerFooterResolutionIndex = createHeaderFooterResolutionIndex(
+    Array.from(sectionMetadataByIndex, ([sectionIndex, section]) => ({
+      sectionIndex,
+      titlePg: section.titlePg === true,
+      headerRefs: section.headerRefs,
+      footerRefs: section.footerRefs,
+    })),
+  );
+  const updateRuntimeSectionRefs = (sectionIndex: number, runtimeRefs: SectionRefs): void => {
+    const metadata = getSectionMetadata(sectionIndex);
+    headerFooterResolutionIndex.updateSection({
+      sectionIndex,
+      titlePg: metadata?.titlePg === true,
+      headerRefs: runtimeRefs.headerRefs ?? metadata?.headerRefs,
+      footerRefs: runtimeRefs.footerRefs ?? metadata?.footerRefs,
+    });
+  };
+  const initialSectionIndex =
+    typeof options.startContext?.activeSectionIndex === 'number' &&
+    Number.isFinite(options.startContext.activeSectionIndex)
+      ? options.startContext.activeSectionIndex
+      : (sectionMetadataList[0]?.sectionIndex ?? 0);
+  const initialSectionMetadata = getSectionMetadata(initialSectionIndex) ?? sectionMetadataList[0];
+  if (initialSectionMetadata?.numbering?.format) {
+    activeNumberFormat = initialSectionMetadata.numbering.format;
+  }
+  if (typeof initialSectionMetadata?.numbering?.start === 'number') {
+    activePageCounter = initialSectionMetadata.numbering.start;
+    activeSectionPageCounterStart = activePageCounter;
+  }
+  if (
+    typeof options.startContext?.activePageCounter === 'number' &&
+    Number.isFinite(options.startContext.activePageCounter)
+  ) {
+    activePageCounter = options.startContext.activePageCounter;
+    activeSectionPageCounterStart = activePageCounter;
+  }
+  let activeSectionRefs: SectionRefs | null = null;
+  let pendingSectionRefs: SectionRefs | null = null;
+  if (options.startContext?.activeSectionRefs) {
+    activeSectionRefs = options.startContext.activeSectionRefs;
+    updateRuntimeSectionRefs(initialSectionIndex, activeSectionRefs);
+  } else if (initialSectionMetadata?.headerRefs || initialSectionMetadata?.footerRefs) {
+    activeSectionRefs = {
+      ...(initialSectionMetadata.headerRefs && { headerRefs: initialSectionMetadata.headerRefs }),
+      ...(initialSectionMetadata.footerRefs && { footerRefs: initialSectionMetadata.footerRefs }),
+    };
+    updateRuntimeSectionRefs(initialSectionMetadata.sectionIndex ?? 0, activeSectionRefs);
+  }
+  if (initialSectionMetadata?.vAlign) {
+    activeVAlign = initialSectionMetadata.vAlign;
+  }
+  let activeSectionIndex: number = initialSectionIndex;
+  let pendingSectionIndex: number | null = null;
+
+  const sectionFirstPageNumbers = new Map<number, number>();
+  if (
+    typeof options.startContext?.activeSectionFirstPageNumber === 'number' &&
+    Number.isFinite(options.startContext.activeSectionFirstPageNumber)
+  ) {
+    sectionFirstPageNumbers.set(
+      activeSectionIndex,
+      Math.max(1, Math.floor(options.startContext.activeSectionFirstPageNumber)),
+    );
+  }
+
+  const readFootnoteReserveForPageIndex = (pageIndex: number): number => {
+    if (options.footnotePageFlow) return 0;
+    const reserves = options.footnoteReservedByPageIndex;
+    const reserve = Array.isArray(reserves) ? reserves[pageIndex] : 0;
+    if (typeof reserve !== 'number' || !Number.isFinite(reserve) || reserve <= 0) return 0;
+    const physicalContentHeight = activePageSize.h - activeTopMargin - activeBottomMargin;
+    return Math.min(reserve, maxFootnoteBand(physicalContentHeight));
+  };
+
+  const pageGeometryIndices = { blockById: blocksById, measureById: measuresById };
+  const finalizeBodyPageGeometry = (page: Page, state: PageState): void => {
+    alignInlineZeroHeightDrawingFragments([page], blocks, measures, pageGeometryIndices);
+    const maxY = state.maxCursorY ?? 0;
+    const cursorY = state.cursorY ?? 0;
+    const floatingTableMaxY = maxFlowAffectingFloatingTableBottom(
+      page,
+      pageGeometryIndices.blockById,
+      pageGeometryIndices.measureById,
+    );
+    const raw = Math.max(maxY, cursorY, floatingTableMaxY);
+    const adjusted = raw - (cursorY >= maxY ? (state.trailingSpacing ?? 0) : 0);
+    (page as { bodyMaxY?: number }).bodyMaxY = options.footnotePageFlow
+      ? (state.committedBodyBottom ?? state.topMargin)
+      : Math.max(state.topMargin ?? 0, adjusted);
+  };
+  const completedFootnotePages = new WeakSet<Page>();
+  let deferTableCarrierSealing = false;
+  const deferredTableCarrierPages: Array<{ page: Page; state: PageState }> = [];
+  const publishSealedPage = (page: Page, state: PageState): void => {
+    finalizeBodyPageGeometry(page, state);
+    onSealedPage?.(page, state, blockResumeCheckpoints, tableResumeCheckpoints, pageStartColumns);
+  };
+  const flushTableCarrierPages = (): void => {
+    for (const { page, state } of deferredTableCarrierPages) publishSealedPage(page, state);
+    deferredTableCarrierPages.length = 0;
+  };
+  const completeFootnotePage = (state: PageState): void => {
+    if (!options.footnotePageFlow || completedFootnotePages.has(state.page)) return;
+    options.footnotePageFlow.completePage({
+      page: state.page,
+      pageIndex: state.page.number - 1,
+      bodyBottom: state.committedBodyBottom ?? state.topMargin,
+      physicalBottom: state.contentBottom + state.pageFootnoteReserve,
+      anchors: state.footnoteAnchorsThisPage,
+      requiredStartRefId: state.footnoteRequiredStartRefId,
+    });
+    completedFootnotePages.add(state.page);
+  };
+  const paginator = createPaginator({
+    margins: paginatorMargins,
+    getActiveTopMargin: () => activeTopMargin,
+    getActiveBottomMargin: () => {
+      const pageIndex = Math.max(0, pageCount - 1);
+      return activeBottomMargin + readFootnoteReserveForPageIndex(pageIndex);
+    },
+    getFootnoteReserveForPage: Array.isArray(options.footnoteReservedByPageIndex)
+      ? (pageIndex: number) => readFootnoteReserveForPageIndex(pageIndex)
+      : undefined,
+    getActiveHeaderDistance: () => activeHeaderDistance,
+    getActiveFooterDistance: () => activeFooterDistance,
+    getActivePageSize: () => activePageSize,
+    getDefaultPageSize: () => pageSize,
+    getActiveColumns: () => activeColumns,
+    initialPageState: options.startContext?.initialPageState,
+    pageNumberOffset,
+    keepNoteOnlyPages: options.footnotePageFlow != null || (options.trailingNotePageCount ?? 0) > 0,
+    initializeEmptyBodyBottom: options.footnotePageFlow != null,
+    createPage,
+    shouldStopBeforeNewPage:
+      options.pageBoundary?.shouldStopBeforeNewPage || options.footnotePageFlow || onSealedPage
+        ? ({ completedPageIndex, pages: completedPages, states: completedStates }) => {
+            completeFootnotePage(completedStates[completedPageIndex]);
+            if (onSealedPage) {
+              const page = completedPages[completedPageIndex];
+              const state = completedStates[completedPageIndex];
+              if (deferTableCarrierSealing) deferredTableCarrierPages.push({ page, state });
+              else publishSealedPage(page, state);
+            }
+            return (
+              options.pageBoundary?.shouldStopBeforeNewPage?.({
+                completedPageIndex,
+                pages: completedPages,
+              }) ?? false
+            );
+          }
+        : undefined,
+    onNewPage: (
+      state?: PageState,
+      pageStartOptions?: { applyPendingSection: boolean; replaceCurrentPage: boolean },
+    ) => {
+      if (!state) {
+        if (pageStartOptions?.replaceCurrentPage) activePageCounter -= 1;
+        const applyPendingSection = pageStartOptions?.applyPendingSection !== false;
+        const isEnteringNewSection = applyPendingSection && pendingSectionIndex !== null;
+        const isApplyingPendingSection =
+          applyPendingSection &&
+          (pendingTopMargin !== null ||
+            pendingBottomMargin !== null ||
+            pendingLeftMargin !== null ||
+            pendingRightMargin !== null ||
+            pendingHeaderDistance !== null ||
+            pendingFooterDistance !== null ||
+            pendingPageSize !== null ||
+            pendingColumns !== null ||
+            pendingOrientation !== null ||
+            pendingNumbering !== null ||
+            pendingSectionRefs !== null ||
+            pendingSectionIndex !== null ||
+            pendingVAlign !== undefined ||
+            pendingSectionBaseTopMargin !== null ||
+            pendingSectionBaseBottomMargin !== null);
+
+        if (applyPendingSection) {
+          const applied = applyPendingToActive({
+            activeTopMargin,
+            activeBottomMargin,
+            activeLeftMargin,
+            activeRightMargin,
+            pendingTopMargin,
+            pendingBottomMargin,
+            pendingLeftMargin,
+            pendingRightMargin,
+            activeHeaderDistance,
+            activeFooterDistance,
+            pendingHeaderDistance,
+            pendingFooterDistance,
+            activePageSize,
+            pendingPageSize,
+            activeColumns,
+            pendingColumns,
+            activeOrientation,
+            pendingOrientation,
+            hasAnyPages: pageCount > 0,
+          });
+          activeTopMargin = applied.activeTopMargin;
+          activeBottomMargin = applied.activeBottomMargin;
+          activeLeftMargin = applied.activeLeftMargin;
+          activeRightMargin = applied.activeRightMargin;
+          pendingTopMargin = applied.pendingTopMargin;
+          pendingBottomMargin = applied.pendingBottomMargin;
+          pendingLeftMargin = applied.pendingLeftMargin;
+          pendingRightMargin = applied.pendingRightMargin;
+          activeHeaderDistance = applied.activeHeaderDistance;
+          activeFooterDistance = applied.activeFooterDistance;
+          pendingHeaderDistance = applied.pendingHeaderDistance;
+          pendingFooterDistance = applied.pendingFooterDistance;
+          activePageSize = applied.activePageSize;
+          pendingPageSize = applied.pendingPageSize;
+          activeColumns = applied.activeColumns;
+          pendingColumns = applied.pendingColumns;
+          activeOrientation = applied.activeOrientation;
+          pendingOrientation = applied.pendingOrientation;
+          cachedColumnsState.state = null;
+          paginatorMargins.left = activeLeftMargin;
+          paginatorMargins.right = activeRightMargin;
+          const contentWidth = activePageSize.w - (activeLeftMargin + activeRightMargin);
+          floatManager.setLayoutContext(
+            normalizeColumns(activeColumns, contentWidth),
+            { left: activeLeftMargin, right: activeRightMargin },
+            activePageSize.w,
+          );
+          if (pendingNumbering) {
+            if (pendingNumbering.format) activeNumberFormat = pendingNumbering.format;
+            if (typeof pendingNumbering.start === 'number' && Number.isFinite(pendingNumbering.start)) {
+              activePageCounter = pendingNumbering.start as number;
+            }
+            pendingNumbering = null;
+          }
+          if (pendingSectionRefs) {
+            activeSectionRefs = mergeSectionRefs(activeSectionRefs, pendingSectionRefs);
+            pendingSectionRefs = null;
+          }
+          if (pendingSectionIndex !== null) {
+            activeSectionIndex = pendingSectionIndex;
+            pendingSectionIndex = null;
+          }
+          if (activeSectionRefs) {
+            updateRuntimeSectionRefs(activeSectionIndex, activeSectionRefs);
+          }
+          if (pendingVAlign !== undefined) {
+            activeVAlign = pendingVAlign;
+            pendingVAlign = undefined;
+          }
+          if (pendingSectionBaseTopMargin !== null) {
+            activeSectionBaseTopMargin = pendingSectionBaseTopMargin;
+            pendingSectionBaseTopMargin = null;
+          }
+          if (pendingSectionBaseBottomMargin !== null) {
+            activeSectionBaseBottomMargin = pendingSectionBaseBottomMargin;
+            pendingSectionBaseBottomMargin = null;
+          }
+          if (isApplyingPendingSection) {
+            activeSectionPageCounterStart = activePageCounter;
+          }
+        }
+        if (!pageStartOptions?.replaceCurrentPage) pageCount += 1;
+
+        const newPageNumber = pageCount + pageNumberOffset;
+
+        if (isEnteringNewSection || !sectionFirstPageNumbers.has(activeSectionIndex)) {
+          sectionFirstPageNumbers.set(activeSectionIndex, newPageNumber);
+        }
+
+        const firstPageInSection = sectionFirstPageNumbers.get(activeSectionIndex) ?? newPageNumber;
+        const sectionPageNumber = newPageNumber - firstPageInSection + 1;
+
+        const sectionMetadata = getSectionMetadata(activeSectionIndex);
+        const titlePgEnabled = sectionMetadata?.titlePg ?? false;
+        const alternateHeaders = options.alternateHeaders ?? false;
+
+        const variantType = selectHeaderFooterVariantForPage({
+          sectionPageNumber,
+          documentPageNumber: activePageCounter,
+          titlePg: titlePgEnabled,
+          alternateHeaders,
+        });
+
+        const headerResolved =
+          variantType && headerFooterResolutionIndex.resolve(activeSectionIndex, 'header', variantType);
+        const footerResolved =
+          variantType && headerFooterResolutionIndex.resolve(activeSectionIndex, 'footer', variantType);
+
+        const hasHeaderRefs = headerFooterResolutionIndex.hasAny('header');
+        const hasFooterRefs = headerFooterResolutionIndex.hasAny('footer');
+        const headerHeight = headerResolved
+          ? getHeaderHeightForPage(headerResolved.matchedVariant, headerResolved.refId, activeSectionIndex)
+          : variantType && !hasHeaderRefs
+            ? getHeaderHeightForPage(variantType, undefined, activeSectionIndex)
+            : 0;
+        const footerHeight = footerResolved
+          ? getFooterHeightForPage(footerResolved.matchedVariant, footerResolved.refId, activeSectionIndex)
+          : variantType && !hasFooterRefs
+            ? getFooterHeightForPage(variantType, undefined, activeSectionIndex)
+            : 0;
+
+        const adjustedMargins = clampHeaderFooterInflatedMargins(
+          calculateEffectiveTopMargin(headerHeight, activeHeaderDistance, activeSectionBaseTopMargin),
+          calculateEffectiveBottomMargin(footerHeight, activeFooterDistance, activeSectionBaseBottomMargin),
+          activeSectionBaseTopMargin,
+          activeSectionBaseBottomMargin,
+          activePageSize.h,
+        );
+        activeTopMargin = adjustedMargins.top;
+        activeBottomMargin = adjustedMargins.bottom;
+
+        layoutLog(
+          `[Layout] Page ${newPageNumber}: Using variant '${variantType ?? 'none'}' - headerHeight: ${headerHeight}, footerHeight: ${footerHeight}`,
+        );
+        layoutLog(
+          `[Layout] Page ${newPageNumber}: Adjusted margins - top: ${activeTopMargin}, bottom: ${activeBottomMargin} (base: ${activeSectionBaseTopMargin}, ${activeSectionBaseBottomMargin})`,
+        );
+
+        return;
+      }
+
+      if (state?.page) {
+        state.page.displayNumber = activePageCounter;
+        state.page.numberText = formatPageNumber(activePageCounter, activeNumberFormat);
+        state.page.effectivePageNumber = activePageCounter;
+        const firstPageInSection = sectionFirstPageNumbers.get(activeSectionIndex) ?? state.page.number;
+        state.page.sectionPageNumber = state.page.number - firstPageInSection + 1;
+        state.page.sectionIndex = activeSectionIndex;
+        layoutLog(`[Layout] Page ${state.page.number}: Stamped sectionIndex:`, activeSectionIndex);
+        if (activeSectionRefs) {
+          state.page.sectionRefs = {
+            ...(activeSectionRefs.headerRefs && { headerRefs: activeSectionRefs.headerRefs }),
+            ...(activeSectionRefs.footerRefs && { footerRefs: activeSectionRefs.footerRefs }),
+          };
+          layoutLog(`[Layout] Page ${state.page.number}: Stamped sectionRefs:`, state.page.sectionRefs);
+        } else {
+          layoutLog(`[Layout] Page ${state.page.number}: No activeSectionRefs to stamp`);
+        }
+        activePageCounter += 1;
+      }
+    },
+  });
+  const pages = paginator.pages;
+  const states = paginator.states;
+
+  const getActiveColumnsForState = paginator.getActiveColumnsForState;
+
+  let cachedColumnsState: {
+    state: PageState | null;
+    constraintIndex: number;
+    contentWidth: number;
+    colsConfig: ColumnLayout | null;
+    normalized: NormalizedColumns | null;
+  } = { state: null, constraintIndex: -2, contentWidth: -1, colsConfig: null, normalized: null };
+
+  const getCurrentColumns = (): NormalizedColumns => {
+    const currentContentWidth = activePageSize.w - (activeLeftMargin + activeRightMargin);
+    const state = states[states.length - 1] ?? null;
+    const colsConfig = state ? getActiveColumnsForState(state) : activeColumns;
+    const constraintIndex = state ? state.activeConstraintIndex : -1;
+
+    if (
+      cachedColumnsState.state === state &&
+      cachedColumnsState.constraintIndex === constraintIndex &&
+      cachedColumnsState.contentWidth === currentContentWidth &&
+      columnRenderLayoutsEqual(cachedColumnsState.colsConfig ?? undefined, colsConfig) &&
+      cachedColumnsState.normalized
+    ) {
+      return cachedColumnsState.normalized;
+    }
+
+    const normalized = normalizeColumns(colsConfig, currentContentWidth);
+    cachedColumnsState = {
+      state,
+      constraintIndex,
+      contentWidth: currentContentWidth,
+      colsConfig: cloneColumnLayout(colsConfig),
+      normalized,
+    };
+    return normalized;
+  };
+
+  const getNormalizedColumnsForState = (state: PageState): NormalizedColumns => {
+    const cols =
+      state.activeConstraintIndex >= 0 && state.constraintBoundaries[state.activeConstraintIndex]
+        ? state.constraintBoundaries[state.activeConstraintIndex].columns
+        : (state.page.columns ?? { count: 1, gap: 0 });
+    const pageWidth = state.page.size?.w ?? pageSize.w;
+    const left = state.page.margins?.left ?? activeLeftMargin;
+    const right = state.page.margins?.right ?? activeRightMargin;
+    return normalizeColumns(cols, pageWidth - (left + right));
+  };
+
+  const getColumnGeometryForState = (state: PageState): ColumnGeometry[] =>
+    getColumnGeometry(getNormalizedColumnsForState(state));
+
+  const columnWidthForState = (state: PageState, columnIndex: number = state.columnIndex): number =>
+    getColumnWidth(getColumnGeometryForState(state), columnIndex);
+
+  const columnXForState = (state: PageState, columnIndex: number = state.columnIndex): number =>
+    getColumnX(getColumnGeometryForState(state), columnIndex, state.page.margins?.left ?? activeLeftMargin);
+
+  const getCurrentColumnWidth = (): number => {
+    const state = states[states.length - 1] ?? null;
+    return state ? columnWidthForState(state) : getColumnWidthAt(getCurrentColumns(), 0);
+  };
+
+  const columnX = columnXForState;
+
+  const advanceColumn = paginator.advanceColumn;
+
+  const startMidPageRegion = (state: PageState, newColumns: ColumnLayout): void => {
+    const regionStartY = Math.max(state.cursorY, state.maxCursorY);
+    state.cursorY = regionStartY;
+    state.maxCursorY = regionStartY;
+
+    const boundary: ConstraintBoundary = {
+      y: regionStartY,
+      columns: newColumns,
+    };
+    state.constraintBoundaries.push(boundary);
+    state.activeConstraintIndex = state.constraintBoundaries.length - 1;
+
+    state.columnIndex = 0;
+
+    layoutLog(`[Layout] *** COLUMNS CHANGED MID-PAGE ***`);
+    layoutLog(`  OLD activeColumns: ${JSON.stringify(activeColumns)}`);
+    layoutLog(`  NEW activeColumns: ${JSON.stringify(newColumns)}`);
+    layoutLog(`  Current page: ${state.page.number}, cursorY: ${state.cursorY}, maxCursorY: ${state.maxCursorY}`);
+
+    activeColumns = cloneColumnLayout(newColumns);
+
+    cachedColumnsState.state = null;
+
+    const contentWidth = activePageSize.w - (activeLeftMargin + activeRightMargin);
+    floatManager.setLayoutContext(
+      normalizeColumns(activeColumns, contentWidth),
+      { left: activeLeftMargin, right: activeRightMargin },
+      activePageSize.w,
+    );
+  };
+
+  const balancingMeasureMap = new Map<string, MeasureData>();
+  const blockSectionMap = new Map<string, number>();
+  const sectionColumnsMap = new Map<number, ColumnLayout>();
+  const sectionHasExplicitColumnBreak = new Set<number>();
+  // SD-3359: A sectPr w:type is the break that begins its section, so section N ends at N+1.
+  const sectionEndBreakType = new Map<number, string>();
+  // SD-2452: Word balances before the body sectPr only when its continuous w:type is explicit.
+  const sectionTypeIsExplicit = new Map<number, boolean>();
+  let lastSectionIdx: number | null = null;
+  const sectPrMarkerBlockIds = new Set<string>();
+  const keepLinesBlockIds = new Set<string>();
+  let documentHasExplicitColumnBreak = false;
+  let documentHasAnySectionBreak = false;
+  const alreadyBalancedSections = new Set<number>();
+  let currentSectionIdx: number | null = pageNumberOffset > 0 ? activeSectionIndex : null;
+  if (currentSectionIdx !== null) {
+    sectionColumnsMap.set(currentSectionIdx, cloneColumnLayout(activeColumns));
+    const finalSectionIndex = sectionMetadataList.reduce(
+      (max, section, fallbackIndex) => Math.max(max, section.sectionIndex ?? fallbackIndex),
+      currentSectionIdx,
+    );
+    lastSectionIdx = finalSectionIndex;
+  }
+  const firstPageSectionIndices = new Set<number>(currentSectionIdx == null ? [] : [currentSectionIdx]);
+  let crossedFirstPageSectionBoundary = false;
+  let firstPageHasMeaningfulContent = false;
+  for (const idx of candidateIndices ?? Array.from({ length: blocks.length }, (_, index) => index)) {
+    if (checkpointEveryBlocks != null && idx % checkpointEveryBlocks === 0) {
+      yield { phase: 'layout-document:preflight-section', index: idx, total: blocks.length };
+    }
+    const block = preparationBlocks[idx]!;
+    const measure = measures[idx];
+    if (measure) {
+      balancingMeasureMap.set(block.id, measure as MeasureData);
+    }
+    const blockWithAttrs = block as { attrs?: { sectionIndex?: number; typeIsExplicit?: boolean } };
+    const attrSectionIdx = blockWithAttrs.attrs?.sectionIndex;
+    if (block.kind === 'sectionBreak') {
+      documentHasAnySectionBreak = true;
+      if (typeof attrSectionIdx === 'number') {
+        if (
+          firstPageSectionIndices.size > 0 &&
+          !firstPageSectionIndices.has(attrSectionIdx) &&
+          (block.type === 'nextPage' || block.type === 'evenPage' || block.type === 'oddPage') &&
+          (firstPageHasMeaningfulContent ||
+            ((block.type === 'evenPage' || block.requiredPageParity === 'even') && (pageNumberOffset + 1) % 2 !== 0) ||
+            ((block.type === 'oddPage' || block.requiredPageParity === 'odd') && (pageNumberOffset + 1) % 2 === 0))
+        )
+          crossedFirstPageSectionBoundary = true;
+        if (!crossedFirstPageSectionBoundary) firstPageSectionIndices.add(attrSectionIdx);
+        currentSectionIdx = attrSectionIdx;
+        lastSectionIdx = attrSectionIdx;
+        if (block.columns) {
+          sectionColumnsMap.set(attrSectionIdx, cloneColumnLayout(block.columns));
+        }
+        if (typeof block.type === 'string') {
+          sectionEndBreakType.set(attrSectionIdx, block.type);
+        }
+        if (typeof blockWithAttrs.attrs?.typeIsExplicit === 'boolean') {
+          sectionTypeIsExplicit.set(attrSectionIdx, blockWithAttrs.attrs.typeIsExplicit);
+        }
+      }
+    }
+    if (
+      block.kind !== 'sectionBreak' &&
+      block.kind !== 'pageBreak' &&
+      block.kind !== 'columnBreak' &&
+      !sectionBoundaryFillerBlockIds.has(block.id) &&
+      !isInvisibleSectionBoundaryMarkerBlock(block)
+    )
+      firstPageHasMeaningfulContent = true;
+    if (currentSectionIdx !== null) {
+      blockSectionMap.set(block.id, currentSectionIdx);
+      if (block.kind === 'columnBreak') {
+        sectionHasExplicitColumnBreak.add(currentSectionIdx);
+        documentHasExplicitColumnBreak = true;
+      }
+    } else if (block.kind === 'columnBreak') {
+      documentHasExplicitColumnBreak = true;
+    }
+    if (block.kind === 'paragraph' && isInvisibleSectionBoundaryMarkerBlock(block)) {
+      sectPrMarkerBlockIds.add(block.id);
+    }
+    if (
+      block.kind === 'paragraph' &&
+      (blockWithAttrs as { attrs?: { keepLines?: boolean } }).attrs?.keepLines === true
+    ) {
+      keepLinesBlockIds.add(block.id);
+    }
+  }
+
+  const balanceUnequalParagraphSection = (
+    state: PageState,
+    sectionIndex: number,
+    columns: NormalizedColumns,
+    regionTop: number,
+  ): { maxY: number } | null => {
+    if (!options.remeasureParagraph || !hasGenuinelyUnequalExplicitColumnWidths(columns)) return null;
+    const sectionBlocks = blocks.filter(
+      (b) => blockSectionMap.get(b.id) === sectionIndex && b.kind !== 'sectionBreak' && !sectPrMarkerBlockIds.has(b.id),
+    );
+    if (sectionBlocks.length !== 1 || sectionBlocks[0].kind !== 'paragraph') return null;
+    const paragraph = sectionBlocks[0];
+    if (paragraph.runs.some((run) => run.kind === 'tab')) return null;
+    if (
+      paragraph.attrs?.keepLines ||
+      paragraph.attrs?.keepNext ||
+      paragraph.attrs?.frame ||
+      paragraph.inlineBoxes?.length
+    )
+      return null;
+    if (
+      states.some((s) => s !== state && s.page.fragments.some((f) => blockSectionMap.get(f.blockId) === sectionIndex))
+    )
+      return null;
+    const original = state.page.fragments.filter((f) => blockSectionMap.get(f.blockId) === sectionIndex);
+    if (!original.length || original.some((f) => f.kind !== 'para')) return null;
+    if (
+      getFootnoteRefCountForBlockId(paragraph.id) > 0 ||
+      anchoredByParagraph.has(blocks.indexOf(paragraph)) ||
+      anchoredTablesByParagraph.has(blocks.indexOf(paragraph))
+    )
+      return null;
+    if (
+      floatManager
+        .getAllFloatsForPage(state.page.number)
+        .some((z) => z.bounds.y + z.bounds.height + z.distances.bottom > regionTop)
+    )
+      return null;
+    const checkpoint = blockResumeCheckpoints.get(paragraph.id);
+    if (!checkpoint || checkpoint.columnIndex !== 0 || checkpoint.cursorY < regionTop) return null;
+    const sourceMeasure = balancingMeasureMap.get(paragraph.id) as ParagraphMeasure;
+    if (!sourceMeasure?.lines.length) return null;
+    const prefix = state.page.fragments.filter((f) => blockSectionMap.get(f.blockId) !== sectionIndex);
+    const geometry = getColumnGeometry(columns);
+    const overflow = Symbol('unequal-column-balance-overflow');
+    const trial = (height: number): { fragments: Fragment[]; maxY: number } | null => {
+      const candidate: PageState = {
+        ...state,
+        page: { ...state.page, fragments: [...prefix] },
+        cursorY: checkpoint.cursorY,
+        maxCursorY: regionTop,
+        topMargin: regionTop,
+        contentBottom: regionTop + height,
+        columnIndex: 0,
+        trailingSpacing: checkpoint.trailingSpacing,
+        lastParagraphStyleId: checkpoint.lastParagraphStyleId,
+        lastParagraphContextualSpacing: checkpoint.lastParagraphContextualSpacing,
+        lastParagraphBorderHash: checkpoint.lastParagraphBorderHash,
+        committedBodyBottom: undefined,
+        footnoteAnchorsThisPage: [],
+        footnoteRequiredStartRefId: undefined,
+      };
+      const advance = (s: PageState) => {
+        if (++s.columnIndex >= columns.count) throw overflow;
+        s.cursorY = regionTop;
+        s.trailingSpacing = 0;
+        s.lastParagraphStyleId = undefined;
+        s.lastParagraphContextualSpacing = false;
+        s.lastParagraphBorderHash = undefined;
+        return s;
+      };
+      const trialParagraph: ParagraphBlock = { ...paragraph, runs: paragraph.runs.map((run) => ({ ...run })) };
+      try {
+        layoutParagraphBlock({
+          block: trialParagraph,
+          measure: sourceMeasure,
+          columnWidth: getColumnWidth(geometry, 0),
+          columnWidthForState: (s) => getColumnWidth(geometry, s.columnIndex),
+          ensurePage: () => candidate,
+          advanceColumn: advance,
+          columnX: (s, i = s.columnIndex) => getColumnX(geometry, i, state.page.margins?.left ?? activeLeftMargin),
+          floatManager,
+          remeasureParagraph: options.remeasureParagraph,
+        });
+      } catch (error) {
+        if (error === overflow) return null;
+        throw error;
+      }
+      const fragments = candidate.page.fragments.slice(prefix.length);
+      const maxY = candidate.maxCursorY;
+      if (maxY > regionTop + height + 0.01) return null;
+      return { fragments, maxY };
+    };
+    let high = state.contentBottom - regionTop;
+    let best = trial(high);
+    if (!best) return null;
+    let low = 0;
+    for (let i = 0; i < 16 && high - low > 0.1; i++) {
+      const mid = (low + high) / 2;
+      const candidate = trial(mid);
+      if (candidate) {
+        high = mid;
+        best = candidate;
+      } else low = mid;
+    }
+    const first = state.page.fragments.findIndex((f) => blockSectionMap.get(f.blockId) === sectionIndex);
+    const replacement = state.page.fragments.filter((f) => blockSectionMap.get(f.blockId) !== sectionIndex);
+    replacement.splice(first, 0, ...best.fragments);
+    state.page.fragments.splice(0, state.page.fragments.length, ...replacement);
+    state.committedBodyBottom = best.maxY;
+    return { maxY: best.maxY };
+  };
+
+  const anchoredDrawings = yield* mapLayoutWorkCheckpoints(
+    collectAnchoredDrawingsSteps(
+      preparationBlocks,
+      measures,
+      checkpointEveryBlocks,
+      paragraphIndexById,
+      candidateIndices,
+    ),
+    'layout-document:preflight-anchor',
+  );
+  const anchoredByParagraph = anchoredDrawings.byParagraph;
+  const paragraphlessAnchoredDrawings = anchoredDrawings.withoutParagraph;
+  const anchoredTables = yield* mapLayoutWorkCheckpoints(
+    collectAnchoredTablesSteps(
+      preparationBlocks,
+      measures,
+      checkpointEveryBlocks,
+      paragraphIndexById,
+      candidateIndices,
+    ),
+    'layout-document:preflight-anchor',
+  );
+  const anchoredTablesByParagraph = anchoredTables.byParagraph;
+  const paragraphlessAnchoredTables = anchoredTables.withoutParagraph;
+  const resolveCurrentTable = (id: string, measure: TableMeasure): TableBlock => {
+    const block = blocksById.get(id);
+    const failure = block ? paginationInputFailure(block, measure) : new Error(`layoutDocument: missing table ${id}`);
+    if (failure || block?.kind !== 'table') {
+      const error = failure ?? new Error(`layoutDocument: expected table ${id}`);
+      throw renderDiagnosticOwner?.({ blockIds: [id], debugDetail: error, phase: 'input' }) ?? error;
+    }
+    return block;
+  };
+  const placedAnchoredIds = new Set<string>();
+
+  const preRegisteredAnchors = yield* mapLayoutWorkCheckpoints(
+    collectPreRegisteredAnchorsSteps(preparationBlocks, measures, checkpointEveryBlocks, candidateIndices),
+    'layout-document:preflight-anchor',
+  );
+  const preRegisteredTables = yield* mapLayoutWorkCheckpoints(
+    collectPreRegisteredTablesSteps(preparationBlocks, measures, checkpointEveryBlocks, candidateIndices),
+    'layout-document:preflight-anchor',
+  );
+
+  type PreRegisteredPosition = {
+    anchorX: number;
+    anchorY: number;
+    targetState?: PageState;
+    targetColumnIndex?: number;
+  };
+
+  const preRegisteredPositions = new Map<string, PreRegisteredPosition>();
+
+  const findLastParagraphFragment = (blockId: string): { state: PageState; fragment: ParaFragment } | null => {
+    for (let stateIndex = states.length - 1; stateIndex >= 0; stateIndex -= 1) {
+      const state = states[stateIndex]!;
+      for (let fragmentIndex = state.page.fragments.length - 1; fragmentIndex >= 0; fragmentIndex -= 1) {
+        const fragment = state.page.fragments[fragmentIndex];
+        if (fragment?.kind === 'para' && fragment.blockId === blockId) {
+          return { state, fragment };
+        }
+      }
+    }
+    return null;
+  };
+
+  const resolveParagraphlessAnchoredTableY = (block: TableBlock, measure: TableMeasure, state: PageState): number => {
+    const contentTop = state.topMargin;
+    const contentBottom = state.contentBottom;
+    const tableHeight = measure.totalHeight ?? 0;
+
+    return resolveAnchoredGraphicY({
+      anchor: block.anchor as Parameters<typeof resolveAnchoredGraphicY>[0]['anchor'],
+      objectHeight: tableHeight,
+      contentTop,
+      contentBottom,
+      pageBottomMargin: state.page.margins?.bottom ?? activeBottomMargin,
+      pageNumber: state.page.number,
+      preRegisteredFallbackToContentTop: true,
+    });
+  };
+
+  const resolveParagraphlessAnchoredDrawingY = (
+    block: ImageBlock | DrawingBlock,
+    measure: ImageMeasure | DrawingMeasure,
+    state: PageState,
+  ): number =>
+    resolveAnchoredGraphicY({
+      anchor: block.anchor,
+      objectHeight: measure.height ?? 0,
+      contentTop: state.topMargin,
+      contentBottom: state.contentBottom,
+      pageBottomMargin: state.page.margins?.bottom ?? activeBottomMargin,
+      pageNumber: state.page.number,
+      preRegisteredFallbackToContentTop: true,
+    });
+
+  const resolveParagraphlessAnchoredDrawingX = (
+    block: ImageBlock | DrawingBlock,
+    measure: ImageMeasure | DrawingMeasure,
+    state: PageState,
+  ): number =>
+    block.anchor
+      ? resolveAnchoredGraphicX(
+          block.anchor,
+          state.columnIndex,
+          normalizeColumns(activeColumns, activePageSize.w - (activeLeftMargin + activeRightMargin)),
+          measure.width,
+          { left: activeLeftMargin, right: activeRightMargin },
+          activePageSize.w,
+          { pageNumber: state.page.number },
+        )
+      : columnX(state);
+
+  const syncSectionState = (updatedState: SectionState): void => {
+    activeTopMargin = updatedState.activeTopMargin;
+    activeBottomMargin = updatedState.activeBottomMargin;
+    activeLeftMargin = updatedState.activeLeftMargin;
+    activeRightMargin = updatedState.activeRightMargin;
+    pendingTopMargin = updatedState.pendingTopMargin;
+    pendingBottomMargin = updatedState.pendingBottomMargin;
+    pendingLeftMargin = updatedState.pendingLeftMargin;
+    pendingRightMargin = updatedState.pendingRightMargin;
+    activeHeaderDistance = updatedState.activeHeaderDistance;
+    activeFooterDistance = updatedState.activeFooterDistance;
+    pendingHeaderDistance = updatedState.pendingHeaderDistance;
+    pendingFooterDistance = updatedState.pendingFooterDistance;
+    activePageSize = updatedState.activePageSize;
+    pendingPageSize = updatedState.pendingPageSize;
+    activeColumns = updatedState.activeColumns;
+    pendingColumns = updatedState.pendingColumns;
+    activeOrientation = updatedState.activeOrientation;
+    pendingOrientation = updatedState.pendingOrientation;
+
+    cachedColumnsState.state = null;
+    paginatorMargins.left = activeLeftMargin;
+    paginatorMargins.right = activeRightMargin;
+    const contentWidth = activePageSize.w - (activeLeftMargin + activeRightMargin);
+    floatManager.setLayoutContext(
+      normalizeColumns(activeColumns, contentWidth),
+      { left: activeLeftMargin, right: activeRightMargin },
+      activePageSize.w,
+    );
+  };
+
+  const applyLeadingInitialSectionBreak = (effectiveBlock: SectionBreakBlock): void => {
+    const sectionState: SectionState = {
+      activeTopMargin,
+      activeBottomMargin,
+      activeLeftMargin,
+      activeRightMargin,
+      pendingTopMargin,
+      pendingBottomMargin,
+      pendingLeftMargin,
+      pendingRightMargin,
+      activeHeaderDistance,
+      activeFooterDistance,
+      pendingHeaderDistance,
+      pendingFooterDistance,
+      activePageSize,
+      pendingPageSize,
+      activeColumns,
+      pendingColumns,
+      activeOrientation,
+      pendingOrientation,
+      hasAnyPages: false,
+    };
+    const scheduled = scheduleSectionBreakCompat(effectiveBlock, sectionState, {
+      top: margins.top,
+      bottom: margins.bottom,
+      left: margins.left,
+      right: margins.right,
+    });
+    syncSectionState(scheduled.state ?? sectionState);
+
+    activeSectionBaseTopMargin =
+      typeof effectiveBlock.margins?.top === 'number' ? effectiveBlock.margins.top : margins.top;
+    activeSectionBaseBottomMargin =
+      typeof effectiveBlock.margins?.bottom === 'number' ? effectiveBlock.margins.bottom : margins.bottom;
+    activeVAlign = effectiveBlock.vAlign ?? null;
+    pendingVAlign = undefined;
+
+    if (effectiveBlock.headerRefs || effectiveBlock.footerRefs) {
+      const nextSectionRefs = {
+        ...(effectiveBlock.headerRefs && { headerRefs: effectiveBlock.headerRefs }),
+        ...(effectiveBlock.footerRefs && { footerRefs: effectiveBlock.footerRefs }),
+      };
+      activeSectionRefs = mergeSectionRefs(activeSectionRefs, nextSectionRefs);
+      if (activeSectionRefs) {
+        updateRuntimeSectionRefs(activeSectionIndex, activeSectionRefs);
+      }
+    }
+
+    const sectionIndexRaw = effectiveBlock.attrs?.sectionIndex;
+    const metadataIndex = typeof sectionIndexRaw === 'number' ? sectionIndexRaw : Number(sectionIndexRaw ?? NaN);
+    if (Number.isFinite(metadataIndex)) {
+      activeSectionIndex = metadataIndex;
+    }
+    const sectionMetadata = Number.isFinite(metadataIndex) ? getSectionMetadata(metadataIndex) : undefined;
+    const numbering = sectionMetadata?.numbering ?? effectiveBlock.numbering;
+    if (numbering) {
+      if (numbering.format) activeNumberFormat = numbering.format;
+      if (typeof numbering.start === 'number' && Number.isFinite(numbering.start)) {
+        activePageCounter = numbering.start;
+        activeSectionPageCounterStart = activePageCounter;
+      }
+    }
+
+    const initialColumnIndex = normalizeInitialColumnIndex(activeColumns, effectiveBlock.attrs?.initialColumnIndex);
+    if (initialColumnIndex !== null && initialColumnIndex > 0) {
+      const state = paginator.ensurePage();
+      if (state.page.fragments.length === 0) {
+        state.columnIndex = initialColumnIndex;
+      }
+    }
+  };
+
+  const preAppliedInitialSectionBreakIndices = new Set<number>();
+  for (let index = 0; index < blocks.length; index += 1) {
+    if (checkpointEveryBlocks != null && index > 0 && index % checkpointEveryBlocks === 0) {
+      yield { phase: 'layout-document:block', index, total: blocks.length };
+    }
+    const block = blocks[index];
+    if (block.kind !== 'sectionBreak') break;
+    const effectiveBlock = resolveEffectiveSectionBreakBlock(block as SectionBreakBlock, index);
+    if (!isInitialSectionBreak(effectiveBlock, false)) continue;
+    applyLeadingInitialSectionBreak(effectiveBlock);
+    preAppliedInitialSectionBreakIndices.add(index);
+  }
+
+  for (let entryIndex = 0; entryIndex < preRegisteredAnchors.length; entryIndex += 1) {
+    if (checkpointEveryBlocks != null && entryIndex % checkpointEveryBlocks === 0) {
+      yield {
+        phase: 'layout-document:preflight-anchor',
+        index: entryIndex,
+        total: preRegisteredAnchors.length,
+      };
+    }
+    const entry = preRegisteredAnchors[entryIndex]!;
+    const state = paginator.ensurePage();
+
+    const contentTop = state.topMargin;
+    const contentBottom = state.contentBottom;
+    const anchorY = resolveAnchoredGraphicY({
+      anchor: entry.block.anchor,
+      objectHeight: entry.measure.height ?? 0,
+      contentTop,
+      contentBottom,
+      pageBottomMargin: state.page.margins?.bottom ?? activeBottomMargin,
+      pageNumber: state.page.number,
+      preRegisteredFallbackToContentTop: true,
+    });
+
+    const anchorX = entry.block.anchor
+      ? resolveAnchoredGraphicX(
+          entry.block.anchor,
+          state.columnIndex,
+          normalizeColumns(activeColumns, activePageSize.w - (activeLeftMargin + activeRightMargin)),
+          entry.measure.width,
+          { left: activeLeftMargin, right: activeRightMargin },
+          activePageSize.w,
+          { pageNumber: state.page.number },
+        )
+      : activeLeftMargin;
+
+    floatManager.registerDrawing(entry.block, entry.measure, anchorY, state.columnIndex, state.page.number);
+
+    preRegisteredPositions.set(entry.block.id, { anchorX, anchorY });
+  }
+
+  for (const entry of preRegisteredTables) {
+    const sectionIndex = blockSectionMap.get(entry.block.id);
+    if (sectionIndex != null && !firstPageSectionIndices.has(sectionIndex)) continue;
+    const state = paginator.ensurePage();
+    const anchorY = clampPageRelativeFloatingTableY(
+      entry.block,
+      resolveParagraphlessAnchoredTableY(entry.block, entry.measure, state),
+    );
+    floatManager.registerTable(entry.block, entry.measure, anchorY, state.columnIndex, state.page.number);
+  }
+
+  const keepNextChains = yield* mapLayoutWorkCheckpoints(
+    computeKeepNextChainSteps(preparationBlocks, checkpointEveryBlocks, candidateIndices),
+    'layout-document:preflight-keep-next',
+  );
+
+  const midChainIndices = new Set<number>();
+  let keepNextMemberIndex = 0;
+  for (const chain of keepNextChains.values()) {
+    for (let i = 1; i < chain.memberIndices.length; i++) {
+      if (
+        checkpointEveryBlocks != null &&
+        keepNextMemberIndex > 0 &&
+        keepNextMemberIndex % checkpointEveryBlocks === 0
+      ) {
+        yield { phase: 'layout-document:preflight-keep-next', index: keepNextMemberIndex };
+      }
+      midChainIndices.add(chain.memberIndices[i]);
+      keepNextMemberIndex += 1;
+    }
+  }
+
+  const blockResumeCheckpoints = new Map<string, import('@superdoc/contracts').LayoutBlockResumeCheckpoint>();
+  const tableResumeCheckpoints = new Map<string, TableLayoutResumeCheckpoint[]>();
+  const requestedTableResume = readTableLayoutResume(options);
+  let tableResumeConsumed = false;
+  const captureTableResumeCheckpoint = (blockId: string, state: PageState, cursor: TableLayoutCursor): void => {
+    const checkpoint: TableLayoutResumeCheckpoint = {
+      blockId,
+      pageIndex: state.page.number - 1 - pageNumberOffset,
+      prefixFragmentCount: state.page.fragments.length,
+      cursorY: state.cursorY,
+      maxCursorY: state.maxCursorY,
+      ...(state.committedBodyBottom != null ? { committedBodyBottom: state.committedBodyBottom } : {}),
+      columnIndex: state.columnIndex,
+      trailingSpacing: state.trailingSpacing,
+      ...(state.lastParagraphStyleId ? { lastParagraphStyleId: state.lastParagraphStyleId } : {}),
+      lastParagraphContextualSpacing: state.lastParagraphContextualSpacing,
+      ...(state.lastParagraphBorderHash ? { lastParagraphBorderHash: state.lastParagraphBorderHash } : {}),
+      constraintBoundaries: state.constraintBoundaries.map((boundary) => ({
+        y: boundary.y,
+        columns: cloneColumnLayout(boundary.columns),
+      })),
+      activeConstraintIndex: state.activeConstraintIndex,
+      activeColumns: cloneColumnLayout(getActiveColumnsForState(state)),
+      footnoteDemandThisPage: state.footnoteDemandThisPage,
+      footnoteRefsThisPage: state.footnoteRefsThisPage,
+      footnoteAnchorsThisPage: state.footnoteAnchorsThisPage.map((anchor) => ({ ...anchor })),
+      footnoteRequiredStartRefId: state.footnoteRequiredStartRefId,
+      cursor,
+    };
+    const current = tableResumeCheckpoints.get(blockId);
+    if (current) current.push(checkpoint);
+    else tableResumeCheckpoints.set(blockId, [checkpoint]);
+  };
+  const captureRenderDiagnosticPaginationProgress = (block: FlowBlock): V2RenderDiagnosticPaginationProgress | null => {
+    if (block.kind !== 'paragraph') return null;
+    const checkpoint = blockResumeCheckpoints.get(block.id);
+    if (!checkpoint || checkpoint.blockId !== block.id) return null;
+    const checkpointPage = pages[checkpoint.pageIndex];
+    const checkpointState = states[checkpoint.pageIndex];
+    if (
+      !checkpointPage ||
+      !checkpointState ||
+      !Number.isInteger(checkpoint.prefixFragmentCount) ||
+      checkpoint.prefixFragmentCount < 0 ||
+      checkpoint.prefixFragmentCount > checkpointPage.fragments.length
+    )
+      return null;
+    const snapshotPages = pages.slice(0, checkpoint.pageIndex + 1).map((page, pageIndex) => {
+      const snapshot = clonePlain(page);
+      const state = states[pageIndex];
+      if (!state) return snapshot;
+      if (pageIndex === checkpoint.pageIndex) {
+        snapshot.fragments = snapshot.fragments.slice(0, checkpoint.prefixFragmentCount);
+        const raw = Math.max(checkpoint.maxCursorY, checkpoint.cursorY);
+        const trailing = checkpoint.cursorY >= checkpoint.maxCursorY ? checkpoint.trailingSpacing : 0;
+        (snapshot as Page & { bodyMaxY?: number }).bodyMaxY = Math.max(checkpointState.topMargin, raw - trailing);
+      } else {
+        const raw = Math.max(state.maxCursorY, state.cursorY);
+        const trailing = state.cursorY >= state.maxCursorY ? state.trailingSpacing : 0;
+        (snapshot as Page & { bodyMaxY?: number }).bodyMaxY = Math.max(state.topMargin, raw - trailing);
+      }
+      return snapshot;
+    });
+    const layout: Layout = {
+      pageSize,
+      pages: snapshotPages,
+      pageStartColumns: new Map(
+        Array.from(pageStartColumns)
+          .filter(([index]) => index < snapshotPages.length)
+          .map(([index, columns]) => [index, cloneColumnLayout(columns)]),
+      ),
+      blockResumeCheckpoints: new Map(blockResumeCheckpoints),
+      layoutEpoch: 0,
+      ...(options.documentBackground ? { documentBackground: options.documentBackground } : {}),
+      ...(resolveColumnCount(activeColumns) > 1 ? { columns: resolveColumnLayout(activeColumns) } : {}),
+    };
+    Object.defineProperty(layout, V2_RENDER_DIAGNOSTIC_PAGINATION_PREFIX, {
+      configurable: false,
+      enumerable: false,
+      value: { blockId: block.id, pageIndex: checkpoint.pageIndex },
+    });
+    return {
+      blocks,
+      measures,
+      layout,
+      failedBlockId: block.id,
+      sourcePageRange: { firstPage: checkpoint.pageIndex, lastPage: checkpoint.pageIndex },
+    };
+  };
+
+  let shouldUseBlankPageFallback = false;
+  try {
+    for (let index = 0; index < blocks.length; index += 1) {
+      if (checkpointEveryBlocks != null && index % checkpointEveryBlocks === 0) {
+        yield { phase: 'layout-document:block', index, total: blocks.length };
+      }
+      const block = blocks[index];
+      const measure = measures[index];
+      if (preparedSourceScan) {
+        const failure = paginationInputFailure(block, measure);
+        if (failure) {
+          const owned = renderDiagnosticOwner?.({ blockIds: [block.id], debugDetail: failure, phase: 'input' });
+          throw owned ?? failure;
+        }
+      }
+      if (!measure) {
+        throw new Error(`layoutDocument: missing measure for block ${block.id}`);
+      }
+      try {
+        const sectionBoundaryAnchoredDrawings = block.kind === 'paragraph' ? anchoredByParagraph.get(index) : undefined;
+        const isSectionBoundaryAnchorCarrier =
+          sectionBoundaryFillerBlockIds.has(block.id) &&
+          sectionBoundaryAnchoredDrawings != null &&
+          sectionBoundaryAnchoredDrawings.length > 0;
+        if (sectionBoundaryFillerBlockIds.has(block.id) && !isSectionBoundaryAnchorCarrier) {
+          layoutLog(`[Layout] Skipping section-boundary filler block ${index} (${block.kind}) - ID: ${block.id}`);
+          continue;
+        }
+
+        layoutLog(`[Layout] Block ${index} (${block.kind}) - ID: ${block.id}`);
+        layoutLog(`  activeColumns: ${JSON.stringify(activeColumns)}`);
+        layoutLog(`  pendingColumns: ${JSON.stringify(pendingColumns)}`);
+        if (block.kind === 'sectionBreak') {
+          const sectionBlock = block as SectionBreakBlock;
+          layoutLog(`  sectionBreak.columns: ${JSON.stringify(sectionBlock.columns)}`);
+          layoutLog(`  sectionBreak.type: ${sectionBlock.type}`);
+        }
+
+        if (block.kind === 'sectionBreak') {
+          if (measure.kind !== 'sectionBreak') {
+            throw new Error(`layoutDocument: expected sectionBreak measure for block ${block.id}`);
+          }
+          if (preAppliedInitialSectionBreakIndices.has(index)) {
+            continue;
+          }
+          const effectiveBlock = resolveEffectiveSectionBreakBlock(block as SectionBreakBlock, index);
+
+          const sectionState: SectionState = {
+            activeTopMargin,
+            activeBottomMargin,
+            activeLeftMargin,
+            activeRightMargin,
+            pendingTopMargin,
+            pendingBottomMargin,
+            pendingLeftMargin,
+            pendingRightMargin,
+            activeHeaderDistance,
+            activeFooterDistance,
+            pendingHeaderDistance,
+            pendingFooterDistance,
+            activePageSize,
+            pendingPageSize,
+            activeColumns,
+            pendingColumns,
+            activeOrientation,
+            pendingOrientation,
+            hasAnyPages: states.length > 0,
+          };
+          const _sched = scheduleSectionBreakCompat(effectiveBlock, sectionState, {
+            top: margins.top,
+            bottom: margins.bottom,
+            left: margins.left,
+            right: margins.right,
+          });
+          const breakInfo = _sched.decision;
+          const updatedState = _sched.state ?? sectionState;
+
+          layoutLog(`[Layout] ========== SECTION BREAK SCHEDULED ==========`);
+          layoutLog(`  Block index: ${index}`);
+          layoutLog(`  effectiveBlock.columns: ${JSON.stringify(effectiveBlock.columns)}`);
+          layoutLog(`  effectiveBlock.type: ${effectiveBlock.type}`);
+          layoutLog(`  breakInfo.forcePageBreak: ${breakInfo.forcePageBreak}`);
+          layoutLog(`  breakInfo.forceMidPageRegion: ${breakInfo.forceMidPageRegion}`);
+          layoutLog(
+            `  BEFORE: activeColumns = ${JSON.stringify(sectionState.activeColumns)}, pendingColumns = ${JSON.stringify(sectionState.pendingColumns)}`,
+          );
+          layoutLog(
+            `  AFTER: activeColumns = ${JSON.stringify(updatedState.activeColumns)}, pendingColumns = ${JSON.stringify(updatedState.pendingColumns)}`,
+          );
+          layoutLog(`[Layout] ========== END SECTION BREAK ==========`);
+
+          activeTopMargin = updatedState.activeTopMargin;
+          activeBottomMargin = updatedState.activeBottomMargin;
+          activeLeftMargin = updatedState.activeLeftMargin;
+          activeRightMargin = updatedState.activeRightMargin;
+          pendingTopMargin = updatedState.pendingTopMargin;
+          pendingBottomMargin = updatedState.pendingBottomMargin;
+          pendingLeftMargin = updatedState.pendingLeftMargin;
+          pendingRightMargin = updatedState.pendingRightMargin;
+          activeHeaderDistance = updatedState.activeHeaderDistance;
+          activeFooterDistance = updatedState.activeFooterDistance;
+          pendingHeaderDistance = updatedState.pendingHeaderDistance;
+          pendingFooterDistance = updatedState.pendingFooterDistance;
+          activePageSize = updatedState.activePageSize;
+          pendingPageSize = updatedState.pendingPageSize;
+          activeColumns = updatedState.activeColumns;
+          pendingColumns = updatedState.pendingColumns;
+          activeOrientation = updatedState.activeOrientation;
+          pendingOrientation = updatedState.pendingOrientation;
+
+          const isFirstSection = isInitialSectionBreak(effectiveBlock, states.length > 0);
+          const blockTopMargin = effectiveBlock.margins?.top;
+          const blockBottomMargin = effectiveBlock.margins?.bottom;
+          if (isFirstSection) {
+            activeSectionBaseTopMargin = typeof blockTopMargin === 'number' ? blockTopMargin : margins.top;
+            activeSectionBaseBottomMargin = typeof blockBottomMargin === 'number' ? blockBottomMargin : margins.bottom;
+          } else if (blockTopMargin !== undefined || blockBottomMargin !== undefined) {
+            if (blockTopMargin !== undefined) {
+              pendingSectionBaseTopMargin = typeof blockTopMargin === 'number' ? blockTopMargin : margins.top;
+            }
+            if (blockBottomMargin !== undefined) {
+              pendingSectionBaseBottomMargin =
+                typeof blockBottomMargin === 'number' ? blockBottomMargin : margins.bottom;
+            }
+          }
+
+          const sectionVAlign = effectiveBlock.vAlign ?? null;
+          const isFirstSectionForVAlign = isInitialSectionBreak(effectiveBlock, states.length > 0);
+          if (isFirstSectionForVAlign) {
+            activeVAlign = sectionVAlign;
+            pendingVAlign = undefined;
+          } else {
+            pendingVAlign = sectionVAlign;
+          }
+
+          if (effectiveBlock.headerRefs || effectiveBlock.footerRefs) {
+            const baseSectionRefs = pendingSectionRefs ?? activeSectionRefs;
+            const nextSectionRefs = {
+              ...(effectiveBlock.headerRefs && { headerRefs: effectiveBlock.headerRefs }),
+              ...(effectiveBlock.footerRefs && { footerRefs: effectiveBlock.footerRefs }),
+            };
+            pendingSectionRefs = mergeSectionRefs(baseSectionRefs, nextSectionRefs);
+            layoutLog(`[Layout] After scheduleSectionBreakCompat: Scheduled pendingSectionRefs:`, pendingSectionRefs);
+          }
+
+          const sectionIndexRaw = effectiveBlock.attrs?.sectionIndex;
+          const metadataIndex = typeof sectionIndexRaw === 'number' ? sectionIndexRaw : Number(sectionIndexRaw ?? NaN);
+          if (Number.isFinite(metadataIndex)) {
+            if (isFirstSection) {
+              activeSectionIndex = metadataIndex;
+            } else {
+              pendingSectionIndex = metadataIndex;
+            }
+          }
+          const sectionMetadata = Number.isFinite(metadataIndex) ? getSectionMetadata(metadataIndex) : undefined;
+          if (sectionMetadata?.numbering) {
+            if (isFirstSection) {
+              if (sectionMetadata.numbering.format) activeNumberFormat = sectionMetadata.numbering.format;
+              if (typeof sectionMetadata.numbering.start === 'number') {
+                activePageCounter = sectionMetadata.numbering.start;
+                activeSectionPageCounterStart = activePageCounter;
+              }
+            } else {
+              pendingNumbering = { ...sectionMetadata.numbering };
+            }
+          } else if (effectiveBlock.numbering) {
+            if (isFirstSection) {
+              if (effectiveBlock.numbering.format) activeNumberFormat = effectiveBlock.numbering.format;
+              if (typeof effectiveBlock.numbering.start === 'number') {
+                activePageCounter = effectiveBlock.numbering.start;
+                activeSectionPageCounterStart = activePageCounter;
+              }
+            } else {
+              pendingNumbering = { ...effectiveBlock.numbering };
+            }
+          }
+
+          if (breakInfo.forceMidPageRegion && updatedState.pendingColumns) {
+            const state = paginator.ensurePage();
+            const newColumns = updatedState.pendingColumns;
+
+            let endingSectionIndex: number | null = null;
+            for (let i = state.page.fragments.length - 1; i >= 0; i--) {
+              const mapped = blockSectionMap.get(state.page.fragments[i].blockId);
+              if (typeof mapped === 'number' && mapped !== metadataIndex) {
+                endingSectionIndex = mapped;
+                break;
+              }
+            }
+            const endingSectionColumns =
+              endingSectionIndex !== null ? sectionColumnsMap.get(endingSectionIndex) : undefined;
+            const willBalance =
+              endingSectionIndex !== null &&
+              !!endingSectionColumns &&
+              resolveColumnCount(endingSectionColumns) > 1 &&
+              !sectionHasExplicitColumnBreak.has(endingSectionIndex);
+
+            let balanceResult: { maxY: number } | null = null;
+            if (willBalance) {
+              const lastBoundary = state.constraintBoundaries[state.constraintBoundaries.length - 1];
+              const activeRegionTop = lastBoundary?.y ?? activeTopMargin;
+              const availableHeight = activePageSize.h - activeBottomMargin - activeRegionTop;
+              const contentWidth = activePageSize.w - (activeLeftMargin + activeRightMargin);
+              const normalized = normalizeColumns(endingSectionColumns!, contentWidth);
+              balanceResult =
+                balanceUnequalParagraphSection(state, endingSectionIndex!, normalized, activeRegionTop) ??
+                balanceSectionOnPage({
+                  fragments: state.page.fragments as BalancingFragment[],
+                  sectionIndex: endingSectionIndex!,
+                  sectionColumns: toBalancingColumns(normalized),
+                  sectionHasExplicitColumnBreak: false,
+                  blockSectionMap,
+                  margins: { left: activeLeftMargin },
+                  topMargin: activeRegionTop,
+                  columnWidth: normalized.width,
+                  availableHeight,
+                  measureMap: balancingMeasureMap,
+                  sectPrMarkerBlockIds,
+                  keepLinesBlockIds,
+                });
+              if (balanceResult) {
+                state.cursorY = balanceResult.maxY;
+                state.maxCursorY = balanceResult.maxY;
+                alreadyBalancedSections.add(endingSectionIndex!);
+              }
+            }
+            startMidPageRegion(state, newColumns);
+          }
+
+          if (breakInfo.forcePageBreak) {
+            let state = paginator.ensurePage();
+            const hasMeaningfulContent = pageHasMeaningfulBodyContent(
+              state.page,
+              blocksById,
+              sectionBoundaryFillerBlockIds,
+            );
+
+            if (hasMeaningfulContent) {
+              layoutLog(`[Layout] Starting new page due to section break (forcePageBreak=true)`);
+              layoutLog(
+                `  Before: activeColumns = ${JSON.stringify(activeColumns)}, pendingColumns = ${JSON.stringify(pendingColumns)}`,
+              );
+              const nextPhysicalPage = state.page.number + 1;
+              const needsParityBlank =
+                breakInfo.requiredParity != null &&
+                ((breakInfo.requiredParity === 'even' && nextPhysicalPage % 2 !== 0) ||
+                  (breakInfo.requiredParity === 'odd' && nextPhysicalPage % 2 === 0));
+              if (needsParityBlank) {
+                // SD-4153: Word shows no header or footer on a blank page inserted for odd/even parity.
+                const blankState = paginator.startNewPage({ applyPendingSection: false });
+                blankState.page.suppressHeaderFooter = true;
+              }
+              state = paginator.startNewPage();
+              layoutLog(
+                `  After page ${state.page.number} created: activeColumns = ${JSON.stringify(activeColumns)}, pendingColumns = ${JSON.stringify(pendingColumns)}`,
+              );
+            }
+
+            if (breakInfo.requiredParity && !hasMeaningfulContent) {
+              const currentPageNumber = state.page.number;
+              const isCurrentEven = currentPageNumber % 2 === 0;
+              const needsEven = breakInfo.requiredParity === 'even';
+
+              if ((needsEven && !isCurrentEven) || (!needsEven && isCurrentEven)) {
+                layoutLog(`[Layout] Inserting blank page for parity (need ${breakInfo.requiredParity})`);
+                state.page.suppressHeaderFooter = true;
+                state = paginator.startNewPage();
+              } else {
+                state = paginator.startNewPage({ replaceCurrentPage: true });
+              }
+            } else if (!hasMeaningfulContent) {
+              // SD-4153: Word starts a nextPage section on the page an explicit page break already opened.
+              state = paginator.startNewPage({ replaceCurrentPage: true });
+            }
+          }
+
+          if (breakInfo.forceColumnBreak) {
+            const state = paginator.ensurePage();
+            const pendingRegionColumns = updatedState.pendingColumns;
+            if (
+              pendingRegionColumns &&
+              resolveColumnCount(pendingRegionColumns) > 1 &&
+              resolveColumnCount(getActiveColumnsForState(state)) < 2
+            ) {
+              startMidPageRegion(state, pendingRegionColumns);
+            }
+            paginator.advanceColumn(state);
+          }
+
+          continue;
+        }
+
+        if (block.kind === 'paragraph') {
+          if (measure.kind !== 'paragraph') {
+            throw new Error(`layoutDocument: expected paragraph measure for block ${block.id}`);
+          }
+
+          const paraBlock = block as ParagraphBlock;
+          const splitCarrierMode = splitLineBreakAnchorCarrierMode(blocks, index);
+          const isEmpty =
+            !paraBlock.runs ||
+            paraBlock.runs.length === 0 ||
+            (paraBlock.runs.length === 1 &&
+              (!paraBlock.runs[0].kind || paraBlock.runs[0].kind === 'text') &&
+              (!(paraBlock.runs[0] as { text?: string }).text || (paraBlock.runs[0] as { text?: string }).text === ''));
+
+          if (isEmpty && shouldSkipParagraphDuringLayout(blocks, index)) {
+            continue;
+          }
+
+          const anchorsForPara = sectionBoundaryAnchoredDrawings ?? anchoredByParagraph.get(index);
+          const tablesForPara = anchoredTablesByParagraph.get(index);
+          if (
+            isSyntheticExplicitPageBreakRemnant(blocks, index) &&
+            index < blocks.length - 1 &&
+            !isEditableExplicitPageBreakContinuation(blocks, index) &&
+            (!anchorsForPara || anchorsForPara.length === 0) &&
+            (!tablesForPara || tablesForPara.length === 0)
+          ) {
+            continue;
+          }
+          const deferredSplitCarrierAnchorId = splitCarrierMode === 'spaced' ? blocks[index + 1]?.id : null;
+          const anchorsForLayout =
+            deferredSplitCarrierAnchorId && anchorsForPara
+              ? anchorsForPara.filter((entry) => entry.block.id !== deferredSplitCarrierAnchorId)
+              : anchorsForPara;
+          const hasAnchorsForLayout = anchorsForLayout != null && anchorsForLayout.length > 0;
+          const preflightPageIndex = paginator.ensurePage().page.number - 1 - pageNumberOffset;
+
+          const chain = keepNextChains.get(index);
+
+          if (midChainIndices.has(index)) {
+          } else if (chain) {
+            let state = paginator.ensurePage();
+            const groupEntries: Array<{ anchor: FootnoteAnchorRef; blockIndex: number; lineIndex: number }> = [];
+            if (options.footnotes) {
+              for (const memberIndex of [...chain.memberIndices, chain.anchorIndex]) {
+                const member = blocks[memberIndex];
+                const memberMeasure = measures[memberIndex];
+                if (member?.kind !== 'paragraph' || memberMeasure?.kind !== 'paragraph') continue;
+                const lineLimit =
+                  memberIndex === chain.anchorIndex
+                    ? keptAnchorLineCount(member, memberMeasure)
+                    : memberMeasure.lines.length;
+                for (const anchor of getFootnoteAnchorsForBlockId(member.id)) {
+                  let lineIndex =
+                    anchor.runOrdinal == null
+                      ? null
+                      : findLineIndexForRunOrdinal(memberMeasure.lines, anchor.runOrdinal);
+                  if (lineIndex == null) {
+                    for (let candidate = 0; candidate < memberMeasure.lines.length; candidate += 1) {
+                      const range = computeFragmentPmRange(member, memberMeasure.lines, candidate, candidate + 1);
+                      if (
+                        range.pmStart != null &&
+                        range.pmEnd != null &&
+                        anchor.pmPos >= range.pmStart &&
+                        (anchor.pmPos < range.pmEnd ||
+                          (candidate === memberMeasure.lines.length - 1 && anchor.pmPos <= range.pmEnd))
+                      ) {
+                        lineIndex = candidate;
+                        break;
+                      }
+                    }
+                  }
+                  if (lineIndex != null && lineIndex < lineLimit) {
+                    groupEntries.push({ anchor, blockIndex: memberIndex, lineIndex });
+                  }
+                }
+              }
+            }
+            const terminalBlock = blocks[chain.anchorIndex];
+            const terminalMeasure = measures[chain.anchorIndex];
+            const terminalLine =
+              terminalBlock?.kind === 'paragraph' && terminalMeasure?.kind === 'paragraph'
+                ? keptAnchorLineCount(terminalBlock, terminalMeasure) - 1
+                : -1;
+            const prior = groupEntries
+              .filter(
+                (entry) =>
+                  entry.blockIndex < chain.anchorIndex ||
+                  (entry.blockIndex === chain.anchorIndex && entry.lineIndex < terminalLine),
+              )
+              .map((entry) => entry.anchor);
+            const current = groupEntries
+              .filter((entry) => entry.blockIndex === chain.anchorIndex && entry.lineIndex === terminalLine)
+              .map((entry) => entry.anchor);
+            const groupDemand = footnoteQueueDemand(0, state.footnoteAnchorsThisPage, prior, current);
+            const blankDemand = footnoteQueueDemand(0, [], prior, current);
+            const incoming = options.footnotePageFlow?.incomingDemand(state.page.number - 1) ??
+              options.footnoteIncomingByPageIndex?.[state.page.number - 1] ?? { height: 0, refs: 0 };
+            const groupBottom = options.footnotes
+              ? coupledFootnoteBodyBottom(
+                  state,
+                  groupDemand,
+                  state.footnoteRefsThisPage + groupEntries.length,
+                  incoming,
+                  getFootnoteBandOverhead,
+                )
+              : state.contentBottom;
+            const availableHeight = groupBottom - state.cursorY;
+
+            const firstMemberBlock = blocks[chain.startIndex] as ParagraphBlock;
+            const firstMemberStyleId =
+              typeof firstMemberBlock.attrs?.styleId === 'string' ? firstMemberBlock.attrs?.styleId : undefined;
+            const prevSuppressAfter = shouldSuppressOwnSpacing(
+              state.lastParagraphStyleId,
+              state.lastParagraphContextualSpacing,
+              firstMemberStyleId,
+            );
+            const prevTrailing =
+              Number.isFinite(state.trailingSpacing) && state.trailingSpacing > 0 ? state.trailingSpacing : 0;
+            const effectiveAvailableHeight = prevSuppressAfter ? availableHeight + prevTrailing : availableHeight;
+
+            const chainHeight = calculateChainHeight(chain, blocks, measures, state);
+
+            const blankBottom = options.footnotes
+              ? coupledFootnoteBodyBottom(
+                  state,
+                  blankDemand,
+                  groupEntries.length,
+                  { height: 0, refs: 0 },
+                  getFootnoteBandOverhead,
+                )
+              : state.contentBottom;
+            const pageContentHeight = blankBottom - state.topMargin;
+            const blankChainHeight = options.footnotes
+              ? calculateChainHeight(chain, blocks, measures, {
+                  ...state,
+                  trailingSpacing: 0,
+                  lastParagraphStyleId: undefined,
+                  lastParagraphContextualSpacing: false,
+                })
+              : chainHeight;
+            const chainFitsOnBlankPage = blankChainHeight <= pageContentHeight;
+
+            if (chainFitsOnBlankPage && chainHeight > effectiveAvailableHeight && state.page.fragments.length > 0) {
+              state = paginator.advanceColumn(state);
+            }
+          } else if (paraBlock.attrs?.keepNext === true) {
+            const nextBlock = blocks[index + 1];
+            const nextMeasure = measures[index + 1];
+            if (
+              nextBlock &&
+              nextMeasure &&
+              nextBlock.kind !== 'sectionBreak' &&
+              nextBlock.kind !== 'pageBreak' &&
+              nextBlock.kind !== 'columnBreak'
+            ) {
+              const shouldSkipAnchoredTable = nextBlock.kind === 'table' && nextBlock.anchor?.isAnchored === true;
+              if (!shouldSkipAnchoredTable) {
+                let state = paginator.ensurePage();
+                const availableHeight = state.contentBottom - state.cursorY;
+
+                const spacingBefore = getParagraphSpacingBefore(paraBlock);
+                const spacingAfter = getParagraphSpacingAfter(paraBlock);
+                const prevTrailing =
+                  Number.isFinite(state.trailingSpacing) && state.trailingSpacing > 0 ? state.trailingSpacing : 0;
+                const currentStyleId =
+                  typeof paraBlock.attrs?.styleId === 'string' ? paraBlock.attrs?.styleId : undefined;
+                const currentContextualSpacing = asBoolean(paraBlock.attrs?.contextualSpacing);
+                const prevSuppressAfter = shouldSuppressOwnSpacing(
+                  state.lastParagraphStyleId,
+                  state.lastParagraphContextualSpacing,
+                  currentStyleId,
+                );
+                const currSuppressBefore = shouldSuppressOwnSpacing(
+                  currentStyleId,
+                  currentContextualSpacing,
+                  state.lastParagraphStyleId,
+                );
+                let effectiveSpacingBefore: number;
+                if (prevSuppressAfter && currSuppressBefore) {
+                  effectiveSpacingBefore = 0;
+                } else if (prevSuppressAfter) {
+                  effectiveSpacingBefore = spacingBefore;
+                } else if (currSuppressBefore) {
+                  effectiveSpacingBefore = 0;
+                } else {
+                  effectiveSpacingBefore = Math.max(spacingBefore - prevTrailing, 0);
+                }
+                const currentHeight = getMeasureHeight(paraBlock, measure);
+                const nextHeight = getMeasureHeight(nextBlock, nextMeasure);
+
+                const nextIsParagraph = nextBlock.kind === 'paragraph' && nextMeasure.kind === 'paragraph';
+                const nextSpacingBefore = nextIsParagraph ? getParagraphSpacingBefore(nextBlock) : 0;
+                const nextStyleId =
+                  nextIsParagraph && typeof nextBlock.attrs?.styleId === 'string'
+                    ? nextBlock.attrs?.styleId
+                    : undefined;
+                const nextContextualSpacing = nextIsParagraph && asBoolean(nextBlock.attrs?.contextualSpacing);
+
+                const currSuppressAfter = shouldSuppressOwnSpacing(
+                  currentStyleId,
+                  currentContextualSpacing,
+                  nextStyleId,
+                );
+                const nextSuppressBefore =
+                  nextIsParagraph && shouldSuppressOwnSpacing(nextStyleId, nextContextualSpacing, currentStyleId);
+                const effectiveSpacingAfter = currSuppressAfter ? 0 : spacingAfter;
+                const effectiveNextSpacingBefore = nextSuppressBefore ? 0 : nextSpacingBefore;
+                const interParagraphSpacing = nextIsParagraph
+                  ? Math.max(effectiveSpacingAfter, effectiveNextSpacingBefore)
+                  : effectiveSpacingAfter;
+
+                const nextFirstLineHeight = (() => {
+                  if (!nextIsParagraph) {
+                    return nextHeight;
+                  }
+                  const firstLineHeight = nextMeasure.lines[0]?.lineHeight;
+                  if (typeof firstLineHeight === 'number' && Number.isFinite(firstLineHeight) && firstLineHeight > 0) {
+                    return firstLineHeight;
+                  }
+                  return nextHeight;
+                })();
+
+                const combinedHeight = nextIsParagraph
+                  ? effectiveSpacingBefore + currentHeight + interParagraphSpacing + nextFirstLineHeight
+                  : effectiveSpacingBefore + currentHeight + spacingAfter + nextHeight;
+
+                const effectiveAvailableHeight = prevSuppressAfter ? availableHeight + prevTrailing : availableHeight;
+                if (combinedHeight > effectiveAvailableHeight && state.page.fragments.length > 0) {
+                  state = paginator.advanceColumn(state);
+                }
+              }
+            }
+          }
+
+          let overrideSpacingAfter: number | undefined;
+          const curStyleId = typeof paraBlock.attrs?.styleId === 'string' ? paraBlock.attrs.styleId : undefined;
+          const curContextualSpacing = asBoolean(paraBlock.attrs?.contextualSpacing);
+          if (curContextualSpacing && curStyleId) {
+            const nextBlock = index < blocks.length - 1 ? blocks[index + 1] : null;
+            if (nextBlock?.kind === 'paragraph') {
+              const nextPara = nextBlock as ParagraphBlock;
+              const nextStyleId = typeof nextPara.attrs?.styleId === 'string' ? nextPara.attrs?.styleId : undefined;
+              if (shouldSuppressOwnSpacing(curStyleId, curContextualSpacing, nextStyleId)) {
+                overrideSpacingAfter = 0;
+              }
+            }
+          }
+
+          const checkpointState = paginator.ensurePage();
+          const previousBlock = blocks[index - 1];
+          const followsPageBreakBefore =
+            checkpointState.page.number > 1 &&
+            ((previousBlock?.kind === 'pageBreak' && previousBlock.attrs?.source === 'pageBreakBefore') ||
+              (index === 0 && options.startContext?.startsAfterPageBreakBefore === true));
+          const suppressSpacingBefore =
+            (checkpointState.page.number - 1 - pageNumberOffset !== preflightPageIndex || followsPageBreakBefore) &&
+            Math.abs(checkpointState.cursorY - checkpointState.topMargin) < 1e-6;
+          blockResumeCheckpoints.set(block.id, {
+            blockId: block.id,
+            pageIndex: checkpointState.page.number - 1 - pageNumberOffset,
+            ...(preflightPageIndex != null ? { preflightPageIndex } : {}),
+            prefixFragmentCount: checkpointState.page.fragments.length,
+            cursorY: checkpointState.cursorY,
+            maxCursorY: checkpointState.maxCursorY,
+            ...(checkpointState.committedBodyBottom != null
+              ? { committedBodyBottom: checkpointState.committedBodyBottom }
+              : {}),
+            columnIndex: checkpointState.columnIndex,
+            trailingSpacing: checkpointState.trailingSpacing,
+            ...(checkpointState.lastParagraphStyleId
+              ? { lastParagraphStyleId: checkpointState.lastParagraphStyleId }
+              : {}),
+            lastParagraphContextualSpacing: checkpointState.lastParagraphContextualSpacing,
+            ...(checkpointState.lastParagraphBorderHash
+              ? { lastParagraphBorderHash: checkpointState.lastParagraphBorderHash }
+              : {}),
+            constraintBoundaries: checkpointState.constraintBoundaries.map((boundary) => ({
+              y: boundary.y,
+              columns: cloneColumnLayout(boundary.columns),
+            })),
+            activeConstraintIndex: checkpointState.activeConstraintIndex,
+            activeColumns: cloneColumnLayout(getActiveColumnsForState(checkpointState)),
+            footnoteDemandThisPage: checkpointState.footnoteDemandThisPage,
+            footnoteRefsThisPage: checkpointState.footnoteRefsThisPage,
+            footnoteAnchorsThisPage: checkpointState.footnoteAnchorsThisPage.map((anchor) => ({ ...anchor })),
+            footnoteRequiredStartRefId: checkpointState.footnoteRequiredStartRefId,
+          });
+
+          deferTableCarrierSealing = onSealedPage != null && (tablesForPara?.length ?? 0) > 0;
+          const paragraphSteps = layoutParagraphBlockSteps(
+            {
+              block,
+              measure,
+              columnWidth: getCurrentColumnWidth(),
+              columnWidthForState,
+              ensurePage: paginator.ensurePage,
+              advanceColumn: paginator.advanceColumn,
+              columnX,
+              floatManager,
+              remeasureParagraph: options.remeasureParagraph,
+              overrideSpacingAfter,
+              suppressSpacingBefore,
+              getFootnoteDemandForBlockId,
+              getFootnoteRefCountForBlockId,
+              getFootnoteBandOverhead,
+              getFootnoteAnchorsForBlockId,
+              incomingFootnoteDemand: options.footnotePageFlow?.incomingDemand,
+              legacyIncomingFootnoteDemand: (pageIndex) => options.footnoteIncomingByPageIndex?.[pageIndex],
+              layoutOnlyAnchorCarrier: splitCarrierMode === 'layoutOnly' || isSectionBoundaryAnchorCarrier,
+              preserveAnchorCarrierPage: isSectionBoundaryAnchorCarrier,
+              collapseSplitLineBreakCarrier: splitCarrierMode === 'spaced',
+              positionedFrameAffectsFlow: !options.nonFlowPositionedParagraphFrameIds?.has(block.id),
+            },
+            hasAnchorsForLayout || tablesForPara
+              ? {
+                  anchoredDrawings: anchorsForLayout,
+                  anchoredTables: tablesForPara,
+                  ...(preparedSourceScan ? { resolveCurrentTable } : {}),
+                  columnWidth: getCurrentColumnWidth(),
+                  pageWidth: activePageSize.w,
+                  pageMargins: {
+                    top: activeTopMargin,
+                    bottom: activeBottomMargin,
+                    left: activeLeftMargin,
+                    right: activeRightMargin,
+                  },
+                  pagePositionedTableFitHeight: options.pagePositionedTableFitHeight,
+                  columns: getCurrentColumns(),
+                  placedAnchoredIds,
+                }
+              : undefined,
+          );
+
+          while (true) {
+            const paragraphStep = paragraphSteps.next();
+            if (deferTableCarrierSealing && (paragraphStep.done || paragraphStep.value.index > 0)) {
+              deferTableCarrierSealing = false;
+              flushTableCarrierPages();
+            }
+            if (paragraphStep.done) break;
+            if (checkpointEveryBlocks != null) {
+              yield { phase: 'layout-document:paragraph-fragment', ...paragraphStep.value };
+            }
+          }
+
+          if (splitCarrierMode === 'spaced') {
+            const siblingBlock = blocks[index + 1];
+            const siblingMeasure = measures[index + 1];
+            const isAnchoredGraphic =
+              (siblingBlock?.kind === 'image' && siblingMeasure?.kind === 'image') ||
+              (siblingBlock?.kind === 'drawing' && siblingMeasure?.kind === 'drawing');
+            if (isAnchoredGraphic && siblingBlock.anchor?.isAnchored === true) {
+              const carrierPlacement = findLastParagraphFragment(block.id);
+              if (carrierPlacement) {
+                const existingPreRegisteredPosition = preRegisteredPositions.get(siblingBlock.id);
+                const { state: carrierState, fragment: carrierFragment } = carrierPlacement;
+                const carrierPage = carrierState.page;
+                const pageSize = carrierPage.size ?? activePageSize;
+                const pageMargins = carrierPage.margins ?? {};
+                const carrierColumnIndex = carrierFragment.columnIndex ?? 0;
+                const carrierLeftMargin = pageMargins.left ?? activeLeftMargin;
+                const carrierRightMargin = pageMargins.right ?? activeRightMargin;
+                const carrierColumns = getNormalizedColumnsForState(carrierState);
+                const anchorY =
+                  existingPreRegisteredPosition?.anchorY ??
+                  resolveAnchoredGraphicY({
+                    anchor: siblingBlock.anchor,
+                    objectHeight: siblingMeasure.height ?? 0,
+                    contentTop: pageMargins.top ?? activeTopMargin,
+                    contentBottom: pageSize.h - (pageMargins.bottom ?? activeBottomMargin),
+                    pageBottomMargin: pageMargins.bottom ?? activeBottomMargin,
+                    anchorParagraphY: carrierFragment.y,
+                    firstLineHeight: measure.lines[0]?.lineHeight ?? 0,
+                    pageNumber: carrierPage.number,
+                  });
+                const anchorX =
+                  existingPreRegisteredPosition?.anchorX ??
+                  (siblingBlock.anchor
+                    ? resolveAnchoredGraphicX(
+                        siblingBlock.anchor,
+                        carrierColumnIndex,
+                        carrierColumns,
+                        siblingMeasure.width,
+                        { left: carrierLeftMargin, right: carrierRightMargin },
+                        pageSize.w,
+                        { pageNumber: carrierPage.number },
+                      )
+                    : carrierFragment.x);
+                if (!placedAnchoredIds.has(siblingBlock.id)) {
+                  floatManager.registerDrawing(
+                    siblingBlock,
+                    siblingMeasure,
+                    anchorY,
+                    carrierColumnIndex,
+                    carrierPage.number,
+                  );
+                }
+                preRegisteredPositions.set(siblingBlock.id, {
+                  anchorX,
+                  anchorY,
+                  targetState: carrierState,
+                  targetColumnIndex: carrierColumnIndex,
+                });
+              }
+            }
+          }
+
+          continue;
+        }
+        if (block.kind === 'image') {
+          if (measure.kind !== 'image') {
+            throw new Error(`layoutDocument: expected image measure for block ${block.id}`);
+          }
+
+          const preRegPos = preRegisteredPositions.get(block.id);
+          if (
+            preRegPos &&
+            Number.isFinite(preRegPos.anchorX) &&
+            Number.isFinite(preRegPos.anchorY) &&
+            !placedAnchoredIds.has(block.id)
+          ) {
+            const targetState = preRegPos.targetState;
+            const state = targetState ?? paginator.ensurePage();
+            const targetColumnIndex = preRegPos.targetColumnIndex ?? state.columnIndex;
+            const imgBlock = block as ImageBlock;
+            const imgMeasure = measure as ImageMeasure;
+
+            const pageContentHeight = Math.max(0, state.contentBottom - state.topMargin);
+            const relativeFrom = imgBlock.anchor?.hRelativeFrom ?? 'column';
+            let maxWidth: number;
+            if (relativeFrom === 'page') {
+              if (targetState) {
+                const pageWidth = state.page.size?.w ?? activePageSize.w;
+                const pageMargins = state.page.margins;
+                const leftMargin = pageMargins?.left ?? activeLeftMargin;
+                const rightMargin = pageMargins?.right ?? activeRightMargin;
+                maxWidth =
+                  resolveColumnCount(state.page.columns ?? { count: 1, gap: 0 }) === 1
+                    ? pageWidth - (leftMargin + rightMargin)
+                    : pageWidth;
+              } else {
+                const cols = getCurrentColumns();
+                maxWidth =
+                  cols.count === 1 ? activePageSize.w - (activeLeftMargin + activeRightMargin) : activePageSize.w;
+              }
+            } else if (relativeFrom === 'margin') {
+              if (targetState) {
+                const pageWidth = state.page.size?.w ?? activePageSize.w;
+                const pageMargins = state.page.margins;
+                maxWidth =
+                  pageWidth - ((pageMargins?.left ?? activeLeftMargin) + (pageMargins?.right ?? activeRightMargin));
+              } else {
+                maxWidth = activePageSize.w - (activeLeftMargin + activeRightMargin);
+              }
+            } else {
+              maxWidth = columnWidthForState(state, targetColumnIndex);
+            }
+
+            const aspectRatio =
+              imgMeasure.width > 0 && imgMeasure.height > 0 ? imgMeasure.width / imgMeasure.height : 1.0;
+            const minWidth = 20;
+            const minHeight = minWidth / aspectRatio;
+
+            const metadata: ImageFragmentMetadata = {
+              originalWidth: imgMeasure.width,
+              originalHeight: imgMeasure.height,
+              maxWidth,
+              maxHeight: pageContentHeight,
+              aspectRatio,
+              minWidth,
+              minHeight,
+            };
+
+            const fragment: ImageFragment = {
+              kind: 'image',
+              blockId: imgBlock.id,
+              x: preRegPos.anchorX,
+              y: preRegPos.anchorY,
+              width: imgMeasure.width,
+              height: imgMeasure.height,
+              isAnchored: true,
+              behindDoc: imgBlock.anchor?.behindDoc === true,
+              zIndex: getFragmentZIndex(imgBlock),
+              metadata,
+              sourceAnchor: imgBlock.sourceAnchor,
+            };
+
+            const attrs = imgBlock.attrs as Record<string, unknown> | undefined;
+            if (attrs?.pmStart != null) fragment.pmStart = attrs.pmStart as number;
+            if (attrs?.pmEnd != null) fragment.pmEnd = attrs.pmEnd as number;
+
+            state.page.fragments.push(fragment);
+            placedAnchoredIds.add(imgBlock.id);
+            continue;
+          }
+
+          layoutImageBlock({
+            block: block as ImageBlock,
+            measure: measure as ImageMeasure,
+            columns: getCurrentColumns(),
+            ensurePage: paginator.ensurePage,
+            advanceColumn: paginator.advanceColumn,
+            columnX,
+          });
+          continue;
+        }
+        if (block.kind === 'drawing') {
+          if (measure.kind !== 'drawing') {
+            throw new Error(`layoutDocument: expected drawing measure for block ${block.id}`);
+          }
+
+          const preRegPos = preRegisteredPositions.get(block.id);
+          if (
+            preRegPos &&
+            Number.isFinite(preRegPos.anchorX) &&
+            Number.isFinite(preRegPos.anchorY) &&
+            !placedAnchoredIds.has(block.id)
+          ) {
+            const state = preRegPos.targetState ?? paginator.ensurePage();
+            const drawBlock = block as DrawingBlock;
+            const drawMeasure = measure as DrawingMeasure;
+            const contentMeasures =
+              drawBlock.drawingKind === 'textboxShape'
+                ? resolveTextboxContentMeasures(drawBlock, drawMeasure, options.remeasureParagraph)
+                : undefined;
+
+            const fragment: DrawingFragment = {
+              kind: 'drawing',
+              blockId: drawBlock.id,
+              drawingKind: drawBlock.drawingKind,
+              x: preRegPos.anchorX,
+              y: preRegPos.anchorY,
+              width: drawMeasure.width,
+              height: drawMeasure.height,
+              geometry: drawMeasure.geometry,
+              scale: drawMeasure.scale,
+              isAnchored: true,
+              behindDoc: drawBlock.anchor?.behindDoc === true,
+              zIndex: getFragmentZIndex(drawBlock),
+              drawingContentId: drawBlock.drawingContentId,
+              sourceAnchor: drawBlock.sourceAnchor,
+            };
+
+            if (contentMeasures) {
+              fragment.contentMeasures = contentMeasures;
+              const textboxId = drawBlock.attrs?.textboxId;
+              if (typeof textboxId === 'string' && textboxId.length > 0) fragment.textboxId = textboxId;
+            }
+            if (drawBlock.drawingKind === 'shapeGroup' && drawMeasure.groupChildContentMeasures) {
+              fragment.groupChildContentMeasures = drawMeasure.groupChildContentMeasures;
+            }
+
+            const attrs = drawBlock.attrs as Record<string, unknown> | undefined;
+            if (attrs?.pmStart != null) fragment.pmStart = attrs.pmStart as number;
+            if (attrs?.pmEnd != null) fragment.pmEnd = attrs.pmEnd as number;
+
+            state.page.fragments.push(fragment);
+            placedAnchoredIds.add(drawBlock.id);
+            continue;
+          }
+
+          const inlineOwner =
+            typeof block.attrs?.anchorParagraphId === 'string'
+              ? blocksById.get(block.attrs.anchorParagraphId)
+              : undefined;
+          layoutDrawingBlock({
+            block: block as DrawingBlock,
+            measure: measure as DrawingMeasure,
+            inlineParagraphBound:
+              block.attrs?.inlineParagraphRunIndex != null &&
+              inlineOwner?.kind === 'paragraph' &&
+              inlineOwner.runs.some((run) => run.kind === 'image' && run.inlineDrawingId === block.id),
+            columns: getCurrentColumns(),
+            ensurePage: paginator.ensurePage,
+            advanceColumn: paginator.advanceColumn,
+            columnX,
+            textboxContentMeasures:
+              block.drawingKind === 'textboxShape'
+                ? resolveTextboxContentMeasures(block, measure, options.remeasureParagraph)
+                : undefined,
+          });
+          continue;
+        }
+        if (block.kind === 'table') {
+          if (measure.kind !== 'table') {
+            throw new Error(`layoutDocument: expected table measure for block ${block.id}`);
+          }
+          const resumeCursor =
+            !tableResumeConsumed && requestedTableResume?.blockId === block.id
+              ? requestedTableResume.cursor
+              : undefined;
+          if (resumeCursor) tableResumeConsumed = true;
+          const physicalPageHeight = (state: PageState): number =>
+            state.contentBottom + (state.page.margins?.bottom ?? 0);
+          const keepAnchoredTableX =
+            block.anchor?.isAnchored === true &&
+            block.anchor.vRelativeFrom === 'page' &&
+            block.anchor.alignV != null &&
+            block.anchor.alignV !== 'inline' &&
+            measure.totalHeight != null;
+          const tableColumnX = keepAnchoredTableX
+            ? (state: PageState): number => {
+                if (measure.totalHeight! <= physicalPageHeight(state)) return columnX(state);
+                const pageWidth = state.page.size?.w ?? activePageSize.w;
+                const pageMargins = state.page.margins;
+                return resolveAnchoredGraphicX(
+                  block.anchor!,
+                  state.columnIndex,
+                  getNormalizedColumnsForState(state),
+                  measure.totalWidth ?? 0,
+                  { left: pageMargins?.left ?? activeLeftMargin, right: pageMargins?.right ?? activeRightMargin },
+                  pageWidth,
+                  { pageNumber: state.page.number },
+                );
+              }
+            : columnX;
+          const tableFootnoteAnchors = options.footnotes ? getFootnoteAnchorsForBlockId(block.id) : [];
+          const tableFootnoteRowBottom = options.footnotes
+            ? (rowIndex: number, startRow: number, pageState: PageState): number => {
+                const pageIndex = pageState.page.number - 1;
+                const physicalBottom = pageState.contentBottom + pageState.pageFootnoteReserve;
+                const incoming = options.footnotePageFlow?.incomingDemand(pageIndex) ??
+                  options.footnoteIncomingByPageIndex?.[pageIndex] ?? { height: 0, refs: 0 };
+                const prior = tableFootnoteAnchors.filter(
+                  (anchor) => anchor.rowIndex != null && anchor.rowIndex >= startRow && anchor.rowIndex < rowIndex,
+                );
+                const current = tableFootnoteAnchors.filter((anchor) => anchor.rowIndex === rowIndex);
+                const demand = footnoteQueueDemand(incoming.height, pageState.footnoteAnchorsThisPage, prior, current);
+                if (demand <= 0) return physicalBottom;
+                const refs = incoming.refs + pageState.footnoteRefsThisPage + prior.length + current.length;
+                const band = Math.min(
+                  demand + getFootnoteBandOverhead(refs) + 1,
+                  maxFootnoteBand(physicalBottom - pageState.topMargin),
+                );
+                return physicalBottom - band;
+              }
+            : undefined;
+          const tableSteps = layoutTableBlockSteps({
+            block: block as TableBlock,
+            measure: measure as TableMeasure,
+            columnWidth: getCurrentColumnWidth(),
+            pagePositionedTableFitHeight: options.pagePositionedTableFitHeight,
+            ensurePage: paginator.ensurePage,
+            advanceColumn: paginator.advanceColumn,
+            columnX: tableColumnX,
+            ...(resumeCursor ? { resumeCursor } : {}),
+            onFragmentStart: (state, cursor) => captureTableResumeCheckpoint(block.id, state, cursor),
+            footnoteRowBottom: tableFootnoteRowBottom,
+            onFragmentPlaced: options.footnotes
+              ? (pageState, fragment) => {
+                  const seen = new Set(pageState.footnoteAnchorsThisPage.map((anchor) => anchor.refId));
+                  const admitted = tableFootnoteAnchors.filter(
+                    (anchor) =>
+                      anchor.rowIndex != null &&
+                      anchor.rowIndex >= fragment.fromRow &&
+                      anchor.rowIndex < fragment.toRow &&
+                      !seen.has(anchor.refId),
+                  );
+                  if (admitted.length === 0) return;
+                  pageState.footnoteAnchorsThisPage.push(...admitted);
+                  pageState.footnoteRefsThisPage += admitted.length;
+                  pageState.footnoteRequiredStartRefId = admitted[0].refId;
+                }
+              : undefined,
+          });
+          while (true) {
+            const tableStep = tableSteps.next();
+            if (tableStep.done) break;
+            if (checkpointEveryBlocks != null) {
+              yield {
+                phase: 'layout-document:table-fragment',
+                index: tableStep.value.index,
+                total: tableStep.value.total,
+              };
+            }
+          }
+          continue;
+        }
+
+        if (block.kind === 'pageBreak') {
+          if (measure.kind !== 'pageBreak') {
+            throw new Error(`layoutDocument: expected pageBreak measure for block ${block.id}`);
+          }
+          const currentState = states[states.length - 1];
+          if (
+            shouldSkipRedundantPageBreakBefore(block as PageBreakBlock, currentState) ||
+            isPageBreakBeforeSatisfiedByExplicitBreak(blocks, index)
+          ) {
+            continue;
+          }
+          let nextPage = paginator.startNewPage();
+          const incoming = options.footnoteIncomingByPageIndex?.[nextPage.page.number - 1];
+          let remaining = incoming?.height ?? 0;
+          while (remaining > 0) {
+            const capacity =
+              maxFootnoteBand(nextPage.contentBottom + nextPage.pageFootnoteReserve - nextPage.topMargin) -
+              getFootnoteBandOverhead(incoming?.refs ?? 1);
+            if (capacity <= 0) break;
+            remaining -= capacity;
+            nextPage = paginator.startNewPage();
+          }
+          continue;
+        }
+
+        if (block.kind === 'columnBreak') {
+          if (measure.kind !== 'columnBreak') {
+            throw new Error(`layoutDocument: expected columnBreak measure for block ${block.id}`);
+          }
+          const state = paginator.ensurePage();
+          if (
+            pendingColumns &&
+            resolveColumnCount(pendingColumns) > 1 &&
+            resolveColumnCount(getActiveColumnsForState(state)) < 2
+          ) {
+            startMidPageRegion(state, pendingColumns);
+            pendingColumns = null;
+          }
+          const activeCols = getActiveColumnsForState(state);
+
+          if (state.columnIndex < resolveColumnCount(activeCols) - 1) {
+            advanceColumn(state);
+          } else {
+            paginator.startNewPage();
+          }
+          continue;
+        }
+
+        throw new Error(`layoutDocument: unsupported block kind for ${(block as FlowBlock).id}`);
+      } catch (error) {
+        if (isPaginationEarlyStop(error)) throw error;
+        let progress: V2RenderDiagnosticPaginationProgress | null = null;
+        try {
+          progress = captureRenderDiagnosticPaginationProgress(block);
+        } catch {
+          progress = null;
+        }
+        const owned = renderDiagnosticOwner?.({
+          blockIds: [block.id],
+          debugDetail: error,
+          phase: 'dispatch',
+          ...(progress ? { progress } : {}),
+        });
+        if (owned) throw owned;
+        throw error;
+      }
+    }
+
+    if (options.footnotePageFlow && options.footnotePageFlow.completeDocument !== false && pages.length > 0) {
+      completeFootnotePage(paginator.ensurePage());
+      while (options.footnotePageFlow.hasPendingContinuation()) {
+        const state = paginator.startNewPage();
+        completeFootnotePage(state);
+        if (checkpointEveryBlocks != null) {
+          yield { phase: 'layout-document:footnote-continuation', index: pages.length - 1 };
+        }
+      }
+    }
+    if (!options.footnotePageFlow && options.trailingNotePageCount && options.trailingNotePageCount > 0) {
+      const count = Math.min(1000, Math.floor(options.trailingNotePageCount));
+      for (let index = 0; index < count; index += 1) paginator.startNewPage();
+    }
+    paginator.pruneTrailingEmptyPages();
+
+    const resetPaginationStateForBlankPageFallback = (): void => {
+      pageCount = 0;
+      activePageCounter = activeSectionPageCounterStart;
+      sectionFirstPageNumbers.clear();
+    };
+
+    shouldUseBlankPageFallback = pages.length === 0;
+
+    if (
+      shouldUseBlankPageFallback &&
+      ((allowParagraphlessAnchoredTableFallback && paragraphlessAnchoredTables.length > 0) ||
+        (allowParagraphlessAnchoredDrawingFallback && paragraphlessAnchoredDrawings.length > 0) ||
+        (allowSectionBreakOnlyPageFallback && hasOnlySectionBreakBlocks(blocks)))
+    ) {
+      resetPaginationStateForBlankPageFallback();
+    }
+
+    if (
+      allowParagraphlessAnchoredDrawingFallback &&
+      shouldUseBlankPageFallback &&
+      paragraphlessAnchoredDrawings.length > 0
+    ) {
+      const state = paginator.ensurePage();
+
+      for (const { block, measure } of paragraphlessAnchoredDrawings) {
+        if (placedAnchoredIds.has(block.id)) continue;
+
+        const anchorX = resolveParagraphlessAnchoredDrawingX(block, measure, state);
+        const anchorY = resolveParagraphlessAnchoredDrawingY(block, measure, state);
+
+        if (block.kind === 'image' && measure.kind === 'image') {
+          const pageContentHeight = Math.max(0, state.contentBottom - state.topMargin);
+          const aspectRatio = measure.width > 0 && measure.height > 0 ? measure.width / measure.height : 1.0;
+          const minWidth = 20;
+          const minHeight = minWidth / aspectRatio;
+          const fragment: ImageFragment = {
+            kind: 'image',
+            blockId: block.id,
+            x: anchorX,
+            y: anchorY,
+            width: measure.width,
+            height: measure.height,
+            isAnchored: true,
+            behindDoc: block.anchor?.behindDoc === true,
+            zIndex: getFragmentZIndex(block),
+            metadata: {
+              originalWidth: measure.width,
+              originalHeight: measure.height,
+              maxWidth: activePageSize.w - (activeLeftMargin + activeRightMargin),
+              maxHeight: pageContentHeight,
+              aspectRatio,
+              minWidth,
+              minHeight,
+            },
+            sourceAnchor: block.sourceAnchor,
+          };
+          const attrs = block.attrs as Record<string, unknown> | undefined;
+          if (attrs?.pmStart != null) fragment.pmStart = attrs.pmStart as number;
+          if (attrs?.pmEnd != null) fragment.pmEnd = attrs.pmEnd as number;
+          state.page.fragments.push(fragment);
+          placedAnchoredIds.add(block.id);
+          continue;
+        }
+
+        if (block.kind === 'drawing' && measure.kind === 'drawing') {
+          const contentMeasures =
+            block.drawingKind === 'textboxShape'
+              ? resolveTextboxContentMeasures(block, measure, options.remeasureParagraph)
+              : undefined;
+          const fragment: DrawingFragment = {
+            kind: 'drawing',
+            blockId: block.id,
+            drawingKind: block.drawingKind,
+            x: anchorX,
+            y: anchorY,
+            width: measure.width,
+            height: measure.height,
+            geometry: measure.geometry,
+            scale: measure.scale,
+            isAnchored: true,
+            behindDoc: block.anchor?.behindDoc === true,
+            zIndex: getFragmentZIndex(block),
+            drawingContentId: block.drawingContentId,
+            sourceAnchor: block.sourceAnchor,
+          };
+          if (contentMeasures) {
+            fragment.contentMeasures = contentMeasures;
+            const textboxId = block.attrs?.textboxId;
+            if (typeof textboxId === 'string' && textboxId.length > 0) fragment.textboxId = textboxId;
+          }
+          if (block.drawingKind === 'shapeGroup' && measure.groupChildContentMeasures) {
+            fragment.groupChildContentMeasures = measure.groupChildContentMeasures;
+          }
+          const attrs = block.attrs as Record<string, unknown> | undefined;
+          if (attrs?.pmStart != null) fragment.pmStart = attrs.pmStart as number;
+          if (attrs?.pmEnd != null) fragment.pmEnd = attrs.pmEnd as number;
+          state.page.fragments.push(fragment);
+          placedAnchoredIds.add(block.id);
+        }
+      }
+    }
+  } catch (error) {
+    if (!isPaginationEarlyStop(error)) {
+      throw error;
+    }
+  }
+
+  if (allowParagraphlessAnchoredTableFallback && shouldUseBlankPageFallback && paragraphlessAnchoredTables.length > 0) {
+    const state = paginator.ensurePage();
+
+    for (const entry of paragraphlessAnchoredTables) {
+      const tableMeasure = entry.measure;
+      const tableBlock = preparedSourceScan ? resolveCurrentTable(entry.block.id, tableMeasure) : entry.block;
+      const columnWidthForTable = getCurrentColumnWidth();
+      const totalWidth = tableMeasure.totalWidth ?? 0;
+      const pageHeight =
+        options.pagePositionedTableFitHeight ??
+        state.contentBottom + (state.page.margins?.bottom ?? activeBottomMargin);
+      const shouldFlowInline = isAnchoredTableFullWidth(tableBlock, tableMeasure, columnWidthForTable, pageHeight);
+
+      if (shouldFlowInline) {
+        continue;
+      }
+
+      const anchorY = clampPageRelativeFloatingTableY(
+        tableBlock,
+        resolveParagraphlessAnchoredTableY(tableBlock, tableMeasure, state),
+      );
+      const anchorX = tableBlock.anchor
+        ? resolveAnchoredGraphicX(
+            tableBlock.anchor,
+            state.columnIndex,
+            getNormalizedColumnsForState(state),
+            totalWidth,
+            {
+              left: state.page.margins?.left ?? activeLeftMargin,
+              right: state.page.margins?.right ?? activeRightMargin,
+            },
+            state.page.size?.w ?? activePageSize.w,
+            { pageNumber: state.page.number },
+          )
+        : columnX(state);
+
+      floatManager.registerTable(tableBlock, tableMeasure, anchorY, state.columnIndex, state.page.number);
+      state.page.fragments.push(createAnchoredTableFragment(tableBlock, tableMeasure, anchorX, anchorY));
+    }
+  }
+
+  if (allowSectionBreakOnlyPageFallback && shouldUseBlankPageFallback && hasOnlySectionBreakBlocks(blocks)) {
+    paginator.ensurePage();
+  }
+
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex += 1) {
+    const page = pages[pageIndex]!;
+    if (checkpointEveryBlocks != null) {
+      yield {
+        phase: 'layout-document:finalize-page',
+        index: pageIndex,
+        total: pages.length,
+      };
+    }
+    if (!page.vAlign || page.vAlign === 'top') {
+      continue;
+    }
+    if (page.fragments.length === 0) {
+      continue;
+    }
+
+    const pageSizeForPage = page.size ?? pageSize;
+    const baseTop = page.baseMargins?.top ?? page.margins?.top ?? margins.top;
+    const baseBottom = page.baseMargins?.bottom ?? page.margins?.bottom ?? margins.bottom;
+    const contentTop = baseTop;
+    const contentBottom = pageSizeForPage.h - baseBottom;
+    const contentHeight = contentBottom - contentTop;
+
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const fragment of page.fragments) {
+      if (fragment.y < minY) minY = fragment.y;
+
+      let fragmentBottom = fragment.y;
+      if (hasHeight(fragment)) {
+        fragmentBottom += fragment.height;
+      } else {
+        const lineCount = fragment.toLine - fragment.fromLine;
+        fragmentBottom += lineCount * DEFAULT_PARAGRAPH_LINE_HEIGHT_PX;
+      }
+
+      if (fragmentBottom > maxY) maxY = fragmentBottom;
+    }
+
+    const actualContentHeight = maxY - minY;
+    const availableSpace = contentHeight - actualContentHeight;
+
+    if (availableSpace <= 0) {
+      continue;
+    }
+
+    let yOffset = 0;
+    if (page.vAlign === 'center') {
+      yOffset = availableSpace / 2;
+    } else if (page.vAlign === 'bottom') {
+      yOffset = availableSpace;
+    } else if (page.vAlign === 'both') {
+      yOffset = availableSpace / 2;
+    }
+
+    if (yOffset > 0) {
+      for (const fragment of page.fragments) {
+        fragment.y += yOffset;
+      }
+    }
+  }
+
+  const FALLBACK_SECTION_IDX = -1;
+  if (
+    sectionColumnsMap.size === 0 &&
+    !documentHasAnySectionBreak &&
+    resolveColumnCount(activeColumns) > 1 &&
+    !documentHasExplicitColumnBreak
+  ) {
+    sectionColumnsMap.set(FALLBACK_SECTION_IDX, cloneColumnLayout(activeColumns));
+    for (const block of blocks) {
+      blockSectionMap.set(block.id, FALLBACK_SECTION_IDX);
+    }
+  }
+
+  for (const [sectionIdx, sectionCols] of sectionColumnsMap) {
+    if (checkpointEveryBlocks != null) {
+      yield { phase: 'layout-document:finalize-section', index: sectionIdx, total: sectionColumnsMap.size };
+    }
+    if (resolveColumnCount(sectionCols) <= 1) continue;
+    if (sectionHasExplicitColumnBreak.has(sectionIdx)) continue;
+    if (alreadyBalancedSections.has(sectionIdx)) continue;
+
+    if (sectionIdx !== FALLBACK_SECTION_IDX) {
+      const endBreakType = sectionEndBreakType.get(sectionIdx);
+      const typeIsExplicit = sectionTypeIsExplicit.get(sectionIdx) === true;
+      const isLast = lastSectionIdx !== null && sectionIdx === lastSectionIdx;
+
+      const bodyExplicitContinuousIdx =
+        lastSectionIdx !== null &&
+        sectionTypeIsExplicit.get(lastSectionIdx) === true &&
+        sectionEndBreakType.get(lastSectionIdx) === 'continuous'
+          ? lastSectionIdx
+          : null;
+
+      const isExplicitNonContinuous =
+        typeIsExplicit && (endBreakType === 'nextPage' || endBreakType === 'evenPage' || endBreakType === 'oddPage');
+
+      let sectionPagesCount = 0;
+      const firstSectionPageNumber = sectionFirstPageNumbers.get(sectionIdx);
+      for (const p of pages) {
+        if (p.fragments.some((f) => blockSectionMap.get(f.blockId) === sectionIdx)) {
+          if (firstSectionPageNumber !== undefined && firstSectionPageNumber < p.number) {
+            sectionPagesCount = 2;
+            break;
+          }
+          sectionPagesCount += 1;
+          if (sectionPagesCount > 1) break;
+        }
+      }
+      const isMultiPage = sectionPagesCount > 1;
+
+      // SD-2452: Word does not balance the last page of a mid-document multi-page section.
+      if (isMultiPage && !isLast) continue;
+
+      // SD-3359: A mid-document nextPage break leaves the preceding section unbalanced, even when it started with continuous.
+      const nextSectionBeginType = sectionEndBreakType.get(sectionIdx + 1);
+      const nextIsBody = lastSectionIdx !== null && sectionIdx + 1 === lastSectionIdx;
+      const allowedByMidDocContinuous = !isLast && !nextIsBody && nextSectionBeginType === 'continuous';
+      const allowedByBodyExplicitContinuous =
+        bodyExplicitContinuousIdx !== null && sectionIdx === bodyExplicitContinuousIdx - 1 && !isExplicitNonContinuous;
+      const allowedByMultiPage = isMultiPage;
+
+      if (!allowedByMidDocContinuous && !allowedByBodyExplicitContinuous && !allowedByMultiPage) continue;
+    }
+
+    let lastPageForSection: (typeof pages)[number] | null = null;
+    for (const p of pages) {
+      if (p.fragments.some((f) => blockSectionMap.get(f.blockId) === sectionIdx)) {
+        lastPageForSection = p;
+      }
+    }
+    if (!lastPageForSection) continue;
+
+    const sectionPageSize = lastPageForSection.size ?? pageSize;
+    const sectionPageMargins = lastPageForSection.margins;
+    const sectionLeftMargin = sectionPageMargins?.left ?? activeLeftMargin;
+    const sectionRightMargin = sectionPageMargins?.right ?? activeRightMargin;
+    const sectionTopMarginPx = sectionPageMargins?.top ?? activeTopMargin;
+    const sectionBottomMargin = sectionPageMargins?.bottom ?? activeBottomMargin;
+    const sectionContentWidth = sectionPageSize.w - (sectionLeftMargin + sectionRightMargin);
+    const sectionAvailableHeight = sectionPageSize.h - sectionBottomMargin - sectionTopMarginPx;
+
+    const normalized = normalizeColumns(sectionCols, sectionContentWidth);
+
+    balanceSectionOnPage({
+      fragments: lastPageForSection.fragments as BalancingFragment[],
+      sectionIndex: sectionIdx,
+      sectionColumns: toBalancingColumns(normalized),
+      sectionHasExplicitColumnBreak: false,
+      blockSectionMap,
+      margins: { left: sectionLeftMargin },
+      topMargin: sectionTopMarginPx,
+      columnWidth: normalized.width,
+      availableHeight: sectionAvailableHeight,
+      measureMap: balancingMeasureMap,
+      sectPrMarkerBlockIds,
+      keepLinesBlockIds,
+    });
+  }
+
+  for (let stateIndex = 0; stateIndex < states.length; stateIndex += 1) {
+    const state = states[stateIndex]!;
+    if (checkpointEveryBlocks != null) {
+      yield {
+        phase: 'layout-document:finalize-page',
+        index: stateIndex,
+        total: states.length,
+      };
+    }
+    const boundaries = state.constraintBoundaries;
+    if (boundaries.length === 0) continue;
+
+    const regions: ColumnRegion[] = [];
+    const firstRegionColumns: ColumnLayout = state.page.columns ?? { count: 1, gap: 0 };
+    regions.push({
+      yStart: state.topMargin,
+      yEnd: boundaries[0].y,
+      columns: firstRegionColumns,
+    });
+    for (let i = 0; i < boundaries.length; i++) {
+      const start = boundaries[i];
+      const end = boundaries[i + 1];
+      regions.push({
+        yStart: start.y,
+        yEnd: end ? end.y : state.contentBottom,
+        columns: resolveColumnLayout(start.columns),
+      });
+    }
+    state.page.columnRegions = regions;
+  }
+
+  for (let i = 0; i < pages.length && i < paginator.states.length; i++) {
+    finalizeBodyPageGeometry(pages[i], paginator.states[i]);
+  }
+
+  const pageBordersBySection = new Map<number, SectionPageBorders>();
+  for (const index of candidateIndices ?? blocks.keys()) {
+    const block = preparationBlocks[index]!;
+    if (block.kind !== 'sectionBreak' || !block.pageBorders) continue;
+    const sectionIndex = block.attrs?.sectionIndex;
+    if (typeof sectionIndex === 'number') pageBordersBySection.set(sectionIndex, block.pageBorders);
+  }
+  for (const page of pages) {
+    page.pageBorders = pageBordersForPage(pageBordersBySection, page);
+  }
+
+  const layout: Layout = {
+    pageSize,
+    pages,
+    blockResumeCheckpoints,
+    pageStartColumns: new Map(Array.from(pageStartColumns).filter(([index]) => index < pages.length)),
+    ...(options.documentBackground ? { documentBackground: options.documentBackground } : {}),
+    columns: resolveColumnCount(activeColumns) > 1 ? resolveColumnLayout(activeColumns) : undefined,
+  };
+  writeTableLayoutResumeCheckpoints(layout, tableResumeCheckpoints);
+  return layout;
+}
+
+export function layoutDocument(blocks: FlowBlock[], measures: Measure[], options: LayoutOptions = {}): Layout {
+  const steps = layoutDocumentSteps(blocks, measures, options, null);
+  while (true) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+export async function layoutDocumentCooperatively(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  options: LayoutOptions = {},
+  execution?: LayoutExecutionControl,
+): Promise<Layout> {
+  const steps = layoutDocumentSteps(blocks, measures, options, layoutExecutionCheckpointEveryBlocks(execution));
+  try {
+    while (true) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      await checkpointLayoutExecution(execution, step.value);
+    }
+  } finally {
+    steps.return?.(undefined as never);
+  }
+}
+
+export type LayoutContinuationResume = {
+  nextBlockIndex: number;
+  nextPageIndex: number;
+  pageIndex: number;
+  checkpointIdentity: object;
+  paragraphLineIndex?: number;
+  tableRowIndex?: number;
+};
+
+export type LayoutContinuationBatch = {
+  layout: Layout;
+  pageRange: { startPageIndex: number; endPageIndexExclusive: number };
+  status: 'pending' | 'complete';
+  resume: LayoutContinuationResume;
+  completeReason?: string;
+};
+
+export type LayoutDocumentContinuation = {
+  advance(input?: { pageCount?: number; execution?: LayoutExecutionControl }): Promise<LayoutContinuationBatch>;
+  dispose(): void;
+};
+
+function paginationOptionsPublicationBlocker(options: LayoutOptions, includePageBoundary = true): string | null {
+  const notes = options.footnotes as { refs?: unknown; blocksById?: unknown } | undefined;
+  const footnotesAbsent =
+    !notes ||
+    (Array.isArray(notes.refs) &&
+      notes.refs.length === 0 &&
+      notes.blocksById instanceof Map &&
+      notes.blocksById.size === 0);
+  if (includePageBoundary && options.pageBoundary) return 'page-boundary';
+  if (!footnotesAbsent) return 'footnotes';
+  if (options.footnotePageFlow) return 'footnote-page-flow';
+  if (resolveColumnCount(options.columns) > 1 || resolveColumnCount(options.startContext?.activeColumns) > 1)
+    return 'columns';
+  if (options.sectionMetadata?.some((section) => section.vAlign && section.vAlign !== 'top'))
+    return 'section-vertical-alignment';
+  return null;
+}
+
+function paginationBlockPublicationBlocker(
+  blocks: readonly FlowBlock[],
+  index: number,
+  block: FlowBlock,
+): string | null {
+  if (splitLineBreakAnchorCarrierMode(blocks, index) === 'spaced') return 'deferred-spaced-anchor-carrier';
+  if (block.kind === 'drawing' && (block.anchor?.isAnchored !== true || block.wrap?.type !== 'None'))
+    return 'drawing-wrap';
+  if (block.kind === 'image' && block.anchor?.isAnchored === true && block.wrap?.type !== 'None') return 'image-wrap';
+  if (block.kind === 'table' && block.anchor?.isAnchored === true && isPageRelativeAnchor(block))
+    return 'page-relative-anchored-table';
+  if (block.kind === 'sectionBreak') {
+    if (block.vAlign != null && block.vAlign !== 'top') return 'section-break-vertical-alignment';
+    if (resolveColumnCount(block.columns) > 1) return 'section-break-columns';
+  }
+  if (block.kind === 'paragraph' && isPagePositionedParagraphFrame(block.attrs?.frame))
+    return 'positioned-paragraph-frame';
+  return null;
+}
+
+export function createLayoutDocumentContinuation(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  options: LayoutOptions = {},
+  execution?: LayoutExecutionControl,
+): LayoutDocumentContinuation {
+  const identity = Object.freeze({});
+  const sealedPages: Page[] = [];
+  const pendingBlankPages: Page[] = [];
+  let sealedBlockCheckpoints = new Map<string, import('@superdoc/contracts').LayoutBlockResumeCheckpoint>();
+  let sealedTableCheckpoints = new Map<string, readonly TableLayoutResumeCheckpoint[]>();
+  const sealedPageStartColumns = new Map<number, ColumnLayout>();
+  const blockIndexById = new Map<string, number>();
+  const pageBorders = new Map<number, SectionPageBorders>();
+  const pageOffset = options.startContext?.pageNumberOffset ?? 0;
+  let publicationBlocker = paginationOptionsPublicationBlocker(options);
+  let seal = false;
+  const preflight: ContinuationInputPreflight = {
+    blockIndexById,
+    pageBorders,
+    publicationBlocker,
+    complete(blocker) {
+      publicationBlocker = blocker;
+      seal = blocker == null;
+    },
+  };
+  const capture: NonNullable<Parameters<typeof layoutDocumentSteps>[4]> = (
+    page,
+    state,
+    blockCheckpoints,
+    tableCheckpoints,
+    pageStartColumns,
+  ) => {
+    const snapshot = clonePlain(page);
+    snapshot.pageBorders = pageBordersForPage(pageBorders, snapshot);
+    if (state.constraintBoundaries.length > 0) {
+      snapshot.columnRegions = [
+        {
+          yStart: state.topMargin,
+          yEnd: state.constraintBoundaries[0].y,
+          columns: state.page.columns ?? { count: 1, gap: 0 },
+        },
+        ...state.constraintBoundaries.map((boundary, index) => ({
+          yStart: boundary.y,
+          yEnd: state.constraintBoundaries[index + 1]?.y ?? state.contentBottom,
+          columns: resolveColumnLayout(boundary.columns),
+        })),
+      ];
+    }
+    if (snapshot.fragments.length === 0 && (snapshot.footnoteReserved ?? 0) === 0) {
+      pendingBlankPages.push(snapshot);
+      return;
+    }
+    const firstNewPageIndex = sealedPages.length;
+    for (const page of pendingBlankPages) sealedPages.push(page);
+    pendingBlankPages.length = 0;
+    sealedPages.push(snapshot);
+    for (let pageIndex = firstNewPageIndex; pageIndex < sealedPages.length; pageIndex += 1) {
+      const columns = pageStartColumns.get(pageIndex);
+      if (columns) sealedPageStartColumns.set(pageIndex, columns);
+    }
+    sealedBlockCheckpoints = new Map(
+      Array.from(blockCheckpoints).filter(([, checkpoint]) => checkpoint.pageIndex < sealedPages.length),
+    );
+    sealedTableCheckpoints = new Map(
+      Array.from(
+        tableCheckpoints,
+        ([id, checkpoints]) =>
+          [id, checkpoints.filter((checkpoint) => checkpoint.pageIndex < sealedPages.length)] as const,
+      ),
+    );
+  };
+  const steps = layoutDocumentSteps(
+    blocks,
+    measures,
+    options,
+    layoutExecutionCheckpointEveryBlocks(execution),
+    capture,
+    preflight,
+  );
+  let complete: Layout | null = null;
+  let returnedPages = 0;
+  let disposed = false;
+  let advancing = false;
+  const resume = (pages: readonly Page[], done: boolean): LayoutContinuationResume => {
+    const nextPageIndex = pageOffset + pages.length;
+    const cursor: LayoutContinuationResume = {
+      nextBlockIndex: done ? blocks.length : 0,
+      nextPageIndex,
+      pageIndex: nextPageIndex,
+      checkpointIdentity: identity,
+    };
+    const fragments = pages[pages.length - 1]?.fragments;
+    const last = fragments?.[fragments.length - 1];
+    const index = last ? blockIndexById.get(last.blockId) : undefined;
+    if (!done && index != null && last) {
+      cursor.nextBlockIndex = index + 1;
+      if ((last.kind === 'para' || last.kind === 'list-item') && measures[index]?.kind === 'paragraph') {
+        const line = last.toLine;
+        if (line < (measures[index] as ParagraphMeasure).lines.length) {
+          cursor.nextBlockIndex = index;
+          cursor.paragraphLineIndex = line;
+        }
+      } else if (last.kind === 'table' && blocks[index]?.kind === 'table') {
+        if (last.continuesOnNext) {
+          cursor.nextBlockIndex = index;
+          cursor.tableRowIndex = last.partialRow && !last.partialRow.isLastPart ? last.partialRow.rowIndex : last.toRow;
+        }
+      }
+    }
+    return cursor;
+  };
+  return {
+    async advance(input = {}) {
+      if (disposed) throw new Error('Layout continuation is disposed');
+      if (advancing) throw new Error('Layout continuation already has an active advance');
+      advancing = true;
+      const control = input.execution ?? execution;
+      const first = returnedPages;
+      const pageCount = Math.max(1, Math.floor(input.pageCount ?? 1));
+      try {
+        while (!complete && (!seal || sealedPages.length < first + pageCount)) {
+          throwIfLayoutExecutionAborted(control);
+          const step = steps.next();
+          if (step.done) complete = step.value;
+          else await checkpointLayoutExecution(control, step.value);
+          if (disposed) throw new Error('Layout continuation is disposed');
+        }
+        const layout: Layout = complete ?? {
+          pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
+          pages: sealedPages.slice(),
+          blockResumeCheckpoints: sealedBlockCheckpoints,
+          pageStartColumns: new Map(sealedPageStartColumns),
+          ...(options.documentBackground ? { documentBackground: options.documentBackground } : {}),
+        };
+        if (!complete) writeTableLayoutResumeCheckpoints(layout, sealedTableCheckpoints);
+        returnedPages = layout.pages.length;
+        return {
+          layout,
+          pageRange: { startPageIndex: pageOffset + first, endPageIndexExclusive: pageOffset + returnedPages },
+          status: complete ? 'complete' : 'pending',
+          resume: resume(layout.pages, complete != null),
+          ...(!seal ? { completeReason: `post-pagination-dependency:${publicationBlocker}` } : {}),
+        };
+      } catch (error) {
+        if (!control?.signal?.aborted) {
+          disposed = true;
+          steps.return(undefined as never);
+        }
+        throw error;
+      } finally {
+        advancing = false;
+      }
+    },
+    dispose() {
+      disposed = true;
+      steps.return(undefined as never);
+    },
+  };
+}
+
+export type LayoutRangeBoundaryPolicy = 'conservative-context' | 'overscan' | 'degraded-on-incomplete-state';
+
+export type LayoutRangeExactness = 'exact' | 'pending-layout' | 'degraded-unsupported' | 'stale';
+
+export type LayoutRangeSourceRange = {
+  startOrdinal: number;
+  endOrdinalExclusive: number;
+};
+
+export type LayoutRangePage = {
+  pageIndex: number;
+  page: Page;
+  sourceRange: LayoutRangeSourceRange | null;
+};
+
+export type LayoutRangeCheckpoint = {
+  pageIndex: number;
+  sourceOrdinal: number;
+  pageNumber?: number;
+  pageTopPx?: number;
+  pageSize?: PageSize;
+  margins?: Margins;
+  activeColumns?: ColumnLayout;
+};
+
+export type LayoutRangeInput = {
+  sourceSegment: {
+    blocks: readonly FlowBlock[];
+    measures: readonly Measure[];
+    sourceRange: LayoutRangeSourceRange;
+  };
+  startingCheckpoint: LayoutRangeCheckpoint | null;
+  pageRange: { startPageIndex: number; endPageIndexExclusive: number };
+  pageCountBudget?: number;
+  ordinalBudget?: number;
+  boundaryPolicy?: LayoutRangeBoundaryPolicy;
+  overscanBeforePages?: number;
+  overscanAfterPages?: number;
+  options?: LayoutOptions;
+};
+
+export type LayoutRangeResult = {
+  layout: Layout;
+  pages: readonly LayoutRangePage[];
+  endingCheckpoint: LayoutRangeCheckpoint | null;
+  exactness: LayoutRangeExactness;
+  diagnostics: readonly string[];
+};
+
+export function layoutDocumentRange(input: LayoutRangeInput): LayoutRangeResult {
+  const diagnostics: string[] = [];
+  const boundaryPolicy = input.boundaryPolicy ?? 'conservative-context';
+  const pageRange = normalizePageRange(input.pageRange);
+  const sourceRange = normalizeSourceRange(input.sourceSegment.sourceRange);
+  const startingCheckpoint =
+    input.startingCheckpoint ?? implicitInitialCheckpoint(pageRange, sourceRange, input.options);
+  const pageSize = input.options?.pageSize ?? startingCheckpoint?.pageSize ?? DEFAULT_PAGE_SIZE;
+  const margins = input.options?.margins ?? startingCheckpoint?.margins ?? DEFAULT_MARGINS;
+  const pageCountBudget = positiveIntegerOrNull(input.pageCountBudget);
+  const ordinalBudget = positiveIntegerOrNull(input.ordinalBudget);
+  const blocks = input.sourceSegment.blocks.slice(0, ordinalBudget ?? input.sourceSegment.blocks.length);
+  const measures = input.sourceSegment.measures.slice(0, blocks.length);
+
+  if (input.sourceSegment.blocks.length !== input.sourceSegment.measures.length) {
+    throw new Error(
+      `layoutDocumentRange expected measures for every segment block (blocks=${input.sourceSegment.blocks.length}, measures=${input.sourceSegment.measures.length})`,
+    );
+  }
+  if (pageRange.endPageIndexExclusive <= pageRange.startPageIndex) {
+    return emptyLayoutRangeResult(pageSize, null, 'pending-layout', ['empty-page-range']);
+  }
+  if (blocks.length === 0) {
+    return emptyLayoutRangeResult(pageSize, startingCheckpoint, 'pending-layout', ['empty-source-segment']);
+  }
+  if (!startingCheckpoint) {
+    return emptyLayoutRangeResult(pageSize, null, 'degraded-unsupported', [
+      `range-boundary-incomplete:${boundaryPolicy}`,
+    ]);
+  }
+
+  const boundaryFailure = validateRangeBoundary(startingCheckpoint, pageRange, sourceRange, boundaryPolicy);
+  if (boundaryFailure) {
+    return emptyLayoutRangeResult(pageSize, startingCheckpoint, boundaryFailure.exactness, [boundaryFailure.reason]);
+  }
+
+  const unsupportedBlock = blocks.find((block) => unsupportedRangeBlockReason(block) != null);
+  if (unsupportedBlock) {
+    return emptyLayoutRangeResult(pageSize, startingCheckpoint, 'degraded-unsupported', [
+      unsupportedRangeBlockReason(unsupportedBlock) ?? 'unsupported-range-layout-block',
+    ]);
+  }
+
+  diagnostics.push(
+    `range-layout-source:checkpoint:${startingCheckpoint.pageIndex}:${startingCheckpoint.sourceOrdinal}`,
+  );
+  if (boundaryPolicy === 'overscan') {
+    diagnostics.push(
+      `range-layout-overscan:${nonNegativeIntegerValue(input.overscanBeforePages)}:${nonNegativeIntegerValue(
+        input.overscanAfterPages,
+      )}`,
+    );
+  }
+
+  const segmentLayout = layoutDocument([...blocks], [...measures], {
+    ...input.options,
+    pageSize,
+    margins,
+    columns: input.options?.columns ?? startingCheckpoint.activeColumns,
+  });
+  const effectiveRange = applyRangeOverscan(pageRange, input);
+  const mappedPages = segmentLayout.pages
+    .slice(0, pageCountBudget ?? segmentLayout.pages.length)
+    .map((page, localPageIndex) => remapRangePage(page, startingCheckpoint, localPageIndex, sourceRange, blocks))
+    .filter(
+      (page) =>
+        page.pageIndex >= effectiveRange.startPageIndex && page.pageIndex < effectiveRange.endPageIndexExclusive,
+    );
+
+  const layout: Layout = {
+    ...segmentLayout,
+    pageSize,
+    pages: mappedPages.map((page) => page.page),
+  };
+  delete layout.pageStartColumns;
+  return {
+    layout,
+    pages: mappedPages,
+    endingCheckpoint: buildEndingRangeCheckpoint(
+      startingCheckpoint,
+      mappedPages[mappedPages.length - 1] ?? null,
+      sourceRange,
+      pageSize,
+      margins,
+    ),
+    exactness: 'exact',
+    diagnostics,
+  };
+}
+
+function emptyLayoutRangeResult(
+  pageSize: PageSize,
+  checkpoint: LayoutRangeCheckpoint | null,
+  exactness: LayoutRangeExactness,
+  diagnostics: readonly string[],
+): LayoutRangeResult {
+  return {
+    layout: { pageSize, pages: [] },
+    pages: [],
+    endingCheckpoint: checkpoint,
+    exactness,
+    diagnostics,
+  };
+}
+
+function implicitInitialCheckpoint(
+  pageRange: { startPageIndex: number; endPageIndexExclusive: number },
+  sourceRange: LayoutRangeSourceRange,
+  options: LayoutOptions | undefined,
+): LayoutRangeCheckpoint | null {
+  if (pageRange.startPageIndex !== 0 || sourceRange.startOrdinal !== 0) return null;
+  return {
+    pageIndex: 0,
+    sourceOrdinal: 0,
+    pageNumber: 1,
+    pageTopPx: 0,
+    pageSize: options?.pageSize,
+    margins: options?.margins,
+    activeColumns: options?.columns,
+  };
+}
+
+function validateRangeBoundary(
+  checkpoint: LayoutRangeCheckpoint,
+  pageRange: { startPageIndex: number; endPageIndexExclusive: number },
+  sourceRange: LayoutRangeSourceRange,
+  boundaryPolicy: LayoutRangeBoundaryPolicy,
+): { exactness: LayoutRangeExactness; reason: string } | null {
+  if (checkpoint.pageIndex > pageRange.startPageIndex) {
+    return {
+      exactness: 'degraded-unsupported',
+      reason: `range-boundary-after-target:${checkpoint.pageIndex}:${pageRange.startPageIndex}`,
+    };
+  }
+  if (checkpoint.sourceOrdinal > sourceRange.startOrdinal) {
+    return {
+      exactness: 'degraded-unsupported',
+      reason: `range-boundary-after-source:${checkpoint.sourceOrdinal}:${sourceRange.startOrdinal}`,
+    };
+  }
+  if (checkpoint.pageIndex < pageRange.startPageIndex && checkpoint.sourceOrdinal < sourceRange.startOrdinal) {
+    return {
+      exactness: 'degraded-unsupported',
+      reason: `range-boundary-missing-preceding-context:${boundaryPolicy}:${checkpoint.sourceOrdinal}:${sourceRange.startOrdinal}`,
+    };
+  }
+  if (checkpoint.sourceOrdinal < sourceRange.startOrdinal) {
+    return {
+      exactness: 'degraded-unsupported',
+      reason: `range-boundary-missing-source-prefix:${boundaryPolicy}:${checkpoint.sourceOrdinal}:${sourceRange.startOrdinal}`,
+    };
+  }
+  return null;
+}
+
+function unsupportedRangeBlockReason(block: FlowBlock): string | null {
+  switch (block.kind) {
+    case 'paragraph':
+    case 'pageBreak':
+    case 'columnBreak':
+    case 'image':
+    case 'list':
+    case 'sectionBreak':
+      return null;
+    case 'drawing':
+      return `unsupported-range-layout-block:drawing:${block.id}`;
+    case 'table':
+      return `unsupported-range-layout-block:table:${block.id}`;
+    default: {
+      const unknownBlock = block as FlowBlock & { kind: string; id?: string };
+      return `unsupported-range-layout-block:${unknownBlock.kind}:${unknownBlock.id ?? 'unknown'}`;
+    }
+  }
+}
+
+function remapRangePage(
+  page: Page,
+  checkpoint: LayoutRangeCheckpoint,
+  localPageIndex: number,
+  segmentSourceRange: LayoutRangeSourceRange,
+  blocks: readonly FlowBlock[],
+): LayoutRangePage {
+  const pageIndex = checkpoint.pageIndex + localPageIndex;
+  const pageNumber = (finiteNumberOrNull(checkpoint.pageNumber) ?? checkpoint.pageIndex + 1) + localPageIndex;
+  const mappedPage = clonePlain(page);
+  mappedPage.number = pageNumber;
+  const displayNumber = finiteNumberOrNull(mappedPage.displayNumber);
+  if (displayNumber != null) mappedPage.displayNumber = pageNumber;
+  const effectivePageNumber = finiteNumberOrNull(mappedPage.effectivePageNumber);
+  if (effectivePageNumber != null) mappedPage.effectivePageNumber = pageNumber;
+  if (typeof mappedPage.numberText === 'string') mappedPage.numberText = String(pageNumber);
+  return {
+    pageIndex,
+    page: mappedPage,
+    sourceRange: sourceRangeForRangePage(mappedPage, segmentSourceRange, blocks),
+  };
+}
+
+function sourceRangeForRangePage(
+  page: Page,
+  segmentSourceRange: LayoutRangeSourceRange,
+  blocks: readonly FlowBlock[],
+): LayoutRangeSourceRange | null {
+  const ordinalByBlockId = new Map<string, number>();
+  blocks.forEach((block, index) => {
+    ordinalByBlockId.set(block.id, segmentSourceRange.startOrdinal + index);
+  });
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const fragment of page.fragments) {
+    const ordinal = ordinalByBlockId.get(fragment.blockId);
+    if (ordinal == null) continue;
+    min = Math.min(min, ordinal);
+    max = Math.max(max, ordinal);
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+  return { startOrdinal: min, endOrdinalExclusive: max + 1 };
+}
+
+function buildEndingRangeCheckpoint(
+  checkpoint: LayoutRangeCheckpoint,
+  lastPage: LayoutRangePage | null,
+  sourceRange: LayoutRangeSourceRange,
+  pageSize: PageSize,
+  margins: Margins,
+): LayoutRangeCheckpoint {
+  const nextPageIndex = lastPage ? lastPage.pageIndex + 1 : checkpoint.pageIndex;
+  return {
+    ...checkpoint,
+    pageIndex: nextPageIndex,
+    pageNumber: lastPage ? lastPage.page.number + 1 : checkpoint.pageNumber,
+    pageTopPx: nextPageIndex * pageSize.h,
+    pageSize,
+    margins,
+    sourceOrdinal: sourceRange.endOrdinalExclusive,
+  };
+}
+
+function applyRangeOverscan(
+  pageRange: { startPageIndex: number; endPageIndexExclusive: number },
+  input: LayoutRangeInput,
+): { startPageIndex: number; endPageIndexExclusive: number } {
+  if (input.boundaryPolicy !== 'overscan') return pageRange;
+  return {
+    startPageIndex: Math.max(0, pageRange.startPageIndex - nonNegativeIntegerValue(input.overscanBeforePages)),
+    endPageIndexExclusive: pageRange.endPageIndexExclusive + nonNegativeIntegerValue(input.overscanAfterPages),
+  };
+}
+
+function normalizePageRange(pageRange: { startPageIndex: number; endPageIndexExclusive: number }): {
+  startPageIndex: number;
+  endPageIndexExclusive: number;
+} {
+  const startPageIndex = nonNegativeIntegerValue(pageRange.startPageIndex);
+  const endPageIndexExclusive = nonNegativeIntegerValue(pageRange.endPageIndexExclusive);
+  return { startPageIndex, endPageIndexExclusive };
+}
+
+function normalizeSourceRange(sourceRange: LayoutRangeSourceRange): LayoutRangeSourceRange {
+  const startOrdinal = nonNegativeIntegerValue(sourceRange.startOrdinal);
+  const endOrdinalExclusive = Math.max(startOrdinal, nonNegativeIntegerValue(sourceRange.endOrdinalExclusive));
+  return { startOrdinal, endOrdinalExclusive };
+}
+
+function positiveIntegerOrNull(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const next = Math.floor(value);
+  return next > 0 ? next : null;
+}
+
+function nonNegativeIntegerValue(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
+function finiteNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function clonePlain<T>(value: T): T {
+  try {
+    return structuredClone(value);
+  } catch {
+    return JSON.parse(JSON.stringify(value)) as T;
+  }
+}
+
+function maxFlowAffectingFloatingTableBottom(
+  page: Page,
+  blockById: ReadonlyMap<string, FlowBlock>,
+  measureById: ReadonlyMap<string, Measure | undefined>,
+): number {
+  let maxBottom = 0;
+  for (const fragment of page.fragments) {
+    if (fragment.kind !== 'table') continue;
+    const block = blockById.get(fragment.blockId);
+    const measure = measureById.get(fragment.blockId);
+    if (block?.kind !== 'table' || measure?.kind !== 'table') continue;
+    if (block.anchor?.isAnchored !== true) continue;
+    if ((block.wrap?.type ?? 'None') === 'None') continue;
+    const bottom = computeFragmentBottom(fragment, block, measure) + (block.wrap?.distBottom ?? 0);
+    maxBottom = Math.max(maxBottom, bottom);
+  }
+  return maxBottom;
+}
+
+export function layoutHeaderFooter(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  constraints: HeaderFooterConstraints,
+  kind?: 'header' | 'footer',
+  remeasureParagraph?: LayoutOptions['remeasureParagraph'],
+): HeaderFooterLayout {
+  const prepared = prepareHeaderFooterLayout(blocks, measures, constraints, kind, remeasureParagraph);
+  if (prepared.empty) return { pages: [], height: 0 };
+  let layout: Layout;
+  try {
+    layout = layoutDocument(blocks, measures, prepared.options);
+  } finally {
+    Reflect.deleteProperty(prepared.options, V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER);
+  }
+  return finalizeHeaderFooterLayout(layout, blocks, measures, constraints, prepared.height, kind);
+}
+
+export async function layoutHeaderFooterCooperatively(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  constraints: HeaderFooterConstraints,
+  kind?: 'header' | 'footer',
+  remeasureParagraph?: LayoutOptions['remeasureParagraph'],
+  execution?: LayoutExecutionControl,
+): Promise<HeaderFooterLayout> {
+  const prepared = prepareHeaderFooterLayout(blocks, measures, constraints, kind, remeasureParagraph);
+  if (prepared.empty) return { pages: [], height: 0 };
+  let layout: Layout;
+  try {
+    layout = await layoutDocumentCooperatively(blocks, measures, prepared.options, execution);
+  } finally {
+    Reflect.deleteProperty(prepared.options, V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER);
+  }
+  await checkpointLayoutExecution(execution, {
+    phase: 'header-footer:page',
+    index: 0,
+    total: layout.pages.length,
+  });
+  return finalizeHeaderFooterLayout(layout, blocks, measures, constraints, prepared.height, kind);
+}
+
+function prepareHeaderFooterLayout(
+  blocks: FlowBlock[],
+  measures: Measure[],
+  constraints: HeaderFooterConstraints,
+  kind: 'header' | 'footer' | undefined,
+  remeasureParagraph: LayoutOptions['remeasureParagraph'],
+): { empty: boolean; height: number; options: LayoutOptions } {
+  if (blocks.length !== measures.length) {
+    throw new Error(
+      `layoutHeaderFooter expected measures for every block (blocks=${blocks.length}, measures=${measures.length})`,
+    );
+  }
+  const width = Number(constraints?.width);
+  const height = Number(constraints?.height);
+  if (!Number.isFinite(width) || width <= 0) {
+    throw new Error('layoutHeaderFooter: width must be positive');
+  }
+  if (!Number.isFinite(height) || height <= 0) {
+    return { empty: true, height: 0, options: {} };
+  }
+
+  const nonFlowPositionedParagraphFrameIds = collectNonFlowPagePositionedParagraphFrameIds(
+    blocks,
+    measures,
+    kind,
+    constraints,
+  );
+  const options: LayoutOptions = {
+    pageSize: { w: width, h: height },
+    margins: { top: 0, right: 0, bottom: 0, left: 0 },
+    allowParagraphlessAnchoredTableFallback: false,
+    allowSectionBreakOnlyPageFallback: false,
+    remeasureParagraph,
+    nonFlowPositionedParagraphFrameIds,
+    ...(typeof constraints.pageHeight === 'number' &&
+    Number.isFinite(constraints.pageHeight) &&
+    constraints.pageHeight > 0
+      ? { pagePositionedTableFitHeight: constraints.pageHeight }
+      : {}),
+  };
+  const renderDiagnosticOwner: unknown = Reflect.get(constraints, V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER);
+  if (renderDiagnosticOwner) {
+    Object.defineProperty(options, V2_RENDER_DIAGNOSTIC_PAGINATION_OWNER, {
+      configurable: true,
+      enumerable: false,
+      value: renderDiagnosticOwner,
+    });
+  }
+  return {
+    empty: false,
+    height,
+    options,
+  };
+}
+
+function normalizeColumns(input: ColumnLayout | undefined, contentWidth: number): NormalizedColumns {
+  return normalizeColumnLayout(input, contentWidth, COLUMN_EPSILON);
+}
+
+function toBalancingColumns(normalized: NormalizedColumns): SectionColumnLayout {
+  return {
+    count: normalized.count,
+    gap: normalized.gap,
+    width: normalized.width,
+    ...(Array.isArray(normalized.widths) ? { widths: normalized.widths } : {}),
+    ...(Array.isArray(normalized.gaps) ? { gaps: normalized.gaps } : {}),
+    ...(normalized.equalWidth !== undefined ? { equalWidth: normalized.equalWidth } : {}),
+    ...(normalized.direction !== undefined ? { direction: normalized.direction } : {}),
+    ...(normalized.contentWidth !== undefined ? { contentWidth: normalized.contentWidth } : {}),
+  };
+}
+
+const _buildMeasureMap = (blocks: FlowBlock[], measures: Measure[]): Map<string, Measure> => {
+  const map = new Map<string, Measure>();
+  blocks.forEach((block, index) => {
+    const measure = measures[index];
+    if (measure) {
+      map.set(block.id, measure);
+    }
+  });
+  return map;
+};
+
+const _computeContentBounds = (
+  pages: Page[],
+  blocks: FlowBlock[],
+  measureMap: Map<string, Measure>,
+): { minY: number; maxY: number; height: number } => {
+  let minY = 0;
+  let maxY = 0;
+
+  const blockMap = new Map<string, FlowBlock>();
+  blocks.forEach((block) => {
+    blockMap.set(block.id, block);
+  });
+
+  pages.forEach((page) => {
+    page.fragments.forEach((fragment) => {
+      const block = blockMap.get(fragment.blockId);
+      const measure = measureMap.get(fragment.blockId);
+
+      if (fragment.y < minY) {
+        minY = fragment.y;
+      }
+
+      let fragmentBottom = fragment.y;
+
+      if (fragment.kind === 'para') {
+        const paraBlock = block as ParagraphBlock | undefined;
+        const paraMeasure = measure as ParagraphMeasure | undefined;
+
+        if (paraMeasure) {
+          const linesHeight = sumLineHeights(paraMeasure, fragment.fromLine, fragment.toLine);
+          fragmentBottom += linesHeight;
+
+          if (paraBlock?.attrs?.spacing && fragment.toLine === paraMeasure.lines.length) {
+            const spacingAfter = Math.max(0, Number(paraBlock.attrs.spacing.after ?? 0));
+            fragmentBottom += spacingAfter;
+          }
+        }
+      } else if (fragment.kind === 'image') {
+        const imgHeight =
+          typeof fragment.height === 'number' ? fragment.height : ((measure as ImageMeasure | undefined)?.height ?? 0);
+        fragmentBottom += imgHeight;
+      } else if (fragment.kind === 'drawing') {
+        const drawingHeight =
+          typeof fragment.height === 'number'
+            ? fragment.height
+            : ((measure as DrawingMeasure | undefined)?.height ?? 0);
+        fragmentBottom += drawingHeight;
+      } else if (fragment.kind === 'list-item') {
+        const listMeasure = measure as ListMeasure | undefined;
+        if (listMeasure) {
+          const item = listMeasure.items.find((it) => it.itemId === fragment.itemId);
+          if (item?.paragraph) {
+            fragmentBottom += sumLineHeights(item.paragraph, fragment.fromLine, fragment.toLine);
+          }
+        }
+      }
+
+      if (fragmentBottom > maxY) {
+        maxY = fragmentBottom;
+      }
+    });
+  });
+
+  return {
+    minY,
+    maxY,
+    height: maxY - minY,
+  };
+};
+
+const _computeUsedHeight = (pages: Page[], measureMap: Map<string, Measure>): number => {
+  let maxHeight = 0;
+  pages.forEach((page) => {
+    page.fragments.forEach((fragment) => {
+      const height = fragmentHeight(fragment, measureMap);
+      const bottom = fragment.y + height;
+      if (bottom > maxHeight) {
+        maxHeight = bottom;
+      }
+    });
+  });
+  return maxHeight;
+};
+
+const fragmentHeight = (fragment: Fragment, measureMap: Map<string, Measure>): number => {
+  if (fragment.kind === 'para') {
+    const measure = measureMap.get(fragment.blockId);
+    if (!measure || measure.kind !== 'paragraph') {
+      return 0;
+    }
+    return sumLineHeights(measure, fragment.fromLine, fragment.toLine);
+  }
+  if (fragment.kind === 'image') {
+    if (typeof fragment.height === 'number') {
+      return fragment.height;
+    }
+    const measure = measureMap.get(fragment.blockId);
+    if (measure && measure.kind === 'image') {
+      return measure.height;
+    }
+    return 0;
+  }
+  if (fragment.kind === 'drawing') {
+    if (typeof fragment.height === 'number') {
+      return fragment.height;
+    }
+    const measure = measureMap.get(fragment.blockId);
+    if (measure && measure.kind === 'drawing') {
+      return measure.height;
+    }
+    return 0;
+  }
+  return 0;
+};
+
+const sumLineHeights = (measure: ParagraphMeasure, fromLine: number, toLine: number): number => {
+  let sum = 0;
+  for (let index = fromLine; index < toLine; index += 1) {
+    sum += measure.lines[index]?.lineHeight ?? 0;
+  }
+  return sum;
+};
+
+export { buildAnchorMap, resolvePageRefTokens, getTocBlocksForRemeasurement } from './resolvePageRefs.js';
+
+export {
+  buildChapterContextByPage,
+  buildChapterContextByPageCooperatively,
+  computeDisplayPageNumber,
+  computeDisplayPageNumberCooperatively,
+  formatPageNumber,
+  formatPageNumberFieldValue,
+  formatSectionPageNumberText,
+  normalizeChapterMarkerText,
+} from './pageNumbering.js';
+export type { ChapterPageInfo, DisplayPageInfo, PageNumberFormat } from './pageNumbering.js';
+
+export { resolvePageNumberTokens, resolvePageNumberTokensCooperatively } from './resolvePageTokens.js';
+export type { NumberingContext, ResolvePageTokensResult, ResolvePageTokensOptions } from './resolvePageTokens.js';
+
+export {
+  getCellLines,
+  getEmbeddedRowLines,
+  resolveTableFrame,
+  resolveRenderedTableWidth,
+  generateFragmentMetadata,
+} from './layout-table.js';
+export { describeCellRenderBlocks, computeCellSliceContentHeight } from './table-cell-slice.js';
+export {
+  readTableLayoutResumeCheckpoints,
+  writeTableLayoutResume,
+  writeTableLayoutResumeCheckpoints,
+} from './table-resume.js';
+export type { TableLayoutResumeCheckpoint, TableLayoutResumeInput } from './table-resume.js';
+export type { TableLayoutCursor, TableLayoutStep } from './layout-table.js';
+export { layoutTextboxContent, resolveTextboxContentMeasures } from './layout-textbox.js';
+
+export { SINGLE_COLUMN_DEFAULT } from './section-breaks.js';
+export { checkpointLayoutExecution, throwIfLayoutExecutionAborted } from './execution.js';
+export type { LayoutExecutionCheckpoint, LayoutExecutionControl, LayoutExecutionPhase } from './execution.js';

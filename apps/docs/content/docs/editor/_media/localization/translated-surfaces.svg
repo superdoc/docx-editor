@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="460" viewBox="0 0 860 460" role="img" aria-labelledby="title desc">
+  <title id="title">Built-in surfaces that follow locale</title>
+  <desc id="desc">A sketch of the Editor marks each translated surface: the toolbar with its dropdowns and style list; link, page-number, AI writer, and watermark popups; search and replace; the context menu and its panels; comments and their timestamps; tracked-change labels; table, bookmark, and cross-reference dialogs; and header and footer labels. The loading screen and the accessible names of links, text boxes, and line breaks follow locale too. Text in the document does not change.</desc>
+  <rect width="860" height="460" rx="14" fill="#FAFAFA"/>
+  <g font-family="Inter, Arial, sans-serif" fill="#212121">
+    <rect x="30" y="30" width="500" height="400" rx="9" fill="#F5F5FA" stroke="#DBDBDB"/>
+    <path d="M30 70h500" stroke="#DBDBDB"/>
+    <rect x="31" y="31" width="498" height="39" rx="8" fill="#FFFFFF"/>
+    <g fill="#ECECEE">
+      <rect x="48" y="42" width="58" height="16" rx="4"/>
+      <rect x="114" y="42" width="16" height="16" rx="4"/>
+      <rect x="136" y="42" width="16" height="16" rx="4"/>
+      <rect x="158" y="42" width="16" height="16" rx="4"/>
+      <rect x="186" y="42" width="16" height="16" rx="4"/>
+      <rect x="208" y="42" width="16" height="16" rx="4"/>
+      <rect x="490" y="42" width="16" height="16" rx="4"/>
+    </g>
+    <rect x="60" y="86" width="290" height="334" rx="2" fill="#FFFFFF" stroke="#ECECEE"/>
+    <path d="M76 128h258" stroke="#B3C9FF" stroke-dasharray="4 4"/>
+    <rect x="76" y="132" width="44" height="16" rx="3" fill="#EEF4FF"/>
+    <text x="98" y="144" font-size="10" text-anchor="middle" fill="#0B3399">Header</text>
+    <g fill="#ECECEE">
+      <rect x="76" y="166" width="180" height="8" rx="4"/>
+      <rect x="76" y="186" width="240" height="8" rx="4"/>
+      <rect x="76" y="206" width="60" height="8" rx="4"/>
+      <rect x="196" y="206" width="110" height="8" rx="4"/>
+      <rect x="76" y="226" width="150" height="8" rx="4"/>
+    </g>
+    <rect x="140" y="206" width="24" height="8" rx="2" fill="#F7C9D6"/>
+    <path d="M140 210h24" stroke="#CB0E47" stroke-width="1.5"/>
+    <rect x="166" y="206" width="26" height="8" rx="2" fill="#C8E6D3"/>
+    <path d="M166 216h26" stroke="#00853D" stroke-width="1.5"/>
+    <rect x="110" y="74" width="110" height="44" rx="6" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <rect x="120" y="84" width="60" height="8" rx="4" fill="#ECECEE"/>
+    <rect x="120" y="100" width="90" height="10" rx="3" fill="#F5F5FA" stroke="#ECECEE"/>
+    <rect x="250" y="80" width="100" height="26" rx="6" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <rect x="262" y="89" width="74" height="8" rx="4" fill="#ECECEE"/>
+    <rect x="222" y="244" width="116" height="104" rx="6" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <g fill="#ECECEE">
+      <rect x="234" y="258" width="70" height="7" rx="3"/>
+      <rect x="234" y="276" width="86" height="7" rx="3"/>
+      <rect x="234" y="294" width="56" height="7" rx="3"/>
+      <rect x="234" y="312" width="78" height="7" rx="3"/>
+      <rect x="234" y="330" width="64" height="7" rx="3"/>
+    </g>
+    <rect x="76" y="300" width="120" height="96" rx="6" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <g fill="#ECECEE">
+      <rect x="88" y="314" width="64" height="8" rx="4"/>
+      <rect x="88" y="334" width="40" height="12" rx="2"/>
+      <rect x="134" y="334" width="40" height="12" rx="2"/>
+      <rect x="88" y="352" width="40" height="12" rx="2"/>
+      <rect x="134" y="352" width="40" height="12" rx="2"/>
+    </g>
+    <rect x="140" y="374" width="44" height="14" rx="4" fill="#1355FF"/>
+    <rect x="368" y="104" width="150" height="76" rx="8" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <circle cx="386" cy="122" r="9" fill="#ECECEE"/>
+    <g fill="#ECECEE">
+      <rect x="402" y="116" width="64" height="7" rx="3"/>
+      <rect x="402" y="128" width="44" height="6" rx="3"/>
+      <rect x="380" y="146" width="120" height="7" rx="3"/>
+      <rect x="380" y="160" width="84" height="7" rx="3"/>
+    </g>
+    <rect x="368" y="194" width="150" height="62" rx="8" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <circle cx="386" cy="212" r="9" fill="#ECECEE"/>
+    <rect x="402" y="208" width="64" height="7" rx="3" fill="#ECECEE"/>
+    <rect x="380" y="234" width="40" height="7" rx="3" fill="#ECECEE"/>
+    <rect x="424" y="234" width="20" height="7" rx="3" fill="#F7C9D6"/>
+    <rect x="448" y="234" width="20" height="7" rx="3" fill="#C8E6D3"/>
+    <g font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">
+      <circle cx="120" cy="50" r="11" fill="#1355FF"/><text x="120" y="54">1</text>
+      <circle cx="214" cy="80" r="11" fill="#1355FF"/><text x="214" y="84">2</text>
+      <circle cx="346" cy="82" r="11" fill="#1355FF"/><text x="346" y="86">3</text>
+      <circle cx="334" cy="250" r="11" fill="#1355FF"/><text x="334" y="254">4</text>
+      <circle cx="512" cy="110" r="11" fill="#1355FF"/><text x="512" y="114">5</text>
+      <circle cx="512" cy="200" r="11" fill="#1355FF"/><text x="512" y="204">6</text>
+      <circle cx="190" cy="306" r="11" fill="#1355FF"/><text x="190" y="310">7</text>
+      <circle cx="68" cy="140" r="11" fill="#1355FF"/><text x="68" y="144">8</text>
+    </g>
+    <g font-size="14">
+      <g font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">
+        <circle cx="572" cy="56" r="11" fill="#1355FF"/><text x="572" y="60">1</text>
+        <circle cx="572" cy="94" r="11" fill="#1355FF"/><text x="572" y="98">2</text>
+        <circle cx="572" cy="132" r="11" fill="#1355FF"/><text x="572" y="136">3</text>
+        <circle cx="572" cy="170" r="11" fill="#1355FF"/><text x="572" y="174">4</text>
+        <circle cx="572" cy="208" r="11" fill="#1355FF"/><text x="572" y="212">5</text>
+        <circle cx="572" cy="246" r="11" fill="#1355FF"/><text x="572" y="250">6</text>
+        <circle cx="572" cy="284" r="11" fill="#1355FF"/><text x="572" y="288">7</text>
+        <circle cx="572" cy="322" r="11" fill="#1355FF"/><text x="572" y="326">8</text>
+      </g>
+      <text x="592" y="61">Toolbar, dropdowns, style list</text>
+      <text x="592" y="99">Link, page number, AI, watermark</text>
+      <text x="592" y="137">Search and replace</text>
+      <text x="592" y="175">Context menu and its panels</text>
+      <text x="592" y="213">Comments and timestamps</text>
+      <text x="592" y="251">Tracked-change labels</text>
+      <text x="592" y="289">Table, bookmark, cross-ref dialogs</text>
+      <text x="592" y="327">Header and footer labels</text>
+      <path d="M560 352h270" stroke="#DBDBDB"/>
+      <text x="560" y="380" fill="#5A5A61">Also: the loading screen and</text>
+      <text x="560" y="400" fill="#5A5A61">accessible names. Document text</text>
+      <text x="560" y="420" fill="#5A5A61">stays as the DOCX stores it.</text>
+    </g>
+  </g>
+</svg>

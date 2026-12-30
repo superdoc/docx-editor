@@ -1,0 +1,47 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2020", "ES2021.WeakRef", "ES2022.Error", "DOM"],
+    "allowJs": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
+    "rootDir": "..",
+    "outDir": "dist",
+    "declarationMap": false,
+    "sourceMap": false,
+    "skipLibCheck": true,
+    "paths": {
+      "@shared/*": ["../../shared/*"]
+    }
+  },
+  "include": [
+    "src",
+    "../document-api/src",
+    "../layout-engine/contracts/src",
+    "../layout-engine/dom-contract/src",
+    "../layout-engine/layout-bridge/src",
+    "../layout-engine/layout-engine/src",
+    "../layout-engine/painters/dom/src",
+    "../layout-engine/style-engine/src/ooxml",
+    "../layout-engine/style-engine/src/cascade.ts",
+    "../layout-engine/style-engine/src",
+    "../word-layout/src"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "**/__tests__/**",
+    "src/dev/**",
+    "src/test-support/**",
+    "src/main.ts",
+    "../document-api/src/**/*.test.*",
+    "../document-api/src/**/*.spec.*",
+    "../document-api/src/**/__tests__/**",
+    "../layout-engine/**/*.test.*",
+    "../layout-engine/**/*.spec.*",
+    "../layout-engine/**/__tests__/**"
+  ]
+}

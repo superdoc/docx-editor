@@ -1,0 +1,31 @@
+{
+  "name": "@superdoc-examples/react",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "node ../../scripts/test-package-command.mts tsc --noEmit",
+    "build": "vite build",
+    "test": "node ../../scripts/test-package-command.mts --shell 'vitest run && playwright test'",
+    "browsers": "playwright install chromium",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@superdoc/react": "^2.2.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.6",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "jsdom": "^27.3.0",
+    "jszip": "^3.10.1",
+    "typescript": "^5.9.2",
+    "vite": "^7.2.7",
+    "vitest": "^4.1.11"
+  }
+}

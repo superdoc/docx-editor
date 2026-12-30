@@ -1,0 +1,313 @@
+---
+title: Selection and position reference
+description: Choose document targets, resolve their geometry, and identify supported entities under a pointer.
+---
+
+Use this reference when your custom interface needs explicit selections or pointer hit-testing. For a complete
+selection-anchored interaction, start with [Build an AI prompt menu](/editor/custom-ui/selection-and-viewport).
+
+## Choose the target source
+
+Use the method that matches where your interface's target comes from:
+
+| Need                                                  | Method                                                |
+| ----------------------------------------------------- | ----------------------------------------------------- |
+| Preserve selected context after focus moves           | `selection.capture()` and `selection.restore()`       |
+| Read the live caret or selection                      | `selection.current()` or `selection.observe()`        |
+| Identify the picture the user clicked                 | `selection.getSnapshot().selectedImage`               |
+| Retain a clicked picture through application controls | `selection.registerExternalToolbar(element)`          |
+| Select an explicit `SelectionTarget`                  | `selection.apply(selectionTarget)`                    |
+| Select and wait until the caret is painted            | `await selection.applyAndWait(selectionTarget)`       |
+| Position UI from the live selection                   | `selection.getAnchorRect()` or `selection.getRects()` |
+| Position UI from a capture or query result            | `viewport.getRect({ target })`                        |
+| Identify supported document entities under a pointer  | `viewport.entityAt({ x, y })`                         |
+
+`entityAt()` identifies comments, tracked changes, content controls, citations, and highlights created with `superdoc.ui.decorations`. It does not return an arbitrary text
+position. Use [Context menu](/editor/custom-ui/context-menus) for a complete pointer and keyboard interaction.
+
+`selection.apply()` takes a `SelectionTarget` — the explicit start/end form. `selection.current()` carries both shapes:
+`selectionTarget` is that form, and `target` is a `TextTarget` for geometry. Either works for `viewport.getRect()`, which
+allows the geometry fallback `selectionTarget ?? target`, but only `selectionTarget` is accepted by
+`apply()`. Read it directly and handle `null` rather than reusing that geometry fallback.
+
+In the browser, `selection.apply()` validates and applies the target synchronously; a missing block returns
+`{ ok: false, reason: "target-unresolved" }` and preserves the previous selection. Painting and the selection snapshot may update later. Use `applyAndWait()` when the next operation depends on the new selection. It confirms the painted selection but
+does not focus the editor; focus it before keyboard input.
+
+```ts
+const receipt = await superdoc.activeEditor.doc.create.paragraph({
+  at: { kind: 'after', target: { kind: 'block', nodeType: 'paragraph', nodeId: anchorId } },
+});
+const nodeId = receipt.paragraph?.nodeId ?? receipt.insertionPoint?.blockId;
+if (receipt.success && nodeId) {
+  const point = { kind: 'text' as const, blockId: nodeId, offset: 0 };
+  const selected = await superdoc.ui.selection.applyAndWait({ kind: 'selection', start: point, end: point });
+  if (selected.ok) superdoc.activeEditor.focus?.();
+}
+```
+
+## Edit the clicked picture from your toolbar
+
+`ui.selection.observe()` publishes `selectedImage: { sdImageId } | null` for clicked inline and floating pictures.
+Pass that opaque, document-scoped ID directly to `doc.images.get`, `crop`, or `setSize`.
+A text caret beside a picture does not select it. The text fields (`empty`, `target`, `selectionTarget`),
+`current()`, and text `capture()`/`restore()` keep their existing meaning; image selection does not make a text range nonempty.
+
+Register your application-owned toolbar before the user interacts with it. This retains both the target and native
+image border while buttons or editable inputs take focus normally. Inputs keep normal typing and Delete/Backspace behavior.
+
+```ts
+const toolbar = document.querySelector<HTMLElement>('#image-toolbar');
+const cropButton = document.querySelector<HTMLButtonElement>('#crop-image');
+if (!toolbar || !cropButton) throw new Error('Image controls are missing.');
+
+const selection = superdoc.ui.selection;
+const release = selection.registerExternalToolbar(toolbar);
+let pending = false;
+const stop = selection.observe(({ selectedImage }) => {
+  cropButton.disabled = pending || !selectedImage;
+});
+
+cropButton.addEventListener('click', async () => {
+  const editor = superdoc.activeEditor;
+  const doc = editor?.doc;
+  const selected = selection.getSnapshot().selectedImage;
+  if (pending || !doc || !selected) return;
+  pending = true;
+  cropButton.disabled = true;
+  try {
+    const image = await doc.images.get({ imageId: selected.sdImageId });
+    if (superdoc.activeEditor !== editor || selection.getSnapshot().selectedImage !== selected) return;
+    if (image.sdImageId !== selected.sdImageId) return;
+    const receipt = await doc.images.crop({ imageId: selected.sdImageId, crop: { left: 25 } });
+    if (!receipt.success) console.error('Crop failed', receipt);
+  } catch (error) {
+    console.error('Select the picture again', error);
+  } finally {
+    pending = false;
+    cropButton.disabled = !selection.getSnapshot().selectedImage;
+  }
+});
+
+function unmountImageToolbar() {
+  stop();
+  release();
+}
+```
+
+For resizing, use `doc.images.setSize({ imageId: selected.sdImageId, size: { width: 140, height: 84, unit: 'px' } })`
+with the same action guard. Recheck the selected object after async reads: replacing a document may reuse the same ID string.
+The runnable [custom UI example](https://go.superdoc.dev/examples/custom-ui)
+includes an **Image sample** link, Crop and Resize buttons, and editable dimension inputs.
+
+Clicking outside the pictures and registered toolbar, selecting document text, applying a text selection, navigating or
+typing in the document, or pressing Escape (including inside a toolbar input) clears the image target.
+Deleting the target, replacing the document locally or through a peer, and destroying the editor also publish `null`.
+Unrelated peer edits and repainting preserve selection; undoing a deletion does not select the restored picture automatically.
+
+Registration can happen before readiness and follows the active editor. Each registration returns an idempotent disposer;
+duplicate registrations remain active until their last disposer runs. Unregistering a focused toolbar clears its retained
+selection. Dispose registrations when removing your UI. Destroying a UI controller releases its own registrations and
+publishes a terminal null image snapshot to its observers. Older hosts without image-selection support expose `null`.
+
+## Navigate to a footnote or endnote
+
+Pass the address returned by `doc.footnotes.list()` or `doc.footnotes.get()` directly to
+`ui.viewport.scrollIntoView()`. Navigation mounts the note's page when it is outside the
+painted window and reveals the start of the note without moving the selection or changing document content.
+
+```ts
+const notes = await superdoc.activeEditor.doc.footnotes.list({ type: 'footnote' });
+const note = notes.items[0];
+if (note) {
+  const result = await ui.viewport.scrollIntoView({ target: note.address, behavior: 'instant' });
+  if (!result.success) showNoteUnavailable();
+}
+```
+
+The same call accepts endnote addresses. Keep the returned address intact: addresses carry
+`noteType: 'footnote'` or `noteType: 'endnote'` so notes with the same `noteId` stay distinct.
+`footnotes.get`, `footnotes.update`, and `footnotes.remove` honor that family too. An explicit
+family never falls back to the other kind of note. Older hand-built addresses that omit
+`noteType` retain their footnote-first lookup behavior.
+
+A missing note or unavailable note page returns `{ success: false }`. Navigation is local to
+the viewing peer in a shared document. This address support applies to `scrollIntoView()`;
+geometry methods continue to use their own target types.
+
+## Find controls intersecting selected text
+
+`selection.current()` does not include a content-control collection. For a nonempty text selection, combine its document-ordered `selectionTarget` with `contentControls.listInRange()`, then filter the block-scoped candidates by their exact selection endpoints. This includes enclosing/nested controls and excludes adjacent controls that only touch a selection boundary. The helper paginates the candidate results and keeps story identities separate:
+
+<include>../../../../snippets/editor/selected-content-controls.ts</include>
+
+Collapsed carets and non-text/table selections return an empty list in this helper; use `viewport.entityAt()` for pointer hits. A headless session has no live UI selection and returns its documented collapsed default. Pass an explicit text range instead when building a headless workflow.
+
+Temporary lock changes can separately use `contentControls.setLockMode({ target, lockMode, addToHistory: false })` in local sessions. Keep the substantive content edit in history and restore the original lock mode. This history-neutral alternative does not group execution or layout; use an atomic plan for a complete multi-control operation.
+
+## Read table and cell context
+
+In the V2 browser editor, `doc.selection.current()` and
+`ui.viewport.contextAt({ x, y }).selection` expose `tableSelection` with opaque
+table and cell IDs, inclusive logical row/column bounds, and each cell's spans.
+`selectionMode` distinguishes character selection (`text`) from whole-cell
+selection (`cells`). Character selection includes its containing cells, including
+endpoint cells, while preserving its exact text targets. Only whole-cell intent
+can produce `type: 'table'`.
+
+Merged, ragged, and nested tables return exact cell owners. Vertical merge
+continuations appear through their owner once. `isRectangular` says whether those
+owners fill the bounding range. A nonrectangular range can include unselected
+cells inside its bounds, so use `cells` to identify actual membership.
+
+For a context menu, await a fresh bounded context read at the click:
+
+```ts
+editorShell.addEventListener('contextmenu', async (event) => {
+  event.preventDefault();
+  const context = await ui.tables.getContextAsync();
+  if (context.status !== 'ready' || !context.tableSelection) return;
+  const selectedCellIds = context.tableSelection.cells.map((cell) => cell.nodeId);
+  openTableMenu({ x: event.clientX, y: event.clientY, selectedCellIds });
+});
+```
+
+`ui.tables.getContext()` returns the cached snapshot with `status`, `cellRange`,
+and `tableSelection`. Pending or stale snapshots carry no previous cell IDs.
+The async method resolves current context without reading the full document or
+extracting cell text. Use `selection.current({ includeText: true })` when you also
+need selected text. Whole-cell text is joined by tabs; character text retains
+its character offsets.
+
+Table metadata does not change the target types accepted by editing operations.
+To capture whole-cell OOXML, construct a `tableCells` target only when
+`selectionMode === 'cells'` and `isRectangular === true`; text and nonrectangular
+metadata are rejected as rectangular capture targets. For character selection,
+use its `selectionTarget`.
+
+## Resolve entities under a point
+
+`ui.viewport.entityAt()` answers the opposite question: which document entities are painted under a screen point. Coordinates are `MouseEvent` `clientX` and `clientY` space, so a pointer handler can pass its own event through:
+
+```ts
+editorShell.addEventListener('pointerdown', (event) => {
+  const hits = ui.viewport.entityAt({ x: event.clientX, y: event.clientY });
+  const control = hits.find((hit) => hit.type === 'contentControl');
+  if (control) console.info('content control under pointer', control.id);
+});
+```
+
+It returns a `ViewportEntityHit[]` ordered innermost first. Every hit carries a `type` and an `id`. Content-control hits can also carry their `tag` and `scope`.
+
+The hits are tracked changes, comments, content controls, and citations. A point over ordinary text carries none of those, so an empty array is the normal answer, not an error. Branch on what you find; do not treat `[]` as a failed lookup.
+
+For citation cards, attach the listener to the public host and match the hit against the citation list. The hit id is the same id as the matching list item. Treat it as opaque and compare it only for equality. Your application supplies `openCitationCard()`:
+
+```ts
+const host = ui.viewport.getHost();
+
+const onClick = async (event: MouseEvent) => {
+  const hit = ui.viewport.entityAt({ x: event.clientX, y: event.clientY }).find((entity) => entity.type === 'citation');
+  if (!hit) return;
+
+  const citations = await Promise.resolve(superdoc.activeEditor?.doc.citations.list());
+  const citation = citations?.items.find((item) => item.id === hit.id);
+  if (citation) openCitationCard(citation);
+};
+
+host?.addEventListener('click', onClick);
+// When this custom UI unmounts:
+host?.removeEventListener('click', onClick);
+```
+
+Do not recover citation identity with `event.target.closest(...)`; the painter DOM is not a public API.
+
+Anchored metadata uses a hidden content control rather than its own hit type, so its record ID arrives as the content-control hit's `tag`. A record with that ID existing does not prove the pointer hit its anchor: an ordinary control can carry a colliding tag. Compare the hit control's `selectionTarget` with `doc.metadata.resolve({ id: hit.tag })` before treating the hit as application metadata.
+
+That comparison narrows the risk without settling it. Content-control hits carry no story, both lookups resolve against the main document part, and painted ids are unique only within that part, so a control in a header, footer, note, or textbox that reuses a body anchor's id and tag passes every check. For documents your own application produced the collision is unlikely; for externally authored files, treat a match as unverified and confirm through your own records. See [Store application data in DOCX](/document-api/application-data).
+
+`story` is not a general field on a hit. Only tracked-change hits carry it, and only when the change is painted outside the body, in a footnote, endnote, header, footer, or textbox. It exists because one tracked-change id can repeat across stories, so `story` names the occurrence actually under the point. Comment and content-control hits are returned normally in those stories but carry no `story`, so do not write story-sensitive handling for them. Use `ui.trackChanges.getAt()` when you need the full tracked-change row rather than the hit.
+
+Pass the object form. The legacy positional form `entityAt(x, y)` fails closed and returns `null`, because the addresses it produced are not resolvable by `getRect()`.
+
+## Coordinate spaces and viewport changes
+
+`ui.viewport.getRect({ target })` returns painted text rectangles in browser client coordinates, the same coordinate
+space as `MouseEvent.clientX` and `clientY`. Each rectangle includes a zero-based `pageIndex`.
+Pass your application-owned overlay container as `relativeTo` to subtract that element's current bounding-box origin:
+
+```ts
+const result = superdoc.ui.viewport.getRect({ target, relativeTo: overlayContainer });
+if (result.found) {
+  const first = result.rects[0];
+  overlay.style.left = `${first.left}px`;
+  overlay.style.top = `${first.bottom}px`;
+}
+```
+
+These are coordinates relative to the element's border box, not its scroll-content coordinates. If your overlay lives
+inside a scrolling content layer, account for that layer's scroll and border offsets in your application's positioning
+code. To convert a returned element-relative point back to browser client space, add the current
+`relativeTo.getBoundingClientRect().left` and `.top`. Resolve the rectangles again after the container moves or scrolls.
+
+Use `ui.viewport.observe(reposition)` to re-read geometry after scrolling, zoom, resize, layout and repaint changes.
+The callback is an invalidation signal coalesced to one per animation frame; it does not carry affected pages or a
+scroll-position snapshot. Unsubscribe when the overlay is removed. Use `ui.zoom.getSnapshot()` and `ui.zoom.set(percent)`
+to read and change zoom. Use the awaited `ui.viewport.scrollIntoView({ target })` to reveal a document range; check its
+`success` result.
+
+### Measure a comment, tracked change, or bookmark
+
+Pass the address returned by `doc.comments.list()` or `doc.trackChanges.list()` to `ui.viewport.getRect()`. A tracked
+change with exact text geometry can be measured by address, including run, paragraph and list formatting. A change
+with only a navigation anchor has no rectangle. If the first call returns `not-ready`, use `ui.viewport.observe()`
+to measure after the asynchronous target lookup.
+
+`getRect()` measures the current painted window. For an unpainted text target, await
+`ui.viewport.scrollIntoView({ target })` and measure again after a successful reveal. The reveal may mount the target
+page and scroll the editor. An unsuccessful result means geometry is unavailable for that request.
+
+Read an ordinary bookmark with `doc.bookmarks.get({ target: address })`. For a bookmark within one paragraph, use
+its range to reveal and measure the text without moving the live selection:
+
+```ts
+const bookmark = await doc.bookmarks.get({ target: address });
+const { from, to } = bookmark.range;
+if (!bookmark.tableColumn && from.blockId === to.blockId) {
+  const target = {
+    kind: 'text' as const,
+    blockId: from.blockId,
+    range: { start: from.offset, end: to.offset },
+    ...(bookmark.address.story ? { story: bookmark.address.story } : {}),
+  };
+  const reveal = await ui.viewport.scrollIntoView({ target, behavior: 'instant' });
+  if (reveal.success) renderOverlay(ui.viewport.getRect({ target }));
+}
+```
+
+For a contiguous bookmark spanning paragraphs, use its endpoints as a selection target for measurement and reveal
+the start with a text target. Limit these text-range recipes to ordinary bookmarks. Use `ui.bookmarks.navigateTo()`
+when you want to reveal and select a supported body bookmark.
+
+### Pinned toolbars and rulers
+
+If your application pins a toolbar, ruler or other chrome over the top of the document's scroll area, declare the
+covered height with CSS `scroll-padding-top` in pixels on the element that scrolls the document. When the page itself
+scrolls, set it on the `html` element. Use `scroll-padding-bottom` the same way for chrome pinned to the bottom.
+
+```css
+.document-scroll-area {
+  scroll-padding-top: 96px;
+}
+```
+
+`ui.viewport.scrollIntoView()`, search navigation and keyboard caret movement keep their targets below that inset.
+SuperDoc does not measure your overlays itself, so update the padding when the chrome's height changes.
+
+The older `superdoc.activeEditor.pageMetrics` facade also exposes page snapshots, subscriptions and `scrollToPage`.
+It remains typed as `unknown` on the editor facade, so consumers must validate its shape and recheck it when upgrading.
+Its page `viewport.xPx` and `viewport.yPx` describe zoomed layout-stage offsets; they are not browser client coordinates
+and do not include the host's client origin or scroll transform. Do not combine them with pointer coordinates as if the
+origins were the same. `scrollToPage` returns a boolean indicating whether navigation was accepted, not a promise that
+scrolling and painting have finished. The typed UI API does not currently provide visible-page snapshots, a
+page-plus-offset scroll restore operation, or a page-local/window coordinate conversion pair.

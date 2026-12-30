@@ -1,0 +1,253 @@
+---
+title: Inspect a Yjs update before accepting it
+navTitle: Yjs update inspection
+description: Check every change on a copy of the room, verify who may make it and commit only the update you checked.
+---
+
+**Check the whole update before it reaches the live room.** A request to delete a comment can also change text. Your server needs the authenticated sender, the last accepted state and the permissions that apply now.
+
+- [Check an incoming update](#inspect-before-commit) before you apply or forward it.
+- [Check a comment deletion](#account-for-a-comment-deletion) if only the creator may delete it.
+- [Record ownership](#establish-ownership-at-creation) when you accept a comment. You can't recover it from a display name or an edit stamp.
+
+## Inspect before commit
+
+1. **Identify the sender and room.** Authenticate the connection. Get the room and generation from trusted host records. Separate the provider frame and decode only the negotiated Yjs format. Sync Step 1 carries a state vector. Check Step 2, Update, reconnects and any provider replies that can carry writes.
+2. **Keep the original.** Pin the accepted revision and ownership records. Make a disposable copy of the complete Yjs state with shared identities intact. Copying visible text loses relative positions and deletion history.
+3. **Apply only to the copy.** [Inventory every write](#inventory-the-entire-update) and compare [effects across the room](/editor/collaboration/yjs-observe). A missing dependency can delay effects even if the update decodes, applies cleanly and leaves the current view unchanged.
+4. **Check permissions.** Verify every effect against this connection's current permissions. Withhold approval if a required effect, dependency, prior identity or owner is unknown.
+5. **Commit what you checked.** Start over if the bytes, room generation, accepted revision, ownership or permissions change. Serialize the decision, durable commit, application and delivery. Releasing a lock before the provider applies the bytes lets another write intervene.
+
+**On acceptance**, persist the revision and ownership together. Apply and distribute the change once.
+
+**On refusal**, leave the room, stored records and other peers unchanged. Keep unsent work separate. Later updates can depend on refused data. Rebase on accepted state and check the new request again.
+
+Observers and post-apply callbacks run too late to prevent a write. Undo adds another edit. If you can't verify every effect your policy requires, keep the path read-only or allow only narrower operations you can validate. The field reference alone can't certify arbitrary binary writes.
+
+### Inventory the entire update
+
+Keep the baseline unchanged. Disable garbage collection on the copy so you can inspect deleted values. This can't recover history the checkpoint already lost. For SuperDoc's classifier, run the [V1 baseline checks](/editor/collaboration/yjs-reference#check-the-baseline).
+
+1. **Decode all bytes.** Check structure IDs, lengths, parent and origin references, delete set and value syntax. Require valid lengths and full input consumption. For each client, record its next integrated clock and each structure's interval. Length `n` covers the ID's clock up to but excluding `clock + n`.
+2. **Check coverage.** Separate known intervals from new ones. Match each new interval exactly once to the actual clock advances. A skip beyond known state, missing dependency or deferred deletion leaves the update incomplete. When dependencies arrive, inspect again from a complete accepted state.
+3. **Find each change.** Match structures by client and overlapping clock range. A split can change run boundaries. Trace each contribution to its root, collection, key or sequence position. Include inserted content, formatting markers, map replacements and every previously live interval now deleted, including implicit overwrites and nested children. For deletions, check prior parents and values. Same-value writes still replace items.
+4. **Check writes already deleted on arrival.** A concurrent write can lose, a proposal can overwrite its own value, or a parent can disappear. Include maintenance writes regardless of name or stamp. Verify origin, ownership, old and proposed values and the operation behind each write. Missing parents, payloads or required history prevent a complete decision.
+5. **Compare [document effects](/editor/collaboration/yjs-observe).** A duplicate adds no integrated effects and leaves no pending work. The classifier can refuse a known prefix mixed with new structure effects as an unverifiable overlap. For a single-operation policy, reject unknown roots, unexplained writes, conflicting coverage or extra operations.
+
+Check both stored changes and their effects in the document. A later edit or Undo can expose suppressed blocks, hidden marker copies, stale properties, canceled histories or replaced values. Verify the effect of internal review keys and claims. They grant no permission.
+
+#### Inspect Yjs 13.6.31
+
+These details depend on the JavaScript Yjs version.
+
+| Check            | What to inspect                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V1 payload       | Subclass `Y.UpdateDecoderV1` to retain the decoder instance. Pass that class as the second argument to `Y.decodeUpdateV2`. Require successful decoding and `restDecoder.pos` equal to the byte length. The default decoder reads V2. `Y.decodeUpdate` alone can't verify the end of input. Check provider framing separately. |
+| Clock ranges     | Read `structs` and `ds.clients` (delete ranges with `clock` and `len`). In both replicas, `store.clients` maps numeric client IDs to ordered structures. Intersect each range with each structure's `id.clock` and `length`.                                                                                                  |
+| Integrated items | For every covered `Item`, including earlier map values, inspect `parent`, `parentSub` (map key), `origin`, `rightOrigin`, `content` and `deleted`. Follow each shared parent's `_item` to the named root. Garbage collection can erase the prior value.                                                                       |
+| Pending data     | Check the replica's `store.pendingStructs` and `store.pendingDs`.                                                                                                                                                                                                                                                             |
+
+### Account for a comment deletion
+
+Your host can choose this narrow creator-only rule. Start from a verified baseline and a permitted, authenticated subject with a bound writer session. Require that subject to match the trusted creator of this exact comment occurrence.
+
+**Before deletion**
+
+- One active root, no replies, `resolved` false. The key matches `commentId`. Fields `parentId`, `anchor` and `trackedChangeMetadata` are null. Retain the record and all live nested items.
+- One unambiguous [authored marker trio](/editor/collaboration/yjs-model#marker-only-and-imported-ranges) with three matching links in one main-story paragraph. Check XML IDs, positions, endpoint partners and reference.
+
+**Required changes**
+
+- Remove the comment map entry, its live contents, all three markers and links and their live fields. No linked child survives.
+- Set the main story's `meta["typedCommentRetired:<id>"]` to boolean true.
+
+**Only these extra writes are allowed**
+
+- Set `typed:paragraph-source-edited:<clientId>` to true on that block.
+- Write a valid binding or newer edit stamp. Existing ones can suffice across edits.
+- Write the story's `lastEditActorType` matching the bound stamp. Count the superseded item even if the value repeats. Allow concurrent or superseded signals only if every intervening value and writer fits the permitted attribution change.
+
+Require the bound client for every new item. Account for all superseded items. Refuse any outstanding interval, unverified contribution, deferred effect or unrelated change to records, markers, links, text, formatting, tables, tracked revisions, package or metadata. Even rewriting a block's `leadingXml` unchanged adds an item and removes another.
+
+Comment creation already set the required entries in `meta["typed:source-touched"]`, `meta["typed:source-history"]` and `capabilities["typed:paragraph-export-edited"]`. SuperDoc sets each once. Refuse writes to them here, even true. Deleting an imported comment as the first edit of a paragraph or story can set them and falls outside this rule.
+
+Same-key replacement, reply cascades and bundled text edits also fall outside it. To permit cascades, check each affected occurrence. If the thread disappears but records remain, check for [retirement](/editor/collaboration/yjs-observe#removal-and-retirement).
+
+#### Limits of the supplied classifier
+
+The [server classifier](/editor/collaboration/deploy-a-server) recognizes `review/own-comment-deleted` only for certain representations. Valid documents can fall outside them. The host still decides permission.
+
+Call `classifyUpdate` from `superdoc/collaboration-validation` with these inputs.
+
+| Input                                     | Value                                                           |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| `accepted`, `roomName`                    | Accepted `Y.Doc` and provider room name                         |
+| `update`, `encoding`, `includeOperations` | Unframed `Uint8Array`, `yjs-v1`, true                           |
+| `reviewAdmission.subject`                 | Authenticated string ID                                         |
+| `clientId` in `reviewAdmission`           | Bound numeric Yjs writer ID. Never use the seeding client's ID. |
+
+Each ownership callback in `reviewAdmission` takes **one object**. IDs and part URIs in that object are strings. Return the trusted owner ID or `undefined` for the accepted generation and occurrence.
+
+| Callback                                  | Lookup                                                                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `suggestionOwner({ story, blockId, id })` | Required. Find the suggestion by block, story and ID. Main omits `story`. For headers, footers and notes it contains `id` and `partUri`. |
+| `commentOwner({ id })`                    | Optional in the interface, required here. Look up the comment by `id`.                                                                   |
+
+Before commit, require all three checks.
+
+- The declared actor and nonempty session match the connection. Verify the returned claim against the same trusted context.
+- `commentOwner` returns the authenticated subject.
+- The result is `review/own-comment-deleted` with exactly one `comment` operation with action `delete`. Block, target ID, thread ID and owner all match. `isComment` checks creation only.
+
+**Record.** The prior shared map has exactly `commentId`, `paraId`, `durableId`, `author`, `creatorEmail`, `authorId`, `initials`, `date`, `bodyText`, `resolved`, `isInternal`, `parentId`, `personKey`, `anchor` and `trackedChangeMetadata`.
+
+- Decimal key zero or up to ten digits without a leading zero.
+- String name. Email may be null. Each string is single-line XML text of at most 1,024 UTF-16 units.
+- Valid UTC timestamp with seconds and optionally three fractional digits.
+
+**Markers.** Check three zero-length `comment-marker` atoms in start, end, reference order.
+
+- Atoms contain `id`, `kind`, `visibleOffset`, `length`, `xml`, `meta` and `textPosition`. Links contain `id`, `kind`, `visibleOffset`, `boundary` and `partnerId`.
+- Roles, Word elements, cached indices and canonical encoded positions must agree. Start association is 0. End and reference use −1.
+- For equal offsets, exactly one other atom must remain there after removal. Use its resolved position, falling back to `visibleOffset`. Require kind `field` and `meta.tag` equal to `fldSimple`. Ordinary points, legacy imports and incomplete trios fail this check.
+
+#### Paragraph checks for this deletion
+
+Use **review** context only if the declared actor has a non-null claim and the prior `authorId` matches the actor's ID. Otherwise use **plain** context. Use the classifier result for supported syntax and the full effect check.
+
+In either context, find one matching main-story paragraph. Exclude joined tails and blocks with moved text sources. Require all of the following.
+
+- Unique eight-digit uppercase hexadecimal ID and `nativeIdStatus` of `native`.
+- Valid order, supported structure and matching story and source part.
+- `pPr` and `structuralRefs` maps, `Y.Text` without map attributes and shared arrays.
+
+Normally `sourceAnchor.nativeId` equals the block ID, `splitFromBlockId` is absent and `order[blockId]` equals the physical index. Deleting a paragraph can break that index match for later paragraphs. The classifier then returns unsupported for comment creation or deletion there. Defer those proposals. Outside table markup require empty `leadingXml`, ignoring supported move range markers.
+
+**Plain paragraphs**
+
+Require empty `pPr` and no structural references except recognized tables. Reject any `styleRef`, `splitFromBlockId`, `typed:text-node-boundaries` or [`typed:source-run-boundaries`](/editor/collaboration/yjs-model#read-formatting) key, even an empty boundary array.
+
+**Review splits outside tables**
+
+- `splitFromBlockId` names a different paragraph at its indexed slot. The source map contains only the main `storyId`, `partId` and zero `visibleTextLength`. No native source ID is required.
+- Integer order identifies the physical slot. With empty leading markup, fractional order between the parent's integer and the next integer allows the tail elsewhere in the array.
+- Only `numId` and `ilvl` can serve as structural references.
+
+**Tables**
+
+Require nonempty strings `tableNodeId`, `rowNodeId` and `cellNodeId`. Check leading table, row or cell markup with its properties and the table map entry.
+
+For a derived table without an entry, `tbl:<openerId>` identifies the first cell paragraph. It opens `<w:tbl>` with IDs `tr:<openerId>` and `tc:<openerId>`. Allow only the three IDs, `tableStructure` of `derived` and matching `derivedLeadSource` or `derivedTableCloser` as table references. The opener's `derivedLeadSource` must match its leading XML. A closing paragraph can carry the cell, row and table closing tags after a cell.
+
+**Review row or closer without native source ID**
+
+Require the same three source fields as a split, physical membership and no split parent. A derived closer has only matching lead and closer references and empty properties.
+
+A new cell has empty properties or only `rPr` containing a self-closing `w:ins` mark. In the latter case, subtract one from the positive decimal Word ID and take the result modulo 2³². It must match the paragraph creator's client ID. Every live text, atom and link item must have that client ID.
+
+## Identity and ownership
+
+| Question                   | Where to look                                                          | Limit                                                                             |
+| -------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Which record disappeared?  | Prior accepted key, parent chain and occurrence in this generation     | The new state lacks the record.                                                   |
+| Who created it?            | Host creation history or verified import mapping                       | Display author, email, person record and matching IDs can't prove ownership.      |
+| Who submitted the update?  | Authenticated session for this room and request                        | A sender can relay other clients' writes.                                         |
+| Which clients contributed? | Inserted structures' client IDs, clocks and corresponding declarations | A delete set identifies deleted structures. It doesn't identify who deleted them. |
+| Who may act?               | Current application permissions and any required ownership records     | SuperDoc fields grant no role.                                                    |
+
+A client ID identifies a source of structures in this document. Its clock counts positions in that client's history, independently of time and host revision. Reconnecting can change the ID. Several clients can declare the same actor.
+
+### Establish ownership at creation
+
+If your policy distinguishes creators, record each occurrence from accepted events. Authenticate the session independently. Names, emails, `authorId`, stamps and client IDs can't prove identity. A valid comment can have a display name and null author ID.
+
+**1. Verify the creation**
+
+Compare the entire proposal with the previous revision. Require one unambiguous new record per creation, a valid target or reply relationship and no unexpected effects. Distinguish a fresh creation from a copy, restore, import or replay. An uploader doesn't automatically own imported comments. If record items come from a client outside the sender's binding, record the owner as unknown.
+
+| Change                | Expected writes                                                                                                                                                                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root                  | Normally one record, the authored marker trio and three links                                                                                                                                                                                                    |
+| Reply                 | Can add one record with only a reference marker and link at the parent's end                                                                                                                                                                                     |
+| First use             | Set absent entries to true in `meta["typed:source-history"][<storyUnit>]`, `meta["typed:source-touched"][<blockId>]`, `capabilities["typed:paragraph-export-edited"]` and the block's `typed:paragraph-source-edited:<clientId>`. Later creations can omit them. |
+| Attribution           | May write the sender's binding, a newer stamp and the story's `lastEditActorType`                                                                                                                                                                                |
+| Missing settings unit | The first write can create it under reserved client ID 4294967296. The classifier reports `room-initialization`. Don't attribute those items to the sender.                                                                                                      |
+
+Check every path, writer and value. Bookkeeping can't establish ownership. Explain every extra write.
+
+**2. Store the occurrence**
+
+Key it by document, generation, comments unit, record ID and first accepted creation revision. Store the authenticated creator subject, creation event, parent occurrence if any and status. Index each live record by occurrence. Commit this information with the accepted update. Rejection and duplicate delivery create no owner.
+
+**3. Track changes and collisions**
+
+- Keep ownership across edits, moves, resolution and verified in-place representation changes. Track replies separately.
+- Look up the live occurrence **before** deletion. Keep the closed record and accepted deletion revision. If a closed ID returns, require fresh proof. Never transfer ownership by ID alone.
+- SuperDoc doesn't reuse a deleted ID while the room retains history. Concurrent creations can still share an ID. A merge keeps one record there. A connected editor assigns the other a new ID. Without a connected editor, the other comment stays hidden. Identify each map item by client and clock. Recheck ownership whenever it changes.
+
+**4. Verify restores and imports**
+
+Carry ownership through Undo or restoration only with an authenticated link to the exact prior occurrence and evidence of continuity. Record cross-generation mappings explicitly. Without trusted evidence, mark the owner unknown and withhold creator-only deletion.
+
+Undo creates new items under the old key. For markers and links, `capabilities["typedUndoRestore:<newClient>:<newClock>"]` holds `<oldClient>:<oldClock>:<length>` as a string. Use this declaration to find earlier items. Check them against the closed occurrence and authenticated sender. The new comment item has a new client and clock but no such link. Match its key, content and restored markers.
+
+Apply the same rule to imports and existing records when tracking starts. Exports keep comment and author IDs. Imports can put the same ID and `authorId` in a new room. The uploading client wrote the record. Those IDs can't establish ownership.
+
+For each restored or reimported comment retain at least these host records.
+
+- Document, generation, comments unit, record ID and first accepted revision of this occurrence.
+- Current map item's client and clock.
+- Authenticated submitter of the restore or import, independently of ownership.
+- Exact prior occurrence and linking evidence or verified import mapping. Use null if absent.
+- Verified owner subject or unknown.
+- Current status and deletion revision once closed.
+
+**5. Keep the evidence**
+
+Checkpoint the live index and closed occurrences. On reload, replay accepted events from that revision. Keep evidence through compaction while the occurrence, its history or a restorable checkpoint can affect decisions. Withhold creator-only actions if history is incomplete. A trusted external record of that exact occurrence can restore proof.
+
+The classifier can require stricter declarations than your policy.
+
+### Determine the scope of a removal
+
+Check the missing key in the prior comments table. Was it a root or a reply? Follow prior parent links and list affected descendants. Compare surviving records, story markers, people and unrelated content. Distinguish removal from status changes and target moves.
+
+Identical bytes can produce the same result through different senders. For creator-only rules, match the authenticated subject to each protected occurrence's prior owner. Missing mappings can't establish a match. Your application decides whether the root's owner can also remove someone else's reply.
+
+## Client declarations and edit stamps
+
+The [authorship contract](/editor/collaboration/read-authorship-on-your-server) defines two plain JSON records in the root `meta` map. Substitute the numeric Yjs client ID in each key. Each holds at most one current value per client.
+
+Read only the listed fields. Require all except those marked optional. A missing key, unsupported version or invalid required field makes the record unavailable. A mistyped optional string also invalidates it, even if a display reader ignores the field.
+
+### Client binding
+
+`meta[attribution:client:<clientId>]` records the client's declaration.
+
+| Field        | Type and meaning                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `v`          | Number 1                                                                                                                      |
+| `actorId`    | String or explicit null for no declared ID. Omission invalidates the binding.                                                 |
+| `sessionId`  | SuperDoc session string, never a server credential                                                                            |
+| `declaredAt` | ISO 8601 UTC string on the client's clock                                                                                     |
+| `name`       | Optional display name string                                                                                                  |
+| `email`      | Optional contact string                                                                                                       |
+| `claim`      | Optional string visible to participants. [Verify it](/editor/collaboration/verify-claims) against trusted context before use. |
+
+### Edit stamp
+
+`meta[attribution:stamp:<clientId>]` holds the latest available stamp. One stamp can cover several edits.
+
+| Field       | Type and meaning                                                        |
+| ----------- | ----------------------------------------------------------------------- |
+| `v`         | Number 1                                                                |
+| `at`        | ISO 8601 UTC string on the client's clock. Use host time for receipt.   |
+| `actorType` | Editing path string `human` or `code`                                   |
+| `cause`     | String `user`, `api`, `undo`, `redo` or `maintenance`                   |
+| `changeTag` | Optional label string                                                   |
+| `fromClock` | Optional nonnegative safe integer, first covered client clock           |
+| `toClock`   | Optional nonnegative safe integer, last covered client clock, inclusive |
+
+Use clock bounds only as an ordered pair for one client. Ignore missing or malformed pairs. A maintenance stamp can explain that client's inserted structures only if it covers their full clock ranges. Still inspect every contribution. Local transaction origin describes how this replica applied a change. It can't identify the remote actor.
+
+Declarations can arrive late, change, expire or be absent with older writers. Malformed declarations and unknown metadata grant no authority. The separate [story edit signal](/editor/collaboration/observe-edits) `content[storyUnit].meta.lastEditActorType` identifies a recent UI or code path. Neither it nor the latest stamp gives a per-edit history. For a durable audit, store accepted revisions, trusted sessions and [change records](/editor/collaboration/copy-records-to-your-own-store) yourself.

@@ -1,0 +1,35 @@
+input:
+{
+  "config": {
+    "name": "brand",
+    "radius": "6px",
+    "colors": {
+      "bg": "#fff8e1"
+    },
+    "dark": {
+      "colors": {
+        "bg": "#14110a"
+      }
+    }
+  },
+  "options": {
+    "layer": "superdoc"
+  }
+}
+
+className: sd-theme-brand
+
+css:
+@layer superdoc {
+.sd-theme-brand {
+  --sd-ui-radius: 6px;
+}
+
+.sd-theme-brand:not(:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light))) {
+  --sd-ui-bg: #fff8e1;
+}
+
+.sd-theme-brand:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light)) {
+  --sd-ui-bg: #14110a;
+}
+}

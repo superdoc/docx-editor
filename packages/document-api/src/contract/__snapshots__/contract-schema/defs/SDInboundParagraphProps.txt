@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "alignment": {
+      "enum": [
+        "left",
+        "center",
+        "right",
+        "justify",
+        "distributed"
+      ]
+    },
+    "indent": {
+      "$ref": "#/$defs/SDInboundParagraphIndent"
+    },
+    "spacing": {
+      "$ref": "#/$defs/SDInboundParagraphSpacing"
+    }
+  },
+  "type": "object"
+}

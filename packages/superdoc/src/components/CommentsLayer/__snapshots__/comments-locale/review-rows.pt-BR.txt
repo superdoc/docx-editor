@@ -1,0 +1,4 @@
+div.comment-item lang="" role="listitem" aria-label="Review clause 4"
+div.comment-item role="listitem" aria-label="Item de revisão"
+div.comment-item role="listitem" aria-label="Linha inserida"
+div.comment-item lang="" role="listitem" aria-label="Movido para cima: Oi"

@@ -1,0 +1,38 @@
+export const crossReference = {
+  title: 'Insert cross-reference',
+  description: 'Link to a heading or bookmark in this document.',
+  close: 'Close cross-reference',
+  searchLabel: 'Find a destination',
+  searchPlaceholder: 'Search headings and bookmarks',
+  loading: 'Loading destinations…',
+  destinations: 'Reference destinations',
+  untitledHeading: 'Untitled heading',
+  heading: 'Heading',
+  bookmark: 'Bookmark',
+  empty: 'No destinations found.',
+  hint: 'Reference text stays as inserted.',
+  insert: 'Insert',
+  documentChanged: 'The document changed. Reopen the menu and select the insertion point again.',
+  loadFailed: 'Could not load reference destinations.',
+  unavailable: 'Reference authoring is unavailable. Reopen the document and try again.',
+  insertFailed: 'Could not insert the reference.',
+  targetUnavailable: 'Reference target is unavailable. Reopen the menu to choose a current destination.',
+  selectText: 'Select text within one paragraph to insert a reference.',
+  bodyOnly: 'Cross-references can be inserted in the document body. Return to the body and try again.',
+  changedWhileChoosing:
+    'The document changed while choosing a reference. Reopen the menu, select the insertion point, and try again.',
+  permissionDenied: 'You do not have permission to insert a reference at this position.',
+  overlapsLink: 'References cannot overlap an existing link. Choose another position.',
+  paragraphHasFields: 'This paragraph contains fields. Choose another paragraph for the reference.',
+  paragraphHasReview:
+    'This paragraph contains tracked changes or comments. Choose another paragraph for the reference.',
+  unsupportedRange: 'Choose a supported text position within one paragraph.',
+  unsupportedPosition: 'This position cannot contain a reference. Choose another paragraph.',
+  noAuthor: 'Your editing identity is unavailable. Reopen the document and try again.',
+  headingDestinationFailed: 'Could not create a heading destination.',
+  headingCreatedReopen:
+    'The heading destination was created. Reopen the menu and select the insertion point to insert its reference.',
+  headingCreatedInsertFailed:
+    'The heading destination was created, but the reference could not be inserted. Reopen the menu, select the insertion point, and try again.',
+  insertCheck: 'Could not insert the reference. Check the destination and selection.',
+};

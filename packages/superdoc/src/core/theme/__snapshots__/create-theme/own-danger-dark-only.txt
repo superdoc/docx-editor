@@ -1,0 +1,24 @@
+input:
+{
+  "name": "own-danger-dark",
+  "colors": {
+    "bg": "#ffffff"
+  },
+  "dark": {
+    "vars": {
+      "--sd-ui-danger": "#ff8a80"
+    }
+  }
+}
+
+className: sd-theme-own-danger-dark
+
+css:
+.sd-theme-own-danger-dark:not(:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light))) {
+  --sd-ui-bg: #ffffff;
+}
+
+.sd-theme-own-danger-dark:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light)) {
+  --sd-ui-danger: #ff8a80;
+  --_sd-own-danger: var(--sd-ui-danger);
+}

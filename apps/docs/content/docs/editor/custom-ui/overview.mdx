@@ -1,0 +1,81 @@
+---
+title: Build a custom UI
+navTitle: Overview
+description: Keep SuperDoc's DOCX canvas while your application renders task-specific controls.
+---
+
+Build a custom UI when your product needs focused controls or workflows around a DOCX document. SuperDoc continues to
+render the document and handle editing. Your application renders the toolbar, panels, and other controls it needs.
+
+<CustomUiArchitecture />
+
+You can replace one surface or the complete interface. For example, keep the built-in toolbar while rendering your own
+comments panel, or set `ui: false` and render every control yourself.
+
+## Choose the right surface
+
+| You need to                                | Use           |
+| ------------------------------------------ | ------------- |
+| Choose which built-in surfaces render      | `Config.ui`   |
+| Observe UI state and run Editor actions    | `superdoc.ui` |
+| Read or mutate an explicit document target | `editor.doc`  |
+| Decide which interactions are allowed      | `interaction` |
+
+These surfaces work together. Setting `ui: { comments: false }` removes SuperDoc's comments interface, but your custom
+panel can still use `superdoc.ui.comments`. The `interaction` configuration decides whether that panel may read, write,
+or resolve comments.
+
+`superdoc.ui` is the controller. The [editor-to-UI contract](/editor/custom-ui/contract-matrix) defines the smallest
+semantic surface for application-owned controls. Import its types from `superdoc/ui`. React applications use the provider and hooks from
+`superdoc/ui/react`, and Vue applications use the composables from `superdoc/ui/vue`. Each binding exposes the same
+controller.
+
+A Vue application and `superdoc` must resolve one copy of Vue. A compatible `vue` version is not always enough,
+because a lockfile can keep a second copy for `superdoc`. After aligning versions, deduplicate `vue` and check that
+`npm ls vue` lists a single version. With separate copies, the composables cannot update your components.
+Depending on the two Vue versions, `superdoc/ui/vue` either logs an error about the separate copy or throws its
+missing-provider error.
+
+## Try one custom control
+
+Select text in the document, then choose **Bold**. The application-owned button observes the command's live state and
+executes the action through the same controller as SuperDoc's built-in toolbar.
+
+<CustomBoldDemo />
+
+The control follows one reusable pattern: observe state, render it, execute the action, and inspect the result. The
+[custom UI example](https://go.superdoc.dev/examples/custom-ui) contains the complete runnable project.
+
+## Start with one control
+
+If this is your first custom UI, read these guides in this order:
+
+1. [Build your first custom control](/editor/custom-ui/controller-setup) and move Bold into your application.
+2. [Keep commands and controls in sync](/editor/custom-ui/commands-and-state) as the selection changes.
+
+Then choose the controls your application needs:
+
+- [Build a custom toolbar](/editor/custom-ui/formatting-controls) to own formatting controls and their layout.
+- [Add document controls](/editor/custom-ui/zoom-and-document-state) to own zoom and download while keeping the built-in toolbar.
+
+These are alternative recipes. Each replaces the first control's Editor code; neither requires the other.
+
+## Choose a workflow
+
+After the first control, choose only the workflows your product needs. These guides are independent unless a page names
+a prerequisite.
+
+| Your application needs to                                    | Guide                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Own the comment thread list and actions                      | [Comments](/editor/custom-ui/comments)                             |
+| Own the queue for accepting or rejecting revisions           | [Track changes](/editor/custom-ui/tracked-changes)                 |
+| Navigate and edit structured document fields                 | [Content controls](/editor/custom-ui/content-controls)             |
+| Own a visual find and replace session                        | [Search](/editor/custom-ui/search)                                 |
+| Replace the menu shown for a pointer or keyboard interaction | [Context menu](/editor/custom-ui/context-menus)                    |
+| Show table actions that follow the active cell               | [Tables](/editor/custom-ui/tables)                                 |
+| Position an AI prompt beside selected text                   | [Selection and position](/editor/custom-ui/selection-and-viewport) |
+| Turn an application finding into a tracked suggestion        | [Review findings](/editor/custom-ui/review-highlights)             |
+| Share one application action across multiple controls        | [Custom commands](/editor/custom-ui/custom-commands)               |
+
+Use [Dialogs and surfaces](/editor/dialogs-and-surfaces) when your application only needs content in a SuperDoc-managed
+layer. Use [Theming](/editor/theming) to apply product colors to SuperDoc UI.

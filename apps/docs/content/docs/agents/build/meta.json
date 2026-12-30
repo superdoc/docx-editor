@@ -1,0 +1,14 @@
+{
+  "title": "Agents",
+  "pages": [
+    "build-an-agent",
+    "tools",
+    "actions",
+    "full-preset",
+    "document-styling",
+    "custom-actions",
+    "providers",
+    "skills",
+    "legacy-tools"
+  ]
+}

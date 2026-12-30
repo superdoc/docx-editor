@@ -1,0 +1,1303 @@
+import type {
+  FlowBlock,
+  Layout,
+  Measure,
+  Fragment,
+  Run,
+  Line,
+  TableFragment,
+  TableBlock,
+  TableMeasure,
+  ParagraphBlock,
+  ParagraphMeasure,
+} from '@superdoc/contracts';
+import {
+  adjustAvailableWidthForTextIndent,
+  computeLinePmRange as computeLinePmRangeUnified,
+  effectiveTableCellSpacing,
+  getFirstLineIndentOffset,
+  PARTIAL_ROW_RENDERS_TO_CELL_END,
+} from '@superdoc/contracts';
+import { describeCellRenderBlocks, computeCellSliceContentHeight, getEmbeddedRowLines } from '@superdoc/layout-engine';
+import { measureCharacterX } from './text-measurement.js';
+import { clickToPositionDom, findPageElement } from './dom-mapping.js';
+import {
+  isListItem,
+  getWordLayoutConfig,
+  calculateTextStartIndent,
+  extractParagraphIndent,
+} from './list-indent-utils.js';
+
+export type { HeaderFooterType } from '@superdoc/contracts';
+export {
+  selectHeaderFooterVariantForPage,
+  resolveEffectiveHeaderFooterRef,
+  type HeaderFooterKind,
+  type HeaderFooterVariant,
+  type HeaderFooterSectionRefs,
+  type HeaderFooterResolutionSection,
+  type HeaderFooterVariantSelectionInput,
+  type HeaderFooterEffectiveRefInput,
+  type HeaderFooterEffectiveRefResult,
+} from '@superdoc/contracts';
+export {
+  extractIdentifierFromConverter,
+  getHeaderFooterType,
+  defaultHeaderFooterIdentifier,
+  resolveHeaderFooterForPage,
+  buildMultiSectionIdentifier,
+  defaultMultiSectionIdentifier,
+  getHeaderFooterTypeForSection,
+  getHeaderFooterIdForPage,
+  resolveHeaderFooterForPageAndSection,
+} from './headerFooterUtils';
+export type {
+  HeaderFooterIdentifier,
+  MultiSectionHeaderFooterIdentifier,
+  SectionHeaderFooterIds,
+} from './headerFooterUtils';
+export {
+  layoutHeaderFooterWithCache,
+  createRetainedHeaderFooterPageReader,
+  invalidateHeaderFooterMeasureCache,
+  type HeaderFooterBatchResult,
+  getBucketForPageNumber,
+  getBucketRepresentative,
+} from './layoutHeaderFooter';
+export type { HeaderFooterBatch, DigitBucket } from './layoutHeaderFooter';
+export {
+  resolveHeaderFooterTokens,
+  cloneHeaderFooterBlocks,
+  PROVISIONAL_PAGE_COUNT_PLACEHOLDER,
+  type ResolveHeaderFooterTokensOptions,
+} from './resolveHeaderFooterTokens';
+export {
+  buildPageStyleReferenceResolver,
+  flowBlocksContainCrossReferenceMetadata,
+  isLiveCrossReferenceFieldCloneOf,
+  type PageStyleReferenceResolver,
+} from './resolveLiveCrossReferences';
+export { findWordBoundaries, findParagraphBoundaries } from './text-boundaries';
+export type { BoundaryRange } from './text-boundaries';
+export {
+  buildSectionAwareHeaderFooterLayoutKey,
+  buildSectionContentWidth,
+  buildEffectiveHeaderFooterRefsBySection,
+  collectReferencedHeaderFooterRIds,
+  buildSectionAwareHeaderFooterMeasurementGroups,
+} from './sectionAwareHeaderFooter';
+export type {
+  HeaderFooterSectionKind,
+  HeaderFooterRefs,
+  SectionAwareHeaderFooterMeasurementGroup,
+} from './sectionAwareHeaderFooter';
+export {
+  clearIncrementalModuleState,
+  incrementalLayout,
+  measureCache,
+  normalizeMargin,
+  readLayoutPageGeometry,
+  readLayoutPageFragmentBlockIds,
+} from './incrementalLayout';
+export { hashMeasureContent } from './cache';
+export type {
+  HeaderFooterLayoutResult,
+  HeaderFooterGeometrySeed,
+  IncrementalLayoutBridgeTiming,
+  IncrementalLayoutResult,
+  IncrementalLayoutExecutionControl,
+  IncrementalLayoutContinuation,
+  IncrementalMeasureReuseProof,
+  IncrementalLayoutReuseOptions,
+  IncrementalLayoutReuseSummary,
+  IncrementalSectionPageNumberTransform,
+  IncrementalLayoutTailAdoption,
+  IncrementalLayoutTailDisposition,
+  IncrementalPaginationProof,
+  LayoutPositionTransform,
+  LayoutPageGeometry,
+  FootnoteReserveSeed,
+} from './incrementalLayout';
+export {
+  collectFootnoteLedgers,
+  getPreferredReserveCandidates,
+  getPreferredReserveTrialTargets,
+  isMandatoryOnlyFootnotePage,
+  scoreFootnoteWindow,
+  summarizeFootnoteWindow,
+} from './footnote-scorer';
+export type {
+  FootnotePreferredReserveCandidate,
+  FootnoteWindowScoreInput,
+  FootnoteWindowScoreReason,
+  FootnoteWindowScoreResult,
+  FootnoteWindowStats,
+} from './footnote-scorer';
+export { computeDisplayPageNumber } from '@superdoc/layout-engine';
+export type { DisplayPageInfo, HeaderFooterConstraints } from '@superdoc/layout-engine';
+export { clearRemeasureTextCaches, remeasureParagraph } from './remeasure';
+export {
+  findCharacterAtX,
+  measureCharacterX,
+  measureInlineImageCaretTextBox,
+  getRunFontString,
+} from './text-measurement';
+export { sliceRunsForLine } from '@superdoc/contracts';
+export { clickToPositionDom, findPageElement } from './dom-mapping';
+export { isListItem, getWordLayoutConfig, calculateTextStartIndent, extractParagraphIndent } from './list-indent-utils';
+export type { TextIndentCalculationParams } from './list-indent-utils';
+export { LayoutVersionLogger } from './instrumentation';
+export type { LayoutMetrics } from './instrumentation';
+export { hitTestTextboxFragment, resolveTextboxContentHit } from './position-hit.js';
+export type { TextboxHitResult } from './position-hit.js';
+
+export { FontMetricsCache } from './font-metrics-cache';
+export type { FontMetrics, FontMetricsCacheConfig } from './font-metrics-cache';
+
+export { ParagraphLineCache } from './paragraph-line-cache';
+export type { LineInfo, ParagraphLines } from './paragraph-line-cache';
+
+export { CursorRenderer } from './cursor-renderer';
+export type { CursorRendererOptions, CursorRect } from './cursor-renderer';
+
+export { LocalParagraphLayout } from './local-paragraph-layout';
+export type { LocalLayoutResult, TextRun } from './local-paragraph-layout';
+
+export { PmDomFallback } from './pm-dom-fallback';
+export type { PageTransform, PmEditorView } from './pm-dom-fallback';
+
+export { PageGeometryHelper } from './page-geometry-helper';
+export type { PageGeometryConfig } from './page-geometry-helper';
+
+export { DirtyTracker } from './dirty-tracker';
+export type { DirtyRange } from './dirty-tracker';
+
+export { DebouncedPassManager } from './debounced-passes';
+export type { DebouncedPass } from './debounced-passes';
+
+export { PmPositionValidator } from './pm-position-validator';
+export type { ValidationResult, ValidationError } from './pm-position-validator';
+
+export { ImeHandler } from './ime-handler';
+export type { ImeState } from './ime-handler';
+
+export { TableHandler } from './table-handler';
+export type { TableLayoutState } from './table-handler';
+
+export { TrackChangesHandler } from './track-changes-handler';
+export type { TrackChangeSpan } from './track-changes-handler';
+
+export { CacheWarmer } from './cache-warmer';
+export type { WarmingConfig, ParagraphWarmInfo } from './cache-warmer';
+
+export { PerformanceMetricsCollector, perfMetrics } from './performance-metrics';
+export type { MetricSample, MetricSummary, TypingPerfMetrics, BudgetViolation } from './performance-metrics';
+
+export { SafetyNet } from './safety-net';
+export type { FallbackReason, SafetyConfig } from './safety-net';
+
+export { FocusWatchdog } from './focus-watchdog';
+export type { FocusWatchdogConfig } from './focus-watchdog';
+
+export {
+  hashParagraphBorder,
+  hashParagraphBorders,
+  hashParagraphAttrs,
+  hashBorderSpec,
+  hashTableBorderValue,
+  hashTableBorders,
+  hashCellBorders,
+  hasStringProp,
+  hasNumberProp,
+  hasBooleanProp,
+  getRunStringProp,
+  getRunNumberProp,
+  getRunBooleanProp,
+} from './paragraph-hash-utils';
+
+export type {
+  LayoutHit,
+  LayoutHitDiagnostic,
+  LayoutFragmentOpaqueRange,
+  LayoutFragmentSubrange,
+  LayoutRangeMapping,
+  LayoutRect,
+  PmOpaqueRange,
+} from './neutral-hit.js';
+export { hitTestNeutral, mapRangeToFragmentsNeutral } from './neutral-hit.js';
+
+export { collectSegmentGeometry } from './neutral-segment-geometry.js';
+export type { CollectSegmentGeometryOptions } from './neutral-segment-geometry.js';
+
+export {
+  lineHasComplexBidiContent,
+  logicalAdvanceToContainerX,
+  containerXToLogicalAdvance,
+} from './rtl-text-geometry.js';
+
+export type {
+  Point,
+  PageHit,
+  FragmentHit,
+  PositionHit,
+  TableHitResult,
+  GeometryPageHint,
+  ClickToPositionGeometryOptions,
+} from './position-hit.js';
+export {
+  isAtomicFragment,
+  getAtomicPmRange,
+  isRtlBlock,
+  determineColumn,
+  findLineIndexAtY,
+  mapPointToPm,
+  snapToNearestFragment,
+  hitTestPage,
+  hitTestFragment,
+  hitTestAtomicFragment,
+  hitTestTableFragment,
+  findBlockIndexByFragmentId,
+  calculatePageTopFallback,
+  resolvePositionHitFromDomPosition,
+  clickToPositionGeometry,
+} from './position-hit.js';
+import {
+  type Point,
+  type FragmentHit,
+  type PositionHit,
+  isAtomicFragment,
+  getAtomicPmRange,
+  findBlockIndexByFragmentId,
+  calculatePageTopFallback,
+  resolvePositionHitFromDomPosition,
+  clickToPositionGeometry,
+} from './position-hit.js';
+
+export type Rect = { x: number; y: number; width: number; height: number; pageIndex: number };
+
+const SELECTION_DEBUG_ENABLED = false;
+const logSelectionDebug = (payload: Record<string, unknown>): void => {
+  if (!SELECTION_DEBUG_ENABLED) return;
+  try {
+    console.log('[SELECTION-DEBUG]', JSON.stringify(payload));
+  } catch {
+    console.log('[SELECTION-DEBUG]', payload);
+  }
+};
+
+const DEBUG_POSITION_MAPPING = false;
+
+const logSelectionMapDebug = (payload: Record<string, unknown>): void => {
+  if (!DEBUG_POSITION_MAPPING) return;
+  try {
+    console.log('[SELECTION-MAP]', JSON.stringify(payload));
+  } catch {
+    console.log('[SELECTION-MAP]', payload);
+  }
+};
+
+const buildLineText = (block: FlowBlock, line: Line): string => {
+  if (block.kind !== 'paragraph') return '';
+  let text = '';
+  for (let runIndex = line.fromRun; runIndex <= line.toRun; runIndex += 1) {
+    const run = block.runs[runIndex];
+    if (
+      !run ||
+      'src' in run ||
+      run.kind === 'lineBreak' ||
+      run.kind === 'break' ||
+      run.kind === 'fieldAnnotation' ||
+      run.kind === 'math'
+    )
+      continue;
+    const runText = run.text ?? '';
+    const isFirstRun = runIndex === line.fromRun;
+    const isLastRun = runIndex === line.toRun;
+    const start = isFirstRun ? line.fromChar : 0;
+    const end = isLastRun ? line.toChar : runText.length;
+    text += runText.slice(start, end);
+  }
+  return text;
+};
+
+const rangesOverlap = (startA: number | undefined, endA: number | undefined, startB: number, endB: number): boolean => {
+  if (startA == null) return false;
+  const effectiveEndA = endA ?? startA + 1;
+  return effectiveEndA > startB && startA < endB;
+};
+
+const readLayoutEpochFromDom = (domContainer: HTMLElement, clientX: number, clientY: number): number | null => {
+  const doc = domContainer.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+  if (!doc || typeof doc.elementsFromPoint !== 'function') {
+    return null;
+  }
+
+  let hitChain: Element[] = [];
+  try {
+    hitChain = doc.elementsFromPoint(clientX, clientY) ?? [];
+  } catch {
+    return null;
+  }
+
+  let latestEpoch: number | null = null;
+  for (const el of hitChain) {
+    if (!(el instanceof HTMLElement)) continue;
+    if (!domContainer.contains(el)) continue;
+    const raw = el.dataset.layoutEpoch;
+    if (raw == null) continue;
+    const epoch = Number(raw);
+    if (!Number.isFinite(epoch)) continue;
+    if (latestEpoch == null || epoch > latestEpoch) {
+      latestEpoch = epoch;
+    }
+  }
+
+  return latestEpoch;
+};
+
+export function clickToPosition(
+  layout: Layout,
+  blocks: FlowBlock[],
+  measures: Measure[],
+  containerPoint: Point,
+  domContainer?: HTMLElement,
+  clientX?: number,
+  clientY?: number,
+  geometryHelper?: import('./page-geometry-helper').PageGeometryHelper,
+): PositionHit | null {
+  const layoutEpoch = layout.layoutEpoch ?? 0;
+
+  if (domContainer != null && clientX != null && clientY != null) {
+    const domPos = clickToPositionDom(domContainer, clientX, clientY);
+    const domLayoutEpoch = readLayoutEpochFromDom(domContainer, clientX, clientY) ?? layoutEpoch;
+
+    if (domPos != null) {
+      return resolvePositionHitFromDomPosition(layout, blocks, measures, domPos, domLayoutEpoch);
+    }
+
+    const pageEl = findPageElement(domContainer, clientX, clientY);
+    if (pageEl) {
+      const domPageIndex = Number(pageEl.dataset.pageIndex ?? 'NaN');
+      if (Number.isFinite(domPageIndex) && domPageIndex >= 0 && domPageIndex < layout.pages.length) {
+        const page = layout.pages[domPageIndex];
+        const pageRect = pageEl.getBoundingClientRect();
+        const layoutPageHeight = page.size?.h ?? layout.pageSize.h;
+        const domPageHeight = pageRect.height;
+        const effectiveZoom = domPageHeight > 0 && layoutPageHeight > 0 ? domPageHeight / layoutPageHeight : 1;
+        const domPageRelativeY = (clientY - pageRect.top) / effectiveZoom;
+        return clickToPositionGeometry(layout, blocks, measures, containerPoint, {
+          geometryHelper,
+          pageHint: { pageIndex: domPageIndex, pageRelativeY: domPageRelativeY },
+        });
+      }
+    }
+  }
+
+  return clickToPositionGeometry(layout, blocks, measures, containerPoint, { geometryHelper });
+}
+
+type TableRowBlock = TableBlock['rows'][number];
+type TableCellBlock = TableRowBlock['cells'][number];
+type TableCellMeasure = TableMeasure['rows'][number]['cells'][number];
+
+const DEFAULT_CELL_PADDING = { top: 0, bottom: 0, left: 4, right: 4 };
+
+const getCellPaddingFromRow = (cellIdx: number, row?: TableRowBlock) => {
+  const padding = row?.cells?.[cellIdx]?.attrs?.padding ?? {};
+  return {
+    top: padding.top ?? DEFAULT_CELL_PADDING.top,
+    bottom: padding.bottom ?? DEFAULT_CELL_PADDING.bottom,
+    left: padding.left ?? DEFAULT_CELL_PADDING.left,
+    right: padding.right ?? DEFAULT_CELL_PADDING.right,
+  };
+};
+
+const getCellBlocks = (cell: TableCellBlock | undefined) => {
+  if (!cell) return [];
+  return cell.blocks ?? (cell.paragraph ? [cell.paragraph] : []);
+};
+
+const getCellMeasures = (cell: TableCellMeasure | undefined) => {
+  if (!cell) return [];
+  return cell.blocks ?? (cell.paragraph ? [cell.paragraph] : []);
+};
+
+const countBlockSegments = (measure: {
+  kind: string;
+  rows?: { cells: unknown[] }[];
+  height?: number;
+  lines?: unknown[];
+}): number => {
+  if (measure.kind === 'paragraph') {
+    return (measure as ParagraphMeasure).lines?.length ?? 0;
+  }
+  if (measure.kind === 'table') {
+    let count = 0;
+    for (const row of (measure as TableMeasure).rows) {
+      count += getEmbeddedRowLines(row).length;
+    }
+    return count;
+  }
+  const h = typeof measure.height === 'number' ? measure.height : 0;
+  return h > 0 ? 1 : 0;
+};
+
+const sumLineHeights = (measure: ParagraphMeasure, fromLine: number, toLine: number) => {
+  let height = 0;
+  for (let i = fromLine; i < toLine && i < measure.lines.length; i += 1) {
+    height += measure.lines[i]?.lineHeight ?? 0;
+  }
+  return height;
+};
+
+function pushEmptyLineSelectionBand(
+  rects: Rect[],
+  opts: {
+    x: number;
+    yBase: number;
+    width: number;
+    lineHeight: number;
+    pageIndex: number;
+    measure: ParagraphMeasure;
+    lineIndex: number;
+    startLineIndex: number;
+  },
+): void {
+  const lineOffset = sumLineHeights(opts.measure, opts.startLineIndex, opts.lineIndex);
+  rects.push({
+    x: opts.x,
+    y: opts.yBase + lineOffset,
+    width: Math.max(1, opts.width),
+    height: opts.lineHeight,
+    pageIndex: opts.pageIndex,
+  });
+}
+
+export function selectionToRects(
+  layout: Layout,
+  blocks: FlowBlock[],
+  measures: Measure[],
+  from: number,
+  to: number,
+  geometryHelper?: import('./page-geometry-helper').PageGeometryHelper,
+): Rect[] {
+  if (from === to) {
+    return [];
+  }
+
+  const rects: Rect[] = [];
+  const debugEntries: Record<string, unknown>[] = [];
+
+  layout.pages.forEach((page: Layout['pages'][number], pageIndex: number) => {
+    const pageTopY = geometryHelper
+      ? geometryHelper.getPageTop(pageIndex)
+      : calculatePageTopFallback(layout, pageIndex);
+    page.fragments.forEach((fragment: Fragment) => {
+      if (fragment.kind === 'para') {
+        const blockIndex = findBlockIndexByFragmentId(blocks, fragment.blockId, { from, to });
+        if (blockIndex === -1) {
+          return;
+        }
+        const block = blocks[blockIndex];
+        const measure = measures[blockIndex];
+        if (!block || block.kind !== 'paragraph' || measure?.kind !== 'paragraph') {
+          return;
+        }
+
+        const intersectingLines = findLinesIntersectingRange(block, measure, from, to);
+        intersectingLines.forEach(({ line, index }) => {
+          if (index < fragment.fromLine || index >= fragment.toLine) {
+            return;
+          }
+          const range = computeLinePmRange(block, line);
+          if (range.pmStart == null || range.pmEnd == null) return;
+          const sliceFrom = Math.max(range.pmStart, from);
+          const sliceTo = Math.min(range.pmEnd, to);
+          if (sliceFrom >= sliceTo) {
+            pushEmptyLineSelectionBand(rects, {
+              x: fragment.x,
+              yBase: fragment.y + pageTopY,
+              width: fragment.width,
+              lineHeight: line.lineHeight,
+              pageIndex,
+              measure,
+              lineIndex: index,
+              startLineIndex: fragment.fromLine,
+            });
+            return;
+          }
+
+          const charOffsetFrom = pmPosToCharOffset(block, line, sliceFrom);
+          const charOffsetTo = pmPosToCharOffset(block, line, sliceTo);
+          const visualCharOffsetFrom = pmPosToVisualCharOffset(block, line, sliceFrom);
+          const visualCharOffsetTo = pmPosToVisualCharOffset(block, line, sliceTo);
+          const markerWidth = fragment.markerWidth ?? measure.marker?.markerWidth ?? 0;
+          const isListItemFlag = isListItem(markerWidth, block);
+          const isFirstLine = index === fragment.fromLine && !fragment.continuesFromPrev;
+          const fragmentMarkerTextWidth = fragment.markerTextWidth ?? measure.marker?.markerTextWidth ?? undefined;
+          const startX = mapPmToX(
+            block,
+            line,
+            visualCharOffsetFrom,
+            fragment.width,
+            undefined,
+            isFirstLine,
+            fragmentMarkerTextWidth,
+          );
+          const endX = mapPmToX(
+            block,
+            line,
+            visualCharOffsetTo,
+            fragment.width,
+            undefined,
+            isFirstLine,
+            fragmentMarkerTextWidth,
+          );
+
+          const indent = extractParagraphIndent(block.attrs?.indent);
+          const wordLayout = getWordLayoutConfig(block);
+          const indentAdjust = calculateTextStartIndent({
+            isFirstLine,
+            isListItem: isListItemFlag,
+            markerWidth,
+            markerTextWidth: fragmentMarkerTextWidth,
+            paraIndentLeft: indent.left,
+            firstLineIndent: indent.firstLine,
+            hangingIndent: indent.hanging,
+            wordLayout,
+          });
+
+          const rectX = fragment.x + indentAdjust + Math.min(startX, endX);
+          const rectWidth = Math.max(1, Math.min(Math.abs(endX - startX), line.width));
+          const lineOffset = lineHeightBeforeIndex(measure, index) - lineHeightBeforeIndex(measure, fragment.fromLine);
+          const rectY = fragment.y + lineOffset;
+          rects.push({
+            x: rectX,
+            y: rectY + pageTopY,
+            width: rectWidth,
+            height: line.lineHeight,
+            pageIndex,
+          });
+
+          if (SELECTION_DEBUG_ENABLED) {
+            const runs = block.runs.slice(line.fromRun, line.toRun + 1).map((run: Run, idx: number) => {
+              const isAtomic =
+                'src' in run ||
+                run.kind === 'lineBreak' ||
+                run.kind === 'break' ||
+                run.kind === 'fieldAnnotation' ||
+                run.kind === 'math';
+              const text = isAtomic ? '' : (run.text ?? '');
+              return {
+                idx: line.fromRun + idx,
+                kind: run.kind ?? 'text',
+                pmStart: run.pmStart,
+                pmEnd: run.pmEnd,
+                textLength: text.length,
+                textPreview: text.slice(0, 30),
+                fontFamily: (run as { fontFamily?: string }).fontFamily,
+                fontSize: (run as { fontSize?: number }).fontSize,
+              };
+            });
+
+            debugEntries.push({
+              pageIndex,
+              blockId: block.id,
+              lineIndex: index,
+              lineFromRun: line.fromRun,
+              lineToRun: line.toRun,
+              lineFromChar: line.fromChar,
+              lineToChar: line.toChar,
+              lineWidth: line.width,
+              fragment: {
+                x: fragment.x,
+                y: fragment.y,
+                width: fragment.width,
+                fromLine: fragment.fromLine,
+                toLine: fragment.toLine,
+              },
+              pmRange: range,
+              sliceFrom,
+              sliceTo,
+              charOffsetFrom,
+              charOffsetTo,
+              visualCharOffsetFrom,
+              visualCharOffsetTo,
+              startX,
+              endX,
+              rect: { x: rectX, y: rectY, width: rectWidth, height: line.lineHeight },
+              runs,
+              lineText: buildLineText(block, line),
+              selectedText: buildLineText(block, line).slice(
+                Math.min(charOffsetFrom, charOffsetTo),
+                Math.max(charOffsetFrom, charOffsetTo),
+              ),
+              indent: (block.attrs as { indent?: unknown } | undefined)?.indent,
+              alignment: (block.attrs as { alignment?: unknown } | undefined)?.alignment,
+              marker: measure.marker,
+              markerWidth,
+              isListItemFlag,
+              lineSegments: line.segments,
+              lineSpaceCount: (line as { spaceCount?: unknown }).spaceCount,
+              lineNaturalWidth: (line as { naturalWidth?: unknown }).naturalWidth,
+              lineMaxWidth: (line as { maxWidth?: unknown }).maxWidth,
+            });
+          }
+        });
+        return;
+      }
+
+      if (fragment.kind === 'table') {
+        const blockIndex = findBlockIndexByFragmentId(blocks, fragment.blockId, { from, to });
+        if (blockIndex === -1) return;
+
+        const block = blocks[blockIndex];
+        const measure = measures[blockIndex];
+        if (!block || block.kind !== 'table' || measure?.kind !== 'table') {
+          return;
+        }
+
+        const tableBlock = block as TableBlock;
+        const tableMeasure = measure as TableMeasure;
+        const tableFragment = fragment as TableFragment;
+
+        const rowHeights = tableMeasure.rows.map((rowMeasure: TableMeasure['rows'][number], idx: number) => {
+          if (tableFragment.partialRow && tableFragment.partialRow.rowIndex === idx) {
+            return tableFragment.partialRow.partialHeight;
+          }
+          return rowMeasure?.height ?? 0;
+        });
+
+        const cellSpacingPx = tableMeasure.cellSpacingPx ?? 0;
+        const tableBorderWidths = tableMeasure.tableBorderWidths;
+        const contentOffsetX = tableBlock.attrs?.borderCollapse === 'separate' ? (tableBorderWidths?.left ?? 0) : 0;
+        const contentOffsetY = tableBlock.attrs?.borderCollapse === 'separate' ? (tableBorderWidths?.top ?? 0) : 0;
+
+        const calculateCellX = (cellIdx: number, cellMeasure: TableCellMeasure) => {
+          const gridStart = cellMeasure.gridColumnStart ?? cellIdx;
+          let x = cellSpacingPx;
+          for (let i = 0; i < gridStart && i < tableMeasure.columnWidths.length; i += 1) {
+            x += tableMeasure.columnWidths[i] + cellSpacingPx;
+          }
+          return x;
+        };
+
+        const processRow = (rowIndex: number, rowOffset: number): number => {
+          const rowMeasure = tableMeasure.rows[rowIndex];
+          const row = tableBlock.rows[rowIndex];
+          if (!rowMeasure || !row) return rowOffset;
+
+          const rowHeight = rowHeights[rowIndex] ?? rowMeasure.height;
+          const isPartialRow = tableFragment.partialRow?.rowIndex === rowIndex;
+          const partialRowData = isPartialRow ? tableFragment.partialRow : null;
+
+          const totalColumns = Math.min(rowMeasure.cells.length, row.cells.length);
+
+          for (let cellIdx = 0; cellIdx < totalColumns; cellIdx += 1) {
+            const cellMeasure = rowMeasure.cells[cellIdx];
+            const cell = row.cells[cellIdx];
+            if (!cellMeasure || !cell) continue;
+
+            const padding = getCellPaddingFromRow(cellIdx, row);
+            const cellX = calculateCellX(cellIdx, cellMeasure);
+
+            const cellBlocks = getCellBlocks(cell);
+            const cellBlockMeasures = getCellMeasures(cellMeasure);
+
+            const cellRenderBlocks = describeCellRenderBlocks(cellMeasure, cell, padding);
+            const totalCellLines =
+              cellRenderBlocks.length > 0 ? cellRenderBlocks[cellRenderBlocks.length - 1].globalEndLine : 0;
+            const cellAllowedStart = partialRowData?.fromLineByCell?.[cellIdx] ?? 0;
+            const rawCellAllowedEnd = partialRowData?.toLineByCell?.[cellIdx];
+            const cellAllowedEnd =
+              rawCellAllowedEnd == null || rawCellAllowedEnd === PARTIAL_ROW_RENDERS_TO_CELL_END
+                ? totalCellLines
+                : rawCellAllowedEnd;
+
+            const renderedBlocks: Array<{
+              block: ParagraphBlock;
+              measure: ParagraphMeasure;
+              startLine: number;
+              endLine: number;
+              height: number;
+              originalBlockIndex: number;
+              globalBlockStart: number;
+            }> = [];
+
+            let cumulativeLine = 0;
+            const blockCount = Math.min(cellBlocks.length, cellBlockMeasures.length);
+            for (let i = 0; i < blockCount; i += 1) {
+              const paraBlock = cellBlocks[i];
+              const paraMeasure = cellBlockMeasures[i];
+              if (!paraBlock || !paraMeasure || paraBlock.kind !== 'paragraph' || paraMeasure.kind !== 'paragraph') {
+                if (paraMeasure) {
+                  cumulativeLine += countBlockSegments(paraMeasure);
+                }
+                continue;
+              }
+              const lineCount = paraMeasure.lines.length;
+              const blockStart = cumulativeLine;
+              const blockEnd = cumulativeLine + lineCount;
+              cumulativeLine = blockEnd;
+
+              const renderStartGlobal = Math.max(blockStart, cellAllowedStart);
+              const renderEndGlobal = Math.min(blockEnd, cellAllowedEnd);
+              if (renderStartGlobal >= renderEndGlobal) continue;
+
+              const startLine = renderStartGlobal - blockStart;
+              const endLine = renderEndGlobal - blockStart;
+
+              let height = sumLineHeights(paraMeasure, startLine, endLine);
+              const rendersWholeBlock = startLine === 0 && endLine >= lineCount;
+              if (rendersWholeBlock) {
+                const totalHeight = (paraMeasure as { totalHeight?: number }).totalHeight;
+                if (typeof totalHeight === 'number' && totalHeight > height) {
+                  height = totalHeight;
+                }
+                const isFirstBlock = i === 0;
+                const spacingBefore = (paraBlock as ParagraphBlock).attrs?.spacing?.before;
+                height += effectiveTableCellSpacing(spacingBefore, isFirstBlock, padding.top);
+                const isLastBlock = i === blockCount - 1;
+                if (!isLastBlock) {
+                  const spacingAfter = (paraBlock as ParagraphBlock).attrs?.spacing?.after;
+                  if (typeof spacingAfter === 'number' && spacingAfter > 0) {
+                    height += spacingAfter;
+                  }
+                }
+              }
+
+              renderedBlocks.push({
+                block: paraBlock,
+                measure: paraMeasure,
+                startLine,
+                endLine,
+                height,
+                originalBlockIndex: i,
+                globalBlockStart: blockStart,
+              });
+            }
+
+            const contentHeight = computeCellSliceContentHeight(cellRenderBlocks, cellAllowedStart, cellAllowedEnd);
+            const contentAreaHeight = Math.max(0, rowHeight - (padding.top + padding.bottom));
+            const freeSpace = Math.max(0, contentAreaHeight - contentHeight);
+
+            let verticalOffset = 0;
+            const vAlign = cell.attrs?.verticalAlign;
+            if (vAlign === 'center' || vAlign === 'middle') {
+              verticalOffset = freeSpace / 2;
+            } else if (vAlign === 'bottom') {
+              verticalOffset = freeSpace;
+            }
+
+            let blockTopCursor = padding.top + verticalOffset;
+
+            let prevBlockGlobalEndLine = cellAllowedStart;
+
+            renderedBlocks.forEach((info) => {
+              for (const rb of cellRenderBlocks) {
+                if (rb.kind === 'paragraph') continue;
+                if (rb.visibleHeight === 0) continue;
+                if (rb.globalEndLine <= prevBlockGlobalEndLine) continue;
+                if (rb.globalStartLine >= info.globalBlockStart) break;
+                const localStart = Math.max(0, cellAllowedStart - rb.globalStartLine);
+                const localEnd = Math.min(rb.lineHeights.length, cellAllowedEnd - rb.globalStartLine);
+                for (let li = localStart; li < localEnd; li++) {
+                  blockTopCursor += rb.lineHeights[li];
+                }
+              }
+              const paragraphMarkerWidth = info.measure.marker?.markerWidth ?? 0;
+              const cellIsListItem = isListItem(paragraphMarkerWidth, info.block);
+              const cellIndent = extractParagraphIndent(
+                info.block.kind === 'paragraph' ? info.block.attrs?.indent : undefined,
+              );
+              const cellWordLayout = getWordLayoutConfig(info.block);
+
+              const intersectingLines = findLinesIntersectingRange(info.block, info.measure, from, to);
+
+              const rawSpacingBefore = (info.block as ParagraphBlock).attrs?.spacing?.before;
+              const effectiveSpacingBeforePx =
+                info.startLine === 0
+                  ? effectiveTableCellSpacing(rawSpacingBefore, info.originalBlockIndex === 0, padding.top)
+                  : 0;
+
+              intersectingLines.forEach(({ line, index }) => {
+                if (index < info.startLine || index >= info.endLine) {
+                  return;
+                }
+                const range = computeLinePmRange(info.block, line);
+                if (range.pmStart == null || range.pmEnd == null) return;
+                const sliceFrom = Math.max(range.pmStart, from);
+                const sliceTo = Math.min(range.pmEnd, to);
+                if (sliceFrom >= sliceTo) {
+                  pushEmptyLineSelectionBand(rects, {
+                    x: fragment.x + contentOffsetX + cellX + padding.left,
+                    yBase:
+                      fragment.y + contentOffsetY + rowOffset + blockTopCursor + effectiveSpacingBeforePx + pageTopY,
+                    width: cellMeasure.width - padding.left - padding.right,
+                    lineHeight: line.lineHeight,
+                    pageIndex,
+                    measure: info.measure,
+                    lineIndex: index,
+                    startLineIndex: info.startLine,
+                  });
+                  return;
+                }
+
+                const visualCharOffsetFrom = pmPosToVisualCharOffset(info.block, line, sliceFrom);
+                const visualCharOffsetTo = pmPosToVisualCharOffset(info.block, line, sliceTo);
+                const availableWidth = Math.max(1, cellMeasure.width - padding.left - padding.right);
+                const isFirstLine = index === 0;
+                const cellMarkerTextWidth = info.measure?.marker?.markerTextWidth ?? undefined;
+                const startX = mapPmToX(
+                  info.block,
+                  line,
+                  visualCharOffsetFrom,
+                  availableWidth,
+                  undefined,
+                  isFirstLine,
+                  cellMarkerTextWidth,
+                );
+                const endX = mapPmToX(
+                  info.block,
+                  line,
+                  visualCharOffsetTo,
+                  availableWidth,
+                  undefined,
+                  isFirstLine,
+                  cellMarkerTextWidth,
+                );
+
+                const textIndentAdjust = calculateTextStartIndent({
+                  isFirstLine,
+                  isListItem: cellIsListItem,
+                  markerWidth: paragraphMarkerWidth,
+                  markerTextWidth: cellMarkerTextWidth,
+                  paraIndentLeft: cellIndent.left,
+                  firstLineIndent: cellIndent.firstLine,
+                  hangingIndent: cellIndent.hanging,
+                  wordLayout: cellWordLayout,
+                });
+
+                const rectX =
+                  fragment.x + contentOffsetX + cellX + padding.left + textIndentAdjust + Math.min(startX, endX);
+                const rectWidth = Math.max(1, Math.min(Math.abs(endX - startX), line.width));
+                const lineOffset =
+                  lineHeightBeforeIndex(info.measure, index) - lineHeightBeforeIndex(info.measure, info.startLine);
+                const rectY =
+                  fragment.y + contentOffsetY + rowOffset + blockTopCursor + effectiveSpacingBeforePx + lineOffset;
+
+                rects.push({
+                  x: rectX,
+                  y: rectY + pageTopY,
+                  width: rectWidth,
+                  height: line.lineHeight,
+                  pageIndex,
+                });
+              });
+
+              blockTopCursor += info.height;
+              prevBlockGlobalEndLine = info.globalBlockStart + info.endLine;
+            });
+          }
+
+          return rowOffset + rowHeight;
+        };
+
+        let rowCursor = cellSpacingPx;
+
+        const repeatHeaderCount = tableFragment.repeatHeaderCount ?? 0;
+        for (let r = 0; r < repeatHeaderCount && r < tableMeasure.rows.length; r += 1) {
+          rowCursor = processRow(r, rowCursor);
+          rowCursor += cellSpacingPx;
+        }
+
+        for (let r = tableFragment.fromRow; r < tableFragment.toRow && r < tableMeasure.rows.length; r += 1) {
+          rowCursor = processRow(r, rowCursor);
+          rowCursor += cellSpacingPx;
+        }
+
+        return;
+      }
+
+      if (isAtomicFragment(fragment)) {
+        const blockIndex = findBlockIndexByFragmentId(blocks, fragment.blockId, { from, to });
+        if (blockIndex === -1) return;
+        const block = blocks[blockIndex];
+        const pmRange = getAtomicPmRange(fragment, block);
+        if (!rangesOverlap(pmRange.pmStart, pmRange.pmEnd, from, to)) return;
+        rects.push({
+          x: fragment.x,
+          y: fragment.y + pageTopY,
+          width: fragment.width,
+          height: fragment.height,
+          pageIndex,
+        });
+      }
+    });
+  });
+
+  if (SELECTION_DEBUG_ENABLED && debugEntries.length > 0) {
+    logSelectionDebug({
+      from,
+      to,
+      entries: debugEntries,
+    });
+  }
+
+  return rects;
+}
+
+export function getFragmentAtPosition(
+  layout: Layout,
+  blocks: FlowBlock[],
+  measures: Measure[],
+  pos: number,
+): FragmentHit | null {
+  for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex += 1) {
+    const page = layout.pages[pageIndex];
+    for (const fragment of page.fragments) {
+      const blockIndex = findBlockIndexByFragmentId(blocks, fragment.blockId);
+      if (blockIndex === -1) {
+        continue;
+      }
+      const block = blocks[blockIndex];
+      const measure = measures[blockIndex];
+      if (!block || !measure) continue;
+
+      if (fragment.kind === 'para') {
+        if (block.kind !== 'paragraph' || measure.kind !== 'paragraph') continue;
+
+        if (fragment.pmStart != null && fragment.pmEnd != null && pos >= fragment.pmStart && pos <= fragment.pmEnd) {
+          return {
+            fragment,
+            block,
+            measure,
+            pageIndex,
+            pageY: 0,
+          };
+        }
+        continue;
+      }
+
+      if (fragment.kind === 'table') {
+        if (block.kind !== 'table' || measure.kind !== 'table') continue;
+
+        const tableBlock = block as TableBlock;
+        const _tableMeasure = measure as TableMeasure;
+        const tableFragment = fragment as TableFragment;
+
+        let tableMinPos: number | null = null;
+        let tableMaxPos: number | null = null;
+
+        for (let r = tableFragment.fromRow; r < tableFragment.toRow && r < tableBlock.rows.length; r++) {
+          const row = tableBlock.rows[r];
+          for (const cell of row.cells) {
+            const cellBlocks = cell.blocks ?? (cell.paragraph ? [cell.paragraph] : []);
+            for (const cellBlock of cellBlocks) {
+              if (cellBlock?.kind === 'paragraph') {
+                const paraBlock = cellBlock as ParagraphBlock;
+                for (const run of paraBlock.runs ?? []) {
+                  if (run.pmStart != null) {
+                    if (tableMinPos === null || run.pmStart < tableMinPos) tableMinPos = run.pmStart;
+                    if (tableMaxPos === null || run.pmStart > tableMaxPos) tableMaxPos = run.pmStart;
+                  }
+                  if (run.pmEnd != null) {
+                    if (tableMinPos === null || run.pmEnd < tableMinPos) tableMinPos = run.pmEnd;
+                    if (tableMaxPos === null || run.pmEnd > tableMaxPos) tableMaxPos = run.pmEnd;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (tableMinPos != null && tableMaxPos != null && pos >= tableMinPos && pos <= tableMaxPos) {
+          return {
+            fragment,
+            block,
+            measure,
+            pageIndex,
+            pageY: 0,
+          };
+        }
+        continue;
+      }
+
+      if (isAtomicFragment(fragment)) {
+        const { pmStart, pmEnd } = getAtomicPmRange(fragment, block);
+        const start = pmStart ?? pmEnd;
+        const end = pmEnd ?? pmStart;
+        if (start == null || end == null) {
+          continue;
+        }
+        const rangeStart = Math.min(start, end);
+        const rangeEnd = Math.max(start, end);
+        if (pos >= rangeStart && pos <= rangeEnd) {
+          return {
+            fragment,
+            block,
+            measure,
+            pageIndex,
+            pageY: 0,
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function findLinesIntersectingRange(
+  block: FlowBlock,
+  measure: Measure,
+  from: number,
+  to: number,
+): { line: Line; index: number }[] {
+  if (block.kind !== 'paragraph' || measure.kind !== 'paragraph') {
+    return [];
+  }
+  const hits: { line: Line; index: number }[] = [];
+  measure.lines.forEach((line: Line, idx: number) => {
+    const range = computeLinePmRange(block, line);
+    if (range.pmStart == null || range.pmEnd == null) {
+      return;
+    }
+    const intersects = range.pmEnd > from && range.pmStart < to;
+    if (intersects) {
+      hits.push({ line, index: idx });
+    }
+  });
+  return hits;
+}
+
+export function computeLinePmRange(block: FlowBlock, line: Line): { pmStart?: number; pmEnd?: number } {
+  return computeLinePmRangeUnified(block, line);
+}
+
+export function pmPosToCharOffset(block: FlowBlock, line: Line, pmPos: number): number {
+  if (block.kind !== 'paragraph') return 0;
+
+  let charOffset = 0;
+
+  for (let runIndex = line.fromRun; runIndex <= line.toRun; runIndex += 1) {
+    const run = block.runs[runIndex];
+    if (!run) continue;
+
+    const text =
+      'src' in run ||
+      run.kind === 'lineBreak' ||
+      run.kind === 'break' ||
+      run.kind === 'fieldAnnotation' ||
+      run.kind === 'math'
+        ? ''
+        : (run.text ?? '');
+    const runTextLength = text.length;
+    const runPmStart = run.pmStart ?? null;
+    const runPmEnd = run.pmEnd ?? (runPmStart != null ? runPmStart + runTextLength : null);
+
+    if (runPmStart == null || runPmEnd == null || runTextLength === 0) continue;
+
+    const isFirstRun = runIndex === line.fromRun;
+    const isLastRun = runIndex === line.toRun;
+    const lineStartChar = isFirstRun ? line.fromChar : 0;
+    const lineEndChar = isLastRun ? line.toChar : runTextLength;
+    const runSliceCharCount = lineEndChar - lineStartChar;
+
+    const runPmRange = runPmEnd - runPmStart;
+    const runSlicePmStart = runPmStart + (lineStartChar / runTextLength) * runPmRange;
+    const runSlicePmEnd = runPmStart + (lineEndChar / runTextLength) * runPmRange;
+
+    if (pmPos >= runSlicePmStart && pmPos <= runSlicePmEnd) {
+      const runSlicePmRange = runSlicePmEnd - runSlicePmStart;
+      if (runSlicePmRange > 0) {
+        const pmOffsetInSlice = pmPos - runSlicePmStart;
+        const charOffsetInSlice = Math.round((pmOffsetInSlice / runSlicePmRange) * runSliceCharCount);
+        const result = charOffset + Math.min(charOffsetInSlice, runSliceCharCount);
+        const runText = text;
+        const offsetInRun = result - charOffset - (isFirstRun ? 0 : 0);
+        logSelectionMapDebug({
+          kind: 'pmPosToCharOffset-hit',
+          blockId: block.id,
+          pmPos,
+          runIndex,
+          lineFromRun: line.fromRun,
+          lineToRun: line.toRun,
+          runPmStart,
+          runPmEnd,
+          runSlicePmStart,
+          runSlicePmEnd,
+          runSliceCharCount,
+          pmOffsetInSlice,
+          charOffsetInSlice,
+          result,
+          runTextPreview: runText.slice(Math.max(0, offsetInRun - 10), Math.min(runText.length, offsetInRun + 10)),
+        });
+        return result;
+      }
+      logSelectionMapDebug({
+        kind: 'pmPosToCharOffset-zero-range',
+        blockId: block.id,
+        pmPos,
+        runIndex,
+      });
+      return charOffset;
+    }
+
+    if (pmPos > runSlicePmEnd) {
+      charOffset += runSliceCharCount;
+    }
+  }
+
+  logSelectionMapDebug({
+    kind: 'pmPosToCharOffset-fallback',
+    blockId: block.id,
+    pmPos,
+    lineFromRun: line.fromRun,
+    lineToRun: line.toRun,
+    result: charOffset,
+  });
+  return charOffset;
+}
+
+export function pmPosToVisualCharOffset(block: FlowBlock, line: Line, pmPos: number): number {
+  if (block.kind !== 'paragraph') return 0;
+
+  let visualOffset = 0;
+
+  for (let runIndex = line.fromRun; runIndex <= line.toRun; runIndex += 1) {
+    const run = block.runs[runIndex];
+    if (!run) continue;
+
+    const text =
+      'src' in run ||
+      run.kind === 'lineBreak' ||
+      run.kind === 'break' ||
+      run.kind === 'fieldAnnotation' ||
+      run.kind === 'math'
+        ? ''
+        : (run.text ?? '');
+    const runTextLength = text.length;
+    if (runTextLength === 0) {
+      continue;
+    }
+
+    const isFirstRun = runIndex === line.fromRun;
+    const isLastRun = runIndex === line.toRun;
+    const lineStartChar = isFirstRun ? line.fromChar : 0;
+    const lineEndChar = isLastRun ? line.toChar : runTextLength;
+    const runSliceCharCount = lineEndChar - lineStartChar;
+    if (runSliceCharCount <= 0) {
+      continue;
+    }
+
+    const runPmStart = run.pmStart ?? null;
+    const runPmEnd = run.pmEnd ?? (runPmStart != null ? runPmStart + runTextLength : null);
+
+    if (runPmStart == null || runPmEnd == null) {
+      visualOffset += runSliceCharCount;
+      continue;
+    }
+
+    const runPmRange = runPmEnd - runPmStart;
+    const runSlicePmStart = runPmStart + (lineStartChar / runTextLength) * runPmRange;
+    const runSlicePmEnd = runPmStart + (lineEndChar / runTextLength) * runPmRange;
+
+    if (pmPos >= runSlicePmStart && pmPos <= runSlicePmEnd) {
+      const runSlicePmRange = runSlicePmEnd - runSlicePmStart;
+      if (runSlicePmRange <= 0) {
+        return visualOffset;
+      }
+
+      const pmOffsetInSlice = pmPos - runSlicePmStart;
+      const visualOffsetInSlice = Math.round((pmOffsetInSlice / runSlicePmRange) * runSliceCharCount);
+      return visualOffset + Math.min(visualOffsetInSlice, runSliceCharCount);
+    }
+
+    if (pmPos > runSlicePmEnd) {
+      visualOffset += runSliceCharCount;
+      continue;
+    }
+
+    return visualOffset;
+  }
+
+  return visualOffset;
+}
+
+const lineHeightBeforeIndex = (measure: Measure, absoluteLineIndex: number): number => {
+  if (measure.kind !== 'paragraph') return 0;
+  let height = 0;
+  for (let i = 0; i < absoluteLineIndex; i += 1) {
+    height += measure.lines[i]?.lineHeight ?? 0;
+  }
+  return height;
+};
+
+const mapPmToX = (
+  block: FlowBlock,
+  line: Line,
+  offset: number,
+  fragmentWidth: number,
+  alignmentOverride?: string,
+  isFirstLine?: boolean,
+  markerTextWidth?: number,
+): number => {
+  if (fragmentWidth <= 0 || line.width <= 0) return 0;
+
+  let paraIndentLeft = 0;
+  let paraIndentRight = 0;
+  let effectiveLeft = 0;
+  let isListParagraph = false;
+  let wl: ReturnType<typeof getWordLayoutConfig> | undefined;
+  if (block.kind === 'paragraph') {
+    const indentLeft = typeof block.attrs?.indent?.left === 'number' ? block.attrs.indent.left : 0;
+    const indentRight = typeof block.attrs?.indent?.right === 'number' ? block.attrs.indent.right : 0;
+    paraIndentLeft = Number.isFinite(indentLeft) ? indentLeft : 0;
+    paraIndentRight = Number.isFinite(indentRight) ? indentRight : 0;
+    effectiveLeft = paraIndentLeft;
+    wl = getWordLayoutConfig(block);
+    isListParagraph = Boolean(block.attrs?.numberingProperties) || Boolean(wl?.marker);
+    if (isListParagraph) {
+      const explicitTextStart =
+        typeof wl?.marker?.textStartX === 'number' && Number.isFinite(wl.marker.textStartX)
+          ? wl.marker.textStartX
+          : typeof wl?.textStartPx === 'number' && Number.isFinite(wl.textStartPx)
+            ? wl.textStartPx
+            : undefined;
+      if (typeof explicitTextStart === 'number' && explicitTextStart > paraIndentLeft) {
+        effectiveLeft = explicitTextStart;
+      }
+    }
+  }
+
+  const totalIndent = effectiveLeft + paraIndentRight;
+  let availableWidth = Math.max(0, fragmentWidth - totalIndent);
+
+  if (totalIndent > fragmentWidth) {
+    console.warn(
+      `[mapPmToX] Paragraph indents (${totalIndent}px) exceed fragment width (${fragmentWidth}px) ` +
+        `for block ${block.id}. This may indicate a layout miscalculation. ` +
+        `Available width clamped to 0.`,
+    );
+  }
+
+  const hasRenderedMarkerText = isListParagraph && (markerTextWidth ?? 0) > 0;
+  if (isFirstLine && block.kind === 'paragraph' && !hasRenderedMarkerText) {
+    const suppressFLI = (block.attrs as Record<string, unknown>)?.suppressFirstLineIndent === true;
+    const firstLineOffset = getFirstLineIndentOffset(block.attrs?.indent, suppressFLI);
+    availableWidth = adjustAvailableWidthForTextIndent(availableWidth, firstLineOffset, line.maxWidth);
+  }
+
+  return measureCharacterX(block, line, offset, availableWidth, alignmentOverride);
+};
+
+export { measureVisualBidiFragment, type MeasuredVisualBidiFragment } from './neutral-segment-geometry.js';
+export {
+  measuredVisualBidiCaretX,
+  measuredVisualBidiOffsetAtX,
+  measuredVisualBidiRangeBands,
+  isMeasuredVisualBidiLineCurrent,
+  type MeasuredVisualBidiLine,
+} from './visual-bidi-geometry.js';
+
+export { placeInlineDrawings } from './place-inline-drawings.js';

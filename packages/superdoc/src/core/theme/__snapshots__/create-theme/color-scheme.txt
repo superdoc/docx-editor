@@ -1,0 +1,16 @@
+input:
+{
+  "name": "night",
+  "colors": {
+    "bg": "#111827"
+  },
+  "colorScheme": "dark"
+}
+
+className: sd-theme-night
+
+css:
+.sd-theme-night {
+  --sd-ui-bg: #111827;
+  color-scheme: dark;
+}

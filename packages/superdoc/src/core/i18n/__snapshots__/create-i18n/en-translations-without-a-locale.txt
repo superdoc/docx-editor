@@ -1,0 +1,8 @@
+options: {"translations":{"en":{"toolbar.bold":"Strong","tableProperties.title":"Table settings"},"pt-BR":{"toolbar.italic":"Itálico (I)"}}}
+locale: en
+lang: (none)
+lookup toolbar.bold: Strong
+lookup toolbar.italic: Italic
+lookup contextMenu.copy: (none)
+lookup tableProperties.title: Table settings
+warnings: (none)

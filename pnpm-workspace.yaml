@@ -1,0 +1,248 @@
+packages:
+  - '!../v2/dist-editing-runtime'
+  - apps/*
+  - apps/docs/collaboration-server
+  - apps/cli/platforms/*
+  - packages/**/*
+  - shared/*
+  - examples/*
+
+supportedArchitectures:
+  os: [current, darwin, linux, win32]
+  cpu: [current, x64, arm64]
+  libc: [glibc]
+
+catalog:
+  '@commitlint/cli': ^19.8.1
+  '@commitlint/config-conventional': ^19.8.1
+  '@floating-ui/dom': ^1.7.0
+  '@fontsource/inter': ^5.2.8
+  '@hocuspocus/provider': ^2.13.6
+  '@hocuspocus/server': ^2.13.6
+  '@liveblocks/client': ^3.15.5
+  '@liveblocks/yjs': ^3.15.5
+  '@linear/sdk': ^53.0.0
+  '@playwright/test': 1.64.0
+  '@semantic-release/changelog': ^6.0.3
+  '@semantic-release/exec': ^6.0.3
+  '@semantic-release/git': ^10.0.1
+  '@testing-library/jest-dom': ^6.9.1
+  '@testing-library/react': ^16.3.0
+  '@testing-library/user-event': ^14.6.1
+  '@types/bun': ^1.3.8
+  '@types/mdast': ^4.0.4
+  '@types/node': 22.19.2
+  '@types/react': ^19.2.6
+  '@types/react-dom': ^19.2.3
+  '@types/use-sync-external-store': ^1.7.0
+  '@types/ws': ^8.18.1
+  '@vitejs/plugin-react': ^5.1.1
+  '@vitejs/plugin-vue': 6.0.8
+  '@vitest/coverage-v8': 4.1.11
+  '@vue/test-utils': ^2.4.6
+  vue-tsc: ^2.2.12
+  buffer-crc32: ^1.0.0
+  canvas: ^3.2.0
+  cfb: ^1.2.2
+  color2k: ^2.0.3
+  concurrently: ^9.1.2
+  dotenv: ^16.4.7
+  eventemitter3: ^5.0.1
+  fast-glob: ^3.3.3
+  fflate: 0.8.3
+  fumadocs-core: ^16.11.5
+  fumadocs-mdx: ^15.2.0
+  fumadocs-typescript: ^5.3.0
+  fumadocs-ui: ^16.11.5
+  happy-dom: ^21.0.4
+  he: ^1.2.0
+  jimp: ^1.6.0
+  jsdom: ^27.3.0
+  json5: ^2.2.3
+  jszip: 3.10.1
+  konva: ^10.2.0
+  lib0: ^0.2.120
+  marked: ^16.2.0
+  nodemon: ^3.1.10
+  node-stdlib-browser: ^1.3.1
+  patch-package: ^8.0.1
+  pdfjs-dist: ^5.4.296
+  pinia: ^3.0.4
+  pixelmatch: ^7.1.0
+  playwright: 1.64.0
+  postcss-nested: ^6.0.1
+  postcss-nested-import: ^1.3.0
+  postcss-prefixwrap: ^1.56.2
+  prosemirror-commands: ^1.5.2
+  prosemirror-dropcursor: ^1.8.1
+  prosemirror-gapcursor: ^1.3.2
+  prosemirror-history: ^1.4.0
+  prosemirror-inputrules: ^1.4.0
+  prosemirror-keymap: ^1.2.2
+  prosemirror-model: ^1.25.2
+  prosemirror-schema-basic: ^1.2.2
+  prosemirror-schema-list: ^1.3.0
+  prosemirror-state: ^1.4.3
+  prosemirror-tables: ^1.4.0
+  prosemirror-test-builder: ^1.1.1
+  prosemirror-transform: ^1.9.0
+  prosemirror-view: ^1.33.8
+  react: 19.2.4
+  react-dom: 19.2.4
+  rehype-parse: ^9.0.1
+  rehype-remark: ^10.0.1
+  remark-gfm: ^4.0.1
+  remark-parse: ^11.0.0
+  remark-stringify: ^11.0.0
+  rollup: ^4.31.0
+  rollup-plugin-visualizer: ^5.12.0
+  semantic-release: ^24.2.7
+  semantic-release-ai-notes: ^0.2.3
+  semantic-release-commit-filter: ^1.0.2
+  sirv: ^3.0.2
+  tippy.js: ^6.3.7
+  tsup: ^8.5.1
+  tsx: ^4.20.6
+  typescript: ^5.9.2
+  unified: 11.0.5
+  utif2: ^4.1.0
+  use-sync-external-store: ^1.7.0
+  verdaccio: ^6.1.6
+  vite: npm:@voidzero-dev/vite-plus-core@0.3.0
+  vite-plugin-dts: ~4.5.4
+  vite-plugin-node-polyfills: ^0.28.0
+  vitest: 4.1.11
+  vue: 3.5.46
+  xml-js: 1.6.11
+  ws: ^8.23.0
+  y-prosemirror: ^1.3.7
+  y-protocols: ^1.0.6
+  y-websocket: ^3.0.0
+  yjs: ^13.6.19 # range allows consumers to use newer patch versions
+  vite-plus: 0.3.0
+
+allowBuilds:
+  '@parcel/watcher': false
+  '@playwright/browser-chromium': false
+  '@swc/core': false
+  '@vscode/vsce-sign': true
+  canvas: true
+  esbuild: true
+  keytar: true
+  lmdb: false
+  msgpackr-extract: false
+  msw: false
+  onnxruntime-node: false
+  protobufjs: false
+  sharp: true
+  workerd: true
+
+patchedDependencies:
+  lib0@0.2.120: patches/lib0@0.2.120.patch
+
+overrides:
+  canvas: '3.2.3'
+  happy-dom: '21.0.4'
+  jsdom: '27.3.0'
+  vue: '3.5.46'
+  '@vue/compiler-core': '3.5.46'
+  '@vue/compiler-dom': '3.5.46'
+  '@vue/compiler-sfc': '3.5.46'
+  '@vue/runtime-core': '3.5.46'
+  '@vue/runtime-dom': '3.5.46'
+  '@vue/server-renderer': '3.5.46'
+  '@vue/shared': '3.5.46'
+  # NOT aliased to the Vite+ core. `@voidzero-dev/vite-plus-core` publishes no
+  # `bin`, so overriding every package to it removes the `vite` executable that
+  # Examples invoke from their `dev` and `build` scripts. Packages that build
+  # through Vite+ get it from `vite-plus` in their own devDependencies.
+  vite: '^7.2.7'
+  axios: '1.18.0'
+  protobufjs@7: '7.6.4'
+  protobufjs@8: '8.6.4'
+  superdoc: 'workspace:*'
+  '@superdoc/react': 'workspace:*'
+  '@superdoc/sdk': '2.41.0'
+  '@superdoc/common': 'workspace:*'
+  '@superdoc/contracts': 'workspace:*'
+  '@superdoc/dom-contract': 'workspace:*'
+  '@superdoc/font-system': 'workspace:*'
+  '@superdoc/font-utils': 'workspace:*'
+  '@superdoc/geometry-utils': 'workspace:*'
+  '@superdoc/layout-bridge': 'workspace:*'
+  '@superdoc/layout-engine': 'workspace:*'
+  '@superdoc/layout-resolved': 'workspace:*'
+  '@superdoc/measuring-dom': 'workspace:*'
+  '@superdoc/painter-dom': 'workspace:*'
+  '@superdoc/preset-geometry': 'workspace:*'
+  '@superdoc/style-engine': 'workspace:*'
+  '@superdoc/url-validation': 'workspace:*'
+  '@superdoc/word-layout': 'workspace:*'
+  '@hocuspocus/provider': '^2.13.6'
+  '@liveblocks/client': '^3.15.5'
+  '@liveblocks/yjs': '^3.15.5'
+  '@types/minimatch': '5.1.2'
+  xml-js: '1.6.11'
+  y-websocket: '^3.0.0'
+  yjs: '^13.6.24'
+  '@superdoc/cli>yjs': '13.6.31'
+  # miniflare (through wrangler) pins ws 8.21.0 exactly, and no wrangler release
+  # depends on a fixed ws yet. 8.23.0 fixes GHSA-37g9-w4hg-h9qr. Drop this once
+  # miniflare's own ws reaches ^8.23.0.
+  'miniflare>ws': '^8.23.1'
+  vitest: 'catalog:'
+# Vite+ ships its Vite fork as vite-plus-core 0.3.x under the `vite` alias, so
+# no plugin's `^7 || ^8` peer range can match it. Pin the exact versions we
+# actually resolve instead of waiving the ranges wholesale, so every other peer
+# mismatch still surfaces at install time.
+peerDependencyRules:
+  allowedVersions:
+    vite: 0.3.0
+    vitest: 4.1.11
+
+# AIDEV-NOTE: Configuration gates run before native system dependencies exist;
+# dependency lifecycle scripts belong to the explicit install step.
+verifyDepsBeforeRun: false
+
+# Refuse any registry version published less than a day ago. Most malicious
+# publishes are caught and unpublished within hours. pnpm's built-in default is
+# also 1440 minutes but not strict: it silently falls back to an older version.
+# Strict mode fails the install instead, so a young version is a visible choice
+# that needs a reviewed minimumReleaseAgeExclude entry.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+# The standalone copy of this workspace installs the DOCX engine and the SDK
+# from npm, pinned to the version just released with it. The SDK's optional
+# platform packages ship at that same version. Exempt only these SuperDoc
+# packages, by name, so a fresh release resolves; every third-party package
+# keeps the one-day wait.
+minimumReleaseAgeExclude:
+  - '@superdoc/docx-engine'
+  - '@superdoc/sdk'
+  - '@superdoc/sdk-darwin-arm64'
+  - '@superdoc/sdk-darwin-x64'
+  - '@superdoc/sdk-linux-arm64'
+  - '@superdoc/sdk-linux-x64'
+  - '@superdoc/sdk-windows-x64'
+
+# Refuse a version that lost the provenance or trusted publishing an earlier
+# release of the same package had; that is how a hijacked maintainer token or
+# CI usually looks. Each exclusion is an exact version whose missing provenance
+# was reviewed. Without one, pnpm fails on that locked version and resolves a
+# range to an older release instead.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Through sass. 4.0.0 and 4.0.1 carried provenance; the maintainer
+  # published 4.0.2 and 4.0.3 without it.
+  - chokidar@4.0.3
+  # Through verdaccio's logger. 9.12.0-9.13.1 used trusted publishing; the
+  # maintainer published 9.14.0 without it.
+  - pino@9.14.0
+  # Through babel, less and read-pkg. The 5.x and 6.x backports of the ReDoS
+  # fix (CVE-2022-25883) were published without the provenance 7.5.1-7.5.4
+  # carried. Falling back would select a vulnerable version. Drop this entry
+  # once the lockfile moves to 5.7.3 and 6.3.2, which use trusted publishing.
+  - semver@5.7.2 || 6.3.1
+  # @types/node@22 requires ~6.21.0. 6.17.0-6.19.2 carried provenance; the
+  # maintainer published 6.19.3 through 6.21.0 without it.
+  - undici-types@6.21.0

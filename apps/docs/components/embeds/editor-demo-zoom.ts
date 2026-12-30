@@ -1,0 +1,1 @@
+export const EDITOR_DEMO_FIT_WIDTH_PADDING = 2;

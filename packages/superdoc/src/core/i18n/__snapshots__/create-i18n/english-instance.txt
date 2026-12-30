@@ -1,0 +1,8 @@
+options: (none)
+locale: en
+lang: (none)
+lookup toolbar.bold: Bold
+lookup toolbar.italic: Italic
+lookup contextMenu.copy: (none)
+lookup tableProperties.title: (none)
+warnings: (none)

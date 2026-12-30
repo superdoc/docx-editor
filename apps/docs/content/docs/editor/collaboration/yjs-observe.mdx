@@ -1,0 +1,263 @@
+---
+title: How edits change a Yjs room
+navTitle: How edits change a Yjs room
+description: Compare two revisions to see what changed in storage, what readers see now and what can change later.
+---
+
+**Compare the room before and after the update.** If a comment disappears, check whether its record still exists. A hidden thread, a deleted thread and a lost target can look alike.
+
+Start with [comments](#comments-and-replies), [text and tables](#text-formatting-and-structure) or [tracked changes](#tracked-changes). Before saving a file, [check for temporary edits](#separate-temporary-edits-from-persistence).
+
+## Compare two revisions
+
+1. Keep the complete accepted state and its revision. For incoming writes, use an [isolated copy](/editor/collaboration/yjs-admission#inspect-before-commit). For accepted changes, subscribe and take the first snapshot at the same revision boundary.
+2. Compare the same generation and a consistent set of units. Read [fields and relationships](/editor/collaboration/yjs-model) at both revisions. Copy prior values. Live map references already reflect later edits.
+3. Follow changed paths across roots. Check records, parent links, people, story text, formatting, inline objects, endpoints and document structure. Revisit linked objects even if their maps didn't change.
+
+For each proposal, report these results together. List unexplained or unresolved effects separately. A partial comparison can't rule out other changes.
+
+| Result                  | What to report                                                                                                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stored changes          | [Inventory every write](/editor/collaboration/yjs-admission#inventory-the-entire-update). Give the path, old and new values and client clock intervals for each insertion, replacement and removal. Include hidden, overwritten and unrelated items. |
+| Immediate effects       | Affected views and exact values before and after. Recompute dependencies on changed styles, sections, relationships, lists, assets and targets.                                                                                                      |
+| Potential later effects | Inactive values and the conditions that select or discard them. Use each field's read rule.                                                                                                                                                          |
+
+Reject single-purpose requests that include unrelated stored edits, even inactive ones. Hold updates with missing dependencies and inspect them again against the complete baseline.
+
+An operation can span transactions. One update can combine transactions or authors. These rules describe V2 results. They don't specify wire order or which commands each writer supports. Inferring a gesture or sequence, such as Delete versus Undo, requires history.
+
+### When a stored change matters later
+
+- A new first-page header reference can stay inactive until someone enables the title page.
+- An override with a mismatched base stays inactive. Recheck its base after later edits.
+- A true `typedCommentRetired:<id>` can outlive its record. If that ID returns while the flag is true, committed reads hide the comment and its replies. Rewriting true makes the new item the winner with the same later effect.
+- Undo can set boolean `restored:<blockId>` in `meta["typed:source-history"]` when a paragraph returns to imported content. This flag only guides saving. It can stay true after Redo, so read the paragraph for its current state.
+
+## Comments and replies
+
+Compare keys in the [comments map](/editor/collaboration/yjs-model#comments-and-replies) (`content[commentsUnit].records.comments`). For each affected key, compare the record, parent chain and target. Report membership and field changes separately.
+
+| Change                                                | What to look for                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New thread                                            | New root key without a parent. Check body, person link and target. Document API creation requires text and a target. Rule out restore or import.                                                                                                                                                                        |
+| Reply                                                 | New ID with `parentId` pointing to an existing record. Resolve the root. A reply may add only a reference beside the parent's end. An orphan can't identify a thread.                                                                                                                                                   |
+| Body edit                                             | The same record's `bodyText` changes. Check target, parent, resolution and identity separately. Equal text can hide replacement.                                                                                                                                                                                        |
+| Resolve or reopen                                     | The retained root's `resolved` becomes true or false, respectively. Check flags on all replies and any new resolver metadata. A missing root doesn't establish a status change.                                                                                                                                         |
+| [Move a thread](/document-api/comments#move-a-thread) | A root move keeps IDs, bodies, display metadata and status. The writer repositions carriers or replaces subtree markers. Reference-only replies can gain ranges. The moved record can lose its tracked-change link. An offset shift alone doesn't prove a move. The public command rejects moves of individual replies. |
+| Remove a reply                                        | A non-root key disappears. Check descendants, prior reference and range. Ancestors and siblings survive subtree removal.                                                                                                                                                                                                |
+| Remove a thread                                       | Explicit deletion removes the root and descendants. Use prior links to enumerate them. Flag any surviving orphan.                                                                                                                                                                                                       |
+| Restore                                               | A key or marker set returns. Check flags, references and visibility. Only trusted history distinguishes a restore from key reuse.                                                                                                                                                                                       |
+| Delete or replace anchored content                    | Endpoints lose original text. A rewrite can retire the thread. A selection replacement can keep a range over the new content. Recheck records and inline objects.                                                                                                                                                       |
+
+### Removal and retirement
+
+Track record membership, visibility, position and resolution independently. One snapshot can't tell you whether a missing record ever existed. Build [parent chains](/editor/collaboration/yjs-model#determine-thread-membership) in both revisions, including unchanged replies.
+
+**Is the record visible?**
+
+Read `content[bodyStoryUnit].meta["typedCommentRetired:<id>"]` in the main body for each member and ancestor.
+
+- Boolean true on the member or a still-present ancestor hides the member in committed reads. A missing flag gives no retirement evidence. Resolving or editing a thread alone leaves it present.
+- A reply without its parent is an orphan. This can happen when a reply arrives after concurrent root deletion. SuperDoc keeps the record and reference but hides the reply. Report a stored change with a later effect. The reply reappears when the parent returns and neither the reply nor any ancestor has a true flag. A returning parent with a true flag keeps both hidden.
+- A live editor also checks qualifying marks. A retired member or ancestor without surviving marks hides the discussion. Surviving marks can keep it visible. A new local record can stay hidden until marked. Report discrepancies. A missing marker alone can't establish deletion.
+
+**What happened to the range?**
+
+- Explicit deletion removes the selected record and descendants, even other authors' replies. For a located range, expect removal of markers and links plus a retirement flag. Report the flag as part of the deletion, including its later effect if the ID returns. Undo normally removes it.
+- If the writer can't locate a range, the record can disappear without those writes. Check former blocks and surviving links, including markers between paragraphs. A participant who hasn't read comments can rewrite the record after sync. Without a retirement flag it can reappear in the list.
+- Rewriting a paragraph can consume the original non-whitespace text, remove markers and retire the thread **while records remain**. A surviving contribution can keep the range. Check even identical replacement text. Count indirect loss of protected discussions as an effect.
+
+**Did another edit intervene?**
+
+When two people delete the same comment concurrently, one flag write loses. It may arrive already deleted. Record its value and client clock interval as a stored change. Only the winning flag has an immediate or potential later effect. Undo by the losing writer can restore the record while the winning flag stays true. Check live visibility separately.
+
+After Undo, Redo or restore, compare occurrences. Check the record, effective parent, retirement flag and usable target. A retired parent still hides a restored reply in committed reads. Concurrent ID reassignment can change a reply's parent ID without changing whom it addresses.
+
+### Check the writer's marker changes
+
+Compare physical and [selected markers](/editor/collaboration/yjs-model#select-the-markers-that-still-count). Removing a control copy can set an origin flag that hides other copies without editing their blocks. Undo can expose them without adding atoms. Neither effect alone removes or restores a record.
+
+A readable target can still be unsafe to edit. The covered TypeScript writer checks physical markers across the story before its first write. For splits, start with IDs in the logical block chain. For moves and removals, include replies.
+
+**Markers and links**
+
+- Require a resolvable position and matching `meta.marker`, falling back to `meta.tag` when absent.
+- Imports can have one boundary, no reference or repeated references with distinct atom IDs. Repeated ranges in different paragraphs can share IDs. Each copy needs its own local links. Refuse cloned references with repeated atom IDs and boundary links without markers.
+- Match each `comment-marker` to a link by block, ID and role. A `preserved` XML marker has no link.
+- Positioned links must agree with markers for writes, except for expanded controls below. Tracked replacement, Redo or rejection can leave them out of sync. Read the marker position. This doesn't authorize a write.
+- A reference can lie away from the end or in another block. Within a block, stored order must agree with end and reference positions, including a root end and a reply reference.
+
+**Splits**
+
+Only splits allow a marker with a resolvable position when the entire story lacks a comment link for its ID and role. Whole-paragraph deletion can leave this state.
+
+Stored `moveFrom` and `moveTo` values move whole. For splits, ignore markers inside them or inside a control stored in a tracked deletion. The writer refuses a split at paragraph start if such a control starts the paragraph and holds a comment marker. Once an operation writes, marker checks can't cause a later split refusal.
+
+**Removals**
+
+Pair an expanded `sdt` opener with its later `sdt-end` whose ID appends `:end`. An end link at the opening can match an end marker at the close. An end marker inside the pair can match a preserved reference at the close. Neither exception permits a move.
+
+**Moves**
+
+For a nonempty range in the same physical block, the writer can reposition carriers in place to keep data a new marker can't hold. The root must have both boundaries and one reference. Every reference must sit at the root end.
+
+Other moves recreate markers. Marker identities can change. Don't rely on recreated references keeping prior run formatting. Check relative positions and cached offsets. Preserve all unfamiliar values or refuse the change. If an edit promotes a plain comment to a shared map, preserve its fields and verify continuity against trusted occurrence history.
+
+Apply [server policy](/editor/collaboration/yjs-admission) separately. Include extra writes and surviving references.
+
+## Text, formatting and structure
+
+For each affected story compare both revisions' [logical paragraphs, runs and grid](/editor/collaboration/yjs-model#read-paragraphs-in-document-order) and physical `blocks`, `order`, `tables`, `atoms` and `anchors`. Resolve relative positions at each revision. Equal text can hide review, formatting or table changes. If a region is unresolved, you can't rule out other edits.
+
+| Edit                             | How to compare                                                                                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Insert or delete                 | Find text gained or lost. A shared prefix and suffix locate the difference. The original selection can differ. Later positions and targets can shift without a comment write.                                  |
+| Replace or paste                 | Check for simultaneous changes to text, attributes, inline objects or blocks. Different gestures can produce the same result. Identical text can change identity or formatting.                                |
+| Format                           | Check run attributes, paragraph properties and styles even when text matches. Compare direct and inherited values separately. An absent attribute can inherit.                                                 |
+| Split a paragraph                | Follow content across blocks. Check `splitFromBlockId`, order, IDs, links and both endpoints. Determine which block kept the ID.                                                                               |
+| Join or reorder                  | Compare text, order and the blocks supplying markers and properties. Check `mergedIntoBlockId` and the properties owner. A physical block can survive a join. A missing array position doesn't prove deletion. |
+| Edit a cell                      | Table, row and cell IDs and grid span stay fixed. Text, attributes or markers differ. Recheck membership if a paragraph moves or a cell ID changes.                                                            |
+| Insert or delete rows or columns | Check rows entering or leaving the grid and column shifts across rows. Compare insertions, replacements, spans and affected cell IDs. Counts alone can't identify the operation.                               |
+| Split or merge cells             | Compare membership and content across old and new rectangles, including vertical continuations. Grid positions can spread across cells or consolidate as content changes.                                      |
+
+In each view, compare [composed styles](/editor/collaboration/yjs-model#compose-a-style), [effective leads](/editor/collaboration/yjs-model#compute-effective-leading-xml) and [table records](/editor/collaboration/yjs-model#reconcile-the-table-map) for affected paragraphs. Source XML can stay unchanged when properties change. Rewrites can invalidate untouched overrides. Record column contributions and final widths. Follow inheritance beyond the edited block.
+
+### Audit settings and destinations
+
+- Compare [effective section settings](/editor/collaboration/yjs-reference#read-effective-section-settings) and inherited header and footer bindings. A title flag can switch the first-page header. Base changes can invalidate an override without removing it.
+- Rebuild [hyperlinks](/editor/collaboration/yjs-model#resolve-a-hyperlink) at each revision. Compare owning part, range, text, opening ID, resolved target and bookmark separately. IDs can change without redirecting, or stay while the target changes. Removing both boundaries unlinks text even if the relationship remains.
+- Report redirects separately, even with identical text and formatting. Reject a comment-only deletion that also redirects a link.
+
+## Tracked changes
+
+An accepted room can still contain pending review items. Check stored text and [revision boundaries](/editor/collaboration/yjs-model#tracked-revisions) independently of network delivery.
+
+| Change in isolation | Pending                                                         | Accept                                        | Reject                                   |
+| ------------------- | --------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------- |
+| Insertion           | Text inside `ins` boundaries                                    | Keep text and clear pending insertion         | Remove contribution                      |
+| Deletion            | `del` boundaries and preserved run can share one visible offset | Clear pending deletion without restoring text | Restore contribution                     |
+| Replacement         | Insertion and deletion can coexist or nest                      | Check each contribution                       | Return to old text                       |
+| Formatting          | Review state can change without text changes                    | Keep proposed formatting                      | Restore prior formatting for that change |
+
+A missing wrapper can't distinguish acceptance from rejection. Check both sides, remaining text, retained runs, peer contributions and formatting. Adjacent or overlapping deletions can belong to different authors.
+
+Replay [formatting layers](/editor/collaboration/yjs-model#read-formatting-revisions) per span. Check decisions against actual properties. Report surviving properties, explicit off values, canceled history and remaining pending IDs. A decision can change the baseline for another pending edit.
+
+**Concurrent decisions**
+
+- If one person accepts and another rejects, both records can survive. Rejection wins in either order. Read merged text and boundaries. `meta.trackedChangeDecisions` stores one value per ID and can still say `accept`.
+- Undo by the rejecting editor makes the change pending again.
+- If two tracked deletions of the same text are both rejected, text can appear twice.
+
+**Discussion.** A pending deletion can retain comments. Accepting a deletion or rejecting an insertion can remove a reference or linked side and retire the thread. A surviving reference or an option retaining a point can keep it. Check retirement, marker links and resolution separately. A decision alone doesn't resolve a discussion.
+
+## Undo, concurrency and replay
+
+Compare with the accepted revision immediately before integration. Recheck when dependencies arrive. The winning value can't tell you every competing value or the order of actions.
+
+- **Undo and Redo** are new changes. Restored text can have new links. Later peer edits can survive. A stamp can't prove a whole revision reversed.
+- **Duplicate delivery** adds no second copy of integrated content. Deduplicate notifications and other external effects. Matching visible state alone doesn't prove a duplicate.
+- **Reconnect or replay** can combine earlier and newer edits from several writers. Replay the accepted sequence from its checkpoint. Reconcile pending edits separately.
+- **Maintenance** can accompany user edits. Check all content effects alongside bindings, stamps, bookkeeping and repairs.
+
+### Concurrent edits to check
+
+| Concurrent actions                                                                                                         | Result or recovery                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Two people apply the same format or delete one comment                                                                     | Either person's Undo can remove the format for both or restore the comment.                                                                     |
+| Two tracked page setup changes in one section, such as margins and size                                                    | One `sectPrChange` remains. Rejecting it restores one setting and leaves the other proposed value.                                              |
+| Two people make tracked content-control edits in one paragraph, or both track deletion of the same paragraph and both undo | A story can hold two live `blocks` entries with the same `blockId`. New participants can't open the room. Restore an earlier accepted revision. |
+| Someone deletes the paragraph after a table while another edits                                                            | Export from the open session can add an extra table end tag. The stored room is correct. Reopen and export again.                               |
+
+### Typing during a direct deletion
+
+Deleting an ordinary whole paragraph or table row hides a concurrent insertion. After the deleting editor uses Undo and both editors sync, the insertion appears once at its original position. Typing withdrawn before sync stays withdrawn. Redo hides the block again.
+
+Read the restored `Y.Text` after all updates and corrections. The block's `typedLateTypingCopy:<clientId>` string can contain a JSON array of objects. Each lists `[client, clock, length]` ranges under `from`, `to` and `created`. The first two pair source and copied characters in order. The third identifies created items. These records add no text and prove no authorship.
+
+Check concurrent replacements directly. Undo can restore original characters alongside the other insertion. Don't extend the insertion rule to tracked moves, text shared across a split or a second structural edit.
+
+### Concurrent changes to default formatting
+
+Ordinary Yjs delivery keeps one whole string at `records.documentDefaults.rPrDefault.raw` in the styles unit. The example server merges changes when authorization and the single-server file store are active. Other servers can differ. Retain the original value and accepted sequence.
+
+Compare the **base** (value replaced, or empty), **current** (server value on arrival) and **proposal** (last value sent).
+
+- If current equals base, take the proposal without checking XML.
+- Otherwise, if the proposal equals base or current, keep current.
+- Otherwise apply these rules to all three strings.
+
+1. **Entries.** Split into top-level elements, comments, CDATA sections, processing instructions and text. Allow any prefix, attributes, children and either quote style. Refuse unclosed or mismatched tags, unquoted attribute values, `<` inside attribute values and document type declarations. The server doesn't check undeclared prefixes, duplicate attributes or entities.
+2. **Names.** Use literal tag names including prefixes. Namespace declarations don't equate `x:a` with `y:a`. For other entries use their full text. Join repeated same-name elements' XML into one property value.
+3. **Values.** Compare exact XML excluding whitespace before each entry. Attribute order and quote style matter. Missing properties have empty values.
+4. **Conflicts.** For every proposed change, addition or removal, current must equal base or proposal. Otherwise refuse. Keep current values for unchanged properties. Different edits inside one `w:rFonts` conflict because attributes and children merge as a unit.
+5. **Order.** Entries shared with base must retain their order in both current and proposal. Otherwise refuse. Match repeated elements by occurrence.
+6. **Additions.** If current added nothing, use proposal order. Otherwise keep current order. Insert each proposed addition before the first later entry in the list below or the first name starting with `w14:`, whichever comes first. Count entries pending removal. Append if neither exists or the addition is unlisted. Treat repeated copies after the first as unlisted.
+7. **Whitespace.** Keep each entry's leading whitespace from current. Additions bring theirs and removals take theirs away. Keep current trailing whitespace before entries appended in step 6. Discard whitespace-only changes.
+
+The insertion order for step 6 is `w:rStyle`, `w:rFonts`, `w:b`, `w:bCs`, `w:i`, `w:iCs`, `w:caps`, `w:smallCaps`, `w:strike`, `w:dstrike`, `w:outline`, `w:shadow`, `w:emboss`, `w:imprint`, `w:noProof`, `w:snapToGrid`, `w:vanish`, `w:webHidden`, `w:color`, `w:spacing`, `w:w`, `w:kern`, `w:position`, `w:sz`, `w:szCs`, `w:highlight`, `w:u`, `w:effect`, `w:bdr`, `w:shd`, `w:fitText`, `w:vertAlign`, `w:rtl`, `w:cs`, `w:em`, `w:lang`, `w:eastAsianLayout`, `w:specVanish`.
+
+Starting with `<w:b/><w:sz w:val="22"/>`, changing size to 30 and removing `w:b` yields `<w:sz w:val="30"/>` in either order. Two different size changes cause refusal of the second.
+
+**Map replacement**
+
+- Replacing `rPrDefault` or `documentDefaults` uses an empty base even without concurrency. Each new `raw` property counts as an addition. Refuse a different current value under the same name. Keep current properties missing from the proposal.
+- Replacing `records` takes the new value as sent.
+- Deleting `raw`, setting a map without `raw` or writing `raw` inside an already replaced map uses ordinary Yjs rules.
+
+**Refusal**
+
+The server also refuses non-string `raw` values and missing dependencies. It leaves the stored value unchanged and closes the connection with code `4403`. Check the reason because other refusals share that code.
+
+`Document formatting changed. Reopen before changing the defaults again.`
+
+Reconcile against the current value. Log any server correction. Check what survives each author's Undo and Redo.
+
+## Gaps and lifecycle
+
+Yjs observers run after application and can't veto writes. Keep callbacks read-only.
+
+If you miss revisions, change generations or fall behind, mark results stale. Discard late notifications from the old subscription. Restore a consistent snapshot before resuming. Replay the host's accepted log from the last confirmed revision to recover intermediate events. A snapshot alone gives current state. Without the log, report history as unknown. An empty list would imply no changes.
+
+## Separate temporary edits from persistence
+
+**Check the entire export interval.** Bytes or a final snapshot alone can't prove that saving is safe.
+
+- Require the same session, document and generation throughout. No pending Yjs structures or deletes and no unsettled shared writer.
+- Discard the export if an active preview starts or changes in this generation, or you observe an unsafe writer, even if it settles later.
+- Check `temporaryPreview.safeToPersist` when supplied.
+
+Read the current generation from `superdoc.v2.lock.replaceFileGeneration` as a string or null. These roots are Yjs maps. For JSON keys use compact JavaScript `JSON.stringify`, including quotes around string generations.
+
+| Map entry                                                  | How to read it                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `superdoc.temporaryPreviews.v1[id]`                        | Plain record with `tag`, `generation` and optional `writerId`. Only the current generation is active.                                                                                                                                                                             |
+| `superdoc.temporaryPreviewUpdateClock.v1[decimalClientId]` | Supplies an ID even for deletion-only edits. Doesn't establish liveness.                                                                                                                                                                                                          |
+| `superdoc.temporaryPreviewWriters.v1[decimalWriterId]`     | Shared map. Look up the shared slot by JSON generation. Only `phase` of `settled` is settled. An `id` or missing phase means unsettled. With no generation slot, a `generationTransition` slot without a phase is unsettled. Replacement starts known writers' new slots settled. |
+| `superdoc.temporaryPreviewRevisions.v1`                    | Maps the JSON pair of generation and revision ID to preview ID. For paragraph, paragraph-mark and section-break deletions with `wordIdDelete`, use the JSON triple of generation, `paragraph-mark` and Word ID.                                                                   |
+
+For grouped deletions check the deletion member's mark. A split can inherit an active parent. Label a group temporary only if every ID maps to the same active preview. A missing label doesn't prove safety.
+
+Ending a preview removes its active marker and ownership links and settles its writer. To distinguish commit from rollback, compare accepted events and the resulting room.
+
+### Classify preview events
+
+Read `meta["typed:display-events:<client>"]` as a plain record with `v: 1`, `inserted`, `deleted` and optional `commit`. Each range contains three nonnegative safe integers (client, inclusive start, exclusive end). Merge overlapping or adjacent ranges by client and kind.
+
+A display-only remote transaction must meet **all** these conditions.
+
+- No new commit. A retained `commit` can belong to an earlier preview. Check whether this transaction inserts the range.
+- Nonempty inserted coverage.
+- Full coverage of all insertions and deletions by their respective ranges. Mixed updates fail.
+
+A commit range must match its writer key. Require coverage by the transaction's insertions or matching retained accepted-event evidence inside the inserted interval.
+
+In `meta`, `typed:accepted-events:<writer>` is a version-1 record with `commit` spanning one writer clock, `projections` and optional `roomOrder`. Its item follows the committed clock. Check the latest record first. Then scan the shared `typed:accepted-events-history:<writer>` array backwards only if the same writer created it. Reduce the interval end at each match. Stop on malformed evidence.
+
+Summaries can omit projections or expire. Keep the host's accepted log, authenticated ownership and complete delta independently.
+
+### Distinguish stored content from an export
+
+Record the revision view, comment policy and control handling. Exports can omit comments, resolve revisions or flatten controls. Disable those transformations for preservation checks. Compare identical views. Check effective source parts, text and identities after restart and in exported XML. Distinguish namespace spelling, compression and equivalent encodings from value changes.
+
+Saved files contain effective parts and relationships. Read removal records, overlay keys, unselected opaque revisions and inactive overrides from the room. DOCX, text, HTML and Markdown can't recover Yjs item history, pending updates, local selection, Undo stack, presence or original sender.

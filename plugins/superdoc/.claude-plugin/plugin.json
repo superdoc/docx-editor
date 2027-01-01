@@ -1,0 +1,21 @@
+{
+  "name": "superdoc",
+  "version": "1.0.2",
+  "description": "Open, edit and review Word documents (.docx) with SuperDoc.",
+  "author": {
+    "name": "SuperDoc",
+    "url": "https://www.superdoc.dev"
+  },
+  "homepage": "https://docs.superdoc.dev",
+  "repository": "https://github.com/superdoc/docx-editor",
+  "license": "AGPL-3.0",
+  "keywords": ["docx", "word", "document-editor", "superdoc"],
+  "displayName": "SuperDoc",
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://docs.superdoc.dev",
+  "supportUrl": "https://github.com/superdoc/docx-editor/issues",
+  "privacyPolicyUrl": "https://www.superdoc.dev/privacy",
+  "metadata": {
+    "skillSha256": "3897bf961b55aa05259e90a93e6a6e3278f0595f74043a3740f8a51aaaee17c5"
+  }
+}

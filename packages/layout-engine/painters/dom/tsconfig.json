@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "lib": ["DOM", "ES2021"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../../contracts/tsconfig.json" },
+    { "path": "../../dom-contract/tsconfig.json" },
+    { "path": "../../layout-bridge/tsconfig.types.json" },
+    { "path": "../../layout-resolved/tsconfig.json" },
+    { "path": "../../measuring/dom/tsconfig.json" },
+    { "path": "../../../../shared/common/tsconfig.json" },
+    { "path": "../../../../shared/font-system/tsconfig.json" },
+    { "path": "../../../../shared/url-validation/tsconfig.json" }
+  ]
+}

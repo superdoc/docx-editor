@@ -1,0 +1,29 @@
+{
+  "title": "Collaboration",
+  "defaultOpen": false,
+  "pages": [
+    "index",
+    "connect-two-editors",
+    "presence-and-awareness",
+    "initialize-a-document",
+    "coordinate-room-creation",
+    "save-and-restore-a-room",
+    "observe-edits",
+    "yjs-reference",
+    "yjs-model",
+    "yjs-observe",
+    "yjs-admission",
+    "yjs-recovery",
+    "record-changes",
+    "copy-records-to-your-own-store",
+    "read-authorship-on-your-server",
+    "verify-claims",
+    "preserve-review-history",
+    "control-room-access",
+    "run-a-server",
+    "deploy-a-server",
+    "reject-stale-writes",
+    "use-your-own-provider",
+    "upgrade-a-document"
+  ]
+}

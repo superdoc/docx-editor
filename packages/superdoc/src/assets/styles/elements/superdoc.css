@@ -1,0 +1,104 @@
+/* Transient UI paint takes precedence over a run's saved highlight color. */
+.superdoc .sd-content-control-highlight {
+  background-color: var(--sd-content-controls-highlight-bg, #ffff00) !important;
+}
+
+.superdoc svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+}
+
+.superdoc-toolbar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.superdoc-toolbar svg path {
+  stroke: currentColor;
+}
+
+/* Web Layout Mode (OOXML ST_View 'web') - content reflows to container width */
+.superdoc--web-layout,
+.superdoc--web-layout .superdoc__layers,
+.superdoc--web-layout .superdoc__document,
+.superdoc--web-layout .superdoc__sub-document {
+  width: 100%;
+}
+
+.superdoc[data-v2-blocking-load='true'],
+.superdoc[data-v2-blocking-load='true'] > .superdoc__layers {
+  width: 100%;
+}
+
+/* --- Upgrade transition (upgradeToCollaboration) --- */
+
+.sd-upgrade-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sd-upgrade-overlay [contenteditable] {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* visibility: hidden (not display: none) so layout engine can still measure */
+.sd-upgrade-hidden {
+  visibility: hidden !important;
+}
+
+/* --- Search highlights (transient, used in both editor and presentation mode) --- */
+
+.superdoc .ProseMirror-search-match:not([data-sd-search-exact-highlight]) {
+  background: var(--sd-ui-search-match-bg) !important;
+}
+
+.superdoc .ProseMirror-active-search-match:not([data-sd-search-exact-highlight]) {
+  background: var(--sd-ui-search-match-active-bg) !important;
+}
+
+/* Proofing underlines are render-only v1/v2 UI state. They must not alter DOCX
+ * bytes or layout identity; the runtime owns adding/removing these classes. */
+.superdoc .sd-proofing-spelling,
+.superdoc .sd-proofing-grammar,
+.superdoc .sd-proofing-style {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: var(--sd-proofing-underline-thickness, 1.5px);
+  text-underline-offset: var(--sd-proofing-underline-offset, 2px);
+}
+
+.superdoc .sd-proofing-spelling {
+  text-decoration-color: var(--sd-proofing-spelling-color, #e53e3e);
+}
+
+.superdoc .sd-proofing-grammar {
+  text-decoration-color: var(--sd-proofing-grammar-color, #3182ce);
+}
+
+.superdoc .sd-proofing-style {
+  text-decoration-color: var(--sd-proofing-style-color, #805ad5);
+}
+
+/* Contained Mode - fixed-height container embedding with internal scrolling */
+.superdoc--contained,
+.superdoc--contained .superdoc__layers,
+.superdoc--contained .superdoc__document,
+.superdoc--contained .superdoc__sub-document {
+  height: 100%;
+}
+
+/* Sub-document scroll fallback for non-document-editor content (PDF, HTML).
+ * The document editor manages its own scroll container, but PDF/HTML viewers
+ * don't, so they need the sub-document to scroll. */
+.superdoc--contained .superdoc__sub-document {
+  overflow: auto;
+}

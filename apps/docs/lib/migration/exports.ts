@@ -1,0 +1,154 @@
+import { readFile } from 'node:fs/promises';
+
+import * as ts from 'typescript';
+
+const NON_CODE_SUBPATHS = new Set(['.', './style.css', './style.layered.css', './locales/en.json']);
+
+type ParsedExports = { runtime: string[]; types: string[] };
+
+function parseExports(source: string): ParsedExports {
+  const file = ts.createSourceFile('entry.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const runtime = new Set<string>();
+  const types = new Set<string>();
+
+  const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
+    (ts.canHaveModifiers(node) ? (ts.getModifiers(node) ?? []) : []).some((modifier) => modifier.kind === kind);
+
+  for (const statement of file.statements) {
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      if (!clause || !ts.isNamedExports(clause)) continue;
+
+      for (const element of clause.elements) {
+        const isTypeOnly = statement.isTypeOnly || element.isTypeOnly;
+        (isTypeOnly ? types : runtime).add(element.name.text);
+      }
+      continue;
+    }
+
+    if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue;
+
+    if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
+      types.add(statement.name.text);
+      continue;
+    }
+
+    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) {
+      if (statement.name) runtime.add(statement.name.text);
+      continue;
+    }
+
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) runtime.add(declaration.name.text);
+      }
+    }
+  }
+
+  return { runtime: [...runtime].sort(), types: [...types].sort() };
+}
+
+export function resolveConfigPath(source: string, path: string): boolean {
+  const file = ts.createSourceFile('types.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+
+  const interfaces = new Map<string, ts.InterfaceDeclaration>();
+  for (const statement of file.statements) {
+    if (ts.isInterfaceDeclaration(statement)) interfaces.set(statement.name.text, statement);
+  }
+
+  const findMember = (container: ts.TypeLiteralNode | ts.InterfaceDeclaration, name: string) =>
+    container.members.find(
+      (member): member is ts.PropertySignature =>
+        ts.isPropertySignature(member) && !!member.name && member.name.getText(file) === name,
+    );
+
+  const asContainer = (node: ts.TypeNode | undefined): ts.TypeLiteralNode | ts.InterfaceDeclaration | null => {
+    if (!node) return null;
+    if (ts.isTypeLiteralNode(node)) return node;
+    if (ts.isTypeReferenceNode(node)) return interfaces.get(node.typeName.getText(file)) ?? null;
+    if (ts.isUnionTypeNode(node)) {
+      const containers = node.types.map(asContainer).filter((entry) => entry !== null);
+      return containers.length === 1 ? containers[0] : null;
+    }
+    return null;
+  };
+
+  const [root, ...segments] = path.split('.');
+  if (root !== 'config' || segments.length === 0) return false;
+
+  let container: ts.TypeLiteralNode | ts.InterfaceDeclaration | null = interfaces.get('Config') ?? null;
+  for (const segment of segments) {
+    if (!container) return false;
+    const member = findMember(container, segment);
+    if (!member) return false;
+    container = asContainer(member.type);
+  }
+  return true;
+}
+
+export function parseRuntimeExports(source: string): string[] {
+  return parseExports(source).runtime;
+}
+
+export function parseTypeExports(source: string): string[] {
+  return parseExports(source).types;
+}
+
+export function collectFeaturesByStatus(source: string, status: string): Set<string> {
+  const file = ts.createSourceFile('SuperDoc.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const features = new Set<string>();
+
+  const literalText = (node: ts.Node | undefined): string | null =>
+    node && ts.isStringLiteralLike(node) ? node.text : null;
+
+  const propertyValue = (object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined =>
+    object.properties.find(
+      (property): property is ts.PropertyAssignment =>
+        ts.isPropertyAssignment(property) && property.name.getText(file) === name,
+    )?.initializer;
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const feature = literalText(propertyValue(node, 'feature'));
+      if (feature && literalText(propertyValue(node, 'status')) === status) features.add(feature);
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(file);
+  return features;
+}
+
+export async function readCodeSubpaths(packageJsonPath: string): Promise<string[]> {
+  const manifest = await readManifest(packageJsonPath);
+  const exports = 'exports' in manifest ? manifest.exports : undefined;
+  return Object.keys(typeof exports === 'object' && exports !== null ? exports : {})
+    .filter((subpath) => !NON_CODE_SUBPATHS.has(subpath))
+    .sort();
+}
+
+export async function readPackageVersion(packageJsonPath: string): Promise<string> {
+  const manifest = await readManifest(packageJsonPath);
+  if (!('version' in manifest) || typeof manifest.version !== 'string' || !manifest.version) {
+    throw new Error(`No version field in ${packageJsonPath}`);
+  }
+  return manifest.version;
+}
+
+export type SurvivingSurface = {
+  runtimeExports: string[];
+  codeSubpaths: string[];
+};
+
+export async function readSurvivingSurface(packageJsonPath: string, entryPath: string): Promise<SurvivingSurface> {
+  return {
+    runtimeExports: parseRuntimeExports(await readFile(entryPath, 'utf8')),
+    codeSubpaths: await readCodeSubpaths(packageJsonPath),
+  };
+}
+
+async function readManifest(packageJsonPath: string): Promise<object> {
+  const manifest: unknown = JSON.parse(await readFile(packageJsonPath, 'utf8'));
+  if (typeof manifest !== 'object' || manifest === null) throw new Error(`${packageJsonPath} is not a JSON object.`);
+  return manifest;
+}

@@ -1,0 +1,2 @@
+div.comments-dialog lang="es" role="article" aria-label="Con formato: Celdas combinadas"
+  span.change-type "Con formato: Celdas combinadas"

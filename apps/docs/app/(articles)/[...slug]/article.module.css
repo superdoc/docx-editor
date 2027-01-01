@@ -1,0 +1,135 @@
+.page {
+  --fd-page-width: 44rem;
+  padding-top: clamp(2rem, 5vw, 3rem);
+}
+
+.draftBanner {
+  margin: 0 0 1.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--site-warning) 30%, transparent);
+  border-radius: var(--site-radius-md);
+  background: var(--site-warning-surface);
+  color: var(--site-warning);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+}
+
+.headerCopy {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.description {
+  max-width: 41.25rem;
+  margin: 0.65rem 0 0;
+  color: var(--site-text-secondary);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.body {
+  max-width: 41.25rem;
+  color: var(--site-text-primary);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.body:has(:global(.sd-docapi-reference)) {
+  max-width: 62rem;
+}
+
+.body:has(:global(.sd-migration-explorer)) {
+  max-width: 62rem;
+}
+
+.page:has(:global(.sd-builtin-map)) {
+  --fd-page-width: 51.5rem;
+}
+
+.body:has(:global(.sd-builtin-map)) {
+  max-width: 48.75rem;
+}
+
+.body:has(:global(.sd-builtin-map)) > :not(:global(.sd-builtin-map)) {
+  max-width: 41.25rem;
+}
+
+.page:has(:global(.sd-wordcompat)) {
+  --fd-page-width: 100%;
+}
+
+.page:has(:global(.sd-wordcompat)) .header {
+  margin-bottom: 1.25rem;
+}
+
+.body:has(:global(.sd-wordcompat)) {
+  max-width: none;
+}
+
+.body:has(:global(.sd-wordcompat)) > :not(:global(.sd-wordcompat)) {
+  max-width: 41.25rem;
+}
+
+.body :global(h2) {
+  margin-top: 2.75rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.body :global(h3) {
+  margin-top: 2rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* A heading that opens the body sits the same distance below the header as an opening paragraph. */
+.body > :global(h2:first-child),
+.body > :global(h3:first-child) {
+  margin-top: 0;
+}
+
+.body :global(a) {
+  text-decoration-color: var(--site-blue-200);
+  text-underline-offset: 0.2em;
+}
+
+.description a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--site-blue-200);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+
+.description a:hover {
+  text-decoration-color: var(--site-blue);
+}
+
+.body :global(:not(pre) > code) {
+  border: 1px solid var(--site-border-soft);
+  border-radius: 0.3125rem;
+  background: var(--site-canvas);
+}
+
+@media (max-width: 42rem) {
+  .header {
+    flex-direction: column;
+  }
+}

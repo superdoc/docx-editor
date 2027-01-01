@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" />
+    <title>SuperDoc content controls</title>
+  </head>
+  <body>
+    <header class="workflow-header">
+      <strong>Content controls</strong>
+      <nav aria-label="Choose a workflow">
+        <a href="./?workflow=add" data-workflow-link="add">Add fields</a>
+        <a href="./?workflow=fill" data-workflow-link="fill">Fill fields</a>
+      </nav>
+    </header>
+
+    <main class="example-shell">
+      <aside id="authoring-panel" class="side-panel">
+        <header>
+          <h1>Add template fields</h1>
+          <p>Select document content, then turn it into a field.</p>
+        </header>
+
+        <section>
+          <span class="step">1</span>
+          <div>
+            <h2>Client name</h2>
+            <p>Select <strong>Acme Products, Inc.</strong></p>
+            <button id="add-inline-field" type="button" disabled>Add inline field</button>
+          </div>
+        </section>
+
+        <section>
+          <span class="step">2</span>
+          <div>
+            <h2>Confidentiality clause</h2>
+            <p>Place the caret on the empty line under the heading.</p>
+            <button id="add-block-field" type="button" disabled>Add block field</button>
+            <button id="replace-clause" type="button" disabled>Use mutual confidentiality clause</button>
+          </div>
+        </section>
+
+        <div class="detected">
+          <h2>Detected fields</h2>
+          <ul id="detected-controls">
+            <li class="empty-state">Opening document...</li>
+          </ul>
+        </div>
+
+        <p id="authoring-status" class="status" role="status">Opening document...</p>
+        <button id="export-docx" class="primary" type="button" disabled>Export template</button>
+      </aside>
+
+      <form id="filling-panel" class="side-panel" aria-label="Template fields" onsubmit="return false" hidden>
+        <header>
+          <h1>Fill template fields</h1>
+          <p>Update the application data, then export the DOCX.</p>
+        </header>
+
+        <div class="field-row" data-field="clientLegalName">
+          <label for="client-legal-name">Client legal name</label>
+          <input id="client-legal-name" type="text" disabled />
+          <div class="field-meta">
+            <code>client.legalName</code>
+            <span class="occurrence-nav" hidden>
+              <button id="previous-client-name" type="button" aria-label="Previous client legal name occurrence">
+                ‹
+              </button>
+              <span id="client-name-position"></span>
+              <button id="next-client-name" type="button" aria-label="Next client legal name occurrence">›</button>
+            </span>
+          </div>
+        </div>
+
+        <div class="field-row" data-field="clientAddress">
+          <label for="client-address">Client address</label>
+          <input id="client-address" type="text" disabled />
+          <code>client.address</code>
+          <label><input id="lock-address" type="checkbox" disabled /> Lock address after filling</label>
+        </div>
+
+        <div class="field-row" data-field="effectiveDate">
+          <label for="effective-date">Effective date</label>
+          <input id="effective-date" type="text" disabled />
+          <code>agreement.effectiveDate</code>
+        </div>
+
+        <label class="field-row checkbox-row" data-field="autoRenew">
+          <span><input id="auto-renew" type="checkbox" disabled /> Auto-renew</span>
+          <code>agreement.autoRenew</code>
+        </label>
+
+        <p id="filling-status" class="status" role="status">Opening template...</p>
+        <div class="form-actions">
+          <button id="reset-template" type="button">Reset</button>
+          <button id="export-filled-docx" class="primary" type="button" disabled>Export DOCX</button>
+        </div>
+      </form>
+
+      <div id="editor" aria-label="Service agreement document"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

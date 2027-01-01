@@ -1,0 +1,89 @@
+---
+title: Build custom find and replace controls
+navTitle: Search
+description: Render Search in your application while SuperDoc finds, highlights, and replaces document text.
+---
+
+Use [built-in Search](/editor/built-in-ui/search-and-replace) when its standard controls fit. Build custom controls when
+Search belongs in your application shell or needs different interaction design.
+
+This guide replaces only the Search surface. SuperDoc continues to find and highlight matches, move the active match
+into view, and apply replacements.
+
+## Try application-owned Search
+
+The example starts with eight case-insensitive matches for `Client` across three pages.
+
+1. Choose **Next** and watch the active match move through the document.
+2. Turn on **Match case**. The count changes from eight to seven.
+3. Replace the active match with `Customer`. The document and count update together.
+
+<CustomSearchDemo />
+
+The controls call `ui.search` instead of reading the rendered document. The same Search session paints the highlights,
+tracks the active match, and reports whether replacement is currently available.
+
+## Build the same controls
+
+Start from [Build your first custom control](/editor/custom-ui/controller-setup). Download the sample to
+your app's `public` directory as `search-sample.docx`:
+
+<FileDownload
+  href='/fixtures/search-sample.docx'
+  label='Download the Search sample'
+  description='Three pages and one pending deletion'
+  fileType='DOCX'
+/>
+
+For Vanilla, replace the contents of `<body>` in `index.html` with the controls and Editor below:
+
+<include>../../../../snippets/editor/custom-search.html</include>
+
+Replace the setup guide's Editor code:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/custom-search.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-custom-search.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+`ui: { search: false }` hides SuperDoc's Search surface. It does not disable `superdoc.ui.search`.
+This example keeps the controls visible. If your surface opens on demand, your application also owns its keyboard
+shortcut and focus behavior.
+
+## Keep controls synchronized
+
+`find()` starts a visual Search session. SuperDoc highlights the matches, and `next()` or `previous()` moves the active
+match into view. `observe()` in Vanilla and `useSuperDocSearch()` in React keep the result count and replacement controls
+synchronized as the session settles.
+
+Text typed before the document opens has no Search session to run in. Both examples search again once the Editor is
+ready, so a query entered while the document loads still runs.
+
+`canReplace` reflects the current document mode, not the match count, so it can be `true` before a query runs. Keep
+**Replace** disabled unless there is a match, `canReplace` is `true`, and no replacement is pending. Gate **Replace
+all** on `canReplaceAll` instead: it already requires a match, and a session with more matches than SuperDoc
+enumerates can still replace the active match but refuses to replace every match. Check the action result because the
+document can change after the controls render.
+
+## Include pending deletions when needed
+
+Pending tracked deletions are excluded by default. Both examples expose the option as an **Include pending deletions**
+checkbox that passes `includeTrackedDeletions` to `find()`. For a one-off review search, call it directly:
+
+<include>../../../../snippets/editor/custom-search-tracked-deletions.ts</include>
+
+This finds the deleted text. It does not accept, reject, or restore the tracked change.
+
+## Verify the controls
+
+Run the project. Search for `Client`, then move through the eight matches across three pages. Replace one match and
+confirm that the count updates. Turn on **Include pending deletions** and search for `Legacy`; the pending deletion
+should be the only match.
+
+Use [Document API queries](/document-api/query-content) when code needs document targets instead of a visual Search
+session. Build an [application-owned context menu](/editor/custom-ui/context-menus) when actions depend on the entity or
+selection under the pointer. Otherwise, return to the [Custom UI overview](/editor/custom-ui/overview).

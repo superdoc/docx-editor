@@ -1,0 +1,260 @@
+editor.sectionBreak
+  en:    Section Break
+  pt-BR: Quebra de seção
+  es:    Salto de sección
+editor.addedPageBreak
+  en:    Added page break
+  pt-BR: Quebra de página adicionada
+  es:    Salto de página añadido
+editor.deletedPageBreak
+  en:    Deleted page break
+  pt-BR: Quebra de página excluída
+  es:    Salto de página eliminado
+editor.inlineContent
+  en:    Inline content
+  pt-BR: Conteúdo em linha
+  es:    Contenido en línea
+editor.structuredContent
+  en:    Structured content
+  pt-BR: Conteúdo estruturado
+  es:    Contenido estructurado
+editor.emptyControlPlaceholder
+  en:    Click or tap here to enter text
+  pt-BR: Clique ou toque aqui para inserir o texto
+  es:    Haga clic o pulse aquí para escribir texto
+editor.imageUnavailable
+  en:    Image could not be displayed
+  pt-BR: Não foi possível exibir a imagem
+  es:    No se pudo mostrar la imagen
+editor.chartNoData
+  en:    No chart data
+  pt-BR: Sem dados de gráfico
+  es:    No hay datos del gráfico
+editor.chartUnsupported
+  en:    Chart: {type}
+  pt-BR: Gráfico: {type}
+  es:    Gráfico: {type}
+editor.chartUnavailable
+  en:    Chart unavailable: {label}
+  pt-BR: Gráfico indisponível: {label}
+  es:    Gráfico no disponible: {label}
+editor.chartTooComplex
+  en:    Unable to display this chart
+  pt-BR: O gráfico é complexo demais para ser exibido
+  es:    El gráfico es demasiado complejo para mostrarse
+editor.chartTooLarge
+  en:    Chart too large
+  pt-BR: Gráfico muito grande
+  es:    Gráfico demasiado grande
+editor.lineBreak
+  en:    Line break
+  pt-BR: Quebra de linha
+  es:    Salto de línea
+editor.invalidLink
+  en:    Invalid link - not clickable
+  pt-BR: Link inválido: não é clicável
+  es:    Vínculo no válido: no se puede hacer clic
+editor.externalLink
+  en:    {text} - external link
+  pt-BR: {text} - link externo
+  es:    {text}: vínculo externo
+editor.opensInNewTab
+  en:    {text} (opens in new tab)
+  pt-BR: {text} (abre em uma nova guia)
+  es:    {text} (se abre en una pestaña nueva)
+editor.compositionInput
+  en:    Text composition input
+  pt-BR: Entrada de composição de texto
+  es:    Entrada de composición de texto
+editor.documentEditor
+  en:    Document editor
+  pt-BR: Editor de documentos
+  es:    Editor de documentos
+editor.documentViewer
+  en:    Document viewer
+  pt-BR: Visualizador de documentos
+  es:    Visor de documentos
+editor.leaveDocumentHint
+  en:    To leave the document, press Escape, then Tab or Shift+Tab.
+  pt-BR: Para sair do documento, pressione Esc e depois Tab ou Shift+Tab.
+  es:    Para salir del documento, presione Esc y luego Tab o Mayús+Tab.
+editor.textBox
+  en:    Text box object
+  pt-BR: Objeto de caixa de texto
+  es:    Objeto de cuadro de texto
+editor.moveTextBoxTop
+  en:    Move text box (top border)
+  pt-BR: Mover caixa de texto (borda superior)
+  es:    Mover cuadro de texto (borde superior)
+editor.moveTextBoxRight
+  en:    Move text box (right border)
+  pt-BR: Mover caixa de texto (borda direita)
+  es:    Mover cuadro de texto (borde derecho)
+editor.moveTextBoxBottom
+  en:    Move text box (bottom border)
+  pt-BR: Mover caixa de texto (borda inferior)
+  es:    Mover cuadro de texto (borde inferior)
+editor.moveTextBoxLeft
+  en:    Move text box (left border)
+  pt-BR: Mover caixa de texto (borda esquerda)
+  es:    Mover cuadro de texto (borde izquierdo)
+editor.resizeTextBoxTopLeft
+  en:    Resize text box (top-left corner)
+  pt-BR: Redimensionar caixa de texto (canto superior esquerdo)
+  es:    Cambiar el tamaño del cuadro de texto (esquina superior izquierda)
+editor.resizeTextBoxTop
+  en:    Resize text box (top border)
+  pt-BR: Redimensionar caixa de texto (borda superior)
+  es:    Cambiar el tamaño del cuadro de texto (borde superior)
+editor.resizeTextBoxTopRight
+  en:    Resize text box (top-right corner)
+  pt-BR: Redimensionar caixa de texto (canto superior direito)
+  es:    Cambiar el tamaño del cuadro de texto (esquina superior derecha)
+editor.resizeTextBoxRight
+  en:    Resize text box (right border)
+  pt-BR: Redimensionar caixa de texto (borda direita)
+  es:    Cambiar el tamaño del cuadro de texto (borde derecho)
+editor.resizeTextBoxBottomRight
+  en:    Resize text box (bottom-right corner)
+  pt-BR: Redimensionar caixa de texto (canto inferior direito)
+  es:    Cambiar el tamaño del cuadro de texto (esquina inferior derecha)
+editor.resizeTextBoxBottom
+  en:    Resize text box (bottom border)
+  pt-BR: Redimensionar caixa de texto (borda inferior)
+  es:    Cambiar el tamaño del cuadro de texto (borde inferior)
+editor.resizeTextBoxBottomLeft
+  en:    Resize text box (bottom-left corner)
+  pt-BR: Redimensionar caixa de texto (canto inferior esquerdo)
+  es:    Cambiar el tamaño del cuadro de texto (esquina inferior izquierda)
+editor.resizeTextBoxLeft
+  en:    Resize text box (left border)
+  pt-BR: Redimensionar caixa de texto (borda esquerda)
+  es:    Cambiar el tamaño del cuadro de texto (borde izquierdo)
+editor.textBoxWidth
+  en:    Width: {value}
+  pt-BR: Largura: {value}
+  es:    Ancho: {value}
+editor.textBoxHeight
+  en:    Height: {value}
+  pt-BR: Altura: {value}
+  es:    Alto: {value}
+editor.textBoxLeft
+  en:    Left: {value}
+  pt-BR: Esquerda: {value}
+  es:    Izquierda: {value}
+editor.textBoxTop
+  en:    Top: {value}
+  pt-BR: Topo: {value}
+  es:    Superior: {value}
+editor.measurementInches
+  en:    {value} in
+  pt-BR: {value} pol
+  es:    {value} pulg.
+editor.measurementCentimeters
+  en:    {value} cm
+  pt-BR: {value} cm
+  es:    {value} cm
+editor.unitInches
+  en:    in
+  pt-BR: pol
+  es:    pulg.
+editor.unitCentimeters
+  en:    cm
+  pt-BR: cm
+  es:    cm
+editor.moveTable
+  en:    Move table
+  pt-BR: Mover tabela
+  es:    Mover tabla
+editor.rulerSettings
+  en:    Adjust margins and indents
+  pt-BR: Ajustar margens e recuos
+  es:    Ajustar márgenes y sangrías
+editor.rulerLeftMargin
+  en:    Left margin
+  pt-BR: Margem esquerda
+  es:    Margen izquierdo
+editor.rulerRightMargin
+  en:    Right margin
+  pt-BR: Margem direita
+  es:    Margen derecho
+editor.rulerTopMargin
+  en:    Top margin
+  pt-BR: Margem superior
+  es:    Margen superior
+editor.rulerBottomMargin
+  en:    Bottom margin
+  pt-BR: Margem inferior
+  es:    Margen inferior
+editor.rulerApply
+  en:    Apply
+  pt-BR: Aplicar
+  es:    Aplicar
+editor.rulerCancel
+  en:    Cancel
+  pt-BR: Cancelar
+  es:    Cancelar
+editor.rulerFirstLinePosition
+  en:    First line position
+  pt-BR: Posição da primeira linha
+  es:    Posición de la primera línea
+editor.rulerOtherLinesPosition
+  en:    Other lines position
+  pt-BR: Posição das demais linhas
+  es:    Posición de las demás líneas
+editor.rulerPositionOrigin
+  en:    Measured from the left edge of the text area.
+  pt-BR: A medida começa na borda esquerda da área de texto.
+  es:    Se mide desde el borde izquierdo del área de texto.
+editor.rulerFirstLineIndent
+  en:    First Line Indent
+  pt-BR: Recuo da primeira linha
+  es:    Sangría de primera línea
+editor.rulerHangingIndent
+  en:    Hanging Indent
+  pt-BR: Recuo deslocado
+  es:    Sangría francesa
+editor.rulerLeftIndent
+  en:    Left Indent
+  pt-BR: Recuo à esquerda
+  es:    Sangría izquierda
+editor.rulerRightIndent
+  en:    Right Indent
+  pt-BR: Recuo à direita
+  es:    Sangría derecha
+editor.imageWidth
+  en:    Width: {value}
+  pt-BR: Largura: {value}
+  es:    Ancho: {value}
+editor.imageHeight
+  en:    Height: {value}
+  pt-BR: Altura: {value}
+  es:    Alto: {value}
+editor.insertedBy
+  en:    Inserted by {author}
+  pt-BR: Inserido por {author}
+  es:    Insertado por {author}
+editor.deletedBy
+  en:    Deleted by {author}
+  pt-BR: Excluído por {author}
+  es:    Eliminado por {author}
+editor.commentBy
+  en:    Comment by {author}: {text}
+  pt-BR: Comentário de {author}: {text}
+  es:    Comentario de {author}: {text}
+editor.comment
+  en:    Comment: {text}
+  pt-BR: Comentário: {text}
+  es:    Comentario: {text}
+editor.footnoteReference
+  en:    Footnote {label}
+  pt-BR: Nota de rodapé {label}
+  es:    Nota al pie {label}
+editor.endnoteReference
+  en:    Endnote {label}
+  pt-BR: Nota de fim {label}
+  es:    Nota al final {label}
+editor.checkbox
+  en:    Checkbox
+  pt-BR: Caixa de seleção
+  es:    Casilla de verificación

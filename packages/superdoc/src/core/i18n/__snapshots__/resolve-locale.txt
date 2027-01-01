@@ -1,0 +1,18 @@
+undefined from ["en","pt-BR"] -> pack en, format en
+[] from ["en","pt-BR"] -> pack en, format en
+"pt-BR" from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+"PT-br" from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+"en-GB" from ["en","pt-BR"] -> pack en, format en-GB
+"pt" from ["en","pt-BR"] -> pack pt-BR, format pt
+"pt-PT" from ["en","pt-BR"] -> pack pt-BR, format pt-PT
+"pt-BR-u-ca-gregory" from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+["fr-FR","pt-BR","en"] from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+["en-US","pt-BR"] from ["en","pt-BR"] -> pack en, format en-US
+["en-Shaw","pt-BR"] from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+["","not a tag","pt-BR"] from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+"xx-invalid-tag-!!" from ["en","pt-BR"] -> pack en, format en
+["de-DE","pt-BR"] from ["en","pt-BR"] -> pack pt-BR, format pt-BR
+"zh-Hant-TW" from ["en","zh-Hant","zh-Hans"] -> pack zh-Hant, format zh-Hant-TW
+"zh-TW" from ["en","zh-Hans","zh-Hant"] -> pack zh-Hant, format zh-TW
+"zh-Hant-TW" from ["en","zh-Hans"] -> pack en, format en
+"sr-Cyrl" from ["en","sr-Latn"] -> pack en, format en

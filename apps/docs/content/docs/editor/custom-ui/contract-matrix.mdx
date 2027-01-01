@@ -1,0 +1,186 @@
+---
+title: Editor-to-UI contract
+navTitle: Contract matrix
+description: The public surfaces an application uses when it owns the interface around a SuperDoc editor.
+---
+
+Use this matrix when designing application-owned controls around SuperDoc. The editor owns document behavior, selection
+identity, collaboration, and document-level results. The host application owns markup, layout, styling, and interaction
+presentation.
+
+This page records the current public surface. Stability labels describe what an integration can rely on today, and
+failure-code meanings are part of the public API. Message text can change and should not be used for branching.
+
+## What counts as the contract
+
+The contract is a protocol between an editor and an application-owned UI. It is
+defined by observable behavior, types, and conformance tests. This page is the
+map of that protocol. It is not a promise that every method on `SuperDocUI` has
+the same maturity or that an application must adopt SuperDoc's built-in visual
+system.
+
+The contract has three layers:
+
+| Layer                 | Promise                                                                                                                                                                         | Required proof                                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core                  | Lifecycle binding, reactive snapshots, command state and execution, selection capture and restoration, structured results, stable reasons, ownership, and disposal.             | The same framework-neutral scenario passes in direct host code. React and Vue projections are tested where an adapter exists.                                                                                             |
+| Domain workflows      | Comments, track changes, fonts, document/export, tables, viewport, search, content controls, zoom, and context-menu behavior exposed through public handles and focused guides. | Each workflow has an adopter scenario covering its own readiness, focus, collaboration, failure, and accessibility-relevant state. These surfaces are independent of the core contract and keep their own maturity notes. |
+| Built-in conveniences | Styles, bookmarks, decorations, metadata, history, format painter, and watermark helpers.                                                                                       | Published custom-UI guides make these surfaces available for adopters. They remain experimental dependencies until each surface has its own acceptance fixture and stability note.                                        |
+
+The layer is a maturity boundary. It does not prevent an application from using
+an available handle. It tells us what we must preserve across releases and what
+still needs an explicit compatibility decision.
+
+## Smallest semantic slice
+
+The first implementation slice is available from `superdoc/ui`:
+
+```ts
+import { createEditorUIContract } from 'superdoc/ui';
+
+const contract = createEditorUIContract(superdoc.ui, {
+  destroy: () => superdoc.destroy(),
+});
+
+const capture = contract.captureSelection();
+const bold = contract.getCommand('bold');
+
+if (capture && bold.getState().enabled) {
+  const restored = await contract.restoreSelection(capture);
+  if (restored.status === 'restored') {
+    const outcome = await bold.execute();
+    // Branch on outcome.status and its stable reason. Do not inspect the DOM.
+  }
+}
+```
+
+`createEditorUIContract(adapter)` is the framework-neutral entry point for a
+headless adapter. Pass `superdoc.ui` when using the browser controller. Omit
+`destroy` for a borrowed controller, and provide it only when the contract owns
+the editor teardown. The existing `SuperDocUI` controller remains the
+compatibility facade. The slice proves one command, one captured selection, a
+fail-closed stale-selection result, and disposal before we add more domains.
+
+## Contract matrix
+
+The rows below are representative protocol families, not an exhaustive listing
+of every property on `SuperDocUI`. The surface inventory and each focused guide
+remain the source for methods outside these examples.
+
+| Surface             | Public entry point                                                                                   | State and readiness                                                                                                                                                                                                   | Result and failure handling                                                                                                                                                          | Focus and selection rule                                                                                              | React and Vue binding                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Lifecycle           | `SuperDoc` `onReady`, `superdoc.destroy()`, replacement result, document epoch                       | Bind controls after readiness. Distinguish an owned controller returned by `createSuperDocUI()` from the borrowed `superdoc.ui` controller. Rebind after replacement and retire listeners for the old document epoch. | `onException` is a runtime diagnostic channel. Replacement success is determined by its returned result.                                                                             | The host decides where focus returns after an application surface closes.                                             | React and Vue bind through their providers. Their hooks and composables cover the adapter-supported subset of the direct controller. |
+| Commands            | `ui.commands.get(id).getState()`, `observe()`, `execute()`, `executeAsync()`                         | Read `enabled`, `active`, `supported`, `value`, and `reason`. Observe changes instead of reading the document DOM.                                                                                                    | Use `executeAsync()` when later work depends on completion. Handle `false`, `true`, and structured receipts. A settled `true` means accepted or scheduled without proving an effect. | Capture before a pointer control moves focus. Restore before a command that depends on the original selection.        | `useSuperDocCommand(id)` subscribes in both adapters. React returns state fields directly. Vue returns refs and a `state` ref.       |
+| Selection           | `ui.selection.current()`, `capture()`, `restore()`, `apply()`, `applyAndWait()`                      | Selection snapshots can be `pending`, `ready`, or `stale`. Treat a failed restore as unresolved.                                                                                                                      | `restore()` returns a success result. `apply()` can return `target-unresolved` without changing the previous selection.                                                              | `capture()` preserves the target while focus moves. `applyAndWait()` confirms painting but does not focus the editor. | `useSuperDocSelection()` exposes the selection slice.                                                                                |
+| Comments            | `ui.comments.observe()`, `createFromCapture()`, `setActive()`, `scrollTo()`, `resolve()`, `reopen()` | Wait for `listStatus === 'ready'` before treating an empty list as complete.                                                                                                                                          | Keep the draft when `createFromCapture()` returns `PRECONDITION_FAILED`. Ask for a fresh selection and confirmation. Do not match quoted words alone.                                | Capture on pointer down or when the keyboard action opens the composer. Restore or refocus on cancel.                 | `useSuperDocComments()` exposes the same list and totals as a reactive slice.                                                        |
+| Track changes       | `ui.trackChanges.observe()`, `acceptAsync()`, `rejectAsync()`, `setActive()`, `scrollTo()`           | Wait for the track-change list to be ready before showing a final empty state.                                                                                                                                        | Inspect every receipt. A control must not remove a row until the settled result succeeds.                                                                                            | Return focus to the editor after a decision when the host workflow expects continued review.                          | `useSuperDocTrackChanges()` exposes the same items and totals in both adapters.                                                      |
+| Fonts               | `ui.fonts.getFamilyOptions()`, `getSizeOptions()`, `observe()` and font commands                     | Render options from the font snapshot and re-render when it changes.                                                                                                                                                  | Use the command receipt to report whether the update completed.                                                                                                                      | Preserve the captured selection when the picker takes focus.                                                          | `useSuperDocFontOptions()` and `useSuperDocFontSizeOptions()` expose the font option slices through the React and Vue adapters.      |
+| Document and export | `ui.document`, `superdoc.export()`                                                                   | Gate export and document actions on editor readiness.                                                                                                                                                                 | Treat export failures as user-visible status. A download is complete only after the export promise settles.                                                                          | Export does not replace the host's focus policy.                                                                      | `useSuperDocDocument()` exposes document state. Export remains available from the ready editor instance.                             |
+| Tables and viewport | `ui.commands`, `ui.tables`, `ui.viewport.getRect({ target })`                                        | Table context and geometry have surface-specific readiness states. Do not reuse stale cell IDs or rectangles.                                                                                                         | Use structured results where available. Do not branch on undocumented internal rejection text.                                                                                       | Re-resolve geometry after layout, scroll, zoom, or resize.                                                            | Use the direct controller or an adapter surface where one is exposed.                                                                |
+
+## Rules for application-owned UI
+
+1. Use public controller handles and framework adapters. Do not import private editor stores, DOM classes, or engine
+   modules.
+2. Disable a control from published state, but still inspect its settled result because state can change before execution.
+3. Capture selection before focus moves into a button, picker, dialog, or composer.
+4. Treat an unresolved capture as a no-write condition. Preserve drafts until a reviewer confirms a fresh target.
+5. Keep message text presentational. Application logic should branch on the stable result or failure codes documented
+   by the relevant handle.
+6. Unsubscribe observers and remove host listeners when the application-owned surface unmounts.
+7. Keep the host's tokens, components, and layout replaceable. SuperDoc does not require the host to adopt a visual system.
+
+## Core invariants
+
+These rules are the minimum public editor-to-UI contract.
+
+1. **Readiness is explicit and surface-specific.** Before the editor is ready,
+   reads may expose a `pending` snapshot and writes fail safely with a stable
+   reason. Each surface documents its own readiness vocabulary. A host does not
+   infer readiness from an empty list or from the presence of a DOM node.
+2. **State is advisory until execution settles.** `enabled`, `supported`,
+   `active`, and `reason` describe the latest snapshot. A command can become
+   unavailable before it runs, so the host must inspect the settled result.
+3. **New code awaits completion.** `executeAsync()` and promise-returning
+   workflows are the completion boundary. The legacy boolean `true` maps to an
+   `accepted` outcome because it reports acceptance or scheduling, not whether a
+   document changed. `accepted-noop` is reserved for an explicit no-op result.
+4. **Selection identity beats quoted text.** A capture contains a document
+   target and contextual quoted text. Moving focus or an unrelated edit does
+   not automatically invalidate it, but an unresolvable or changed target must
+   be rejected by operations that require a verified target. Matching text
+   alone never authorizes a write.
+5. **Failure and atomicity are explicit.** Atomic operations fail closed when
+   restore or preconditions fail. Operations that can partially apply must
+   return which portions were applied. A host-owned draft remains available
+   until the user confirms a fresh target where the workflow requires it.
+6. **Reasons are machine-readable.** Application logic branches on the stable
+   reason or receipt code. Human-readable messages remain presentational and
+   may be localized.
+7. **Frameworks are projections.** React hooks, Vue composables, and direct
+   controller use share editor semantics for the surfaces they expose. They
+   differ in subscription mechanics and wrapper shapes. The adapters do not
+   promise coverage for every direct-controller handle.
+8. **Teardown is part of correctness.** Unmounting or destroying a host removes
+   observers and listeners. A retired editor cannot update a replacement UI.
+
+### Ownership and lifecycle details
+
+- `superdoc.ui` is borrowed. The SuperDoc instance owns its teardown.
+- `createSuperDocUI()` returns an owned controller. Its caller must dispose it.
+- Unmounting a React or Vue application surface removes that surface's
+  subscriptions. It does not destroy a borrowed editor controller.
+- Document replacement creates a new document epoch. Captures and cached
+  document-derived values from the retired epoch must not be reused unless the
+  specific operation documents that guarantee.
+- Directory-backed handles can distinguish a passive snapshot from an active
+  observer. An observer may acquire a broader read or lease, so an adopter must
+  unsubscribe when the surface is removed.
+
+### Result and readiness scope
+
+`SliceStatus` applies to the slices that publish it. Geometry, viewport batches,
+and other handles can use their own status and reason vocabularies. The
+contract requires each surface to document its state machine and failure shape
+before it is promoted to the core or domain layer.
+
+## Compatibility policy
+
+For the current version, the core contract is additive. Existing public method
+names, command ids, result discriminants, reason meanings, and React/Vue
+binding entry points remain usable while a replacement is introduced. A
+superseded method is deprecated with a migration example before removal.
+
+Non-breaking improvements to the built-in UI, accessibility, tokens, and
+reference examples can ship in the current version. A change that alters a
+stable public type, invalidates a documented selection or result guarantee, or
+requires adopters to rewrite their UI belongs in the v3 compatibility plan.
+Visual changes inside the built-in UI can still ship now when the public
+contract remains compatible.
+
+## Conformance scenarios
+
+The contract is incomplete until these scenarios run against the same vectors
+in React and Vue:
+
+- bind after readiness, rebind, and dispose without leaked updates;
+- execute a synchronous command and an asynchronous command while focus is in
+  an application-owned control;
+- capture a selection, edit elsewhere in a collaborating peer, and submit the
+  original target;
+- replace the selected text, verify that the stale capture writes nothing, and
+  keep the host draft until reselection;
+- insert a table and report a rejected second insert without exposing an
+  internal rejection string as the branching contract;
+- export from each framework and compare the resulting document semantics;
+- run the same controls with built-in UI disabled and with a host CSS reset;
+- check the custom control surface with keyboard navigation and scoped
+  accessibility assertions.
+
+The conformance harness should consume the public types and controller only.
+Importing private stores, DOM classes, or engine modules is a test failure. A
+fixture should also record whether the operation is atomic, can partially
+apply, or is only a navigation/read operation.
+
+Use the [custom UI overview](/editor/custom-ui/overview) for workflow guides and the [commands and state guide](/editor/custom-ui/commands-and-state)
+for the command loop.

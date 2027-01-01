@@ -1,0 +1,59 @@
+---
+title: Tune performance for large documents
+navTitle: Performance
+description: Keep page rendering responsive, choose a layout, and measure representative DOCX workflows.
+---
+
+SuperDoc virtualizes paginated documents by default. Keep that baseline until measurements from representative DOCX files show a specific scrolling, memory, loading, or worker-startup problem.
+
+## Tune the page window deliberately
+
+With the default settings, documents of up to eight pages render in full so that comment navigation can find every page. A custom window or overscan applies even to short documents.
+
+The default paginated window is five core pages with one overscan page on each side. The core is centered on the first visible page; even counts place the spare page after it. At document boundaries the core shifts to retain its page count, while overscan is clamped. Every visible page is included, even when the viewport shows more than the core count. Recently rendered pages can remain briefly during scrolling to avoid repeated rebuilding. Set it explicitly only when comparing a measured alternative:
+
+```ts
+const superdoc = new SuperDoc({
+  selector: '#editor',
+  document: '/large-contract.docx',
+  layoutEngineOptions: {
+    virtualization: {
+      enabled: true,
+      window: 5,
+      overscan: 1,
+    },
+  },
+  onPaginationUpdate: ({ totalPages }) => {
+    pageCount.textContent = String(totalPages);
+  },
+});
+```
+
+`enabled: false` materializes every page without scrolling. Partial options inherit the defaults above. Positive finite window values and nonnegative finite overscan values are rounded down (the window has a minimum of one); invalid values use their defaults.
+
+A larger window can reduce repaints during fast scrolling while keeping more pages mounted. A smaller window reduces mounted work but can make navigation less smooth. Change one value at a time and measure on the devices and documents the product supports.
+
+## Choose print or web layout
+
+Paginated print layout preserves page boundaries and uses page virtualization. Web layout reflows semantic content to the container and does not provide headers, footers, rulers, or page-count updates.
+
+Use `viewOptions: { layout: 'web' }` with `layoutEngineOptions: { flowMode: 'semantic' }` for the continuous surface. [Build a responsive Editor layout](/editor/built-in-ui/responsive-layout) compares the two layouts and their host sizing requirements.
+
+## Control worker startup
+
+The editor runs on the page and starts no document worker, so opening a document has no worker startup to tune.
+`workerStartupTimeoutMs` applies only to a [provider extension](/editor/collaboration/use-your-own-provider#write-a-provider-extension):
+it bounds how long your collaboration worker at `workerUrls.collaboration` may take to load and answer. It defaults to
+the collaboration `syncTimeoutMs`, or 30 seconds. Raise it only when measurements show that worker needs more time to
+download or evaluate.
+
+Worker load errors fail immediately; increasing the timeout does not repair a missing file, blocked Content Security Policy, or invalid worker response. See [Secure integration](/editor/secure-integration) for the browser boundary.
+
+## Measure the whole task
+
+Test opening, first interaction, scrolling, editing, collaboration, and export with representative DOCX files. Record document size and page count with the result so a regression can be reproduced.
+
+<Callout variant='success' title='Verification target'>
+  On the slowest supported device, open a representative large DOCX, scroll from start to end, edit text on distant
+  pages, and export. No action should lose document state or leave controls permanently busy.
+</Callout>

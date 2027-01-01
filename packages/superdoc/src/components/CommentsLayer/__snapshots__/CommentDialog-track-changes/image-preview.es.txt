@@ -1,0 +1,3 @@
+div.comments-dialog lang="es" role="article" aria-label="Imagen insertada"
+  span.change-type "Imagen insertada"
+  img.tracked-change-image-preview__image alt="Vista previa de la imagen con seguimiento"

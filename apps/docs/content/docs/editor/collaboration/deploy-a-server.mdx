@@ -1,0 +1,954 @@
+---
+title: Deploy a collaboration server
+navTitle: Deploy a server
+description: Start from a server template that checks access, stores rooms, creates each room once, and autosaves DOCX files.
+---
+
+The [local example](/editor/collaboration/run-a-server) has no access checks and keeps rooms in memory. The
+[collaboration server template](https://go.superdoc.dev/examples/collaboration-server) is a starting point for
+production. Copy it into your repository, change the parts marked for replacement, and deploy it on your own
+infrastructure. SuperDoc does not host it.
+
+The template is a Hocuspocus server that:
+
+- admits a connection only when your access check accepts its token,
+- stores every room, so it survives a refresh, the last editor leaving, and a restart,
+- creates each document's room once, from your backend,
+- saves an up-to-date DOCX of every room and hands it to you.
+
+<Callout title='Preview API'>
+  The browser configuration on this page uses the `collaboration` field from the upcoming SuperDoc release. See [the
+  preview API](/editor/collaboration/connect-two-editors#configure-your-application).
+</Callout>
+
+## Decide who owns what
+
+The collaboration server only syncs rooms. It does not store or serve your DOCX files.
+
+| Part                     | Owns                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| Your app                 | Your DOCX files, who may open which document, and whether each document's room exists. |
+| The collaboration server | The rooms: syncing edits between editors, storing room state, and checking tokens.     |
+| Each editor's browser    | Opening the document's DOCX from your app together with its room.                      |
+
+Every editor opens the same DOCX, including people who join later. The creator's file becomes the room's starting
+content. A joiner's file is required but not used for content, so supplying it never resets the room.
+
+## Start the server
+
+Requires Node 22.12 or newer and pnpm 11.
+
+<Callout title='Hocuspocus version'>
+  The template pins Hocuspocus 2.15.3. Run Hocuspocus 4.3.0 or later in production: earlier releases have published
+  security advisories. Before you deploy, move your copy to Hocuspocus 4. The template's server hooks use the Hocuspocus
+  2 API, so migrate them too: for example, `onConnect` sets `connection.requiresAuthentication` and `connected` reads
+  `connectionInstance`, and Hocuspocus 4 passes neither. [Use your own Hocuspocus
+  server](#use-your-own-hocuspocus-server) covers registering the SuperDoc extension on Hocuspocus 4.
+</Callout>
+
+From your copy of the template:
+
+```bash
+printf "allowBuilds:\n  esbuild: true\n" > pnpm-workspace.yaml
+pnpm install
+export COLLABORATION_AUTH_SECRET="$(openssl rand -hex 32)"
+pnpm start
+```
+
+The server listens on `ws://127.0.0.1:1234`, stores rooms in `./collaboration-data`, and saves DOCX files to
+`./collaboration-docx`. The template's README lists every setting.
+
+The first line lets esbuild, which runs the server's TypeScript, run its install script. Without it, pnpm 11
+stops before `pnpm start`. If your copy sits inside an existing pnpm workspace, add the same `allowBuilds` entry
+to that workspace's file instead.
+
+## Check access
+
+On every connection and reconnect, the server calls one function with the connection's token and the room's
+`documentId`. It admits the connection only if the function returns a user:
+
+```ts
+type Access = {
+  userId: string;
+  readOnly?: boolean;
+  editorVersion?: string; // established by your host for the deployed writer
+  requiresEnrolledRoom?: boolean; // set for the new deployment during a rollout
+};
+type Authorize = (request: {
+  token: string;
+  roomName: string;
+  documentId: string | null;
+}) => Access | null | Promise<Access | null>;
+```
+
+Return `null` to refuse; SuperDoc reports `collaboration-access-denied` through `onException`. Return
+`readOnly: true` to let someone follow the room without editing it.
+
+The template's sample check accepts tokens signed with `COLLABORATION_AUTH_SECRET`. Replace it with a check against
+your own login system, for example by verifying the JWTs your identity provider already issues. In the browser, pass
+a function as `token` so SuperDoc fetches a fresh token on every reconnect:
+
+```ts
+const collaboration = {
+  providerType: 'hocuspocus',
+  serverUrl: 'wss://collab.example.com',
+  documentId: 'contract-42',
+  token: () => getAccessToken(),
+  roomMode: 'join',
+} satisfies DocumentCollaborationConfig;
+```
+
+A connection with no token is never admitted, but it isn't refused either: SuperDoc reports a sync timeout after
+`syncTimeoutMs` instead of `collaboration-access-denied`. Always send a token.
+
+To run without access checks on a private network, set `COLLABORATION_AUTH=none`. Anyone who can reach the server can
+then open any room.
+
+[Control access to a room](/editor/collaboration/control-room-access) explains the checks in more detail.
+
+### Roll out compatible writers
+
+For a rolling upgrade, qualify the editor builds that may write together, the validator that will classify their updates, and the SDK and CLI that produce or export them. Record exact versions alongside the result from two writers and a fresh reader opening the saved room. Published 2.26.0 and 2.37.0 have produced a failed DOCX export after editing one table together. Their connection metadata alone cannot identify which build a participant runs.
+
+Also qualify rooms last saved by the deployment you are upgrading. Open a copy of its persisted room, insert a row in an existing table, save, and reopen from a fresh client. Verify that both existing cells and the inserted row survive. Keep rooms on their current deployment until that upgrade path passes. When the host enforces operation-level validation, qualify against that exact gateway as well. The raw validator described below requires a main story with no table records. Keep rooms with persisted table records off that rollout path.
+
+Deploy the admission check before distributing the new writer. On your backend, derive the build from a trusted installation or deployment record. Before mounting the editor or issuing a room credential, get the room's enrolled policy and the versions of the writers still editing it:
+
+```ts
+import { decideCollaborationWriterAccess } from 'superdoc/collaboration-server';
+
+const access = decideCollaborationWriterAccess(roomPolicy, installedEditorVersion, {
+  requiresEnrolledRoom: isNewDeployment,
+  activeWriterVersions,
+});
+if (access.access === 'none') return { open: false, reason: access.reason, message: access.message };
+```
+
+Use the writer check for participants with edit access. The server keeps authenticated read-only viewers on their existing read-only grants during a rollout. Give the host's decision to the desktop or web application so it can show the message even when its embedded editor predates version reporting. Admit the writer through the same room authority on connection and reconnect. Keep all participating writers on that authority, including backend autosave and SDK clients. Before enrolling a room, allow offline writers to return and confirm their changes have been saved. If an older editor is refused on reconnect, keep the document open and preserve a local copy before updating or reloading.
+
+The supplied single-server Hocuspocus example enforces the decision during authentication and keeps each admitted writer's reservation until disconnect. An unenrolled room continues serving its existing deployment and holds credentials issued for the rollout. A plain relay needs an application-owned admission service to offer the same guarantee.
+
+### Configure the example server
+
+Set `COLLABORATION_WRITER_POLICIES_FILE` to a JSON file keyed by the exact provider room name. For each enrolled room, list the editor releases you have qualified together with your validator and SDK. `requiredVersion` is the release your host tells an incompatible participant to install. For example, a room qualified for one release can use this configuration:
+
+```json
+{
+  "sd2/v2.1/contract-42": {
+    "allowedEditorVersions": ["2.37.0"],
+    "requiredVersion": "2.37.0"
+  }
+}
+```
+
+Start with the file in place (an empty JSON object is valid). With `COLLABORATION_DOCX=off`, to enroll a room while people are editing, replace the file atomically, send `SIGHUP` to the **Node PID printed on the listening line**, and wait for `Room writer policies reloaded`. In a supervisor you can run `node --import tsx server.ts` as the service process. Existing connections stay open. The server persists the accepted enrollment in `.superdoc-writer-policies.json` beside the room data. A failed reload or restart retains the last accepted policy. Include that file when backing up or restoring the rooms.
+
+The bundled DOCX autosaver uses one CLI and engine for every room. Existing deployments without room policies keep saving as before. To enable enrollment with autosave, qualify that actual service build against both existing rooms and each proposed room policy. Set `COLLABORATION_AUTOSAVE_EDITOR_VERSION` to its qualified editor release, keep the existing-room deployment pinned in `COLLABORATION_LEGACY_AUTOSAVE_EDITOR_VERSION`, and include that release in each room’s qualified versions. The server checks these prerequisites before persisting a proposal. If different rooms need incompatible autosavers, run separately qualified services for those rooms.
+
+With the bundled autosaver enabled, stage the policy file, ask writers to finish and save, send `SIGTERM`, and wait for exit status 0 before restarting. The shutdown drains pending DOCX saves under the previous policy, including the last writer’s edit. A live `SIGHUP` retains the active policy and prints the restart instruction. After restart, open the enrolled room and confirm its DOCX reflects the last pre-cutover edit.
+
+Issue credentials for the rollout from the trusted deployment:
+
+```sh
+pnpm token alice contract-42 --editor-version 2.37.0
+```
+
+These credentials require enrollment. For a room omitted from the file, existing credentials continue working and new rollout credentials wait. In an enrolled room an unidentified or incompatible editor receives an update instruction before synchronization. A writer already editing can finish and save. A newly admitted writer waits if the old and new builds cannot share the room. For live enrollment, supply `writerCompatibility` to `createCollaborationServer` and return the same room policy to all participants.
+
+Only enroll an existing room after qualifying its persisted document with the incoming versions. Include the actual editor, validator, SDK and CLI package pins in that release record. Confirm pending offline work is saved before enrollment. If an older desktop reconnects after enrollment with unsynced edits, keep its document open and preserve a local copy before reloading or updating. Never treat a refused write as a saved change. The template supports one admission owner per room. For a multi-server deployment, coordinate admission and active writers through one room authority before rolling out.
+
+## Gate y-websocket updates by operation
+
+Use `superdoc/collaboration-validation` from Node.js ESM to check a raw Yjs V1 update against the room's
+authoritative, accepted `Y.Doc`. Import the same ESM copy of `yjs` in your server and validator. This helper was
+verified with Yjs 13.6.31.
+
+Create and commit the room through the trusted provisioning path before opening it to reviewers. Include a valid
+`word/settings.xml` part in the provisioning DOCX, even if the settings element is empty. This seeds the settings
+scope before the first review operation. In a room without that scope, the producer can send a separate settings
+initialization update. Admit provisioning and maintenance through your trusted service path before reviewer traffic.
+
+For a y-websocket server, inspect both write-bearing sync messages before using any sync reader that can apply an
+update. The example uses application-provided room routing, authentication, permission checks, storage, and a
+per-room write queue. The existing Hocuspocus template uses its own transport and requires a pre-apply integration
+for that transport.
+
+Create one handler per socket with `createFrameHandler(connection)`. Call it directly from the socket's message
+listener so each frame enters the connection queue in receive order before authentication or routing can pause.
+Handle rejected promises in the listener. Share the room write queue across all connections to that room.
+
+```ts
+import * as Y from 'yjs';
+import * as decoding from 'lib0/decoding';
+import * as encoding from 'lib0/encoding';
+import * as sync from 'y-protocols/sync';
+import { classifyUpdate } from 'superdoc/collaboration-validation';
+
+type Connection = Parameters<typeof authenticateAndRoute>[0];
+
+function createFrameHandler(connection: Connection) {
+  let frameQueue = Promise.resolve();
+  return (frame: Uint8Array) => {
+    const result = frameQueue.then(() => handleFrame(connection, frame));
+    frameQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  };
+}
+
+async function handleFrame(connection: Connection, frame: Uint8Array) {
+  const { room, permissions } = await authenticateAndRoute(connection);
+  let update: Uint8Array;
+  try {
+    const decoder = decoding.createDecoder(frame);
+    if (decoding.readVarUint(decoder) !== 0) return handleNonSyncMessage(connection, frame);
+    const message = decoding.readVarUint(decoder);
+    if (message === sync.messageYjsSyncStep1) return respondToSyncRequest(connection, frame);
+    if (message !== sync.messageYjsSyncStep2 && message !== sync.messageYjsUpdate) return 'invalid-frame';
+    update = decoding.readVarUint8Array(decoder).slice();
+    if (decoding.hasContent(decoder)) return 'invalid-frame';
+  } catch {
+    return 'invalid-frame';
+  }
+
+  return room.serializeWrites(async () => {
+    const accepted = room.acceptedDoc;
+    const writer = room.authenticatedWriter(connection);
+    const decision = classifyUpdate({
+      accepted,
+      roomName: room.name,
+      update,
+      includeOperations: true,
+      ...(writer
+        ? {
+            reviewAdmission: {
+              subject: writer.subject,
+              clientId: writer.clientId,
+              suggestionOwner: ({ blockId, id }) => room.lookupSuggestionOwner(blockId, id),
+              commentOwner: ({ id }) => room.lookupCommentOwner(id),
+              undoneSuggestion: ({ blockId, id }) => room.lookupCommittedSuggestionUndo(blockId, id),
+              suggestionHistory: ({ blockId, id }) => room.lookupCommittedSuggestionHistory(blockId, id),
+              allowClaimRotation: writer.canRotateClaim,
+              unsignedContinuationSessionId: writer.verifiedUnsignedSessionId,
+              canDecideSuggestions: permissions.canDecideSuggestions,
+              canResolveComments: permissions.canResolveComments,
+              author: writer.verifiedAuthor,
+            },
+          }
+        : {}),
+    });
+    if (decision.kind === 'noop') return decision;
+
+    const operations = decision.operations ?? [];
+    const allowed =
+      decision.kind === 'attribution'
+        ? !!writer && permissions.canWriteRoom && room.admitsWriterMaintenance(writer, decision.reason, update)
+        : decision.kind === 'identity'
+          ? !!writer && writer.canRotateClaim && room.verifyOperationActor(writer, decision.binding.actor)
+          : !!writer &&
+            operations.length > 0 &&
+            (decision.kind !== 'edit' || permissions.canEdit) &&
+            operations.every((operation) => {
+              if (!room.verifyOperationActor(writer, operation.actor)) return false;
+              if (operation.kind === 'edit') return permissions.canEdit;
+              if (operation.kind === 'comment') {
+                if (operation.action === 'create') return permissions.canComment;
+                const owner = room.lookupCommentOwner(operation.target.threadId);
+                if (!owner || owner !== operation.target.ownerId) return false;
+                if (operation.action === 'reply') return permissions.canComment;
+                if (operation.action === 'resolve' || operation.action === 'reopen')
+                  return permissions.canResolveComments && operation.target.id === operation.target.threadId;
+                return permissions.canComment && owner === writer.subject;
+              }
+              if (operation.action === 'create') return permissions.canSuggest;
+              const owner = room.lookupSuggestionOwner(operation.blockId, operation.target.id);
+              if (operation.action === 'accept' || operation.action === 'reject')
+                return (
+                  permissions.canDecideSuggestions &&
+                  decision.kind === 'review' &&
+                  operation.target.ownerId === (owner ?? null)
+                );
+              if (owner !== writer.subject || !permissions.canSuggest) return false;
+              return operation.action === 'extend'
+                ? operation.target.previousOwner.id === owner
+                : decision.kind === 'review' && operation.target.ownerId === owner;
+            });
+    if (!allowed) return denyAndResync(connection, decision);
+
+    await room.persistAcceptedUpdate(update, { writer, operations });
+    Y.applyUpdate(accepted, update);
+    const outbound = encoding.createEncoder();
+    encoding.writeVarUint(outbound, 0);
+    sync.writeUpdate(outbound, update);
+    room.broadcast(encoding.toUint8Array(outbound), { except: connection });
+    return decision;
+  });
+}
+```
+
+Use a single writer per room or a storage revision fence that covers deletions. Apply and broadcast the same bytes
+you authorized against that accepted state. The room name comes from trusted routing and must exactly match
+`sd2/v2.1/<documentId>`. Your application owns connection identity, permissions, size and execution limits,
+persistence, and peer recovery. Author names, emails, and CRDT writer IDs are descriptive data.
+
+Hosts that check declaration and ownership can pass `includeOperations: true`. A recognized text or review mutation then
+includes one JSON-serializable entry per operation, even when `kind` is `edit` with reason `mixed-operations`.
+Each entry includes the affected paragraph and the client's declared actor, session and optional claim.
+A review creation includes its room-local carrier ID and recorded author, with `previousOwner: null` because
+there is no accepted entity yet. A tracked insertion extension uses the same carrier ID and identifies the
+available owner declaration from the accepted room. Use the ID with the room and entity kind. It is not a public
+Document API identifier or an identifier for an exported DOCX. A single native tracked insertion also exposes
+its `target.reviewId` when the canonical Document API review identifier can be derived. The result does not
+authenticate these fields. Continuing a standalone tracked insertion requires `includeOperations: true` so the host can verify
+the actor and original target owner. Kind-only callers can still classify supported continuations of a grouped replacement.
+Verify the claim as described in
+[Verify claims](/editor/collaboration/verify-claims), also requiring the claimed subject, room and client to match
+the authenticated connection. Verify the authorization of each operation before applying the packet.
+Treat absent operation details or an unproven actor as insufficient for a policy that requires them.
+The `room` methods are application-owned. Bind `authenticatedWriter` to the current connection independently
+of the update. The `verifyOperationActor` method must check each operation against that binding and any claim
+your policy requires. Do not let edit permission substitute for the actor check, including in a mixed packet.
+Handle the two narrow attribution maintenance decisions separately with `admitsWriterMaintenance`.
+
+The author name and email a client stores on a tracked revision come from its own `user` configuration, and
+the signed claim covers only the subject, room and client. Without more information the classifier can only
+check that a revision's author matches the name and email the same client declared, so a Reviewer can
+declare another person's name. To prevent that, pass `reviewAdmission.author` with the `name` and `email` your
+user record holds for the authenticated subject, as `authenticatedWriter` does with `verifiedAuthor` above.
+Configure the client's `user` with the same values. A tracked revision whose stored author or declared
+binding differs from a nonempty field you pass is refused. Empty strings in the verified profile act as omitted
+fields. Without a verified field, a stored name must equal the name the client declared. A client that declares
+no name can use only the built-in session defaults (`SuperDoc` headless or `Default SuperDoc user` mounted). A stored email
+must equal the email the client declared, and a client that declares no email must store none. The same check
+applies to new comments and replies. Set `includeOperations: true` together with `reviewAdmission.author` to verify
+new root comments, as the example above does.
+
+When you admit a review creation, preserve the verified owner with the accepted update. Key that record by room,
+entity kind, and carrier ID. Compare an existing target against it before authorizing later changes. Do not treat
+the available owner declaration as a replacement for an immutable host record, or test the original owner's
+claim against the current time as if it were the new actor's claim. Establish the optional claim before the
+first protected edit where possible. With `allowClaimRotation`, the classifier can recognize one standalone
+signed claim renewal for the same bound client and session. A result of `identity/client-claim-rotated` is
+declaration evidence only. Verify the new claim against the active room, client and subject, including its expiry,
+before applying it. Do not expose claim values in logs or accept the result just because a socket can write.
+
+For own withdrawal, pass `reviewAdmission` only from the authenticated connection and while holding the same
+room write fence. `suggestionOwner` reads the immutable accepted creation owner, not the document's latest author
+label. A matching `review/own-suggestion-withdrawn` includes an operation with `action: 'withdraw'`, the same
+room-local `target.id` used by creation, the `target.reviewId` used by the Document API, and `target.ownerId` from
+the host's owner record. The example requires `canSuggest` and checks that the authenticated writer owns the
+suggestion. The `isSuggestion` helper does not authorize a withdrawal.
+
+A writer can withdraw a simple whole tracked text insertion by rejecting it with its paired carriers and action
+audit in one update. Without an `undoneSuggestion` lookup, Undo of the writer's own pending native bold
+suggestion is also a withdrawal. It removes the paired marks and source record without changing the text.
+Clear the suggestion's history on commit. This host cannot admit a subsequent Redo. If a client applies one
+locally, resynchronize it with the saved room before further edits.
+The same context can optionally read an immutable accepted `commentOwner`. A matching
+`review/own-comment-edited` changes the text of an active anchored root comment without changing its author or
+creation date. `review/own-comment-deleted` removes a supported active root with no replies. An admitted reply
+has a new `target.id` and the accepted `target.threadId`. Record the reply's creation owner as its authenticated
+writer, not the root's `target.ownerId`. `isComment` remains a create check.
+
+Grant `canResolveComments` only to a bound writer whose role allows status changes. An admitted Editor resolve
+or reopen identifies the existing root and its original owner, keeps its creation attribution, and returns
+previous and proposed status and resolver facts in `statusChange`. The document's optional display resolver ID
+is not the authenticated actor. A Reviewer does not gain permission to resolve or reopen their own thread by
+ownership alone. Editor accept and reject of a supported insertion also identify the original creation owner
+and the distinct deciding actor. Treat the reported decision time as a declared authoring time, not a server timestamp.
+
+Revisions that the imported document already contained have no creation owner. Like an unprotected Word user,
+an Editor may accept or reject them: the operation reports `target.ownerId: null` and `baseline: true`, and the
+policy above admits it only when your owner record for that target is also absent and the writer can decide
+suggestions. A Reviewer can never decide one. The classifier treats a revision as baseline only when its carriers
+were written by the client that seeded or imported the room, which is the client that wrote the room's settings
+entry. Never record an owner for a baseline revision.
+
+Never pass the seeding client's ID as `reviewAdmission.clientId`. The classifier attributes everything written
+under that ID to the import, so a writer admitted under it could plant content that an Editor can later accept or
+reject as an imported revision with no owner. A SuperDoc client that creates a room seeds it under its own Yjs
+client ID and keeps that ID until it closes the room. Yjs gives every client that joins the room, including the
+creator when it reopens the document, a new random 32-bit client ID. Have the creating session reopen the room
+before it writes through `reviewAdmission`.
+
+`review/own-suggestion-undone` applies to a supported own tracked insertion and, on hosts supplying
+`undoneSuggestion`, to one pending native bold in a plain paragraph. Authorize `undo` and `redo` explicitly
+for the authenticated owner. A policy that grants only withdrawal cannot provide shared Redo. A successful Undo can supply a
+private `inverse` receipt with the exact accepted text, attribution and carrier references. Store that receipt
+with the accepted Undo, serve it only from the authoritative history record for that owner, and remove it when
+the matching `review/own-suggestion-redone` commits or history changes. Do not pass an inverse supplied by a
+client. Redo requires the same authenticated writer, preserved target and exactly covered restoration effects.
+For bold, the inverse identifies the marks removed by this Undo, the range, revision, author name, email and creation time.
+After garbage collection it cannot independently attest the original display initials. A separate paragraph
+can hold another pending bold. Two pending native bold changes in one paragraph remain unsupported.
+
+A suggestion creation, extension or Redo can return a private `historyEvidence` receipt. Native bold also
+supports the host-bound unsigned session described below. Store it with
+the authorized update and serve it through `suggestionHistory` for that room and target. It identifies the
+committed actor, session, revision and story write. When one reviewer displaces another reviewer’s recorded
+edit, the receipt preserves the previous actor value that Yjs may later garbage-collect. Undo can then restore
+the correct attribution, including across a claim renewal. Replace the receipt when a new one is emitted.
+Clear the target’s receipt on Undo, withdrawal, acceptance, rejection or a history reset. Persist the update,
+receipt changes and ownership changes atomically. Retire any inverse when its target is settled or superseded.
+
+To recover a missing receipt, replay the authoritative journal starting before the relevant write, with the
+authenticated writer and ownership decisions recorded at commit. To replay a Redo, also restore its Undo inverse.
+Retain these records alongside snapshots because a compacted document can omit the earlier attribution value.
+
+Hosts that allow unsigned writers to continue their own suggestion after history can pass
+`unsignedContinuationSessionId` from their immutable connection record for the same room, subject and client.
+Record the session when that host first admits the unsigned writer. Supply it only while the host permits
+unsigned actions on that connection, and omit it in signed-only rooms. The classifier verifies the accepted
+binding, proposed actor and original suggestion owner. Yjs can garbage-collect older binding payloads,
+so the host must keep this session independently of incoming frames.
+Re-establish the connection-bound writer after reconnect using current claims and keep all historic creation
+owners in the same room ledger.
+
+For each update it inspects, `classifyUpdate` encodes the full accepted Yjs room state and loads it into a fresh
+scratch document. The example does this inside the room's write queue, so even a small update incurs a cost that
+grows with the accepted state. When setting room size and write-rate limits, measure classification latency and
+queue delay with representative encoded Yjs state sizes, edit histories, and concurrent writers.
+
+The example uses the application's `canWriteRoom` permission to admit a standalone attribution refresh for an
+authenticated connection already authorized to write to this room. The typed client can send this packet after a
+burst of edits. It refreshes the existing main-story `lastEditActorType` with the same value as that writer's
+accepted attribution stamp and advances its Yjs clock. Apply, persist, and relay it through the same room write
+queue as other admitted updates so the writer's next update has all its dependencies. Derive permissions from
+your application's authentication and authorization policy.
+
+A tracked insertion from the typed client also records two revision claim entries for the inserted revision under
+the writer's client ID. The validator accepts them as part of the suggestion when they name that revision and that
+writer. When the session closes, the client sends one more packet that marks its claim entries as retired, so the
+revision ID is no longer reserved for that writer's history. The validator reports this packet as `attribution`
+with the reason `revision-claims-retired`. It accepts only claim entries that the writer itself wrote, whether still
+active or already released by another peer's settlement, each replaced by its retired form, with no other change.
+Admit, persist, and relay it like the attribution refresh.
+
+The validator covers committed typed SuperDoc room schema 2.0, story schema 1.2, and package unit schema 1.0. It
+targets the canonical `/word/document.xml` main story. Tracked text insertions and deletions are also covered in
+header, footer and footnote stories. A direct edit needs an ordinary native paragraph with unformatted text, empty
+paragraph properties, no source-run boundaries, and no table in the room. A tracked insertion may leave unrelated
+tables and disjoint existing insertion carriers intact, and is also supported inside a table cell. A tracked
+deletion is also supported in a formatted paragraph when the deleted text has one format, in an editor-created
+paragraph and beside a table, but not inside a table cell. A fresh root comment covers one nonempty range with both
+endpoints on Unicode scalar boundaries, a collapsed point, a simple field, or a range across two paragraphs, also
+in formatted and editor-created paragraphs and in a table cell. A comment never splits a field. The supported text
+operations are these comments, a contiguous single-line plain-text tracked insertion or verified own extension, and
+the equivalent direct insertion. The decision table lists the other suggestion kinds. Comment
+bodies are limited to 65,536 UTF-16 code units and inserted text to 1,048,576 code units. Tracked plain-text deletion preserves the exact removed accepted text in its pending review. A grouped replacement
+accounts for its deletion and insertion together; its operation evidence identifies both new carrier IDs. The same
+CRDT writer can append plain text to the replacement's insertion while preserving the group. Cut and paste send
+separate deletion and insertion updates; admit and apply the cut before classifying the paste. Root comments use plain
+text without parent or imported review metadata. A named root comment needs `includeOperations` and a
+connection-bound `reviewAdmission` with the exact declared subject, name and email. The legacy anonymous
+record shape needs no additional context. The helper checks the actual
+record, XML wrappers or markers, anchors, range, and narrowly bound source and attribution fields. A batch of
+several operations follows [Multi-operation updates](#multi-operation-updates).
+
+Two reviewers can submit their first supported comments on separate paragraphs from the same room state. The
+validator accounts for Yjs arbitration when the packets create the same initial main-story source history,
+paragraph export flag, and actor tag. It checks that these writes accompany the supported comment and its
+paragraph source markers. This covers either arrival order. Explicit deletions of those entries, different values,
+and other unaccounted changes still cause a denial. Use the same resync procedure below for denied writes.
+
+For a supported comment, suggestion, or direct edit, the validator recognizes a new `user` or `api` stamp from a
+`human` or `code` actor with a canonical UTC timestamp including milliseconds. An incoming stamp with `changeTag`,
+`fromClock`, or `toClock`, or an incoming `undo`, `redo`, or `maintenance` stamp, falls outside this policy.
+Attribution checks require a writer-owned client binding. The optional `claim` is an opaque string of at most
+16,384 characters. It is not verified by the validator. During a burst, the client can reuse an accepted stamp
+and omit a stamp write from the packet.
+
+A supported operation can replace the same writer's canonical stamp in accepted history when its new timestamp is
+strictly later. A previous `human` or `code` stamp can have cause `user` or `api` with an optional nonempty `changeTag`,
+or cause `undo` or `redo` without a tag. A previous `maintenance` stamp requires a `code` actor, no tag, and both
+`fromClock` and `toClock` as ordered nonnegative safe integers. Clock fields on other causes, incomplete or invalid
+maintenance ranges, and extra stamp fields fall outside these shapes. Route writes outside the admission policy
+through your application only if it has an explicit trusted path for them.
+
+A standalone refresh uses the writer's accepted `user` or `api` stamp with or without `changeTag`. The refresh
+updates only the matching story actor entry.
+
+| Decision       | Reason and handling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `comment`      | `anchored-comment-created`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `suggestion`   | `tracked-text-inserted`, `tracked-text-deleted`, `tracked-text-replaced`, `tracked-paragraph-split`, `tracked-paragraph-joined`, `tracked-run-format-changed`, `tracked-paragraph-format-changed`, `tracked-image-deleted`, `tracked-field-inserted`, `tracked-section-format-changed`, `tracked-table-row-inserted`, `tracked-image-inserted`, `tracked-footnote-inserted`, `tracked-paragraphs-inserted`, `tracked-page-break-inserted`, `tracked-list-converted`, or `tracked-hyperlink-inserted` |
+| `review`       | A supported existing comment, tracked decision, or own history operation. Requires host-bound `reviewAdmission` and the matching per-operation permission.                                                                                                                                                                                                                                                                                                                                           |
+| `edit`         | `direct-text-inserted` or `mixed-operations`                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `attribution`  | `story-attribution-refreshed` or `revision-claims-retired`. Use the application's room write permission.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `identity`     | `client-claim-rotated`. Verify the renewal against the current authenticated connection before applying it.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `noop`         | `no-new-effects`. Drop an empty packet or replay.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `invalid`      | `malformed-update` or `malformed-structure`. Deny.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `unverifiable` | `baseline-has-pending`, `pending-structs`, `pending-deletions`, `overlapping-structs`, `unsupported-baseline`, or `room-mismatch`. Deny and recover from your trusted room state.                                                                                                                                                                                                                                                                                                                    |
+| `unsupported`  | `unknown-schema`, `unsupported-encoding`, `unknown-root`, `room-initialization`, or `unexpected-effect`. Deny.                                                                                                                                                                                                                                                                                                                                                                                       |
+
+Send the accepted room's state vector in the server's sync request so the peer can reply with a state-vector-differenced
+`SyncStep2`. A valid diff may include previously applied delete ranges. A packet with new effects and structs that
+wholly or partly overlap accepted history is denied. This includes a full room snapshot carrying a fresh operation.
+If the peer has rejected local changes, reopen it with a fresh local `Y.Doc`, sync it from accepted state, then
+retry permitted operations.
+
+`isComment`, `isSuggestion`, and `isEdit` take the same input and match only their corresponding decision.
+A `suggestion` decision covers only the reasons in the table above, each for one narrow shape of tracked change
+from an authenticated writer. Any other effect in the same update refuses the whole update. Other comment shapes,
+mixed review actions, decisions on revision kinds without a decision rule, list and page-break changes, formatting
+other than the run, paragraph and section format changes listed above, tracked deletions inside a table cell,
+settings changes, and unknown extra effects fall outside this policy. A compound update in one paragraph can
+include retargeting and transient writes that this policy denies. Route administrative changes explicitly through
+a trusted service.
+
+### Multi-operation updates
+
+A rejoin or reconnect can batch several edits into one update. The decision then lists several operations. The
+classifier admits such an update only when:
+
+- every effect in the update is claimed, so one unclaimed effect refuses the whole update,
+- every operation names the same writer client,
+- with `reviewAdmission`, that writer is the authenticated connection and declares a session, and
+- no two operations with a target share that target.
+
+Admit or refuse the whole decision. Record ownership for every operation only after the whole batch is admitted.
+If your host refuses every decision with more than one operation, check each operation instead, as the example
+does with `operations.every`.
+
+Two or more one-step tracked insertions, two or more tracked deletions, or two or more root comments from one
+writer return one `suggestion` or `comment` decision, in the same paragraph or in different paragraphs. A batch that
+mixes a comment and a suggestion, or a suggestion and a direct edit, returns `edit` with reason `mixed-operations`.
+Per-operation checks alone would admit it for a writer who may comment and suggest, so the example refuses any
+`edit` decision for a writer without edit permission.
+
+### Refusal and recovery
+
+When you deny a decision, keep the refused bytes out of the accepted room. Do not apply, store, or relay them, and
+leave the accepted `Y.Doc` unchanged.
+
+The client is not told about the refusal. It keeps the change in its local document. Its later updates depend on
+the refused one, arrive as `unverifiable` with reason `pending-structs`, and are refused too. Each reconnect sends
+the refused bytes again. To recover:
+
+1. Close the session and have the client rejoin from the accepted room with a fresh local `Y.Doc`. In the example,
+   `denyAndResync` stands for this step.
+2. Have your application retry the user's valid edits explicitly on the fresh session. Each retry is a new update
+   with its own decision. If your application cannot retry them, tell the user the refused work was not saved.
+
+For an executable client integration, see `examples/collaboration-server/src/agent/confirmed-review.ts`
+and the library regression `sd-10724-confirmed-refusal.typed-test.ts`. The example calls the public Document API,
+waits for `document.collaboration.waitForServerReceipt()`, and recovers from a transport error only when the application's
+`isRefusal(error)` recognizes a refusal that its transport actually reported. It then closes the rejected session
+with `discard: true`, freshly joins the accepted room, and returns its authoritative pending suggestions. Accepted
+peer edits remain in that room. It does not replay rejected bytes or repeat the user's decision automatically.
+
+For the Node SDK, a configured y-websocket refusal code is available under
+`error.details.diagnosticDetails.detail.code` on `COLLABORATION_CONNECTION_FAILED`. Match the exact code your
+application sends; do not treat every 4xxx code as a review refusal. For example, if your application uses 4003:
+
+```js
+import { SuperDocCliError } from '@superdoc/sdk';
+
+const result = await decideAllWithReceipt(document, {
+  decision: 'accept',
+  timeoutMs: 10_000,
+  isRefusal: (error) =>
+    error?.code === 'COLLABORATION_CONNECTION_FAILED' &&
+    error?.details?.diagnosticDetails?.detail?.providerFamily === 'y-websocket' &&
+    error?.details?.diagnosticDetails?.detail?.code === 4003,
+  isSessionReleased: (error) =>
+    error instanceof SuperDocCliError &&
+    error.details != null &&
+    typeof error.details === 'object' &&
+    'sessionReleased' in error.details &&
+    error.details.sessionReleased === true,
+  rejoin: openAcceptedRoom,
+});
+document = result.document;
+```
+
+`isSessionReleased` must recognize only a close failure that proves the old session was released. The SDK can
+release a handle and still throw its disposal error with `details.sessionReleased: true`. The example then rejoins
+and returns that error as `closeError`, while `error` retains the original refusal. If close throws without this
+proof, the helper throws that close error and does not rejoin. Do not treat a timeout or a truthy release flag as
+proof. Other document adapters must supply their own exact release predicate.
+
+`openAcceptedRoom` must create a fresh join of the same accepted room, without replaying a recovery bundle from
+the rejected session. Bind your review list to the returned document. A local `success: false` returns `incomplete`
+without waiting for a server receipt or discarding the session. Earlier edits may have succeeded. The pending list in this case shows local state.
+
+Serialize local writes while this operation is awaiting its receipt. If your application allows other unsaved local
+work at the same time, preserve that work before discarding the session and explicitly retry each valid operation
+on the fresh session. A timeout or an unknown error returns `unconfirmed` and keeps the original session and local
+work. A `received` result confirms receipt only; it is not a storage or permission guarantee.
+
+The transport must report a refusal before answering a subsequent receipt barrier. For example, an enforcing
+y-websocket transport can close the rejected connection with an application-defined 4xxx code, and the application
+can recognize that code in the library's transport error details. A silent drop has no refusal signal: neither a
+successful connection state nor a sync reply can reveal that it happened. The regression keeps this old-provider
+control explicit. Do not classify arbitrary disconnects or receipt timeouts as known permission refusals.
+
+Do not deny an `attribution` decision because it carries delete-set entries. `story-attribution-refreshed` and
+`revision-claims-retired` overwrite existing Yjs map entries, which always deletes the previous items.
+
+## Store rooms
+
+The built-in file and SQLite stores append Yjs updates received since the last successful write. The file store
+batches edits shortly after they stop, at least every 10 seconds during continuous editing, and when the last editor
+leaves. A cold open combines the latest checkpoint with the subsequent edits, including deletions.
+
+After 256 pending records the stores seal the edits into one update. A full checkpoint requires at least 8 MiB of
+pending edits and at least half the size of the preceding checkpoint. The file store publishes the replacement
+before removing the records it supersedes. SQLite publishes the checkpoint and retires the records in one transaction.
+
+To use your database or object storage, implement three methods, `load`, `store` and `delete`, and pass them to the
+server. The template's README has copyable Postgres and S3 versions.
+
+If more than one server process can hold the same room, one can overwrite the other's newer edits. Route every
+connection for a room to one process, or share rooms between processes with Hocuspocus's Redis extension.
+
+For several server processes on one host, the template also offers a qualified local SQLite mode:
+set `COLLABORATION_SQLITE_FILE` to the same local database path in every process. It appends updates in transactions,
+refreshes connected peers from committed storage, and fences deleted room generations. Its README gives the setup;
+[Await committed storage](/agents/automation/node-sdk#await-committed-storage-and-cross-instance-initial-state) covers the SDK's `waitForInitialSync` and `waitForStorageCommit` boundaries. This mode requires Node 22.13 or newer;
+it does not support network filesystems or separate hosts. Redis deployment readiness and durability are separate
+integration contracts.
+
+[Save and restore a room](/editor/collaboration/save-and-restore-a-room) explains why room state and DOCX files are
+stored separately.
+
+With bounded transfer enabled, both built-in stores publish a prepared room and its creation receipt together.
+A retry from the same writer with the same attempt and source can recover that receipt after a restart.
+The file store flushes the prepared seed to disk before making it visible to readers.
+
+### Preserve edits from returning clients
+
+When two offline editors change the same content control, a Yjs provider can discard one of their original property updates during synchronization. The collaboration server template captures those updates on authenticated, writable V2 rooms when its installed SuperDoc package includes the observer. The room store persists them with the document so a newer reader can recover them after restart.
+
+For a custom provider using `@superdoc/v2-collaboration-upgrade/binary-store`, await `loadReleasedControlGroupIngress()` at startup. Bind the returned function to the provider's `Y.Doc` before applying client updates. In Hocuspocus, bind in `onLoadDocument` after restoring the room. In y-websocket, bind synchronously in persistence `bindState` before accepting sync frames. Pass a `canRetain` callback that permits capture only for an authenticated writable connection. Enforce the provider's normal write authorization before applying updates. Use the returned cleanup function when detaching the document.
+
+### Repair rooms damaged by table deletion
+
+Before 2.39.0, deleting a table whose last cell ended in a content control could leave that control's closing tags in the room. Every export of such a room then fails to parse, and the surrounding control can't be targeted. Releases from 2.39.0 (SDK 2.36.0) no longer write this damage, but rooms that already hold it stay damaged until they are repaired.
+
+Upgrade every editor to 2.39.0 or later and every SDK client to 2.36.0 or later first. An older client can damage a repaired room again. To keep older writers out of repaired rooms, enroll the rooms as described in [Roll out compatible writers](#roll-out-compatible-writers).
+
+`repairRoom` from `superdoc/collaboration-server` takes a room's complete Yjs state, as `Y.encodeStateAsUpdate` returns it, and writes nothing:
+
+```ts
+import { repairRoom } from 'superdoc/collaboration-server';
+
+const result = await repairRoom(state);
+```
+
+When `result.update` is present, the room was repaired. Store `result.state`, which is your input merged with the repair, or apply `result.update` to the live room. Log `result.review`: it lists damage the repair could not place and left unchanged. Don't log `update` or `state`, which hold the document's content. A dry run is the same call without storing anything. `repairRoom` doesn't throw: when it can't read the room or can't run on the server, it returns `needs-review` with an `error`.
+
+The repair removes the extra tags and, when the control was left with no paragraph, adds an empty one inside it, so the control can be listed and filled again.
+
+| Status         | Meaning                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `current`      | Nothing to repair.                                                                                                                          |
+| `repaired`     | `update` and `state` hold the repair.                                                                                                       |
+| `needs-review` | `review` lists damage left unchanged, and `update`, when present, repairs the rest. `error` says why the room couldn't be read or repaired. |
+| `not-a-room`   | The state isn't a v2 room.                                                                                                                  |
+
+#### Repair a missing boundary in a merged cell
+
+When a controlled cell merges with an empty neighbor, the saved room can lose the closing tags for the control. `repairRoom` can restore one missing pair if the merged cell contains a single controlled paragraph and the saved structure confirms the merge. The table can be the last item in the document. Merged cells with multiple paragraphs require review. A repair of this kind appears in `applied` as `cell-control-closers`. Apply the update to a copy first. Join the copy with a fresh client and verify its DOCX export before you use the repaired room.
+
+#### Handle ambiguous or unbalanced content-control boundaries
+
+A finding with reason `ambiguous` means that more than one placement of the content-control boundaries fits the saved room. A finding with reason `unbalanced` means that the tool cannot reconstruct the boundaries with its supported repairs. Some rooms damaged by older tracked column edits or Undo can return these findings.
+
+If `needs-review` has no `update`, keep the current saved Yjs state. If you have an earlier healthy backup, restore it in a separate room first. Join the copy with a fresh client and verify its DOCX export. Compare the copy against the edits made after the backup before you decide whether to put it into service. A backup from before Undo can omit later edits. If you have no healthy backup, or the backup would omit edits that you must keep, retain the saved room. `repairRoom` has no automatic recovery for that finding.
+
+#### Repair stored rooms with a script
+
+```ts
+import { repairRoom } from 'superdoc/collaboration-server';
+
+for (const name of await listRooms()) {
+  const state = await readRoom(name);
+  const result = await repairRoom(state);
+  const { status, applied, review, error } = result;
+  if (status !== 'current' && status !== 'not-a-room') console.log(name, { status, applied, review, error });
+  if (!result.state) continue;
+  await saveBackup(name, state);
+  await writeRoom(name, result.state);
+}
+```
+
+`listRooms`, `readRoom`, `saveBackup` and `writeRoom` stand for your own storage. Run the script while no server holds the rooms. A server that holds a room in memory stores its own copy when the room changes, which can overwrite the repaired room.
+
+#### Repair rooms as Hocuspocus loads them
+
+Hocuspocus runs `afterLoadDocument` after your `onLoadDocument` hooks and before any client of the room syncs, so clients receive the repaired room:
+
+```ts
+import { Server } from '@hocuspocus/server';
+import { repairRoom } from 'superdoc/collaboration-server';
+import * as Y from 'yjs';
+
+const server = new Server({
+  async afterLoadDocument({ documentName, document }) {
+    const state = Y.encodeStateAsUpdate(document);
+    const result = await repairRoom(state);
+    const { status, applied, review, error } = result;
+    if (status !== 'current' && status !== 'not-a-room')
+      console.warn('room repair', documentName, { status, applied, review, error });
+    if (!result.update) return;
+    try {
+      await saveBackup(documentName, state);
+      await saveRoom(documentName, Y.mergeUpdates([Y.encodeStateAsUpdate(document), result.update]));
+    } catch (storeError) {
+      console.error('room repair not stored', documentName, storeError);
+      return;
+    }
+    Y.applyUpdate(document, result.update);
+  },
+});
+```
+
+Store the repaired room before applying the update. Hocuspocus 2 passes changes made in `afterLoadDocument` to `onStoreDocument` only after the room's next edit. The hook stores the live room merged with the update, not `result.state`, so edits that reach the room from other servers while the hook runs are kept. If your storage appends updates, append `result.update` instead of replacing the room. On Hocuspocus 2, import `Hocuspocus` and use `new Hocuspocus({ ... })` with the same hook.
+
+Servers that load the same stored room repair it with the same update, which Yjs merges into one repair, so they don't need a lock. Servers that load different versions of the room produce different repairs, and together those repairs can leave the room unable to open. This happens when one server keeps an unrepaired room open and receives edits while another server loads the room from storage, for example before every server runs the hook or after a repair failed to store. While that can happen, send each room to one server, or repair stored rooms with the script while the servers are stopped.
+
+To undo a repair, close every session of the room and have users reload their tabs, then write the backup back to storage with the servers stopped. A tab that reconnects with the repaired room brings the repair back.
+
+### Upgrade an existing room store
+
+Schedule a maintenance window and stop every server sharing the store. Back up the complete storage directory,
+including any SQLite WAL files, or use the SQLite backup API. Start the upgraded servers on the original path. The
+first SQLite opener migrates the schema in one transaction and preserves existing generations. A file room imports
+its raw `.yjs` snapshot on the first authorized open. If that import is interrupted, it resumes on reopen.
+
+Earlier binaries require a backup taken before the upgrade. To roll back, stop the servers and restore the backup to
+a separate path. If editing has already resumed, preserve the upgraded store and export the newer edits before switching.
+Keep the whole storage directory together in subsequent backups.
+
+## Create each room once
+
+Create a document's room from your backend when the document is first shared, record that it exists, and have every
+editor, including the first, open it with `roomMode: 'join'`:
+
+```ts
+import { createRoom, RoomExistsError } from './src/create-room.ts';
+
+if (!document.roomCreated) {
+  await createRoom({ serverUrl, documentId: document.id, docxPath: document.localPath, token: serviceToken });
+  await db.documents.update(document.id, { roomCreated: true });
+}
+```
+
+`createRoom` opens the DOCX with the Node SDK and stays connected until a second, fresh client can open the complete
+room. If the room already exists, it throws `RoomExistsError` and writes nothing. Treat that as "open it with `join`",
+never as a reason to create another room. The template also includes `pnpm create-room <documentId> <docx>` for
+scripts.
+
+`createRoom` does not coordinate retries between several backends. If your service retries creation automatically,
+add the single-initializer rules in [Recover an interrupted
+initialization](/editor/collaboration/initialize-a-document#recover-an-interrupted-initialization).
+
+### Recover a room creation
+
+File and SQLite stores support recoverable creation with bounded transfers. The server makes the room
+available to editors only after the complete initial document and its creation outcome reach durable storage.
+When both sides support it, the initial author can reuse its verified upload after the server confirms
+publication. Other peers and later recovery opens read the room from the server.
+
+Browser editors use IndexedDB to retry an interrupted creation across page reloads. If browser storage is
+blocked, a new room can still be created and confirmed. Retry the same open in the same page to check whether
+the server committed it. A partial upload can be resumed in a later open when the prepared data was saved
+in IndexedDB. Once the page reloads, a combined open can still join a committed room.
+
+If a Node SDK create loses its reply, retry the same open with the same source, room, credentials, and SDK
+state directory. The SDK can recover the original creation and open the room with any edits made since.
+For an application that records its own create operations, pass a stable `roomCreationKey` in the open
+options and reuse it on every retry of that operation:
+
+```ts
+const doc = await client.open(
+  {
+    doc: './contract.docx',
+    collaboration: { providerType: 'hocuspocus', url: serverUrl, documentId, roomMode: 'create' },
+  },
+  { roomCreationKey: operationId },
+);
+```
+
+Use a unique key for each intended creation and keep it with the application's operation record. This
+also lets you recover if the application exits after the SDK has received the result but before your
+application records it. If the room has since been reset, the previous attempt no longer applies.
+
+## Delete or reset a room
+
+To throw a room away, call `deleteRoom` with the full room name from code that runs in the server process, for example
+an authenticated admin route:
+
+```ts
+await server.deleteRoom('sd2/v2.1/contract-42');
+```
+
+When it resolves, everyone in the room was disconnected and their connection state is `failed`, any running write has
+finished, and the room is gone from storage. Joins during the delete are refused. DOCX files saved earlier are kept.
+
+To reset a room to a new file, delete it, then create it again with `createRoom`. Editors join as usual.
+
+Both built-in stores persist a new generation when a room is deleted. The current SuperDoc Hocuspocus adapter
+retains that generation on reconnect, so the server refuses stale connections and writes. Fresh clients join the new
+generation normally. If older clients can reconnect without a generation, reset to a new document ID or revoke their
+old room tokens before restoring access.
+
+To load a new file while editors stay connected, call `replaceFile` from an editor or the Node SDK. It replaces the
+content in the same room for everyone and keeps the room's edit history.
+
+## Save DOCX files
+
+The server saves a room as a DOCX when it has gone 10 seconds without edits, when the last editor leaves with unsaved
+edits, and before the server shuts down. It opens the room with the [Node.js SDK](/agents/automation/node-sdk), so
+the file matches what an editor would export, including tracked changes and comments. Editors do not see the
+autosave as a participant.
+
+The template writes the latest file per document to a directory. Replace that with your own `DocxStore` to send the
+file anywhere:
+
+```ts
+const docxStore: DocxStore = {
+  async put(documentId, docx) {
+    await storage.upload(`documents/${documentId}.docx`, docx);
+  },
+};
+```
+
+What happens to the file next is up to you: overwrite, keep versions, or pass it to another system.
+
+- **Memory.** Each save opens a SuperDoc engine and synchronizes the room. Saves run one at a time, but their memory
+  overlaps the server and any other open SDK sessions. Measure your largest representative documents and leave
+  headroom; compressed DOCX size is not a memory budget. Follow the [SDK memory
+  guidance](/agents/automation/node-sdk#plan-memory-for-collaborative-work) when choosing concurrency and limits.
+- **Versions.** Keep `@superdoc/sdk` on the server close to the `superdoc` version in your browsers. Both derive the
+  room name from `documentId`, and they must agree.
+- **Extra saves.** Opening a room makes a small write, so an editor who opens and leaves without editing still causes
+  one save with identical content.
+- **Connected backend clients.** A Node SDK client that stays in the room, such as an agent, keeps the room from
+  emptying. The save on leave never runs while it is connected; the idle save still does.
+
+Set `COLLABORATION_DOCX=off` to turn DOCX autosave off.
+
+## Use your own Hocuspocus server
+
+Install the `superdoc` package version qualified with your V2 client in your Node ESM server. The server
+extension supports Hocuspocus 2.x from 2.15.3, 3.x from 3.4.4, and 4.x from 4.2.0. Hocuspocus 4 requires
+Node.js 22 or later. Run Hocuspocus 4.3.0 or later in production: earlier releases have published security
+advisories.
+
+On Hocuspocus 3 and 4, register the extension when constructing the server:
+
+```ts
+import { Server } from '@hocuspocus/server';
+import { createHocuspocusBoundedTransport, createHocuspocusRoomCreation } from 'superdoc/collaboration-server';
+
+const creation = createHocuspocusRoomCreation({
+  store: roomCreationStore,
+  refresh: refreshRoomFromStorage,
+  activate: applyCommittedRoomState,
+});
+
+const server = new Server({
+  ...existingConfig,
+  extensions: [
+    ...(existingConfig.extensions ?? []),
+    createHocuspocusBoundedTransport({
+      directory: '/var/lib/superdoc/transfers',
+      generation: admittedRoomGeneration,
+      principal: authenticatedUserId,
+      persist: commitRoomToStorage,
+      creation,
+    }),
+  ],
+});
+```
+
+In `onAuthenticate`, set `connectionConfig.readOnly` from the authenticated user's access to the room.
+On Hocuspocus 2, import `Hocuspocus` and use `new Hocuspocus({ ... })` with the same configuration.
+That version exposes the access setting as `connection.readOnly`.
+
+On Hocuspocus 2, a tokenless client can join a public room when the host's `onConnect` policy admits
+that room without authentication. On Hocuspocus 3 and 4, the extension requests an empty authentication
+greeting from the SuperDoc client. On a bare 3 or 4 host, the JavaScript single-document adapter can
+send an explicit empty token for a public room. The host applies its access policy in each case.
+
+Supply your application's functions for the three callbacks. Return the admitted room's stable generation and
+authenticated principal for each connection. Change the generation when a room is deleted and recreated, and check
+it on writes. Resolve `persist` only after the authoritative store commits the edit. A reconnect may retry `persist`
+for the same update, so the callback must tolerate repeated writes.
+
+Use a private, dedicated transfer directory on a local persistent filesystem with hard-link support. Give it one
+active server owner, and keep it on the same disk when restarting so interrupted transfers can resume. The extension
+removes completed checkpoints and sweeps inactive checkpoints after 24 hours. Give the directory enough space for
+the rooms and reconnects your server supports.
+
+Negotiated frames are limited to 2 MiB including metadata, and each data frame carries at most 1 MiB. The server
+applies backpressure when its snapshot or per-connection queues are full. These limits keep individual WebSocket
+messages bounded while retaining images and other media in the collaboration room.
+
+For atomic creation, implement the exported `RoomCreationStore` on the same authoritative
+room store. Its methods inspect and reserve attempts, publish a complete seed once, and
+admit the first write from an older client. Key attempts by room generation, principal,
+attempt ID and source hash. Repeated requests return the same committed result. The
+`refresh` callback loads the current state before admitting a legacy writer. The
+`activate` callback applies a newly committed seed to the live document. Persistence
+must await `creation.waitForLegacyWrites(document)` before storing that first native
+write, and settle its durable reservation after the write. The example's creation and
+storage hooks show the full integration, including direct server writes. A transfer-only
+host can omit `creation` for bounded joins, edits and ordinary room creation. Clients
+requesting atomic creation require the full capability.
+
+The existing authentication and read-only settings still apply. The template's `src/create-server.ts` shows the
+full integration.
+
+## Add an agent
+
+A backend agent joins a room with the Node SDK like any other collaborator. Editors see its edits live, as tracked
+changes under the SDK `user` name, and accept or reject them:
+
+```ts
+import { joinAsAgent } from './src/agent/review-agent.ts';
+
+const agent = await joinAsAgent({ serverUrl, documentId: 'contract-42', token: agentToken });
+try {
+  const suggestion = await agent.suggest('thirty days', 'forty-five days');
+  const decision = await agent.waitForDecision(suggestion);
+} finally {
+  await agent.leave();
+}
+```
+
+`suggest` makes a tracked replacement and keeps the tracked change IDs from the
+[receipt](/document-api/receipts-and-errors), guarded by the document revision read before the match, so a
+concurrent edit can't shift it onto other words. `waitForDecision` checks those IDs until an editor has accepted or rejected the change, and
+reports `resolved`.
+`leave` closes the document without saving a local copy and shuts down the SDK's engine process. The template
+includes `pnpm agent <documentId> <find> <replacement>` to try it against an open room.
+
+- **Identity.** Your access check sees the `sub` in the agent's token. Editors see the SDK `user` as the author of
+  its tracked changes. Give each agent its own token, scoped to its documents.
+- **No browser needed.** The agent can edit while nobody has the document open. Editors who join later see its
+  suggestions, and an agent that joins later sees their edits.
+- **Presence.** The agent is invisible to editors by default. Turn on
+  [`collaboration.presence`](/agents/automation/node-sdk#show-the-agent-to-people-in-the-room) to show it in the
+  participant list with a cursor that follows its edits.
+- **Saves.** A connected agent keeps the room from emptying, so the save on leave waits for the idle save.
+
+## Before you deploy
+
+- Serve the server over `wss://`, for example behind a TLS-terminating reverse proxy, and set `HOST=0.0.0.0` only
+  behind that proxy or a firewall.
+- Put room state and DOCX files on durable storage, and back them up.
+- Keep `COLLABORATION_AUTH_SECRET`, or your identity provider's keys, out of source control.
+- Set connection and document size limits in the proxy or the server.
+- Test a restart with editors connected: rooms should reopen with their edits, and pending DOCX files should be
+  saved before the process exits.
+
+## Require bounded transfer
+
+SuperDoc negotiates bounded transfer automatically with a Hocuspocus server running the SuperDoc bounded transfer extension. To require this capability for a particular create or join, set `collaboration.requireBoundedTransfer` to `true` in the SDK or browser configuration. The CLI accepts the same field in `--collaboration-json`. A capable server proceeds normally. After a stock Hocuspocus server admits the client and answers the capability probe, the SDK reports `COLLABORATION_BOUNDED_TRANSFER_UNAVAILABLE` before sending document state. On a bare Hocuspocus 3 or 4 host, configure SDK authentication so the host answers the probe. A silent endpoint reaches the configured sync timeout. The current y-websocket and Liveblocks adapters also report the missing capability when explicitly required.
+
+Bounded transfer limits the size of each message. A hosted service's room-storage allowance still applies. Check the deployment's entitlement before migrating a room.

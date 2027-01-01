@@ -1,0 +1,100 @@
+---
+title: Review tracked changes
+navTitle: Review changes
+description: Create a tracked DOCX edit in code, review it in the embedded editor, and export the decision.
+---
+
+Use tracked changes when code or an agent should propose an edit without making the final decision. This workflow creates a reviewable DOCX with the Node.js SDK, opens that exact file in the editor, and keeps the final decision with a person.
+
+![Code creates a tracked edit in a DOCX file, a person reviews it in the embedded editor, and the editor exports the final DOCX.](./_media/review-tracked-changes/review-workflow.svg)
+
+## 1. Prepare the source document
+
+Download the synthetic NDA and save it as `contract.docx`. It contains the word `termination` and one existing tracked change.
+
+<FileDownload
+  href='/fixtures/tracked-changes.docx'
+  label='Download the tracked-changes fixture'
+  description='Synthetic NDA with one tracked change'
+  fileType='DOCX'
+/>
+
+Install the SDK in an empty Node.js project:
+
+```bash
+pnpm add @superdoc/sdk@latest
+```
+
+## 2. Create a tracked replacement
+
+Create `propose-change.mts` next to `contract.docx`:
+
+<include>../../../../snippets/headless/propose-change.mts</include>
+
+The query returns a document-native target. Passing that target to `replace()` avoids deriving an edit location from rendered HTML or copied character offsets. `changeMode: 'tracked'` records the replacement as a suggestion. The resolved operation result contains receipt information for inspection. Check it before saving in production workflows.
+
+<ReceiptBar operation='replace' detail='replacement recorded in tracked mode' />
+
+## 3. Produce the review file
+
+Run the script with Node.js 22.18 or later in the 22 line, or 23.6 or later. Those versions run TypeScript files directly:
+
+```bash
+node propose-change.mts
+```
+
+The script writes `contract.suggested.docx` and leaves `contract.docx` unchanged. Saving to a separate path does not overwrite the open source session, so the final close explicitly discards the in-memory working state after the output is safely written.
+
+<Callout variant='success' title='Automation checkpoint'>
+  Open `contract.suggested.docx` and confirm that the heading shows a tracked replacement from `Termin` to `cancell`.
+  Accepting that change should make the complete word read `cancellation`.
+</Callout>
+
+## 4. Review the exact output
+
+Select **Open your DOCX** below and choose `contract.suggested.docx`. The file opens locally in the browser. The documentation site does not upload it.
+
+<EditorDemo
+  allowLocalFile
+  fixture='/fixtures/tracked-changes.docx'
+  preset='tracked-review'
+  title='Review the suggested DOCX'
+/>
+
+Use the editor review controls to accept or reject each tracked change. The sample document is always available if you want to inspect the review experience before running the script.
+
+## 5. Export the decision
+
+Export the reviewed document as DOCX. Reopen it in Word or SuperDoc and verify that the accepted text remains, rejected text is restored, and the surrounding formatting is intact.
+
+<Callout variant='success' title='Verification target'>
+  The final DOCX should reflect the reviewer’s decisions. The original source and the proposed review file should remain
+  available as separate artifacts.
+</Callout>
+
+The same query, target, mutation, and receipt contract works in both hosts. Read the [Document API mental model](/document-api/mental-model) for the boundary behind this workflow.
+
+## Independently reviewable insertions
+
+A tracked text insertion normally extends your own pending insertion when the caret is inside it or at its trailing edge. The returned tracked-change reference addresses that existing insertion. Accepting or rejecting it applies to the combined text.
+
+Use `trackedInsertionPolicy: 'independent'` on `doc.insert` when each SDK action represents a separately actionable finding:
+
+```ts
+const { receipt } = await doc.insert({
+  target: { kind: 'text', blockId, range: { start: offset, end: offset } },
+  value: 'A separate finding',
+  type: 'text',
+  changeMode: 'tracked',
+  trackedInsertionPolicy: 'independent',
+});
+const id = receipt.trackedChangeRefs[0].entityId;
+```
+
+The option applies to this operation only. It works when a new SDK session uses the same identified author. A leading, interior, or trailing insertion receives its own review identity, and either finding can be accepted or rejected first. An interior insertion can divide the surrounding revision into serialized fragments; those fragments retain the surrounding finding's logical identity.
+
+Omit the option, or set it to `'fold'`, to retain normal folding. The independent policy requires tracked mode, a collapsed text target and a single-paragraph plain-text value. It does not change replacement, deletion or native OOXML provenance semantics. `revisionId` continues to identify a raw Word revision and keeps its existing collision and overlap checks.
+
+A plain-text caret insert also stays separate when it touches a pending deletion by the same author. To insert within deleted text, use a collapsed selection with `coordinateSpace: 'tracked'`; the returned reference identifies the inserted text, and accepting or rejecting it leaves the deletion pending. Accepting or rejecting the deletion leaves the insertion pending. Visible coordinates place the caret at the deletion boundary because deleted characters have no visible width.
+
+The option belongs to `doc.insert` only. Range replacements, `doc.delete`, rich-text insertion, `create.paragraph`, and `clipboard.insert` do not accept it. Use the normal tracked options for deletion and replacement. A plain-text insertion at or inside a pending deletion is covered by the same per-call policy described above.

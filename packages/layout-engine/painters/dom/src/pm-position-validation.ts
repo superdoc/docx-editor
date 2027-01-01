@@ -1,0 +1,431 @@
+import type { LayoutStoryKind, LayoutStoryLocator } from '@superdoc/contracts';
+
+export type PaintCoordinateModel = 'legacy-pm' | 'editor-neutral-story';
+
+export type RunCoordinateRequirement =
+  | 'legacy-pm-required'
+  | 'story-identity-required'
+  | 'visual-only'
+  | 'not-addressable';
+
+export type PositionValidationConsolePolicy = 'off' | 'summary' | 'verbose';
+
+export type PaintKind = 'persistent-page' | 'persistent-page-oracle' | 'semantic';
+
+export type PaintRealm = 'node-headless' | 'browser-inline' | 'browser-worker' | 'product';
+
+export type PositionValidationSection = 'body' | 'header' | 'footer';
+
+export type PositionRunKind = 'text' | 'image' | 'field' | 'math';
+
+export type PositionValidationCode =
+  | 'missing-start'
+  | 'missing-end'
+  | 'missing-both'
+  | 'invalid-range'
+  | 'identity-missing'
+  | 'story-section-mismatch'
+  | 'unexpected-story';
+
+const ALL_CODES: readonly PositionValidationCode[] = [
+  'missing-start',
+  'missing-end',
+  'missing-both',
+  'invalid-range',
+  'identity-missing',
+  'story-section-mismatch',
+  'unexpected-story',
+];
+
+const ALL_REQUIREMENTS: readonly RunCoordinateRequirement[] = [
+  'legacy-pm-required',
+  'story-identity-required',
+  'visual-only',
+  'not-addressable',
+];
+
+const MAX_GROUPS = 64;
+const MAX_UNEXPECTED_KEYS = 20;
+const MAX_VERBOSE_LINES = 20;
+
+export interface PositionValidationStructuralKey {
+  coordinateModel: PaintCoordinateModel;
+  requirement: RunCoordinateRequirement;
+  storyKind: LayoutStoryKind;
+  storyNamed: boolean;
+  section: PositionValidationSection;
+  runKind: PositionRunKind;
+  code?: PositionValidationCode;
+}
+
+export interface PositionValidationGroupRow extends PositionValidationStructuralKey {
+  checked: number;
+  valid: number;
+  issues: number;
+}
+
+export interface PositionValidationRequirementTally {
+  checked: number;
+  valid: number;
+  issues: number;
+}
+
+export interface PositionValidationSummary {
+  enabled: boolean;
+  coordinateModel: PaintCoordinateModel;
+  paintKind: PaintKind;
+  realm: PaintRealm;
+  checked: number;
+  valid: number;
+  issues: number;
+  issuesByCode: Record<PositionValidationCode, number>;
+  byRequirement: Record<RunCoordinateRequirement, PositionValidationRequirementTally>;
+  suppressedConsole: number;
+  groupCount: number;
+  groupsOverflowed: number;
+  groups: PositionValidationGroupRow[];
+  unexpectedKeys: PositionValidationStructuralKey[];
+}
+
+export interface RunPositionObservation {
+  runKind: PositionRunKind;
+  section: PositionValidationSection;
+  story?: LayoutStoryLocator;
+  pmStart?: number | null;
+  pmEnd?: number | null;
+  renderOnly?: boolean;
+}
+
+export interface PositionValidationOptions {
+  enabled?: boolean;
+  coordinateModel?: PaintCoordinateModel;
+  policy?: PositionValidationConsolePolicy;
+  paintKind?: PaintKind;
+  realm?: PaintRealm;
+}
+
+const emptyRequirementTally = (): Record<RunCoordinateRequirement, PositionValidationRequirementTally> => {
+  const out = {} as Record<RunCoordinateRequirement, PositionValidationRequirementTally>;
+  for (const r of ALL_REQUIREMENTS) out[r] = { checked: 0, valid: 0, issues: 0 };
+  return out;
+};
+
+const emptyCodeTally = (): Record<PositionValidationCode, number> => {
+  const out = {} as Record<PositionValidationCode, number>;
+  for (const c of ALL_CODES) out[c] = 0;
+  return out;
+};
+
+export const resolveStoryKind = (
+  section: PositionValidationSection,
+  story: LayoutStoryLocator | undefined,
+): LayoutStoryKind => {
+  if (story) return story.kind;
+  return section === 'body' ? 'body' : section;
+};
+
+export const classifyRequirement = (
+  coordinateModel: PaintCoordinateModel,
+  storyKind: LayoutStoryKind,
+  renderOnly: boolean,
+): RunCoordinateRequirement => {
+  if (renderOnly) return 'visual-only';
+  if (coordinateModel === 'legacy-pm') return 'legacy-pm-required';
+  switch (storyKind) {
+    case 'body':
+      return 'legacy-pm-required';
+    case 'header':
+    case 'footer':
+    case 'footnote':
+    case 'endnote':
+    case 'textbox':
+      return 'story-identity-required';
+    case 'unknown':
+    default:
+      return 'not-addressable';
+  }
+};
+
+const evaluate = (
+  obs: RunPositionObservation,
+  requirement: RunCoordinateRequirement,
+  storyKind: LayoutStoryKind,
+  storyNamed: boolean,
+): PositionValidationCode | null => {
+  if (
+    (obs.section === 'body' && (storyKind === 'header' || storyKind === 'footer')) ||
+    (obs.section === 'header' && storyKind !== 'header' && storyKind !== 'textbox') ||
+    (obs.section === 'footer' && storyKind !== 'footer' && storyKind !== 'textbox')
+  ) {
+    return 'story-section-mismatch';
+  }
+
+  switch (requirement) {
+    case 'visual-only':
+      return null;
+    case 'legacy-pm-required': {
+      if (obs.pmStart == null && obs.pmEnd == null) return 'missing-both';
+      if (obs.pmStart == null) return 'missing-start';
+      if (obs.pmEnd == null) return 'missing-end';
+      if (
+        !Number.isInteger(obs.pmStart) ||
+        !Number.isInteger(obs.pmEnd) ||
+        obs.pmStart < 0 ||
+        obs.pmEnd < obs.pmStart
+      ) {
+        return 'invalid-range';
+      }
+      return null;
+    }
+    case 'story-identity-required': {
+      if (storyKind === 'unknown') return 'unexpected-story';
+      if (!storyNamed && storyKind !== 'body') return 'identity-missing';
+      return null;
+    }
+    case 'not-addressable':
+    default:
+      return 'unexpected-story';
+  }
+};
+
+const structuralKeyString = (key: PositionValidationStructuralKey): string =>
+  `${key.coordinateModel}|${key.requirement}|${key.storyKind}|${key.storyNamed ? 1 : 0}|${key.section}|${key.runKind}`;
+
+interface GroupAccumulator extends PositionValidationStructuralKey {
+  checked: number;
+  valid: number;
+  issues: number;
+}
+
+export class PositionValidationCollector {
+  private readonly enabled: boolean;
+  private readonly coordinateModel: PaintCoordinateModel;
+  private readonly policy: PositionValidationConsolePolicy;
+  private readonly paintKind: PaintKind;
+  private readonly realm: PaintRealm;
+
+  private groups: Map<string, GroupAccumulator> | null = null;
+  private groupsOverflowed = 0;
+  private checked = 0;
+  private valid = 0;
+  private issues = 0;
+  private issuesByCode: Record<PositionValidationCode, number> | null = null;
+  private byRequirement: Record<RunCoordinateRequirement, PositionValidationRequirementTally> | null = null;
+  private unexpectedKeys: PositionValidationStructuralKey[] | null = null;
+  private unexpectedKeysSeen: Set<string> | null = null;
+  private verboseKeysSeen: Set<string> | null = null;
+  private verboseLines = 0;
+  private suppressedConsole = 0;
+
+  constructor(options?: PositionValidationOptions) {
+    this.enabled = options?.enabled ?? false;
+    this.coordinateModel = options?.coordinateModel ?? 'legacy-pm';
+    this.policy = options?.policy ?? 'off';
+    this.paintKind = options?.paintKind ?? 'persistent-page';
+    this.realm = options?.realm ?? 'product';
+    if (this.enabled) {
+      this.groups = new Map();
+      this.issuesByCode = emptyCodeTally();
+      this.byRequirement = emptyRequirementTally();
+      this.unexpectedKeys = [];
+      this.unexpectedKeysSeen = new Set();
+      this.verboseKeysSeen = new Set();
+    }
+  }
+
+  clone(policy: PositionValidationConsolePolicy = this.policy): PositionValidationCollector {
+    const clone = new PositionValidationCollector({
+      enabled: this.enabled,
+      coordinateModel: this.coordinateModel,
+      policy,
+      paintKind: this.paintKind,
+      realm: this.realm,
+    });
+    clone.groups = this.groups ? new Map([...this.groups].map(([key, group]) => [key, { ...group }])) : null;
+    clone.groupsOverflowed = this.groupsOverflowed;
+    clone.checked = this.checked;
+    clone.valid = this.valid;
+    clone.issues = this.issues;
+    clone.issuesByCode = this.issuesByCode ? { ...this.issuesByCode } : null;
+    clone.byRequirement = this.byRequirement
+      ? (Object.fromEntries(Object.entries(this.byRequirement).map(([key, tally]) => [key, { ...tally }])) as Record<
+          RunCoordinateRequirement,
+          PositionValidationRequirementTally
+        >)
+      : null;
+    clone.unexpectedKeys = this.unexpectedKeys?.map((key) => ({ ...key })) ?? null;
+    clone.unexpectedKeysSeen = this.unexpectedKeysSeen ? new Set(this.unexpectedKeysSeen) : null;
+    clone.verboseKeysSeen = this.verboseKeysSeen ? new Set(this.verboseKeysSeen) : null;
+    clone.verboseLines = this.verboseLines;
+    clone.suppressedConsole = this.suppressedConsole;
+    return clone;
+  }
+
+  get isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  record(obs: RunPositionObservation): void {
+    if (!this.enabled) return;
+
+    const storyKind = resolveStoryKind(obs.section, obs.story);
+    const storyNamed = typeof obs.story?.id === 'string' && obs.story.id.length > 0;
+    const requirement = classifyRequirement(this.coordinateModel, storyKind, obs.renderOnly === true);
+    const code = evaluate(obs, requirement, storyKind, storyNamed);
+    const groups = this.groups!;
+    const byRequirement = this.byRequirement!;
+    const issuesByCode = this.issuesByCode!;
+    const unexpectedKeys = this.unexpectedKeys!;
+    const unexpectedKeysSeen = this.unexpectedKeysSeen!;
+
+    this.checked += 1;
+    const reqTally = byRequirement[requirement];
+    reqTally.checked += 1;
+
+    const keyBase: PositionValidationStructuralKey = {
+      coordinateModel: this.coordinateModel,
+      requirement,
+      storyKind,
+      storyNamed,
+      section: obs.section,
+      runKind: obs.runKind,
+    };
+    const keyStr = structuralKeyString(keyBase);
+    let group = groups.get(keyStr);
+    if (!group) {
+      if (groups.size >= MAX_GROUPS) {
+        this.groupsOverflowed += 1;
+      } else {
+        group = { ...keyBase, checked: 0, valid: 0, issues: 0 };
+        groups.set(keyStr, group);
+      }
+    }
+
+    if (code == null) {
+      this.valid += 1;
+      reqTally.valid += 1;
+      if (group) {
+        group.checked += 1;
+        group.valid += 1;
+      }
+      return;
+    }
+
+    this.issues += 1;
+    reqTally.issues += 1;
+    issuesByCode[code] += 1;
+    if (group) {
+      group.checked += 1;
+      group.issues += 1;
+    }
+
+    const codeKey = `${keyStr}|${code}`;
+    if (unexpectedKeys.length < MAX_UNEXPECTED_KEYS && !unexpectedKeysSeen.has(codeKey)) {
+      unexpectedKeysSeen.add(codeKey);
+      unexpectedKeys.push({ ...keyBase, code });
+    }
+
+    this.emitVerbose(keyBase, code, keyStr);
+  }
+
+  private emitVerbose(keyBase: PositionValidationStructuralKey, code: PositionValidationCode, keyStr: string): void {
+    if (this.policy !== 'verbose') return;
+    const codeKey = `${keyStr}|${code}`;
+    if (this.verboseKeysSeen!.has(codeKey)) return;
+    this.verboseKeysSeen!.add(codeKey);
+    if (this.verboseLines >= MAX_VERBOSE_LINES) {
+      this.suppressedConsole += 1;
+      return;
+    }
+    this.verboseLines += 1;
+    console.warn('[position-validation] unexpected run coordinate coverage', {
+      coordinateModel: keyBase.coordinateModel,
+      requirement: keyBase.requirement,
+      storyKind: keyBase.storyKind,
+      storyNamed: keyBase.storyNamed,
+      section: keyBase.section,
+      runKind: keyBase.runKind,
+      paintKind: this.paintKind,
+      realm: this.realm,
+      code,
+    });
+  }
+
+  consume(): PositionValidationSummary {
+    const summary = this.buildSummary();
+
+    if (this.policy === 'summary' && summary.issues > 0) {
+      console.warn('[position-validation] pass coverage summary', {
+        coordinateModel: summary.coordinateModel,
+        paintKind: summary.paintKind,
+        realm: summary.realm,
+        checked: summary.checked,
+        issues: summary.issues,
+        issuesByCode: summary.issuesByCode,
+      });
+    }
+    if (this.policy === 'verbose' && summary.suppressedConsole > 0) {
+      console.warn('[position-validation] additional structural warnings suppressed', {
+        coordinateModel: summary.coordinateModel,
+        paintKind: summary.paintKind,
+        realm: summary.realm,
+        suppressedConsole: summary.suppressedConsole,
+      });
+    }
+
+    this.reset();
+    return summary;
+  }
+
+  peek(): PositionValidationSummary {
+    return this.buildSummary();
+  }
+
+  private buildSummary(): PositionValidationSummary {
+    const issuesByCode = this.issuesByCode ?? emptyCodeTally();
+    const byRequirement = this.byRequirement ?? emptyRequirementTally();
+    const groups = Array.from(this.groups?.values() ?? [])
+      .map((g) => ({ ...g }))
+      .sort((a, b) => b.issues - a.issues || b.checked - a.checked);
+    return {
+      enabled: this.enabled,
+      coordinateModel: this.coordinateModel,
+      paintKind: this.paintKind,
+      realm: this.realm,
+      checked: this.checked,
+      valid: this.valid,
+      issues: this.issues,
+      issuesByCode: { ...issuesByCode },
+      byRequirement: {
+        'legacy-pm-required': { ...byRequirement['legacy-pm-required'] },
+        'story-identity-required': { ...byRequirement['story-identity-required'] },
+        'visual-only': { ...byRequirement['visual-only'] },
+        'not-addressable': { ...byRequirement['not-addressable'] },
+      },
+      suppressedConsole: this.suppressedConsole,
+      groupCount: this.groups?.size ?? 0,
+      groupsOverflowed: this.groupsOverflowed,
+      groups,
+      unexpectedKeys: (this.unexpectedKeys ?? []).map((k) => ({ ...k })),
+    };
+  }
+
+  private reset(): void {
+    if (!this.enabled) return;
+    this.groups = new Map();
+    this.groupsOverflowed = 0;
+    this.checked = 0;
+    this.valid = 0;
+    this.issues = 0;
+    this.issuesByCode = emptyCodeTally();
+    this.byRequirement = emptyRequirementTally();
+    this.unexpectedKeys = [];
+    this.unexpectedKeysSeen = new Set();
+    this.verboseKeysSeen = new Set();
+    this.verboseLines = 0;
+    this.suppressedConsole = 0;
+  }
+}
+
+export const createPositionValidationCollector = (options?: PositionValidationOptions): PositionValidationCollector =>
+  new PositionValidationCollector(options);

@@ -1,0 +1,106 @@
+---
+title: Build a responsive Editor layout
+navTitle: Responsive layout
+description: Fit the document to its container, adapt built-in chrome, and refit after fullscreen changes.
+---
+
+Fit the document to the available width while keeping the toolbar and fullscreen button in view.
+
+## Build the shell
+
+This standalone Vanilla example uses `public/sample.docx` from the [Quickstart](/editor/quickstart).
+Replace the body of `index.html` with this fixed-height shell. The Editor scrolls inside it; the controls stay above it:
+
+<include>../../../../snippets/editor/responsive-built-in.html</include>
+
+## Fit to the container
+
+Replace `src/main.ts` to fit the document to its container and refit after fullscreen changes:
+
+<include>../../../../snippets/editor/responsive-built-in.ts</include>
+
+`zoom.mode: 'fit-width'` continuously follows the available document width. The `min`, `max`, and `padding` values constrain that policy. Calling `setZoom()` switches to manual mode; call `setZoomMode('fit-width')` to resume automatic fitting.
+
+In `superdoc@2.12.0`, automatic fitting can shrink a DOCX to the minimum zoom instead of filling its container.
+If you encounter this, use manual zoom (`zoom: { mode: 'manual' }`) and let readers adjust it.
+Remove the `setZoomMode('fit-width')` call from `refit()` too. Manual zoom does not refit when the container changes size.
+
+`responsiveTo: 'container'` measures the toolbar mount instead of the browser window. Lower-priority controls move into
+the overflow menu when space becomes tight. `comments.layout: 'auto'` lets the review UI move between the sidebar and
+inline threads.
+
+Auto layout measures the nearest Editor ancestor with a width and derives when to switch. Override that behavior only
+when another element defines the available space or your application needs a fixed breakpoint:
+
+```ts
+const config = {
+  ui: {
+    comments: {
+      layout: 'auto',
+      responsive: {
+        target: '#editor-shell',
+        breakpoint: 1200,
+      },
+    },
+  },
+};
+```
+
+`target` accepts a CSS selector or an `HTMLElement`. Below `breakpoint`, measured in CSS pixels, comments render inline.
+
+Below 664 CSS pixels, comments render inline with every layout, including the default `sidebar`. The 320 pixel sidebar
+would otherwise leave the document less than 320 pixels, the width WCAG 1.4.10 Reflow asks content to work at.
+
+## Change the review layout at runtime
+
+Change comment and tracked-change placement without reopening the document:
+
+```ts
+superdoc.ui.comments.setLayout('inline');
+
+const { requested, effective } = superdoc.getCommentsLayout();
+
+const stop = superdoc.ui.comments.observe(({ layout }) => {
+  console.log(layout.requested, layout.effective);
+});
+```
+
+The setter also accepts `sidebar` and `auto`. `requested` is the selected policy; `effective` is `sidebar` or
+`inline`. Call `stop()` when the application no longer needs updates.
+
+The comments snapshot observer fires immediately and whenever the comments snapshot changes. The
+`comments-layout-change` event fires when either the requested policy or effective placement changes, including an
+automatic change after resizing. Use `superdoc.on('comments-layout-change', handler)` and `superdoc.off(...)` to
+subscribe and unsubscribe. `superdoc.setCommentsLayout(layout)` is equivalent to `ui.comments.setLayout(layout)`.
+
+The choice is local to each Editor instance and is not written to the document or shared with other collaborators.
+Before the Editor can measure its container, `auto` retains the previous effective layout (initially `sidebar`);
+after measurement it follows the configured breakpoint. The effective layout describes placement when the review UI
+is enabled, even when no thread is currently visible.
+
+To add the built-in selector to the default toolbar, configure
+`ui.toolbar.includeItems: ['comments-layout']`. It shows both the selected policy and, for `auto`, its current result.
+You can also place `comments-layout` in a focused `ui.toolbar.items` configuration.
+
+## Reflow document content
+
+Fit-to-width preserves print pages and scales them. To remove visible page boundaries and rewrap DOCX content when the Editor container changes width, select web layout instead:
+
+```ts
+const viewOptions = { layout: 'web' } as const;
+```
+
+Define this before the constructor and add `viewOptions` to its configuration, then narrow the window. Text wraps to the host width instead of shrinking the
+printed page. No layout-engine option is required.
+
+Web layout does not show headers, footers, the ruler, or page-count updates. Keep print layout when those matter.
+
+Set `contained: true` only when the host has a deliberate fixed height and should own an internal scroll region. Leave it off when the document should expand with the page. Avoid nesting the Editor inside another horizontal scroller.
+
+## Check the layout
+
+Narrow the window: print pages should shrink, toolbar controls should move into overflow, and the fullscreen button
+should stay visible as you scroll. Enter and exit fullscreen to check that the document fits again. If the browser
+rejects the request, the status explains the failure without blocking editing.
+
+Continue with [Loading UI](/editor/built-in-ui/loading) to choose what people see while a document opens.

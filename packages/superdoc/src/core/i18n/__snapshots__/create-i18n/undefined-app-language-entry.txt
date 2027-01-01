@@ -1,0 +1,8 @@
+options: {"locale":["fr-FR","es-ES"],"translations":{"fr":"(undefined)"}}
+locale: es
+lang: es
+lookup toolbar.bold: Negrita
+lookup toolbar.italic: Cursiva
+lookup contextMenu.copy: Copiar
+lookup tableProperties.title: Propiedades de tabla
+warnings: (none)

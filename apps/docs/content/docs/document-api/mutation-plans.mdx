@@ -1,0 +1,485 @@
+---
+title: Preview and apply mutation plans
+navTitle: Mutation plans
+description: Validate several document edits, then apply them together against one document revision.
+---
+
+Use a mutation plan when several edits belong to one logical change. A plan resolves every target, previews the combined work without changing the document, and applies valid steps as one atomic transaction.
+
+For one independent replacement or deletion, prefer the direct operations in [Replace and delete content](/document-api/replace-delete-content).
+
+![Two query references become one atomic plan that is previewed before all steps apply together.](./_media/mutation-plans/preview-and-apply.svg)
+
+## Run a complete browser example
+
+Create a browser app with an `#editor` mount element and an explicit container height, as shown in the [Editor quickstart](/editor/quickstart). This example expects the [tracked-changes fixture](/fixtures/tracked-changes.docx) at `/contract.docx`. Its source lives in the docs app and is typechecked against the public v2 browser API:
+
+<include>../../../snippets/document-api/mutation-plans.ts</include>
+
+The example queries both targets before applying any change and confirms that both matches came from the same source revision. Its selector steps are resolved together by the plan engine, and apply uses the successful preview revision as its document guard.
+
+## Choose plan targets
+
+A single-step plan can use `item.handle.ref` from `query.match()`. For multiple mutating steps, use selector targets so the engine can resolve each step against the current document. Revision-bound refs cannot be combined in a multi-step plan.
+
+Bind apply to `preview.evaluatedRevision` after a successful preview. A query's `evaluatedRevision` identifies the source used to produce its refs; it is not the mutation-plan revision guard.
+
+Every plan requires:
+
+- `atomic: true`
+- `changeMode: 'direct'` or `'tracked'`
+- A stable, unique `id` for every step
+- A supported step `op`
+- A `where` target for core text/format steps, or explicit native `args` for review steps
+
+Check `doc.capabilities().planEngine.supportedStepOps` before constructing plans dynamically. The generated reference remains authoritative for each step shape.
+
+## Attribute a tracked text plan
+
+Put one display author in the plan input. The same input works with `mutations.preview`, `mutations.apply`, typed `invoke`, and the Node SDK. Pass cancellation or history exclusion options in the second argument to `mutations.apply`; an `author` there is rejected.
+
+```ts
+const matches = await doc.query.match({
+  select: { type: 'text', pattern: 'Original clause.' },
+  require: 'exactlyOne',
+});
+const match = matches.items[0];
+if (match?.matchKind !== 'text' || !match.handle?.ref) {
+  throw new Error('Expected the original clause');
+}
+const plan = {
+  atomic: true,
+  changeMode: 'tracked',
+  author: { name: 'AI Reviewer' },
+  steps: [
+    {
+      id: 'revise-clause',
+      op: 'text.rewrite',
+      where: { by: 'ref', ref: match.handle.ref },
+      args: { replacement: { text: 'Revised clause.' } },
+    },
+  ],
+} satisfies Parameters<typeof doc.mutations.apply>[0];
+const preview = await doc.mutations.preview(plan);
+if (preview.valid) {
+  await doc.mutations.apply({ ...plan, expectedRevision: preview.evaluatedRevision });
+}
+```
+
+This example requires a document containing `Original clause.`. Every revision created by the plan uses `AI Reviewer` in the review API, built-in review UI, and exported DOCX. The author is copied when each call is submitted. Editing the caller's object afterward does not change that call's attribution. It does not change the session user, collaboration presence, or permission checks, and it does not affect subsequent human edits or plans without an override.
+
+The accepted author is `{ name: string }` with a non-empty name. Email, initials, and other author fields are rejected; the human session's email is not inherited. An override requires explicit `changeMode: 'tracked'` and supports existing body `text.insert`, `text.delete`, and `text.rewrite` steps, with any supported leading assertions. Individual steps cannot select different authors. Formatting, structural, and review steps cannot be combined with an override. Existing text-write restrictions still apply, including refusal of non-empty structural cross-paragraph replacements with an author. Preview reports those refusals without changing text, revisions, or history, and apply refuses the same plan before writing.
+
+Supported shared-room text plans retain the same author on independent peers and rejoining clients. Display attribution does not create a collaboration actor or grant review permissions. The plan remains one Undo/Redo unit. The usual revision guard still applies between preview and apply; preview does not reserve the document revision.
+
+For different display authors, use separate tracked plain-text `doc.insert`, `doc.delete`, or `doc.replace` calls with `{ changeMode: 'tracked', author: { name } }`. Those calls are not atomic as a group.
+
+## Select text across table cells
+
+The `text` returned for a table by `blocks.list({ includeText: true })` is aggregate inspection text. It is not necessarily a searchable text range: concatenating text from several cells does not make it a single `query.match()` or mutation selector. A scoped tracked rewrite whose pattern has no match returns `MATCH_NOT_FOUND`; it does not imply that the table contains hidden tracked text.
+
+For a supported cross-cell rewrite, query the first and last text ranges separately within the table, then combine their returned selection endpoints. This selects all content between those endpoints, including intervening cells. Choose endpoints that describe the intended range and keep them in the same story and document revision.
+
+```ts
+const revision = (await doc.info()).revision;
+const within = { kind: 'block', nodeType: 'table', nodeId: tableId } as const;
+const first = await doc.query.match({
+  select: { type: 'text', pattern: firstCellText },
+  within,
+  require: 'exactlyOne',
+});
+const last = await doc.query.match({
+  select: { type: 'text', pattern: lastCellText },
+  within,
+  require: 'exactlyOne',
+});
+const firstMatch = first.items[0];
+const lastMatch = last.items[0];
+if (firstMatch?.matchKind !== 'text' || lastMatch?.matchKind !== 'text') {
+  throw new Error('Expected text matches for both endpoints');
+}
+const start = firstMatch.target;
+const end = lastMatch.target;
+if (
+  first.evaluatedRevision !== last.evaluatedRevision ||
+  start?.kind !== 'selection' ||
+  end?.kind !== 'selection' ||
+  JSON.stringify(start.story) !== JSON.stringify(end.story)
+) {
+  throw new Error('Resolve both endpoints in the same story and revision');
+}
+const plan = {
+  atomic: true,
+  changeMode: 'tracked' as const,
+  expectedRevision: revision,
+  steps: [
+    {
+      id: 'rewrite-cell-range',
+      op: 'text.rewrite',
+      where: {
+        by: 'target',
+        target: { kind: 'selection', start: start.start, end: end.end, story: start.story },
+      },
+      args: { replacement: { text: replacementText } },
+    },
+  ],
+} satisfies Parameters<typeof doc.mutations.apply>[0];
+const preview = await doc.mutations.preview(plan);
+if (preview.valid) await doc.mutations.apply(plan);
+```
+
+Preview the concrete plan before applying it. This route does not add aggregate-table text matching or scoped hidden tracked-text selection support. An actual hidden tracked-text match with `within` still returns `CAPABILITY_UNSUPPORTED`.
+
+## Relocate a discussion and decide revisions together
+
+Applications can explicitly relocate a root comment thread before accepting or rejecting exact revision IDs in one mutation. The application chooses which thread to move and its destination. Ordinary revision decisions retain their default behavior.
+
+```ts
+const plan = {
+  atomic: true,
+  changeMode: 'direct',
+  expectedRevision: revision,
+  steps: [
+    {
+      id: 'move-discussion',
+      op: 'comments.patch',
+      args: {
+        commentId: rootCommentId,
+        target: { kind: 'text', blockId: survivingParagraphId, range: { start: 0, end: 0 } },
+      },
+    },
+    {
+      id: 'decide',
+      op: 'trackChanges.decide',
+      args: {
+        decision: 'reject',
+        target: { kind: 'ids', ids: revisionIds },
+      },
+    },
+  ],
+} satisfies Parameters<typeof doc.mutations.apply>[0];
+const preview = await doc.mutations.preview(plan);
+if (preview.valid) await doc.mutations.apply(plan);
+```
+
+Review plans support direct edits in the body story. Concrete point/range targets refer to the starting revision; every relocation must precede every decision. Decisions identify whole text revisions through `id` or `ids`. Preview validates the complete sequence without changing document bytes, revision, or history. Apply publishes the complete result once and creates one Undo entry; a failed step leaves the original document intact.
+
+Review plans cannot mix core text/format/structural steps. Comment creation, comment metadata changes, Custom XML writes, structural revisions and secondary stories are unsupported. The selected destination must survive every decision. Preview reports unsupported combinations explicitly; do not invent a fallback destination after failure. `plan.execute` without `atomic: true` remains stepwise and retains earlier successful edits when a later entry fails.
+
+A grouped revision can include paragraph marks or other structural carriers even when its public type is `deletion`. Such groups are unsupported by review plans and are rejected before publication. Repeated exact revision IDs are counted and decided once.
+
+## Replace a selected range with a locked block content control
+
+Use this direct replacement when `doc.create.contentControl` refuses an explicit block preset over a nonempty text selection. Creating a block with explicit content requires a caret. Omit the preset content if you want to wrap a supported range without replacing its text.
+
+V2 supports `structural.replace` for a nonempty visible-text selection inside one ordinary body paragraph. Supply one block rich-text SDT whose content contains ordinary paragraphs. The operation replaces the selected text, preserves surrounding text, and produces one undoable change. Paragraph and run formatting in the supported fragment is retained through DOCX export and reopen.
+
+```ts
+const plan = {
+  atomic: true,
+  changeMode: 'direct',
+  steps: [
+    {
+      id: 'replace-selected-slash',
+      op: 'structural.replace',
+      where: {
+        by: 'target',
+        target: {
+          kind: 'selection',
+          start: { kind: 'text', blockId: paragraphId, offset: 0 },
+          end: { kind: 'text', blockId: paragraphId, offset: 1 },
+        },
+      },
+      args: {
+        content: {
+          kind: 'sdt',
+          sdt: {
+            scope: 'block',
+            type: 'richText',
+            tag: 'replacement',
+            lock: 'content',
+            content: [
+              {
+                kind: 'paragraph',
+                paragraph: {
+                  props: { spacing: { line: 30, lineRule: 'exact' } },
+                  inlines: [{ kind: 'run', run: { text: 'Replacement content' } }],
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+  ],
+} satisfies Parameters<typeof doc.mutations.apply>[0];
+const preview = await doc.mutations.preview(plan);
+if (preview.valid) await doc.mutations.apply(plan);
+```
+
+Exact line spacing uses points: `line: 30` serializes as `w:line="600"` twips. The locked control prevents content editing after creation. Standalone and supported shared browser rooms use the same operation.
+
+This structural replacement must be the only mutating step in its plan. Tracked mode, cross-paragraph targets, nested table/control targets, non-paragraph SDT children, linked assets, placeholder and appearance overrides remain unsupported. Existing paragraph styles may be referenced; this operation does not import new style definitions. Use `planEngine.supportedTargets` and `planEngine.unsupported` to discover supported targeting modes and named restrictions, then preview the concrete input. Invalid payloads, targets and revisions fail before mutation.
+
+## Preview without changing the document
+
+`doc.mutations.preview(plan)` resolves targets and validates every step without applying document changes.
+
+Read:
+
+- `valid` before calling `apply()`
+- `failures` for the step ID, phase, code, and message
+- `steps` for the targets each step resolved
+- `evaluatedRevision` for the state used during preview
+
+A valid preview is still a snapshot. Another writer can change the document before apply, so keep `expectedRevision` on the plan.
+
+## Apply atomically
+
+`doc.mutations.apply(plan)` commits every step together. If compilation, target resolution, an assertion, or revision validation fails, the plan does not partially apply successful steps.
+
+To keep an agent's tracked text plan out of the local user's undo history, pass `{ addToHistory: false }` as the second argument. The option is supported for plans containing tracked text insert, delete, rewrite, and assertion steps. The changes remain reviewable and are synchronized to shared-room peers.
+
+Plan validation failures reject with `name: 'DocumentApiValidationError'` and a domain `code`. When a step caused the failure, `details.stepId` identifies it; protected text can also provide `details.reason`. A single `format.apply` step that would make no change rejects with `NO_OP`, just as direct `format.apply` returns a `NO_OP` failure. The document, revision, and history remain unchanged. In a multi-step plan, no-op steps do not prevent other valid steps from committing and report `effect: 'noop'` in the receipt.
+
+The returned plan receipt includes the before/after revision, a result for every step, any tracked-change addresses, and timing metadata. Use step results for verification and diagnostics, not for inventing performance claims.
+
+<Callout variant='success' title='Verification target'>
+  The preview should report `valid: true`. Apply should return two changed steps, and the Editor should show `Northstar
+  Corp` plus a `$250,000` liability cap as tracked changes.
+</Callout>
+
+The generated [`mutations.preview` reference](/document-api/reference/mutations/preview) and [`mutations.apply` reference](/document-api/reference/mutations/apply) list supported steps, limits, outputs, and failure codes.
+
+## Show temporary edits in the document
+
+Use `mutations.beginTemporary` to display an in-memory suggestion without adding an Undo entry or clearing Redo. Begin, replace and cancel update the screen without firing `onEditorUpdate` or `ui.document.onChange`. Receiving editors need this preview support for the same quiet behavior: older editors still notify on remote previews. Updates that also contain a real edit, or cannot be identified as preview-only, retain ordinary remote notifications. Commit fires the ordinary change callbacks; genuine peer edits made during a preview still fire theirs. Supply a nonempty host `tag` and an ordered `operations` array. Each operation uses the corresponding public method's input and options:
+
+```ts
+const shown = await doc.mutations.beginTemporary({
+  tag: 'suggestion-preview',
+  expectedRevision: revision,
+  operations: [
+    { operation: 'replace', input: { target, text: 'Proposed wording' }, options: { changeMode: 'direct' } },
+  ],
+});
+// Replace the entire displayed choice without first rolling it back.
+await doc.mutations.replaceTemporary({
+  previewId: shown.temporary.id,
+  tag: 'suggestion-preview',
+  operations: [
+    { operation: 'replace', input: { target, text: 'Alternative wording' }, options: { changeMode: 'direct' } },
+  ],
+});
+await doc.mutations.rollbackTemporary({ previewId: shown.temporary.id });
+```
+
+`replaceTemporary` takes the same `previewId`, original `tag`, and a new complete operation array. It evaluates the new choice against the original state, then publishes the replacement once. If validation fails, the currently displayed choice remains intact. `rollbackTemporary` restores the original package and preserves the existing Undo and Redo stacks. `commitTemporary` keeps the displayed content and adds one Undo entry. A completed handle cannot be reused. Each lifecycle receipt includes `temporary: { id, phase, tag }` and the before/after revision. Temporary semantic refs and text shifts use the original preview baseline. A consumer maintaining its own anchors must retain a baseline snapshot, restore it before processing a `replace` receipt, and restore it on `rollback`; do not compose replacement shifts onto the previous choice. The revision pair describes the actual old and new displayed states. Built-in extension anchors handle this lifecycle automatically.
+
+Set `onNativeEdit: 'cancel'` on `beginTemporary` to let native editor interaction cancel the preview before continuing. Clicking into the document, typing, deletion, paste, composition and native Undo/Redo first restore the baseline, rebase the captured selection, then perform the original interaction once. A caret inside replaced wording keeps its relative offset, clamped to the restored range; positions outside it follow the actual transition. The policy remains fixed for the handle; `replaceTemporary` can omit it or repeat it. Set `onNativeEdit: 'preserve'` to keep native edits made while the preview is shown. This policy takes no exclusive editing lease; `replaceTemporary`, `rollbackTemporary` and `commitTemporary` change only the preview's own wording and retain those edits, and a replacement that cannot replay a retained edit is refused. Without the option, the existing exclusive editing lease remains in effect and rejects API writes until the preview ends. With `'preserve'`, ordinary API edits such as `insert` and `replace` are not blocked and are retained, like native edits. Operations that need their own history owner are refused until the preview ends: `history.beginGroup()` returns `PRECONDITION_FAILED`, and a mixed inline `mutations.apply` plan is rejected.
+
+After native cancellation, read fresh review rows or export again to observe the restored state. A lifecycle-only commit or unchanged rollback has no paint transaction ID. A rollback that changes content carries its actual paint transaction ID.
+
+Use `replaceTemporary` to switch choices directly; a separate rollback followed by begin would expose two lifecycle operations. This is the temporary lifecycle's publication guarantee, not a general layout-hold API for arbitrary calls.
+
+### Preview new paragraphs
+
+An `insert` can preview whole paragraphs before or after a block: a paragraph, heading, list item, or block content control. Pass the block as `target`, set `placement` to `'before'` or `'after'` (the default), and supply either structured `content` or `markdown`/`html` text. The new paragraphs sit in the normal document flow, so the content below them and the page breaks move as they would after a real edit:
+
+```ts
+const draft = await doc.mutations.beginTemporary({
+  tag: 'agent-draft',
+  operations: [
+    {
+      operation: 'insert',
+      input: {
+        target: { kind: 'block', nodeType: 'sdt', nodeId: 'clause-control' },
+        placement: 'after',
+        content: [
+          { kind: 'paragraph', paragraph: { inlines: [{ kind: 'run', run: { text: 'First drafted paragraph.' } }] } },
+          { kind: 'paragraph', paragraph: { inlines: [{ kind: 'run', run: { text: 'Second drafted paragraph.' } }] } },
+        ],
+      },
+      options: { changeMode: 'tracked' },
+    },
+  ],
+});
+```
+
+To stream a draft, call `replaceTemporary` with the full text so far. Each call replaces the shown paragraphs, so a growing or shrinking draft never accumulates copies. `commitTemporary` keeps the paragraphs as one Undo entry, and `rollbackTemporary` removes them.
+
+Placing paragraphs beside a content control keeps them outside it, so the control, its locks and its content stay unchanged. This needs a top-level paragraph or a nonempty top-level content control directly on that side. Adjacent locked controls remain separate, with the preview inserted between them. A control that starts or ends the document, sits next to a table, an empty control or a wrapped paragraph, or is nested inside another control or a `w:customXml` wrapper, returns `CAPABILITY_UNSUPPORTED` for that side. A newline in a plain-text `value` adds a line break within the paragraph rather than a new paragraph. A block preview can't be combined with `onNativeEdit: 'preserve'`, and `placement: 'insideStart'` or `'insideEnd'` is refused.
+
+### Show preview status and guard autosave
+
+A tracked row created by a live preview carries its `temporary.id` and `temporary.tag` in `trackChanges.list`. Match these values to the lifecycle receipt to label proposals in a review UI. A committed revision appears as an ordinary row. Rollback removes the proposal's rows.
+
+In the typed runtime, inspect the save guard on the export result before persisting its bytes. The guard checks for active previews and preview state transitions while the runtime captures the source bytes used by the export. It applies to previews in a shared room.
+
+```ts
+const result = await doc.export.toDocx({ mode: 'review-preserving' });
+if (result.report.temporaryPreview?.safeToPersist === true) {
+  await storeDocx(result.contentBase64);
+}
+```
+
+Otherwise discard those bytes and schedule a fresh export through your autosave retry policy. In a shared room, reordered updates can keep the guard active until the peer has applied the changes needed to complete a commit or rollback.
+
+### Comment on text an earlier operation inserted
+
+Give an operation an `id`, unique within the call, and a later `comments.create` can target its result with `{ kind: 'operationResult', operationId }`. The comment is anchored on the text that insert created, as it is in the temporary document, so you don't compute offsets yourself:
+
+```ts
+await doc.mutations.beginTemporary({
+  tag: 'counter-proposal',
+  operations: [
+    { operation: 'trackChanges.decide', input: { decision: 'reject', target: { kind: 'id', id: changeId } } },
+    {
+      id: 'ours',
+      operation: 'insert',
+      input: { target: { kind: 'selection', start: at, end: at }, value: 'within 30 days' },
+      options: { changeMode: 'tracked', author: { name: 'Reviewer' } },
+    },
+    {
+      operation: 'comments.create',
+      input: { target: { kind: 'operationResult', operationId: 'ours' }, text: 'Our standard term.' },
+    },
+  ],
+});
+```
+
+A `trackChanges.decide` can be referenced too. Its result is the text the decision leaves: the inserted text it accepts or the deleted text it restores, or a point where the text it removes was. The same text is in the decision's receipt as `effects.resultText`, reported for one whole, ungrouped text insertion or deletion. For a replacement, a move, a grouped change, a partial decision, or a change made only of a tab or line break, the receipt has no `resultText`, and a reference to it fails with `CAPABILITY_UNSUPPORTED`.
+
+```ts
+const operations = [
+  {
+    id: 'decision',
+    operation: 'trackChanges.decide',
+    input: { decision: 'accept', target: { kind: 'id', id: changeId } },
+  },
+  {
+    operation: 'comments.create',
+    input: { target: { kind: 'operationResult', operationId: 'decision' }, text: 'Accepted.' },
+  },
+];
+```
+
+Each run resolves the reference again, so `replaceTemporary` anchors the comment on the new wording. Only `comments.create` can use a reference, with no other edit between it and the operation it names. A reference to a missing, later or duplicate `id`, or across an edit, fails with `INVALID_INPUT` before anything changes; an operation without a text result fails with `CAPABILITY_UNSUPPORTED`. References stay within one call: `commitTemporary({ operations })` cannot target operations from the shown preview.
+
+Supported operations are plain-text `insert`, block `insert` before or after a block target (structured content, markdown, or HTML), plain-text `replace`, `delete`, `blocks.delete`, whole-revision `trackChanges.decide`, and `comments.create`, with their existing author, tracking, permission, target, and revision checks. Preparation is atomic. Rich content at a text selection returns `CAPABILITY_UNSUPPORTED`. The lifecycle also runs in collaborative rooms, where peers see the displayed choice and rollback removes only the preview. Use `onNativeEdit: 'preserve'` to keep the preview editable after nonoverlapping peer edits. By default, temporary sessions take an exclusive document mutation lease: API writes are rejected until rollback or commit. Native editor writes, Undo and Redo are also rejected by default; `onNativeEdit: 'cancel'` restores the baseline before allowing those native interactions, and `onNativeEdit: 'preserve'` takes no lease and keeps them. Reads and rendering remain available. Dispose the editor when abandoning the entire document; otherwise finish the temporary session explicitly.
+
+## Retain discussions when a revision erases their text
+
+Pass `commentRetention: 'point'` to `trackChanges.decide` (or its review-plan step) to keep a thread whose text is erased. The thread becomes a point at the exact removed range; IDs, replies, resolved state, author, dates, and comment parts are retained. A partially surviving anchor remains a range over the surviving text. The decision and retention form one undoable mutation.
+
+```ts
+await doc.trackChanges.decide({
+  decision: 'reject',
+  target: { kind: 'id', id: revisionId },
+  commentRetention: 'point',
+});
+```
+
+Omitting the option keeps the existing native deletion policy. Retention currently supports whole text revisions in materialized story XML. Structural revision decisions, partial revision fragments, and source-fenced large-document review return an explicit unsupported-context failure rather than silently applying the deletion policy.
+
+## Commit content-control operations together
+
+V2 also supports `doc.plan.execute({ atomic: true, entries })` for supported content-control operations and associated text or formatting edits. Without `atomic: true`, plans keep their existing stepwise behavior and retain successful entries before a failure.
+
+```ts
+const result = await doc.plan.execute({
+  atomic: true,
+  entries: controls.map(({ target }, index) => ({
+    operationId: 'contentControls.replaceContent',
+    input: { target, content: `Reference ${index + 1}`, overrideContentLock: true },
+  })),
+});
+if (result.failure) throw new Error(result.failure.message);
+```
+
+The atomic route prepares in an isolated copy of the document and commits its changes once to the active session. It preserves existing history and gives the whole batch one Undo unit. A failed entry discards the entire plan, preserving content, selection, revision, and both history stacks. A concurrent document change rejects the staged proposal. Plans accept at most 1,000 entries. Mixed plans require the document to be ready. Empty plans and plans that make no changes add no history.
+
+Supported entries include content-control creation, content replacement, type and property changes, lock changes, adjacent insertion, unwrap and deletion; image creation; text insertion/replacement/deletion; paragraph and inline formatting; paragraph style references; list insertion; tracked-change decisions; comment patches; and existing `mutations.apply` operations. Each operation keeps its own validation, protection, author, and tracking rules. A refused entry discards the complete proposal.
+
+The same transaction path works in collaborative rooms, including tracked entries such as a tracked `format.bold` with a tracked `insert`, which the other peer can accept or reject. Peers receive the completed group together, including new image media, control identities, and numbering. Undo and Redo act on the author’s local group and preserve unrelated peer edits. Peer history remains local to each peer. For eligible content-control replacements, set `options: { changeMode: 'tracked' }` on each entry to create separate review items in one grouped history action.
+
+`captureAs` and capture references may connect entries **inside** an atomic plan. Atomic captures do not persist across calls and `captureReturns` is unavailable, because preparation can produce revision-bound handles. Read fresh results after a successful commit. Failure expectations and per-entry history exclusion are also unavailable in this route. Hosts without atomic support refuse the opt-in before executing entries.
+
+Create a table control and fill it using a local capture:
+
+```ts
+const point = { kind: 'text', blockId: paragraphId, offset: 0 } as const;
+const result = await doc.plan.execute({
+  atomic: true,
+  entries: [
+    {
+      operationId: 'create.contentControl',
+      captureAs: 'table',
+      input: {
+        kind: 'block',
+        controlType: 'richText',
+        content: '',
+        tag: 'synthetic-table',
+        alias: 'Synthetic table',
+        at: { kind: 'selection', start: point, end: point },
+      },
+    },
+    {
+      operationId: 'contentControls.replaceContent',
+      input: {
+        target: { kind: 'capture-ref', captureKey: 'table', path: 'contentControl' },
+        format: 'html',
+        content: '<table><tr><td><p>Filled value</p></td></tr></table>',
+      },
+    },
+  ],
+});
+if (result.failure) throw new Error(result.failure.message);
+```
+
+To group a drawing with its label, put `create.image` and `insert` entries in one atomic plan. Use explicit paragraph targets and public visible-text offsets. An inserted image does not advance the visible-text offset: insert an adjacent numeral at the same public text offset as the image. To accept a suggestion and wrap its figure labels, put `trackChanges.decide` before the corresponding `create.contentControl` entries. A separate API call after the plan creates a separate Undo action.
+
+For nested `mutations.apply` alignment across a paragraph containing a locked inline control, compose the lock change and restoration inside the same atomic plan. Read the control’s original lock mode first, capture the paragraph target after the value write, and restore that lock mode before commit:
+
+```ts
+const result = await doc.plan.execute({
+  atomic: true,
+  entries: [
+    {
+      operationId: 'contentControls.setLockMode',
+      input: { target: controlTarget, lockMode: 'unlocked' },
+    },
+    {
+      operationId: 'contentControls.selectByTag',
+      captureAs: 'fresh',
+      input: { tag },
+    },
+    {
+      operationId: 'mutations.apply',
+      input: {
+        atomic: true,
+        changeMode: 'direct',
+        steps: [
+          {
+            id: 'align',
+            op: 'format.apply',
+            where: {
+              by: 'block',
+              nodeType: 'paragraph',
+              nodeId: { kind: 'capture-ref', captureKey: 'fresh', path: 'items.0.selectionTarget.start.blockId' },
+            },
+            args: { alignment: 'right' },
+          },
+        ],
+      },
+    },
+    {
+      operationId: 'contentControls.setLockMode',
+      input: { target: controlTarget, lockMode: originalLockMode },
+    },
+  ],
+});
+if (result.failure) throw new Error(result.failure.message);
+```
+
+Numeric value writes and native indentation or tab-stop operations can join this plan. Preparation keeps the temporary lock change isolated from the active document and peers. A failure preserves the original content and lock; one Undo restores the complete pre-plan state. A bare nested text-range formatting request still respects locked inline content.

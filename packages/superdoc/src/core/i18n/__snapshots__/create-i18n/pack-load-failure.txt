@@ -1,0 +1,9 @@
+options: {"locale":"pt-BR","translations":{"en":{"toolbar.italic":"Slanted"},"pt-BR":{"toolbar.bold":"Negrito (B)"}}}
+locale: en
+lang: en
+lookup toolbar.bold: Bold
+lookup toolbar.italic: Slanted
+lookup contextMenu.copy: (none)
+lookup tableProperties.title: (none)
+warnings:
+  [SuperDoc] Could not load the pt-BR interface strings; using English.

@@ -1,0 +1,3 @@
+div.comments-list lang="pt-BR" role="list"
+  div.comment-title "Resolvidos"
+  div.comment-item lang="" role="listitem" aria-label="Revisar a cláusula 4"

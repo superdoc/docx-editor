@@ -1,0 +1,11 @@
+{
+  "title": "Templates and fields",
+  "defaultOpen": false,
+  "pages": [
+    "index",
+    "fill-a-docx-template",
+    "add-fields-to-a-docx-template",
+    "replace-clauses-from-your-application",
+    "lock-template-fields"
+  ]
+}

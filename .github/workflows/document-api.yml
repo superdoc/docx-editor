@@ -1,0 +1,98 @@
+name: Document API
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+concurrency:
+  # The workflow also runs as a child of Validate. Including the caller name
+  # keeps that required run from blocking a standalone focused run.
+  group: ${{ github.workflow }}-ci-document-api-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      document_api: ${{ steps.set.outputs.document_api }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            document_api:
+              - 'packages/document-api/**'
+              # The public gate regenerates the documentation reference to check
+              # every operation is rendered, so a change to that generator can
+              # fail this workflow.
+              - 'apps/docs/scripts/generate-document-api-reference.ts'
+              - 'apps/docs/lib/document-api-reference/**'
+              - 'scripts/check-public-docapi.mts'
+              - '.nvmrc'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.github/workflows/document-api.yml'
+
+      - id: set
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            echo "document_api=${{ steps.filter.outputs.document_api }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "document_api=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    needs: detect
+    if: needs.detect.outputs.document_api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: pnpm config ownership
+        run: pnpm run check:pnpm-config
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check contract parity and generated outputs
+        run: pnpm run docapi:check
+
+  validate:
+    name: CI Document API / validate
+    if: always()
+    needs: [detect, check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          if [[ "${{ needs.detect.result }}" != "success" ]]; then
+            echo "Detect job did not succeed (result: ${{ needs.detect.result }})."
+            exit 1
+          fi
+          if [[ "${{ needs.detect.outputs.document_api }}" != "true" ]]; then
+            echo "Document API CI skipped: no relevant paths changed."
+            exit 0
+          fi
+          if [[ "${{ needs.check.result }}" != "success" ]]; then
+            echo "Check job did not succeed (result: ${{ needs.check.result }})."
+            exit 1
+          fi

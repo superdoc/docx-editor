@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# Git runs hooks from the repository top level, which in an Orbit checkout is
+# the Orbit root, not this package. The dispatcher's node_modules/.bin PATH
+# entry is relative, so it stops resolving after cd; re-add it absolutely.
+. "$(dirname "$0")/guard.sh"
+cd "$hooks_package"
+export PATH="$PWD/node_modules/.bin:$PATH"
+vp staged
+if [ -f "$committing_root/scripts/guardrails/check-guardrails.mjs" ] && ! git diff --cached --quiet; then
+  cd "$committing_root"
+  node scripts/guardrails/check-guardrails.mjs
+fi

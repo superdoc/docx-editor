@@ -1,0 +1,4 @@
+interface:
+  display_name: "SuperDoc"
+  short_description: "Edit and review Word documents with SuperDoc"
+  default_prompt: "Use $superdoc to edit this .docx file or add a DOCX editor to this app."

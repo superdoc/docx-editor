@@ -1,0 +1,182 @@
+---
+title: Build a custom comments panel
+navTitle: Comments
+description: Render comment threads, create one from selected text, and connect each row to its document anchor.
+---
+
+Keep the [built-in comments UI](/editor/built-in-ui/comments) when its layout and actions fit your product. Build a
+custom panel when your application needs to own the markup or workflow.
+
+This guide covers one complete custom workflow: list root threads, add a comment to selected text, navigate to its
+anchor, and resolve or reopen it. Use [Document API comments](/document-api/comments) for direct operations and the
+complete comment lifecycle.
+
+## Try the custom workflow
+
+The example replaces only the comments panel. SuperDoc still renders its toolbar and a three-page DOCX.
+
+1. Choose **Show in document** on each existing thread. The document moves between the first and final pages.
+2. On the middle page, select `approval criteria`, then choose **Comment on selection** and add a comment.
+3. Resolve or reopen a thread.
+
+<CustomCommentsDemo />
+
+The panel is application markup driven by `ui.comments`. The document, selection, comment anchors, and mutations still
+belong to SuperDoc.
+
+## Build the same panel
+
+Start from [Build your first custom control](/editor/custom-ui/controller-setup). This example keeps `/sample.docx`, the
+built-in toolbar, and every other built-in surface so comments remain the only new concern. If you already built a custom
+toolbar, keep it and apply the same comments changes.
+
+For Vanilla, replace the contents of `<body>` in `index.html` with the toolbar, Editor, and panel mounts below:
+
+<include>../../../../snippets/editor/custom-comments.html</include>
+
+Replace the setup guide's Editor code:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../snippets/editor/custom-comments.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../snippets/editor/react-custom-comments.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+Both versions follow the same loop:
+
+1. Set `ui.comments` to `false` to remove SuperDoc's comments panel without removing comments from the DOCX.
+2. Observe `ui.comments` and render root threads from its current snapshot.
+3. Capture the document selection before the composer takes focus.
+4. Run `createFromCapture()`, `setActive()` with `scrollTo()`, or `resolve()` and `reopen()`. Show the returned result.
+
+The composer stays locked until the create receipt settles. A repeated submit cannot send the same draft twice, and a
+receipt that settles late cannot close a draft the reader opened afterwards.
+
+## Open a custom sidebar from the floating comment button
+
+If you keep SuperDoc’s floating comment button, listen for the `comments-update` event with
+`type === 'pending'`. Save its `pendingSelection`, then call `superdoc.ui.comments.closeComposer()`
+in the same listener before focusing your sidebar input. The capture identifies the passage the
+reader selected before focus moved.
+
+On submit, pass that capture and the draft text to `superdoc.ui.comments.createFromCapture()`.
+On cancel, clear the saved capture and draft. The next click provides a new capture.
+
+## Wait for the comments to load
+
+SuperDoc reads the document's comments asynchronously, so the first snapshot can arrive before the list has loaded. Each
+snapshot has two readiness fields:
+
+- `listStatus` describes the comment list alone.
+- `status` combines `listStatus` with the selection read, so it also changes while the selection is re-read. Use it only
+  when your panel depends on the selection too, such as through `activeIds`.
+
+Both take one of three values:
+
+- `'pending'`: the list hasn't loaded yet. `items` is empty or holds only the comments on the painted pages, so it
+  doesn't tell you how many the document has.
+- `'ready'`: the latest read has finished, and `items` holds what it found. An empty `items` means the document
+  has no comments. Right after an edit, `listStatus` can stay `'ready'` with the previous list until the next read
+  starts.
+- `'stale'`: SuperDoc is re-reading the list, and `items` still holds the previous one.
+
+Once `listStatus` is `'ready'`, the snapshots `observe()` delivers list every comment in the document.
+`getSnapshot()` doesn't start that read. Its `items` can hold only the comments on the painted pages, and its
+`listStatus` can be `'ready'` for those pages alone. The example renders from `observe()` and shows `Loading comments...`
+until `listStatus` is `'ready'`:
+
+```ts
+ui.comments.observe(({ listStatus, items }) => {
+  const threads = items.filter((comment) => !comment.parentCommentId);
+  commentCount.textContent = listStatus === 'ready' ? `${threads.length} threads` : 'Loading comments...';
+});
+```
+
+## Keep the comment target stable
+
+Call `ui.selection.capture()` when the composer opens. For pointer input, capture on `mousedown`, before focus moves
+to the button. For keyboard activation, capture in the click handler. The capture preserves the selected passage
+when focus moves into the composer.
+
+When you submit the draft, `ui.comments.createFromCapture()` checks whether it can still verify the original target.
+For example, select a word in the first paragraph and start a comment. If a collaborator edits another paragraph,
+you can submit once from the same editor while SuperDoc can verify that the original paragraph is unchanged.
+Pass the capture back as you received it. You don't need to track the collaborator's edits or adjust any offsets.
+
+If `receipt.success` is `false` and `receipt.failure.code` is `PRECONDITION_FAILED`, SuperDoc hasn't added the
+comment. Keep the draft and ask the reviewer to reselect the passage. Capture the new selection, show its
+`quotedText` alongside the draft, and wait for the reviewer to confirm before submitting again. Matching the words
+alone can attach a comment to the wrong occurrence.
+
+To try this recovery flow, open `review-grouping.html` in the [custom UI example](https://go.superdoc.dev/examples/custom-ui).
+
+Use `ui.comments.createFromSelection()` only for an immediate action that does not move focus into a composer. If you
+keep SuperDoc's comments panel and only need an **Add comment** button, call
+[`ui.comments.openComposer()`](/editor/built-in-ui/comments#open-the-composer-from-your-toolbar) to open its built-in
+composer instead. Do not reconstruct a comment target from DOM ranges. See [Selection and viewport](/editor/custom-ui/selection-and-viewport)
+when you also need to position an application-owned popover.
+
+## Paint comment highlights yourself
+
+SuperDoc keeps highlighting commented text when its comments panel is off. To draw your own highlights, set
+`ui.comments` to `{ panel: false, highlights: false }`. Then paint each thread's `target` with
+[`ui.decorations`](/editor/custom-ui/review-highlights#paint-highlights-from-your-ui) from the same `ui.comments`
+observer that renders your panel. A click on a highlight opens its thread through `setActive()`:
+
+```ts
+const superdoc = new SuperDoc({
+  selector: '#editor',
+  document: '/sample.docx',
+  ui: { comments: { panel: false, highlights: false } },
+  onReady: ({ superdoc }) => {
+    const { ui } = superdoc;
+    let highlights: SuperDocVisualHandle[] = [];
+    ui.comments.observe(({ items }) => {
+      for (const handle of highlights) handle.dispose();
+      highlights = [];
+      for (const comment of items) {
+        if (!comment.target) continue;
+        const handle = ui.decorations.highlight(`comment:${comment.id}`, {
+          className: 'my-comment',
+          data: { commentId: comment.id },
+        });
+        handle.replace([comment.target]);
+        highlights.push(handle);
+      }
+    });
+    ui.decorations.subscribe((event) => {
+      const commentId = event.data?.['commentId'];
+      if (event.type === 'click' && typeof commentId === 'string') ui.comments.setActive(commentId);
+    });
+  },
+});
+```
+
+The comments stay in the DOCX, and `ui.comments`, `ui.viewport.entityAt()` and the Document API keep reporting them.
+Each update repaints every thread, so removed comments and a replaced document leave no stale highlights. `ui: false`
+keeps SuperDoc's highlights and cannot be combined with `comments` options. To turn off every built-in surface and
+the highlights, pass a `ui` object that sets each surface to `false` and `comments` to
+`{ panel: false, highlights: false }`.
+
+## Match the configured actions
+
+With the built-in panel disabled, `ui.comments.layout` no longer affects your markup. The configured
+`interaction.comments.level` still limits controller mutations. Render only the actions your application allows. Handle
+every receipt because document mode or stale state can still block an action. See the
+[comments configuration reference](/editor/built-in-ui/comments#configure-comments) for the complete contract.
+
+Use [Interaction and permissions](/editor/interaction-permissions) for per-action resolver checks and the trusted
+backend boundary. Custom UI does not make browser configuration authoritative.
+
+## Verify the workflow
+
+Run the project and add a comment to selected text. Confirm that the new row appears, **Show in document** returns to its
+anchor, and Resolve changes to Reopen. The built-in toolbar should remain visible, and SuperDoc's comments panel should
+not appear beside yours.
+
+To accept or reject revisions, build a [tracked-change panel](/editor/custom-ui/tracked-changes). That guide restarts
+from the setup project with its own document and markup, so it is a separate workflow rather than a panel you add to
+this one. Otherwise, return to the [Custom UI overview](/editor/custom-ui/overview) and choose another workflow.

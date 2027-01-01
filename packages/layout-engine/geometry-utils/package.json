@@ -1,0 +1,17 @@
+{
+  "name": "@superdoc/geometry-utils",
+  "version": "0.1.0",
+  "description": "Shared geometry helpers for SuperDoc layout pipeline",
+  "type": "module",
+  "private": true,
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc --build tsconfig.json --emitDeclarationOnly"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

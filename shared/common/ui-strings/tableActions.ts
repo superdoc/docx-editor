@@ -1,0 +1,15 @@
+export const tableActions = {
+  insertRowAbove: 'Insert row above',
+  insertRowBelow: 'Insert row below',
+  insertColumnLeft: 'Insert column left',
+  insertColumnRight: 'Insert column right',
+  deleteRow: 'Delete row',
+  deleteColumn: 'Delete column',
+  deleteTable: 'Delete table',
+  removeBorders: 'Remove borders',
+  mergeCells: 'Merge cells',
+  splitCell: 'Split cell',
+  fixTables: 'Fix tables',
+  cellsChanged: 'The document changed. Reopen the menu and select the cells again.',
+  mergeFailed: 'These cells cannot be merged. Select the cells again.',
+};

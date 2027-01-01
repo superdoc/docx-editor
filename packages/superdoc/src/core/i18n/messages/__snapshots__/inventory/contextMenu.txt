@@ -1,0 +1,164 @@
+contextMenu.acceptInsertion
+  en:    Accept Insertion
+  pt-BR: Aceitar Inserção
+  es:    Aceptar inserción
+contextMenu.rejectInsertion
+  en:    Reject Insertion
+  pt-BR: Rejeitar Inserção
+  es:    Rechazar inserción
+contextMenu.acceptDeletion
+  en:    Accept Deletion
+  pt-BR: Aceitar Exclusão
+  es:    Aceptar eliminación
+contextMenu.rejectDeletion
+  en:    Reject Deletion
+  pt-BR: Rejeitar Exclusão
+  es:    Rechazar eliminación
+contextMenu.acceptFormatChange
+  en:    Accept Format Change
+  pt-BR: Aceitar Alteração de Formatação
+  es:    Aceptar cambio de formato
+contextMenu.rejectFormatChange
+  en:    Reject Format Change
+  pt-BR: Rejeitar Alteração de Formatação
+  es:    Rechazar cambio de formato
+contextMenu.acceptMove
+  en:    Accept Move
+  pt-BR: Aceitar Movimentação
+  es:    Aceptar movimiento
+contextMenu.rejectMove
+  en:    Reject Move
+  pt-BR: Rejeitar Movimentação
+  es:    Rechazar movimiento
+contextMenu.acceptRevision
+  en:    Accept Change
+  pt-BR: Aceitar Alteração
+  es:    Aceptar cambio
+contextMenu.rejectRevision
+  en:    Reject Change
+  pt-BR: Rejeitar Alteração
+  es:    Rechazar cambio
+contextMenu.trackChanges
+  en:    Track Changes
+  pt-BR: Controlar Alterações
+  es:    Control de cambios
+contextMenu.followMove
+  en:    Follow Move
+  pt-BR: Seguir Movimentação
+  es:    Seguir movimiento
+contextMenu.link
+  en:    Link
+  pt-BR: Link
+  es:    Vínculo
+contextMenu.newComment
+  en:    New Comment
+  pt-BR: Novo Comentário
+  es:    Nuevo comentario
+contextMenu.resolveComment
+  en:    Resolve Comment
+  pt-BR: Resolver Comentário
+  es:    Resolver comentario
+contextMenu.acceptChange
+  en:    Accept change
+  pt-BR: Aceitar Alteração
+  es:    Aceptar cambio
+contextMenu.rejectChange
+  en:    Reject change
+  pt-BR: Rejeitar Alteração
+  es:    Rechazar cambio
+contextMenu.comment
+  en:    Comment
+  pt-BR: Comentar
+  es:    Comentario
+contextMenu.cut
+  en:    Cut
+  pt-BR: Recortar
+  es:    Cortar
+contextMenu.copy
+  en:    Copy
+  pt-BR: Copiar
+  es:    Copiar
+contextMenu.undo
+  en:    Undo
+  pt-BR: Desfazer
+  es:    Deshacer
+contextMenu.redo
+  en:    Redo
+  pt-BR: Refazer
+  es:    Rehacer
+contextMenu.insertBookmark
+  en:    Create bookmark
+  pt-BR: Criar Indicador
+  es:    Crear marcador
+contextMenu.insertCrossReference
+  en:    Insert cross-reference
+  pt-BR: Inserir Referência Cruzada
+  es:    Insertar referencias cruzadas
+contextMenu.insertLink
+  en:    Insert link
+  pt-BR: Inserir Link
+  es:    Insertar vínculo
+contextMenu.insertTable
+  en:    Insert table
+  pt-BR: Inserir Tabela
+  es:    Insertar tabla
+contextMenu.insertFootnote
+  en:    Insert footnote
+  pt-BR: Inserir Nota de Rodapé
+  es:    Insertar nota al pie
+contextMenu.updateField
+  en:    Update Field
+  pt-BR: Atualizar Campo
+  es:    Actualizar campos
+contextMenu.updateTableOfContents
+  en:    Update table of contents
+  pt-BR: Atualizar Sumário
+  es:    Actualizar tabla de contenido
+contextMenu.insertTextAi
+  en:    Insert text
+  pt-BR: Inserir Texto
+  es:    Insertar texto
+contextMenu.editTable
+  en:    Edit table
+  pt-BR: Editar Tabela
+  es:    Editar tabla
+contextMenu.tableProperties
+  en:    Table Properties…
+  pt-BR: Propriedades da Tabela…
+  es:    Propiedades de tabla…
+contextMenu.cellBackground
+  en:    Cell background
+  pt-BR: Cor de Fundo da Célula
+  es:    Fondo de celda
+contextMenu.listRestartNumbering
+  en:    Restart numbering
+  pt-BR: Reiniciar Numeração
+  es:    Reiniciar numeración
+contextMenu.listContinueNumbering
+  en:    Continue numbering
+  pt-BR: Continuar Numeração
+  es:    Continuar numeración
+contextMenu.listDecreaseIndent
+  en:    Decrease indent
+  pt-BR: Diminuir Recuo
+  es:    Disminuir sangría
+contextMenu.listIncreaseIndent
+  en:    Increase indent
+  pt-BR: Aumentar Recuo
+  es:    Aumentar sangría
+contextMenu.commentTitle
+  en:    Comment
+  pt-BR: Comentário
+  es:    Comentario
+contextMenu.commentPlaceholder
+  en:    Add a comment
+  pt-BR: Adicionar um comentário
+  es:    Agregar un comentario
+contextMenu.insertTableSize
+  en:    Insert table size
+  pt-BR: Tamanho da nova tabela
+  es:    Tamaño de la tabla
+contextMenu.menuLabel
+  en:    Context menu
+  pt-BR: Menu de contexto
+  es:    Menú contextual

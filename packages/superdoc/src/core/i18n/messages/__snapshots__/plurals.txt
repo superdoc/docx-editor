@@ -1,0 +1,228 @@
+comments.moreReplies
+  0 en:    0 more replies
+  0 pt-BR: Mais 0 resposta
+  0 es:    0 respuestas más
+  1 en:    1 more reply
+  1 pt-BR: Mais 1 resposta
+  1 es:    1 respuesta más
+  2 en:    2 more replies
+  2 pt-BR: Mais 2 respostas
+  2 es:    2 respuestas más
+  5 en:    5 more replies
+  5 pt-BR: Mais 5 respostas
+  5 es:    5 respuestas más
+  21 en:    21 more replies
+  21 pt-BR: Mais 21 respostas
+  21 es:    21 respuestas más
+  1000 en:    1,000 more replies
+  1000 pt-BR: Mais 1.000 respostas
+  1000 es:    1000 respuestas más
+splitCell.maxCells
+  0 en:    Choose a subdivision with at most 0 cells.
+  0 pt-BR: Escolha uma divisão com no máximo 0 célula.
+  0 es:    Elija una división con un máximo de 0 celdas.
+  1 en:    Choose a subdivision with at most 1 cell.
+  1 pt-BR: Escolha uma divisão com no máximo 1 célula.
+  1 es:    Elija una división con un máximo de 1 celda.
+  2 en:    Choose a subdivision with at most 2 cells.
+  2 pt-BR: Escolha uma divisão com no máximo 2 células.
+  2 es:    Elija una división con un máximo de 2 celdas.
+  5 en:    Choose a subdivision with at most 5 cells.
+  5 pt-BR: Escolha uma divisão com no máximo 5 células.
+  5 es:    Elija una división con un máximo de 5 celdas.
+  21 en:    Choose a subdivision with at most 21 cells.
+  21 pt-BR: Escolha uma divisão com no máximo 21 células.
+  21 es:    Elija una división con un máximo de 21 celdas.
+  1000 en:    Choose a subdivision with at most 1,000 cells.
+  1000 pt-BR: Escolha uma divisão com no máximo 1.000 células.
+  1000 es:    Elija una división con un máximo de 1000 celdas.
+splitCell.mergedCellRestorable
+  0 en:    This merged cell can be restored to 1 row and 0 columns.
+  0 pt-BR: Esta célula mesclada pode voltar a ter 1 linha e 0 coluna.
+  0 es:    Esta celda combinada se puede restaurar a 1 fila y 0 columnas.
+  1 en:    This merged cell can be restored to 1 row and 1 column.
+  1 pt-BR: Esta célula mesclada pode voltar a ter 1 linha e 1 coluna.
+  1 es:    Esta celda combinada se puede restaurar a 1 fila y 1 columna.
+  2 en:    This merged cell can be restored to 1 row and 2 columns.
+  2 pt-BR: Esta célula mesclada pode voltar a ter 1 linha e 2 colunas.
+  2 es:    Esta celda combinada se puede restaurar a 1 fila y 2 columnas.
+  5 en:    This merged cell can be restored to 1 row and 5 columns.
+  5 pt-BR: Esta célula mesclada pode voltar a ter 1 linha e 5 colunas.
+  5 es:    Esta celda combinada se puede restaurar a 1 fila y 5 columnas.
+  21 en:    This merged cell can be restored to 1 row and 21 columns.
+  21 pt-BR: Esta célula mesclada pode voltar a ter 1 linha e 21 colunas.
+  21 es:    Esta celda combinada se puede restaurar a 1 fila y 21 columnas.
+  1000 en:    This merged cell can be restored to 1 row and 1,000 columns.
+  1000 pt-BR: Esta célula mesclada pode voltar a ter 1 linha e 1.000 colunas.
+  1000 es:    Esta celda combinada se puede restaurar a 1 fila y 1000 columnas.
+trackChanges.lineSpacingLines
+  0 en:    0 lines
+  0 pt-BR: 0 linha
+  0 es:    0 líneas
+  1 en:    1 line
+  1 pt-BR: 1 linha
+  1 es:    1 línea
+  2 en:    2 lines
+  2 pt-BR: 2 linhas
+  2 es:    2 líneas
+  5 en:    5 lines
+  5 pt-BR: 5 linhas
+  5 es:    5 líneas
+  21 en:    21 lines
+  21 pt-BR: 21 linhas
+  21 es:    21 líneas
+  1000 en:    1,000 lines
+  1000 pt-BR: 1.000 linhas
+  1000 es:    1000 líneas
+trackChanges.addedItemsToList
+  0 en:    Added 0 items to a list
+  0 pt-BR: 0 item adicionado a uma lista
+  0 es:    0 elementos agregados a una lista
+  1 en:    Added 1 item to a list
+  1 pt-BR: 1 item adicionado a uma lista
+  1 es:    1 elemento agregado a una lista
+  2 en:    Added 2 items to a list
+  2 pt-BR: 2 itens adicionados a uma lista
+  2 es:    2 elementos agregados a una lista
+  5 en:    Added 5 items to a list
+  5 pt-BR: 5 itens adicionados a uma lista
+  5 es:    5 elementos agregados a una lista
+  21 en:    Added 21 items to a list
+  21 pt-BR: 21 itens adicionados a uma lista
+  21 es:    21 elementos agregados a una lista
+  1000 en:    Added 1,000 items to a list
+  1000 pt-BR: 1.000 itens adicionados a uma lista
+  1000 es:    1000 elementos agregados a una lista
+trackChanges.removedItemsFromList
+  0 en:    Removed 0 items from list
+  0 pt-BR: 0 item removido da lista
+  0 es:    0 elementos quitados de la lista
+  1 en:    Removed 1 item from list
+  1 pt-BR: 1 item removido da lista
+  1 es:    1 elemento quitado de la lista
+  2 en:    Removed 2 items from list
+  2 pt-BR: 2 itens removidos da lista
+  2 es:    2 elementos quitados de la lista
+  5 en:    Removed 5 items from list
+  5 pt-BR: 5 itens removidos da lista
+  5 es:    5 elementos quitados de la lista
+  21 en:    Removed 21 items from list
+  21 pt-BR: 21 itens removidos da lista
+  21 es:    21 elementos quitados de la lista
+  1000 en:    Removed 1,000 items from list
+  1000 pt-BR: 1.000 itens removidos da lista
+  1000 es:    1000 elementos quitados de la lista
+trackChanges.indentedItems
+  0 en:    Indented 0 items
+  0 pt-BR: Recuo de 0 item aumentado
+  0 es:    Sangría de 0 elementos aumentada
+  1 en:    Indented 1 item
+  1 pt-BR: Recuo de 1 item aumentado
+  1 es:    Sangría de 1 elemento aumentada
+  2 en:    Indented 2 items
+  2 pt-BR: Recuo de 2 itens aumentado
+  2 es:    Sangría de 2 elementos aumentada
+  5 en:    Indented 5 items
+  5 pt-BR: Recuo de 5 itens aumentado
+  5 es:    Sangría de 5 elementos aumentada
+  21 en:    Indented 21 items
+  21 pt-BR: Recuo de 21 itens aumentado
+  21 es:    Sangría de 21 elementos aumentada
+  1000 en:    Indented 1,000 items
+  1000 pt-BR: Recuo de 1.000 itens aumentado
+  1000 es:    Sangría de 1000 elementos aumentada
+trackChanges.outdentedItems
+  0 en:    Outdented 0 items
+  0 pt-BR: Recuo de 0 item diminuído
+  0 es:    Sangría de 0 elementos disminuida
+  1 en:    Outdented 1 item
+  1 pt-BR: Recuo de 1 item diminuído
+  1 es:    Sangría de 1 elemento disminuida
+  2 en:    Outdented 2 items
+  2 pt-BR: Recuo de 2 itens diminuído
+  2 es:    Sangría de 2 elementos disminuida
+  5 en:    Outdented 5 items
+  5 pt-BR: Recuo de 5 itens diminuído
+  5 es:    Sangría de 5 elementos disminuida
+  21 en:    Outdented 21 items
+  21 pt-BR: Recuo de 21 itens diminuído
+  21 es:    Sangría de 21 elementos disminuida
+  1000 en:    Outdented 1,000 items
+  1000 pt-BR: Recuo de 1.000 itens diminuído
+  1000 es:    Sangría de 1000 elementos disminuida
+trackChanges.changedListFormattingItems
+  0 en:    Changed list formatting (0 items)
+  0 pt-BR: Formatação da lista alterada (0 item)
+  0 es:    Formato de lista cambiado (0 elementos)
+  1 en:    Changed list formatting (1 item)
+  1 pt-BR: Formatação da lista alterada (1 item)
+  1 es:    Formato de lista cambiado (1 elemento)
+  2 en:    Changed list formatting (2 items)
+  2 pt-BR: Formatação da lista alterada (2 itens)
+  2 es:    Formato de lista cambiado (2 elementos)
+  5 en:    Changed list formatting (5 items)
+  5 pt-BR: Formatação da lista alterada (5 itens)
+  5 es:    Formato de lista cambiado (5 elementos)
+  21 en:    Changed list formatting (21 items)
+  21 pt-BR: Formatação da lista alterada (21 itens)
+  21 es:    Formato de lista cambiado (21 elementos)
+  1000 en:    Changed list formatting (1,000 items)
+  1000 pt-BR: Formatação da lista alterada (1.000 itens)
+  1000 es:    Formato de lista cambiado (1000 elementos)
+watermark.multipleSelectedNotice
+  0 en:    Applying uses the settings below for all 0 selected copies.
+  0 pt-BR: Ao aplicar, as configurações abaixo serão usadas na cópia selecionada.
+  0 es:    Al aplicar, se usará la configuración siguiente en las 0 copias seleccionadas.
+  1 en:    Applying uses the settings below for the selected copy.
+  1 pt-BR: Ao aplicar, as configurações abaixo serão usadas na cópia selecionada.
+  1 es:    Al aplicar, se usará la configuración siguiente en la copia seleccionada.
+  2 en:    Applying uses the settings below for all 2 selected copies.
+  2 pt-BR: Ao aplicar, as configurações abaixo serão usadas em todas as 2 cópias selecionadas.
+  2 es:    Al aplicar, se usará la configuración siguiente en las 2 copias seleccionadas.
+  5 en:    Applying uses the settings below for all 5 selected copies.
+  5 pt-BR: Ao aplicar, as configurações abaixo serão usadas em todas as 5 cópias selecionadas.
+  5 es:    Al aplicar, se usará la configuración siguiente en las 5 copias seleccionadas.
+  21 en:    Applying uses the settings below for all 21 selected copies.
+  21 pt-BR: Ao aplicar, as configurações abaixo serão usadas em todas as 21 cópias selecionadas.
+  21 es:    Al aplicar, se usará la configuración siguiente en las 21 copias seleccionadas.
+  1000 en:    Applying uses the settings below for all 1,000 selected copies.
+  1000 pt-BR: Ao aplicar, as configurações abaixo serão usadas em todas as 1.000 cópias selecionadas.
+  1000 es:    Al aplicar, se usará la configuración siguiente en las 1000 copias seleccionadas.
+watermark.viewAffectedLocations
+  0 en:    View 0 affected locations
+  0 pt-BR: Ver 0 local afetado
+  0 es:    Ver las 0 ubicaciones afectadas
+  1 en:    View 1 affected location
+  1 pt-BR: Ver 1 local afetado
+  1 es:    Ver 1 ubicación afectada
+  2 en:    View 2 affected locations
+  2 pt-BR: Ver 2 locais afetados
+  2 es:    Ver las 2 ubicaciones afectadas
+  5 en:    View 5 affected locations
+  5 pt-BR: Ver 5 locais afetados
+  5 es:    Ver las 5 ubicaciones afectadas
+  21 en:    View 21 affected locations
+  21 pt-BR: Ver 21 locais afetados
+  21 es:    Ver las 21 ubicaciones afectadas
+  1000 en:    View 1,000 affected locations
+  1000 pt-BR: Ver 1.000 locais afetados
+  1000 es:    Ver las 1000 ubicaciones afectadas
+watermark.impactLocationCount
+  0 en:    0 page locations
+  0 pt-BR: 0 local de página
+  0 es:    0 ubicaciones de página
+  1 en:    1 page location
+  1 pt-BR: 1 local de página
+  1 es:    1 ubicación de página
+  2 en:    2 page locations
+  2 pt-BR: 2 locais de página
+  2 es:    2 ubicaciones de página
+  5 en:    5 page locations
+  5 pt-BR: 5 locais de página
+  5 es:    5 ubicaciones de página
+  21 en:    21 page locations
+  21 pt-BR: 21 locais de página
+  21 es:    21 ubicaciones de página
+  1000 en:    1,000 page locations
+  1000 pt-BR: 1.000 locais de página
+  1000 es:    1000 ubicaciones de página

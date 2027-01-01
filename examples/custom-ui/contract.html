@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Semantic contract adopter</title>
+  </head>
+  <body>
+    <main class="contract-app">
+      <h1>Application-owned editor controls</h1>
+      <p>Select a word, then use the custom control.</p>
+      <button id="contract-bold" type="button" aria-pressed="false" disabled>Bold</button>
+      <span id="contract-status" role="status">Opening document...</span>
+      <div id="contract-editor"></div>
+    </main>
+    <script type="module" src="/src/contract-main.ts"></script>
+  </body>
+</html>

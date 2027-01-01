@@ -1,0 +1,24 @@
+<div id="toolbar"></div>
+
+<main class="comments-layout">
+  <div id="editor" style="height: 70vh; overflow: auto"></div>
+
+  <aside aria-labelledby="comments-heading">
+    <h2 id="comments-heading">Comments</h2>
+    <p id="comment-count">Opening document...</p>
+
+    <button id="start-comment" type="button" disabled>Comment on selection</button>
+    <form id="comment-composer" hidden>
+      <blockquote id="comment-quote"></blockquote>
+      <label for="comment-text">New comment</label>
+      <textarea id="comment-text" rows="3"></textarea>
+      <button id="add-comment" type="submit" disabled>Add comment</button>
+      <button id="cancel-comment" type="button">Cancel</button>
+    </form>
+
+    <p id="comments-status" role="status">Select text to start a comment.</p>
+    <ul id="comment-list"></ul>
+  </aside>
+</main>
+
+<script type="module" src="/src/main.ts"></script>

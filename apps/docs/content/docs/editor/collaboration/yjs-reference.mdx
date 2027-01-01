@@ -1,0 +1,426 @@
+---
+title: Yjs room contract
+navTitle: Yjs room contract
+description: Read a SuperDoc room directly from Yjs. Check the room version, find document content and decide which fields you can rely on.
+---
+
+You can read a SuperDoc document from a `Y.Doc` without opening the editor. First [identify the room](#identify-the-room) and check [what you can depend on](#what-you-can-depend-on).
+
+**Selected paths in a committed V2 room**
+
+Brackets mark a key or array position. Some paths can be absent. The contract covers only the documented uses of each field.
+
+```text
+Y.Doc
+├─ meta                   Y.Map
+├─ content
+│  ├─ [storyUnit]         Y.Map
+│  │  ├─ meta             Y.Map
+│  │  ├─ blocks           Y.Array
+│  │  │  └─ [index]       Y.Map
+│  │  │     ├─ text       Y.Text
+│  │  │     ├─ atoms      Y.Array
+│  │  │     └─ anchors    Y.Array
+│  │  ├─ order            Y.Map
+│  │  └─ tables[tableNodeId]
+│  └─ [commentsUnit]      Y.Map
+│     └─ records          Y.Map
+│        ├─ comments[id]
+│        └─ people[key]
+├─ shards[unitId]         plain object
+└─ package.parts[key]
+```
+
+`storyUnit` and `commentsUnit` stand for [unit IDs](#find-the-document-model). Treat them as opaque keys. Use the [object index](/editor/collaboration/yjs-model) to look up fields and follow links between records.
+
+| I want to…                      | Start here                                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read comments and replies       | [Find the thread](/editor/collaboration/yjs-model#comments-and-replies) and [locate the text](/editor/collaboration/yjs-model#resolve-a-comment-target) |
+| Read document text              | [Find the story](#select-a-story) and [read paragraphs in order](/editor/collaboration/yjs-model#read-paragraphs-in-document-order)                     |
+| See what changed                | [Compare two revisions](/editor/collaboration/yjs-observe)                                                                                              |
+| Decide whether to allow an edit | [Inspect the update on a copy](/editor/collaboration/yjs-admission)                                                                                     |
+| Check a build or upgrade a room | [Compatibility and recovery](/editor/collaboration/yjs-recovery)                                                                                        |
+
+## What you can depend on
+
+**SuperDoc guarantees the reads and edit effects described here for committed V2 rooms with schema 2.0 and the TypeScript implementation marked `v2-ts/1`.** [Check both versions](/editor/collaboration/yjs-recovery#version-specific-evidence). You can inspect older rooms with the same structure, but the guarantee starts with covered builds.
+
+Patch and minor releases preserve what the fields mean, how records connect and which values to select or exclude. Breaking changes require a major release, a tested upgrade and migration and recovery instructions.
+
+| What you find                        | What you can rely on                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| A named field or step in a procedure | Its stated meaning, conditions and result. Optional fields can be absent.                 |
+| A container                          | Only the named children. Other contents, order and layout can change.                     |
+| An observed or internal field        | An observation describes one writer. Preserve these fields without relying on their form. |
+| A user action                        | The documented effect. Binary layout, transaction count and individual writes can vary.   |
+
+Use the editor or Document API to edit. These paths grant no direct write access. Writers must preserve unfamiliar data or refuse the edit before losing it.
+
+The named-child rule applies to `meta`, `content`, `content[unitId].meta`, `content[unitId].records`, `content[commentsUnit].records.comments[id]`, `content[storyUnit].blocks[index].atoms[index].meta` and [package and validation fields](#check-the-baseline). Preserve all [other fields](/editor/collaboration/yjs-model#internal-fields). [Authorship keys](/editor/collaboration/read-authorship-on-your-server) and the [story edit signal](/editor/collaboration/observe-edits) have their own version rules.
+
+Throughout these pages, **must** means required, **must not** means prohibited and **may** means optional. SuperDoc defines the stored model. Your host supplies the accepted state and identity records.
+
+## Identify the room
+
+Check each identifier separately.
+
+| Identifier                       | What to check                                                                |
+| -------------------------------- | ---------------------------------------------------------------------------- |
+| SuperDoc version                 | Record each writer build in your deployment history.                         |
+| `sd2/v2.1/<documentId>`          | Match the provider's exact namespace and document ID.                        |
+| `meta.roomSchemaVersion`         | Numeric `major` 2 and `minor` 0.                                             |
+| Update encoding                  | Ask the provider for encoding and framing. A V2 room can use Yjs V1 updates. |
+| Generation and accepted revision | Track both on the host. A restore or replacement can reuse the document ID.  |
+
+Start with the accepted document or replay your trusted checkpoint and all later accepted updates in order on a copy. Inspect root names **before** calling Yjs getters. A getter can create a missing root.
+
+Require all four values in the root `meta` map (`Y.Map`). Stop if any is absent, malformed or wrong.
+
+| Path                     | Required value                                      |
+| ------------------------ | --------------------------------------------------- |
+| `meta.product`           | String `superdoc-v2`                                |
+| `meta.roomDocumentId`    | Nonempty string matching the provider's document ID |
+| `meta.roomSchemaVersion` | Object with the numeric fields above                |
+| `meta.bootstrapState`    | String `committed`                                  |
+
+SuperDoc reports `pending` as `COLLAB_V2_ROOM_INITIALIZING` or `COLLAB_V2_ROOM_BOOTSTRAP_STALLED`, and `aborted` as `COLLAB_V2_ROOM_CORRUPT`. Neither state qualifies for normal reads.
+
+### Check for missing data
+
+A room can open while changes are missing. SuperDoc shows what Yjs has integrated. Pending changes appear when their dependencies arrive, without an error at open.
+
+1. Verify the checkpoint, matching original package, required units, linked content and companion files against your storage records. Keep a continuous accepted log through the revision you want. A state vector alone cannot prove every deletion arrived.
+2. Check for pending updates. In JavaScript Yjs 13.6.31, both `store.pendingStructs` and `store.pendingDs` must be null. Otherwise report an incomplete read and retrieve the missing updates.
+3. [Check the data your read needs](#check-the-baseline). Never seed, upgrade or repair a room during inspection.
+
+## Find the document model
+
+Each key in `content` identifies a unit (shard). Match it **exactly** to the plain descriptor in `shards` when present. Treat IDs as opaque. Long part names can be escaped or shortened.
+
+| Path                                 | What to check                                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shards[unitId]`                     | String `shardKind` and `bootstrapStatus`. Look for `seeded`. A `descriptor-only` unit has no content and may stay that way after commit, whether `requirement` is `required` or `optional`. |
+| `shards[unitId].schemaVersion`       | Numeric `major` 2, `minor` 0                                                                                                                                                                |
+| `content[unitId]`                    | A `Y.Map` with a `meta` map. Missing content does not mean empty.                                                                                                                           |
+| `content[unitId].meta.shardId`       | String equal to the enclosing key                                                                                                                                                           |
+| `content[unitId].meta.shardKind`     | String matching any descriptor. Use `story` for paragraphs, `comments` for comment and person records.                                                                                      |
+| `content[unitId].meta.schemaVersion` | Numeric `major` 1, `minor` 2 for stories. Use 1 and 0 for package parts, including comments.                                                                                                |
+| `content[unitId].meta.seedComplete`  | Boolean true means fully seeded. Later edits may still exist.                                                                                                                               |
+
+Compatible upgrades preserve `shardId` and `shardKind` for the same unit. Preserve unfamiliar units. Missing or conflicting values leave affected reads unknown.
+
+**Missing descriptor.** The classifier requires the main story descriptor. Text boxes and seeded defaults such as comments, numbering and settings can lack one. For package units check the key against `meta.shardId`, then verify kind, version, seed flag, owner part key and URI against any registered part. A seeded default alone cannot prove the part existed on import.
+
+**Pictures.** A seeded `media-manifest` descriptor for a picture has no content of its own. SuperDoc accepts this. Match `part.partKey` to `partKey` in the [asset records](#read-package-parts-and-assets) of the single `media-manifest` unit with `meta.ownerPartUri` equal to `/word/media`. This unit usually lacks a descriptor. A missing unit or record means an incomplete picture. Rooms that never had pictures usually lack both.
+
+### Select a story
+
+Read the strings `meta.storyId`, `meta.storyKind` and `meta.sourcePartUri` **inside each story unit**. Require exactly one match by `storyId`. A part can hold several stories.
+
+1. **Check text boxes first.** Keep the full `textbox:` ID including its occurrence suffix. A box in the main part can have kind `header` and no `shards` entry. Use its seeded unit and story metadata.
+2. **For registered stories**, verify `story.kind`. Follow `story.sourcePartKey` to `package.parts[key].partUri` to confirm the part.
+3. **Select by kind and ID.** The main body uses `main`, `main:/word/document.xml` and `/word/document.xml`. Other ordinary kinds are `header`, `footer`, `footnotes`, `endnotes` and `comments`.
+
+For text boxes, check `meta.textBoxHostShardId` and `meta.textBoxIdentity` when present. Exclude boxes with `meta.textBoxDetached` true. Current writers usually omit all three. Confirm the host by URI and occurrence in the source part. Leave ambiguous attachments unknown.
+
+For current comment text use `bodyText` in the separate `comments` package unit, which holds `records.comments` and `records.people`. The comments story can retain old paragraphs.
+
+Your host assigns document identity and generation. SuperDoc assigns or imports unit, block, comment, person and marker IDs. Reopening the same state preserves keys. Imports, collision repair and restores can assign or reuse them. Keep story and block together when following [paragraphs and targets](/editor/collaboration/yjs-model).
+
+## Check the baseline
+
+For a **direct read**, check each unit and dependency you use, even optional ones. For a complete document, reconcile required descriptors, package parts, assets and companion files against the host's checkpoint and accepted log.
+
+### Requirements for the SuperDoc V1 update classifier
+
+The classifier also requires a settled accepted document with no pending structures, pending deletions or active transaction. A room can support direct reads and still fail classification.
+
+| Check                   | Requirement                                                                                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required root maps      | `meta`, `content`, `shards`, `package`, `capabilities`                                                                                                                             |
+| Other allowed root maps | `operations`, `checkpoints`, `journal-capability`, `root-op-evidence`, `superdoc.v2.lock`                                                                                          |
+| Source                  | `capabilities["typed:source"]` as a `Uint8Array`. Both `meta["typed:source-history"]` and `meta["typed:source-touched"]` as maps.                                                  |
+| Main part               | `package.mainDocumentPartKey` equals `word_document.xml`. The matching plain `package.parts` entry has `partUri` equal to `/word/document.xml`.                                    |
+| Main story              | Descriptor `logicalOwner` is `main:word_document.xml`. `story.sourcePartKey` is `word_document.xml`. Require `meta.editable` true, a `blocks` array and `order` and `tables` maps. |
+| All units               | Verify IDs, seeding and the exact two-member versions [above](#find-the-document-model).                                                                                           |
+| Comments                | Require `records.comments` as a map, `opaque.commentsModeled` true, `meta.ownerPartKey` equal to `word_comments.xml` and `meta.ownerPartUri` equal to `/word/comments.xml`.        |
+| Settings, if present    | Use `word_settings.xml` and `/word/settings.xml` for the owner key and URI.                                                                                                        |
+
+Known kinds are `story`, `comments`, `settings`, `styles`, `numbering`, `relationships`, `content-types`, `media-manifest`, `binary` and `opaque-part`.
+
+Non-map or unknown roots prevent classification. Even an inactive shared preview leaves temporary roots behind. SuperDoc can still open that room, but the classifier refuses it. Never add data to pass a check. Each [operation](/editor/collaboration/yjs-admission#account-for-a-comment-deletion) has further conditions.
+
+### Check whether a writer can join
+
+For a stored `superdoc-v2` room, check the following even for a read-only join. A join-only open without that product marker skips these checks. A successful open alone proves neither support nor completeness.
+
+1. **Creation.** Require committed schema 2.0, the correct document ID and readable metadata.
+
+   | Field                      | Required value                                                                                                            |
+   | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+   | `meta.createdAt`           | Nonempty string                                                                                                           |
+   | `meta.compatibilityPolicy` | Plain object with `rejectsV1` true                                                                                        |
+   | `meta.createdFrom`         | Plain object with `kind` equal to `docx`, a 64-character `sha256Zip` string and a finite, nonnegative `byteLength` number |
+
+   Missing `meta.createdFrom` gives `COLLAB_V2_ROOM_MANIFEST_CORRUPT`.
+
+2. **Main story.** Always check it, even if the inventory omits it. Follow the string `package.mainDocumentPartKey` into the shared `package.parts` map. Read the plain descriptor's string `partUri`. In `shards`, find the `story` with `story.kind` equal to `main` and `story.sourcePartKey` equal to that key.
+
+   In `content` under the same unit ID, require a shared `blocks` array. The shared `meta` map must match the ID, unit kind, story kind and part URI. Missing shared `order` or `tables` gives `COLLAB_V2_ROOM_CORRUPT`. A join-only open refuses a missing descriptor or payload before writing (`COLLAB_V2_SHARD_REQUIRED_MISSING`). The original package cannot replace the edited body.
+
+3. **Inventory.** If present, `meta.contentUnitIds` must be a nonempty plain array of unique, nonempty strings in ascending UTF-16 order. Stop writes on a malformed list. A join-only open treats it as absent and can miss unseeded units beyond the main story.
+
+4. **Content.** For the main unit and every listed unit, require `meta.shardId` equal to the key and boolean `meta.seedComplete` true. Join-only reports `COLLAB_V2_SHARD_REQUIRED_MISSING` for an incomplete required unit. It tolerates a missing listed binary unit for a deleted picture. Check referenced pictures separately.
+
+#### Join only or create if missing
+
+Both modes allow the four [temporary preview roots](/editor/collaboration/yjs-model#internal-fields). The other known roots are the [baseline maps](#check-the-baseline) and `__tiptapcollab__config`.
+
+| Condition                                      | Join only                          | Open with creation enabled                                  |
+| ---------------------------------------------- | ---------------------------------- | ----------------------------------------------------------- |
+| Extra application root                         | Allowed in an otherwise valid room | `COLLAB_V2_ROOM_FORMAT_CONFLICT`                            |
+| Missing inventory or just `meta.contentDigest` | Can open                           | Checks inventory before seed flags, except for legacy rooms |
+| No inventory and main seed flag false          | `COLLAB_V2_SHARD_REQUIRED_MISSING` | `COLLAB_V2_ROOM_MANIFEST_CORRUPT`                           |
+
+With creation enabled, a missing or invalid inventory gives `COLLAB_V2_ROOM_MANIFEST_CORRUPT`. Require the unit list, a 64-digit hexadecimal `meta.contentDigest` and a plain `meta.contentUnitDigests` array in list order. Each entry contains exactly `id` (matching unit ID) and `sha256` (64 lowercase hexadecimal digits).
+
+SuperDoc checks the shape without comparing hashes to content. Do not compute the digests or use them as proof of unchanged content. Missing `capabilities["typed:source"]`, `meta.contentDigest` or `meta.createdFrom` alone does not invalidate an independent read. If a covered writer refuses to join, withhold writes.
+
+#### Legacy rooms without seed flags
+
+The exception requires **all** of the following.
+
+- The main descriptor and payload exist. Every unit has a matching `meta.shardId` and no `seedComplete` key. Explicit false never qualifies.
+- Root `meta` lacks `contentUnitIds`, `contentUnitDigests` and `contentDigest`.
+- Exactly one non-aborted claim in the shared `meta.bootstrap.claims` map has survived, with status `committed`. Count plain claims with string `claimedAt`, `sha256Zip`, `status` and numeric `byteLength`.
+- No coordinated upgrade occurred. Any of `migrationId`, `logicalDocumentId`, `recoveryBundleSha256`, `fencingGeneration`, `migrationToolVersion`, `sourceTopology` or `sourceSnapshots` in the `meta.createdFrom.migration` object indicates one.
+
+#### When file replacement can help
+
+| Room state                                         | Result                                                                                                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incomplete seeding or aborted creation             | Replacement can repair the room.                                                                                                                                       |
+| Missing main story or `meta.createdFrom`           | Repair requires `capabilities["typed:source"]`. Without it, replacement fails. For a missing main story the room stays unchanged. Create a room from your last export. |
+| Schema other than 2.0, or creation still `pending` | Refuses without changes. Pending creation gives `COLLAB_V2_ROOM_INITIALIZING`.                                                                                         |
+| Declared part missing stored content               | Refuses without changes (`COLLAB_V2_SHARD_REQUIRED_MISSING`). A copy inside `typed:source` does not count.                                                             |
+| Pending Yjs data or unknown root                   | Retains both. Opening with creation enabled still refuses the unknown root.                                                                                            |
+
+Replacement writes new digests without checking the old ones.
+
+## Reads and decisions
+
+One message can combine several writers' changes. Comparing visible text can miss replies, formatting and review decisions. Report verified portions and mark the rest unknown. Withhold any decision that depends on unknown data.
+
+Observers run **after** application. To enforce a rule, [inspect the proposal](/editor/collaboration/yjs-admission) on a copy first. Keep the accepted room unchanged. Only the host can authenticate the sender and decide what they may do. Keep [ownership records](/editor/collaboration/yjs-admission#establish-ownership-at-creation). An isolated update cannot establish prior state or prove who created a record.
+
+## Sections and package details
+
+Use these rules when you need page layout, headers, images or document properties.
+
+### Read effective section settings
+
+A section edit can leave the original XML unchanged. Before choosing a header or footer, find each section's owner and base XML.
+
+| Section            | Owner and base                                                                                                                                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paragraph boundary | Walk [joined main paragraphs](/editor/collaboration/yjs-model#filter-and-join-paragraphs) outside tables and other containers. A string `pPr.sectPr` ends the section after that paragraph. Use the exact string. Overrides live on the selected properties owner block, outside `pPr`. |
+| Final section      | Use the main story unit's `meta`. Take the first complete outer `sectPr` in `trailingXml`, including tags. Skip comments, processing instructions and CDATA. Default to `<w:sectPr/>`, never the previous section.                                                                      |
+
+#### Apply section overrides
+
+1. Fingerprint the exact base, including whitespace and prefixes. Start at `h = 2166136261`. For each UTF-16 code unit in order set `h = Math.imul(h ^ unit, 16777619) >>> 0`. Join the UTF-16 length and final unsigned hash with a dot, both in lowercase base 36. For `<w:sectPr/>` this gives `b.16dqca`.
+2. Key direct children by local name. For `headerReference` and `footerReference` append a colon and the type (default `default`). Suffix repeats with `#2`, `#3` and so on in source order. Ignore historical children inside `sectPrChange`.
+3. Read the current plain object at `typed:sectPr:<key>` on the owner. Only a matching `base` string activates it. A string `xml` adds or replaces the entire child. Never merge attributes. Null removes it. `typed:sectPr:@` replaces the opening tag under the same check.
+4. For a compatibility copy with string `mirror.revision`, use `mirror.under` for underlying XML and write identity. Null means no direct override.
+
+A missing or stale record leaves the base intact. Report stale overrides as inactive with key, `base` and `xml`. Explain when they apply again.
+
+> This replacement takes effect if the unmodified section XML on this owner has the fingerprint `<base>` again while this record is unchanged.
+
+To find that XML, fingerprint the owner's base in each retained revision. Without an exact match the earlier base is unknown.
+
+After the page and review rules below, read the following values. Recompute from current owners after joins, Undo or Redo.
+
+| Setting   | Rule                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `titlePg` | False if missing or `w:val` is `0`, `false` or `off`. Otherwise true.                                                                                                                                        |
+| `pgMar`   | Default each missing `top`, `right`, `bottom`, `left` to 1,440 twips and `header`, `footer` to 720. Divide by 1,440 for inches.                                                                              |
+| `type`    | Default to a next-page break. A transferred start (`type.startTransfer` or `@relocatedStart` under the same prefix) transfers only the break type. Title, margins and reference slots stay with their owner. |
+
+#### Reconcile page size and margins
+
+Use the composed `pgMar` for ordinary margin edits. For concurrent edits, direct `pgMar` and `pgSz` records can carry `pageGeometry` with string `id`, boolean `gutterAtTop` and `companion` XML or null for the other child.
+
+1. Start with margin then size. Prefer a string `revision` matching the direct `sectPrChange` override XML, then an ID matching the owner's `typed:sectPr:@reviewedPageGeometry.reviewedPageGeometry`. Keep ties in order.
+2. Substitute only the other child's companion attributes. For size use `w`, `h`, `orient`. For margins use all four sides and `gutter`. Remove absent attributes in that set, all for null. Preserve other attributes.
+3. Take the first valid substitution whose explicit `displaced` equals the other record's version. Without a match keep a valid direct pair. If invalid, take the first valid substitution or keep the direct values if none works.
+
+**Version.** No record means null. Otherwise use the first available value in order — string or null `pageGeometryVersion`, geometry ID, then `legacy:` followed by the JSON serialization of the XML value.
+
+**Validity.** Use finite twip lengths. Width and height must be positive (defaults 12,240 and 15,840). Left, right and gutter must be nonnegative. Gutter defaults to zero.
+
+If any body margin or gutter is specified, require left plus right below width and absolute top plus absolute bottom below height. Include gutter in the horizontal sum unless at the top, then in the vertical sum. Use the candidate's `gutterAtTop` if settings are unavailable. Otherwise require `gutterAtTop` enabled and `mirrorMargins`, `bookFoldPrinting`, `bookFoldRevPrinting` and `printTwoOnOne` disabled for a top gutter.
+
+#### Apply section review decisions
+
+On the same owner, use the `typed:sectPr:` prefix and matching base fingerprint.
+
+1. Sort `@revision:<id>` proposals by increasing numeric `seq`, then by ID using English numeric string comparison. Each holds `revision` XML and three child-key maps. `proposed` and `restore` hold XML or null. `seen` holds observed version strings.
+2. Match `@revisionDecision:<id>`. Prefer `@olderClientDecision:<id>` when present. Use the decision's own `proposed` for `accept` and `restore` for `reject`. Skip undecided proposals unless last in order. For a pending last proposal, apply its proposed values.
+3. For that pending proposal, process `@revisionSetting:<id>:` records in owner map order. Key by string `setting`, replace all three entries and delete absent fields. Skip a string `write` already in that setting's `@revisionSeen:<id>:` entries under `settings`. Count only entries whose `over` client and clock identify the proposal item or a Yjs origin ancestor in the same map key.
+4. Apply a value only when `seen` matches the current direct write. Compare its `write` string, `legacy:<client>:<clock>` for unversioned items or `absent` for no override. Null clears the child. A newer, different write survives.
+
+Report pending status separately. With mixed writer versions, disappearing historical XML alone cannot establish a decision.
+
+### Resolve a header or footer
+
+1. Read the [effective section settings](/editor/collaboration/yjs-reference#read-effective-section-settings). Track `headerReference` and `footerReference` separately by `w:type` and `r:id`. Inherit missing references from the previous section by type.
+2. Pick the first applicable slot below. An empty first or even slot stays empty. Without page context report bindings by type.
+
+   | Page                                                | Slot      |
+   | --------------------------------------------------- | --------- |
+   | First page of this section with `titlePg`           | `first`   |
+   | Even document page with `evenAndOddHeaders` enabled | `even`    |
+   | Otherwise                                           | `default` |
+
+3. Find the `relationships` unit by source `meta.ownerPartUri`. Its `meta.ownerPartKey` identifies the relationships part. Verify any registered `part.partKey` against `package.parts[key].partUri`. Insert `_rels/` before the filename and append `.rels`. For `/word/document.xml` use `/word/_rels/document.xml.rels`. For `/` use `/_rels/.rels`.
+4. Read `records.relationships[rId]` (shared map or legacy object). Match any stored `rId` to the string key. IDs are local to each owner. Require string `target` and string `type` ending in `/header` or `/footer`. Check `targetMode` (`Internal` by default) and boolean `external` (default false). Either `External` or true excludes the story. Never fetch the target.
+5. Resolve internal targets against the owner's directory, never `_rels`. A leading slash starts at the package root. Normalize dot segments. Match URI and kind to one live story, excluding text boxes. Report missing parts or unmatched IDs as unresolved.
+
+For a public review target, reverse the lookup from URI to ID. Use the last matching internal header or footer ID in active list order, without sorting by ID. A relationship restored by a [live reference](#when-a-reference-keeps-a-part-live) comes last. Keep original section bindings separately.
+
+#### Apply relationship edits
+
+For headers, footers and hyperlinks, start with the original relationships XML. Use Yjs, a ZIP reader and an XML parser. Read the accepted generation's ZIP entry at the matching URI without the leading slash. The bytes in `capabilities["typed:source"]`, when present, can omit media.
+
+Check a retained original DOCX against `meta.createdFrom.sha256Zip` (lowercase SHA-256) and `meta.createdFrom.byteLength`. These cover the complete file, including media. Replacement updates both. If SuperDoc repaired XML declarations in metadata, use the repaired file. Never compare against a stripped `typed:source` package. If `meta.createdFrom.migration` is an object, the hash alone cannot identify the original.
+
+Use the source part URI for `owner` and `ownerPartUri`. Apply edits in this order.
+
+1. **Part XML.** In `capabilities["typed:pkg:<relationshipsPartUri>"]`, use `bytes` then `xml` if bytes are absent. `removed: true` suppresses the source. For a new part without XML use any supplied `relsXml`. [Check live references](#when-a-reference-keeps-a-part-live) before dropping targets.
+2. **Additions.** Include added main-document stories by `partUri`, `kind` and `relId`. A live part edit's `mainRel` (`id`, `type`, `target`) replaces the same source ID. For `typed:rel:` keys in `capabilities`, read `ownerPartUri`, `relId`, `relType`, `target` and `external`. Add only IDs absent from the source.
+3. **Shared records.** Sort by leading digits after `rId` (default zero), then full ID lexically. Apply `rId9` before `rId10`. Add or replace in place. Added bindings and explicit XML replacements win, except that `retainedSnapshot` leaves source entries replaceable. Ignore records targeting removed or both undeclared and unavailable internal parts.
+4. **Final edits.** Match `capabilities["typed:package-rel:<ownerUri>|<id>"]` by `owner` and `id`. A `typed:package-rel:` edit overrides shared records with the same ID. Its `value` replaces source or added bindings with `type`, `target`, `targetMode` and any `resolvedPartUri`. A removal withdraws the ID unless a live reference preserves it.
+
+Partial units can omit original relationships. Removed or redirected links can leave relationships behind. Follow only current links and report unresolved dependencies. `apiHyperlinkRelationship:` keys in `capabilities` are internal.
+
+### When a reference keeps a part live
+
+Check effective XML under each owner, including section edits. Report the removal record even if the target survives.
+
+**Headers and footers**
+
+1. For a removed managed part, collect `relIds`, `story.relId` and original internal main-document IDs targeting its URI. Keep matches in live main paragraph and terminal section properties, including previous properties in `sectPrChange`. Exclude IDs reassigned to another URI by a package relationship edit.
+2. For tracked section topology, check the terminal section and its `sectPrChange` for `urn:superdoc:section-topology`. For URIs in `removeOnAccept` or `removeOnReject`, use matching original IDs from decoded `baseReferences` when present instead of direct matches. Pending decisions can require both versions.
+3. Any surviving ID keeps the story and content type live. Use the edit's story or the original. Recover its relationships from `ownedRelationships`, then `story.relsXml`, then source. Keep main-document relationships and restore missing surviving IDs as internal header or footer references.
+
+**Images.** Require a live image for an `imageHyperlink` addition. An `imageDeletion` cannot withdraw an image still referenced under its owner. Check relationship `id`, `embed` and `link` in live leading XML, atoms and remaining source regions. If unsure, preserve the target and withhold the deletion decision.
+
+A direct deletion can include `removedImagePartUri` when the writer still sees the internal image link and no stored edit overrides that link or its relationship table. The URI identifies the target for that owner and ID. If drawings share a link, keep its recorded URI through further deletions of that same link. Do not carry it across a replacement. If the original link points elsewhere, withhold the deletion decision. Review decisions keep their existing format. Older edits can omit this field. Use the accepted original relationship table for those edits. If that table was the only record of the old target, you cannot detect every earlier change to it. The current package can contain parts added after import. A later inventory cannot establish the original link.
+
+If the stored ZIP is absent, a joiner can use an explicit deletion target for a full save. Check the media inventory against the generation’s source history and each original picture against its recorded hash. Account for every original picture through a surviving link or a recorded deletion. An added picture can already be gone. If the room started and ended without media, there are no original picture bytes to remove. Withhold the decision on missing or conflicting evidence. Do not use this fallback for a damaged ZIP or an upgraded room.
+
+When a replacement reuses an image relationship ID, check the original target as well. Remove its bytes only when no relationship in the final package still points to them. If the original file was already missing and the recorded target agrees with the link, there are no bytes to remove.
+
+For a picture added after import, use the binary unit’s `l1Owner`, `l1RelId` and `l1RelType` to match the edited image link. A story can gain its first relationship table after import. If the table is absent from the stored source, verify that the original story did not use the affected IDs. A managed story created after import can have neither an original story nor a relationship table.
+
+For a copied header or footer, use its retained relationships and story XML to identify its initial image references. After a review decision, include previously referenced image IDs when checking for unused links. Keep links still used by the current story, including pending revisions. Check the final relationships of every owner before dropping image bytes.
+
+For an upgraded room, read original relationships from the embedded migration carrier. Verify its bytes against its own recorded digest and length and against both fields in `meta.createdFrom`. This check does not enable paragraph reuse.
+
+**Settings.** A managed edit can keep a target live despite `removedSettingsPartUri`. Exclude genuinely removed targets. When legacy XML exists, `recoveredSettingsRelationship` can supply a missing link to live `/word/settings.xml` if neither the ID nor the same type and target already exists.
+
+### Read package parts and assets
+
+Match a unit's `meta.ownerPartKey`, `meta.ownerPartUri` and kind against `package.parts`. The map links part keys to `partUri`. URIs start with a slash. ZIP names omit it.
+
+| Exception       | Key and URI                                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Media manifest  | `word_media` and `/word/media`, with no `package.parts` entry                                                                                                                    |
+| `relationships` | Key of the `.rels` part and URI of the source part. Resolve relative to the source directory. Normalize dot segments without escaping the package. Never fetch external targets. |
+
+Keep the source ZIP, separate media and accepted log. For each URI, apply `capabilities["typed:pkg:<uri>"]` removals and replacements to the accepted source. Check live references and the record-level rules below.
+
+#### If the original package is missing
+
+Without `capabilities["typed:source"]`, look for a retained file matching `meta.createdFrom.sha256Zip`. Opening and saving cannot prove the original bytes.
+
+You can still read stored stories, formatting, comments, package records, `binary` and `opaque-part` bytes and `typed:pkg:` edits. Resolve IDs present in `records.relationships` with later edits. Replacements can establish individual values. Missing bytes alone never prove removal.
+
+Report **cannot determine** for these cases.
+
+- Original bytes of an unchanged entry unless a unit stores them.
+- Original presence of a part, relationship or content type without a supporting unit or edit.
+- Any result requiring original XML unavailable in the room.
+
+#### Content types
+
+In a `content-types` unit, `records.overrides` maps part URIs such as `/word/document.xml` to MIME strings. Prefer these over `records.defaults`, keyed by lowercase extension without the dot.
+
+1. Start with `/[Content_Types].xml`. Apply string `typed:package-type-override:<uri>` values from `capabilities` in lexical URI order.
+2. Process existing override URIs first, then new URIs lexically. Drop managed deletions unless `preserveContentTypeOnRemoval`. Apply live `contentType` unless `useDefaultContentType`. Add any missing core-properties declaration.
+3. Apply `typed:package-default:<extension>` in map order, ignoring extension case. A string sets the default, null removes it and deleting the edit reveals the base. Conflicting matches leave the default unknown.
+4. Add missing defaults from `records.defaults` unless a null edit removed them. Inserted images can have defaults only there.
+
+#### Settings and protection
+
+In the `settings` unit, shared maps override XML groups keyed by namespace URI in braces plus local name.
+
+| Source         | Group map           | Root attribute            | Presence             |
+| -------------- | ------------------- | ------------------------- | -------------------- |
+| `opaqueXml`    | `records.fields`    | `rootAttribute:<name>`    | `settingsPresent`    |
+| `webOpaqueXml` | `records.webFields` | `webRootAttribute:<name>` | `webSettingsPresent` |
+
+A string supplies the whole group or attribute. Null removes it. Absence leaves the source intact. Presence flags are booleans and default to XML presence. Any live group or non-null root attribute also establishes presence.
+
+- **Protection.** Read `documentProtection` from effective `/word/settings.xml` after `capabilities["typed:pkg:/word/settings.xml"]`. The live unit wins for a managed part, but the edit can supply settings when the unit reports none. Read mode from `edit`. Values `1`, `true` or `on` enable `enforcement`.
+- **Permission ranges.** Pair `preserved` atoms with `meta.tag` of `permStart` and `permEnd` by Word `id` in `xml`. Read `edGrp` or `ed` on the start. Stored permissions, protection and unlocked controls cannot authenticate a user or establish host permissions.
+- **Older writers.** If any `capabilities` key starts with `typed:recovered-settings:`, report settings as unverified. Later changes can live there outside this contract.
+
+#### Images and embedded content
+
+Apply `drawingXmlValue:` keys to each `drawing` atom's `xml` first. They can be the only record of size, alternative text or image replacement.
+
+1. Read the path and field after the prefix, such as `/w:drawing[0]/wp:inline[0]/wp:extent[0]@cx`. Each step gives a qualified name and zero-based position among same-name siblings. `@name` selects an attribute and `#text` a text-only element's text.
+2. Prefer an exact path. Otherwise strip leading steps until one element path ends in the remainder. Stop on multiple matches. For objects with `yielding`, use that member. A string sets the value. Null removes an attribute.
+3. Follow the relationship in the drawing's story. Use the blip's `r:embed` or `r:link` for DrawingML and the image data relationship for VML. Keep hyperlinks separate. Follow chart and embedded object relationships and retain their parts.
+4. Record placement (inline or floating), nonvisual description and title, extent, crop and wrapping from the selected XML branch. Count fallback XML only once with its object.
+
+#### Media bytes
+
+In the `media-manifest` unit check the `records.assets[assetId]` map. Read `assetId`, `partKey`, `partUri`, `contentType`, `sha256`, `byteLength`, `mode`, boolean `hasBytes` and nullable `width` and `height`. Check any `index.byPartKey[partKey]` against the ID.
+
+In a `binary` unit, `records.meta` identifies the asset, mode, content type, hash and length. Verify byte length and hash.
+
+- `inline` — concatenate byte arrays in `records.chunks` in order.
+- `blob` — request `blobRef` from the host. Open, edit and save remain unverified in this mode.
+
+If the relationships unit lacks an ID, a binary unit with string `meta.l1Owner` supplies the relationship. Use `l1Owner` as owner, `meta.l1RelId` as ID, `meta.l1RelType` as type and `meta.ownerPartUri` as target.
+
+The source ZIP can omit media. The JSON strings `typed:extra-source-media` and `typed:source-media` in capabilities can describe entries with `v: 1` and a `parts` array of URI, size, CRC, ZIP timestamps and optional SHA-256 `sha`. `typed:source-media` can also hold `sourceSha256`, the SHA-256 of the stored source ZIP when the room was created. These markers contain no bytes.
+
+When creating a room with a stripped ZIP, SuperDoc can also record the SHA-256 of the exact UTF-8 string in `capabilities["typed:source-media"]` in the optional `sourceMediaSha256` entry of the shared `meta["typed:source-history"]` map. A joiner checks the marker against this digest, checks the stripped ZIP against the marker and checks the full-file hash in the room’s origin against the generation’s source history before reusing original paragraphs. If this evidence is missing or inconsistent, the joiner uses the full save path. Never populate missing evidence from the joined copy. Keep `meta.createdFrom.sha256Zip` for the complete original file.
+
+#### Opaque parts
+
+A new room can store a binary attachment with no specialized payload as an optional `opaque-part` shard. Older rooms may have the attachment only in the source file. For a valid generation accepted by the host, a full save can copy that entry after checking the archive, recorded size and any available source history. It must use current records for modeled content. Joining does not create missing history or establish that other parts are unchanged.
+
+An intact ZIP entry cannot prove what the original attachment contained. If the only copy was already changed, a save can carry that change forward. Keep the original DOCX with the room backup. If evidence conflicts or a required payload is missing, do not guess. Use the recovery procedure and an original that matches `meta.createdFrom.sha256Zip`.
+
+1. In `opaque`, match each `revision:<id>` to its `revisionId`. Decode revision `bytes` from base64 before checking length and hash. Scalar `bytes` is a `Uint8Array`.
+2. Keep all alternatives, `packageDependencies` and any `conflict`. Different payloads conflict even if `conflict` is null.
+3. Without revisions, `revisionsInitialized` true means deleted. Otherwise use scalar `bytes` or `blobRef`, `byteLength` and `sha256`.
+4. For display, sort IDs by JavaScript `localeCompare`. Prefer a revision matching scalar hash, length, available inline bytes, storage mode and blob reference. Otherwise show the first. Selection leaves conflicts unresolved.
+
+These records alone cannot reconstruct the saved package. Use the `typed:pkg:` edit for an edited part.
+
+### Read document properties
+
+Follow the internal package-root relationship of type `http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties`. Reject duplicate links or root relationship IDs, external or unsafe targets, missing linked parts and malformed XML. Ignore orphan files. Without a link or edits all five values are null.
+
+1. Read `replaceFileGeneration` in the root `superdoc.v2.lock` map. If a string, append the exact generation and a colon to both prefixes below. Otherwise use each prefix alone. Ignore earlier generations.
+2. In `capabilities`, check `typed:core-property-source:` plus the generation suffix and part URI. If absent, use the ordinary package edit unless it is marked `corePropertiesProjection`. Otherwise use the linked original.
+3. Decode direct Dublin Core children `title`, `subject`, `creator` (reported as `author`) and `description`, plus core-properties `keywords`. Join any `cp:value` children of `keywords` in order. Other nesting or repeated properties invalidate the read. Missing means null. Empty means an empty string.
+4. Apply `typed:core-property:` plus the generation suffix and property name. Strings replace, null clears and absence retains source. Only a string can establish a new core part and root relationship. Follow the resulting link rather than assuming a filename.
+
+Properties can change without a story edit. They cannot prove authorship.

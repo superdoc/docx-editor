@@ -1,0 +1,8 @@
+# SuperDoc vulnerability disclosure contacts (RFC 9116).
+# Renew Expires before it passes. Readers treat an expired file as stale.
+Contact: mailto:security@superdoc.dev
+Contact: https://github.com/superdoc/docx-editor/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://docs.superdoc.dev/.well-known/security.txt
+Policy: https://docs.superdoc.dev/resources/security/#vulnerability-disclosure-policy

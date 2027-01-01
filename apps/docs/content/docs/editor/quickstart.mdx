@@ -1,0 +1,114 @@
+---
+title: Open and edit your first DOCX
+navTitle: Quickstart
+description: Install the browser Editor, open a sample DOCX, and export your first edit.
+---
+
+Open a sample document, change its effective date, and download the edited DOCX. This example runs in the browser
+without a backend.
+
+## 1. Create a project
+
+With Node.js 22.12 or newer and pnpm installed, create a Vite project and install SuperDoc:
+
+Choose Vanilla or React. Use the same framework for the remaining steps. Neither option requires you to write Vue. See
+[why SuperDoc uses Vue](/resources/package-compatibility#why-superdoc-uses-vue).
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='Terminal' framework='Vanilla'>
+    <include>../../../snippets/editor/quickstart-vanilla.sh</include>
+  </FrameworkExample>
+  <FrameworkExample filename='Terminal' framework='React'>
+    <include>../../../snippets/editor/quickstart-react.sh</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+## 2. Add the sample document
+
+Download the sample into your project's `public` directory and rename it to `sample.docx`:
+
+<FileDownload
+  href='/fixtures/getting-started.docx'
+  label='Download the sample document'
+  description='One-page statement of work'
+  fileType='DOCX'
+/>
+
+Vite serves `public/sample.docx` at `/sample.docx`.
+
+## 3. Prepare the page
+
+Replace the generated files below. Vanilla mounts SuperDoc into `#editor`; the React wrapper creates that container
+for you.
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='index.html' framework='Vanilla'>
+    <include>../../../../../examples/vanilla/index.html</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/main.tsx' framework='React'>
+    <include>../../../../../examples/react/src/main.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+For React, also replace `src/index.css` so Vite's starter layout does not constrain the Editor:
+
+<include>../../../../../examples/react/src/index.css</include>
+
+## 4. Open the document
+
+Replace `src/main.ts` in Vanilla or `src/App.tsx` in React with the matching code below. It opens the document and enables
+export when the Editor is ready:
+
+<FrameworkExampleTabs>
+  <FrameworkExample filename='src/main.ts' framework='Vanilla'>
+    <include>../../../../../examples/vanilla/src/main.ts</include>
+  </FrameworkExample>
+  <FrameworkExample filename='src/App.tsx' framework='React'>
+    <include>../../../../../examples/react/src/App.tsx</include>
+  </FrameworkExample>
+</FrameworkExampleTabs>
+
+Run the project:
+
+```bash
+pnpm dev
+```
+
+Open the local URL printed in the terminal. You should see the statement of work. `onReady` enables **Export DOCX**
+after the document opens, so the button cannot export before the Editor is ready.
+
+If the document does not appear, check that `/sample.docx` opens at the same local address. The example also logs
+document-opening errors to the browser console through `onContentError` and `onException`.
+
+## 5. Make an edit and export
+
+Change the effective date from `September 1, 2026` to `October 1, 2026`. Then select **Export DOCX**. The browser
+downloads `sample-edited.docx`.
+
+Open `sample-edited.docx` in Word or another DOCX editor. Confirm that the effective date is `October 1, 2026` and that
+the title, service list, milestone table, and signatures keep their formatting.
+
+`export()` downloads a new file. It does not overwrite `public/sample.docx` or save changes to a server. Reloading this
+example opens the original sample again.
+
+The complete projects are available for [Vanilla](https://go.superdoc.dev/examples/vanilla) and
+[React](https://go.superdoc.dev/examples/react).
+
+## Try it without a build step
+
+To try SuperDoc on CodePen or in a single HTML file, load it from a CDN. This page opens the sample document:
+
+<CdnQuickstart />
+
+- Serve the file from a local server, such as `npx serve`. Opening it directly from disk with a `file://` URL does
+  not work.
+- Use a regular `<script>` tag, not `type="module"`. The script defines `SuperDoc` as a global.
+- Keep the exact version in both URLs. The CSS and JavaScript must come from the same release.
+- If your page sets a Content Security Policy, allow the CDN as described in
+  [Load the Editor from a CDN](/editor/secure-integration#load-the-editor-from-a-cdn), or
+  [serve the Editor from your origin](/editor/secure-integration#serve-the-editor-from-your-origin).
+
+## Continue to configuration
+
+[Configure the Editor](/editor/configuration) to add user information and choose a document mode. Keep this project,
+including its export button and `/sample.docx`, for the next guide.

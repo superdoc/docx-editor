@@ -1,0 +1,3 @@
+div.comments-dialog lang="pt-BR" role="article" aria-label="Comentário de Alice: Revisar a cláusula 4"
+  div.comment lang="" "Revisar a cláusula 4"
+  button.sd-text-button "Escreva uma resposta"

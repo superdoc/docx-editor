@@ -1,0 +1,54 @@
+input:
+{
+  "name": "brand",
+  "font": "Inter, sans-serif",
+  "radius": "6px",
+  "shadow": "0 2px 8px rgba(0, 0, 0, 0.1)",
+  "colorScheme": "light",
+  "colors": {
+    "action": "#0a7d39",
+    "bg": "#fff8e1",
+    "text": "#3b2f00"
+  },
+  "vars": {
+    "--sd-ui-toolbar-bg": "#fff1c2",
+    "--sd-layout-page-bg": "#ffffff"
+  },
+  "dark": {
+    "colors": {
+      "bg": "#14110a",
+      "text": "#f5e9c8"
+    },
+    "shadow": "0 2px 8px rgba(0, 0, 0, 0.6)",
+    "vars": {
+      "--sd-ui-toolbar-bg": "#1d180d",
+      "--sd-layout-page-bg": "#ffffff"
+    }
+  }
+}
+
+className: sd-theme-brand
+
+css:
+.sd-theme-brand {
+  --sd-ui-font-family: Inter, sans-serif;
+  --sd-ui-radius: 6px;
+}
+
+.sd-theme-brand:not(:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light))) {
+  --sd-ui-action: #0a7d39;
+  --sd-ui-bg: #fff8e1;
+  --sd-ui-text: #3b2f00;
+  --sd-ui-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  color-scheme: light;
+  --sd-ui-toolbar-bg: #fff1c2;
+  --sd-layout-page-bg: #ffffff;
+}
+
+.sd-theme-brand:where(.sd-theme-dark, .sd-theme-dark :not(.sd-appearance-light)) {
+  --sd-ui-bg: #14110a;
+  --sd-ui-text: #f5e9c8;
+  --sd-ui-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  --sd-ui-toolbar-bg: #1d180d;
+  --sd-layout-page-bg: #ffffff;
+}

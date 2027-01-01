@@ -1,0 +1,9 @@
+options: {"locale":"fr-CA-u-nu-latn","translations":{"fr-CA-u-nu-latn":{"toolbar.bold":"Gras"}}}
+locale: fr-CA
+lang: fr-CA
+lookup toolbar.bold: Gras
+lookup toolbar.italic: Italic
+lookup contextMenu.copy: (none)
+lookup tableProperties.title: (none)
+warnings:
+  [SuperDoc] translations["fr-CA"] has no text for "toolbar.italic", "contextMenu.copy", "tableProperties.title"; showing the en text.

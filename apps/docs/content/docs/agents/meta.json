@@ -1,0 +1,5 @@
+{
+  "title": "Agents & automation",
+  "root": true,
+  "pages": ["overview", "mcp", "build", "automation", "workflows", "operate"]
+}

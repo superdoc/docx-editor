@@ -1,0 +1,53 @@
+{
+  "components/CommentsLayer/comment-context-menu.ts": {
+    "reviewBridge": 1
+  },
+  "components/CommentsLayer/CommentDialog.vue": {
+    "reviewBridge": 3
+  },
+  "components/CommentsLayer/use-comment-v2-capabilities.ts": {
+    "host": 1
+  },
+  "composables/use-link-popover.ts": {
+    "host": 1,
+    "handles": 1
+  },
+  "core/editor-runtime/v2/v2-editor-runtime-adapter.ts": {
+    "handles": 2
+  },
+  "core/SuperDoc.ts": {
+    "host": 1,
+    "reviewBridge": 3
+  },
+  "internal/toolbar/built-in-toolbar.ts": {
+    "firstParty": 2
+  },
+  "internal/toolbar/built-in/default-items.ts": {
+    "firstParty": 4
+  },
+  "internal/toolbar/built-in/ToolbarLinkPopover.vue": {
+    "firstParty": 2
+  },
+  "public/ui/create-super-doc-ui.ts": {
+    "host": 53,
+    "handles": 14,
+    "editCommands": 11,
+    "reviewBridge": 18,
+    "firstParty": 41
+  },
+  "public/ui/watermark-controller.ts": {
+    "host": 3
+  },
+  "stores/comments-store.ts": {
+    "host": 1,
+    "handles": 1,
+    "reviewBridge": 3
+  },
+  "SuperDoc.vue": {
+    "host": 1,
+    "handles": 4,
+    "editCommands": 3,
+    "reviewBridge": 4,
+    "firstParty": 13
+  }
+}

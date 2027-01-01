@@ -1,0 +1,190 @@
+import type { Line, LineSegment, Run } from '@superdoc/contracts';
+import { underlineThicknessPx } from './text-run.js';
+
+type UnderlinePaintRun = {
+  underline?: {
+    style?: string;
+    color?: string;
+  } | null;
+  fontSize?: number;
+  color?: string;
+};
+
+type UnderlineSource = Run | UnderlinePaintRun;
+
+const getRunUnderline = (run: UnderlineSource): UnderlinePaintRun['underline'] =>
+  'underline' in run ? (run.underline as UnderlinePaintRun['underline']) : undefined;
+
+const getRunFontSize = (run: UnderlineSource): number =>
+  'fontSize' in run && typeof run.fontSize === 'number' ? run.fontSize : 16;
+
+const getRunColor = (run: UnderlineSource): string | undefined =>
+  'color' in run && typeof run.color === 'string' ? run.color : undefined;
+
+const isVanishedRun = (run: UnderlineSource): boolean => 'vanish' in run && run.vanish === true;
+
+export const underlineStyleForRun = (run: UnderlineSource): string | undefined =>
+  getRunUnderline(run)?.style ?? 'single';
+
+export const canPaintUnderlineAsBorder = (run: UnderlineSource): boolean => {
+  if (isVanishedRun(run)) return false;
+  if (!getRunUnderline(run)) return false;
+  const style = underlineStyleForRun(run);
+  return style !== 'none' && style !== 'words';
+};
+
+export const canPaintUnderlineOverlay = (run: UnderlineSource): boolean => {
+  if (!canPaintUnderlineAsBorder(run)) return false;
+  const style = underlineStyleForRun(run);
+  return style === 'single' || style === 'double' || style === 'dotted' || style === 'dashed';
+};
+
+export const underlineBorderForRun = (run: UnderlineSource): string | undefined => {
+  if (!canPaintUnderlineAsBorder(run)) return undefined;
+
+  const underlineStyle = underlineStyleForRun(run);
+  const borderStyle =
+    underlineStyle === 'double' || underlineStyle === 'dotted' || underlineStyle === 'dashed'
+      ? underlineStyle
+      : 'solid';
+  const underlineColor = getRunUnderline(run)?.color ?? getRunColor(run) ?? '#000000';
+  const fontSize = getRunFontSize(run);
+  return `${underlineThicknessPx(fontSize)}px ${borderStyle} ${underlineColor}`;
+};
+
+export const renderInlineTabRun = (
+  run: Extract<Run, { kind: 'tab' }>,
+  line: Line,
+  doc: Document,
+  layoutEpoch: number,
+  styleId?: string,
+  paintUnderline = true,
+  tabWidthFromCache?: number,
+): HTMLElement => {
+  const tabEl = doc.createElement('span');
+  tabEl.classList.add('superdoc-tab');
+
+  if (run.vanish === true) {
+    tabEl.setAttribute('aria-hidden', 'true');
+    tabEl.style.display = 'inline-block';
+    tabEl.style.width = '0px';
+    tabEl.style.height = '0px';
+    tabEl.style.overflow = 'hidden';
+    if (styleId) {
+      tabEl.setAttribute('styleid', styleId);
+    }
+    if (run.pmStart != null) tabEl.dataset.pmStart = String(run.pmStart);
+    if (run.pmEnd != null) tabEl.dataset.pmEnd = String(run.pmEnd);
+    tabEl.dataset.layoutEpoch = String(layoutEpoch);
+    return tabEl;
+  }
+
+  const tabWidth = tabWidthFromCache ?? run.width ?? 48;
+
+  tabEl.style.display = 'inline-block';
+  tabEl.style.width = `${tabWidth}px`;
+  const shouldPaintUnderline = paintUnderline && canPaintUnderlineAsBorder(run);
+  if (shouldPaintUnderline) {
+    tabEl.style.height = `${underlineOffsetFromLineTop(line, getRunFontSize(run))}px`;
+    tabEl.style.verticalAlign = 'top';
+  } else {
+    tabEl.style.height = `${line.lineHeight}px`;
+    tabEl.style.verticalAlign = 'bottom';
+  }
+
+  if (shouldPaintUnderline) {
+    applyTabUnderlineBorder(tabEl, run);
+  }
+
+  if (styleId) {
+    tabEl.setAttribute('styleid', styleId);
+  }
+  if (run.pmStart != null) tabEl.dataset.pmStart = String(run.pmStart);
+  if (run.pmEnd != null) tabEl.dataset.pmEnd = String(run.pmEnd);
+  tabEl.dataset.layoutEpoch = String(layoutEpoch);
+
+  return tabEl;
+};
+
+export const renderPositionedTabRun = (
+  run: Extract<Run, { kind: 'tab' }>,
+  line: Line,
+  doc: Document,
+  layoutEpoch: number,
+  tabStartX: number,
+  indentOffset: number,
+  immediateNextSegment?: LineSegment,
+  styleId?: string,
+  paintUnderline = true,
+  tabWidthFromCache?: number,
+): { element: HTMLElement; tabEndX: number; actualTabWidth: number } => {
+  if (run.vanish === true) {
+    const tabEl = doc.createElement('span');
+    tabEl.classList.add('superdoc-tab');
+    tabEl.setAttribute('aria-hidden', 'true');
+    tabEl.style.position = 'absolute';
+    tabEl.style.left = `${tabStartX + indentOffset}px`;
+    tabEl.style.top = '0px';
+    tabEl.style.width = '0px';
+    tabEl.style.height = '0px';
+    tabEl.style.overflow = 'hidden';
+    tabEl.style.pointerEvents = 'none';
+    if (styleId) {
+      tabEl.setAttribute('styleid', styleId);
+    }
+    if (run.pmStart != null) tabEl.dataset.pmStart = String(run.pmStart);
+    if (run.pmEnd != null) tabEl.dataset.pmEnd = String(run.pmEnd);
+    tabEl.dataset.layoutEpoch = String(layoutEpoch);
+    return { element: tabEl, tabEndX: tabStartX, actualTabWidth: 0 };
+  }
+
+  const measuredTabEndX = tabStartX + (tabWidthFromCache ?? run.width ?? 0);
+  const tabEndX = immediateNextSegment?.precedingTabEndX ?? immediateNextSegment?.x ?? measuredTabEndX;
+  const actualTabWidth = tabEndX - tabStartX;
+
+  const tabEl = doc.createElement('span');
+  tabEl.classList.add('superdoc-tab');
+  tabEl.style.position = 'absolute';
+  tabEl.style.left = `${tabStartX + indentOffset}px`;
+  tabEl.style.top = '0px';
+  tabEl.style.width = `${actualTabWidth}px`;
+  const shouldPaintUnderline = paintUnderline && canPaintUnderlineAsBorder(run);
+  tabEl.style.height = shouldPaintUnderline
+    ? `${underlineOffsetFromLineTop(line, getRunFontSize(run))}px`
+    : `${line.lineHeight}px`;
+  tabEl.style.display = 'inline-block';
+  tabEl.style.pointerEvents = 'none';
+  tabEl.style.zIndex = '1';
+
+  if (shouldPaintUnderline) {
+    applyTabUnderlineBorder(tabEl, run);
+  } else {
+    tabEl.style.visibility = 'hidden';
+  }
+
+  if (styleId) {
+    tabEl.setAttribute('styleid', styleId);
+  }
+  if (run.pmStart != null) tabEl.dataset.pmStart = String(run.pmStart);
+  if (run.pmEnd != null) tabEl.dataset.pmEnd = String(run.pmEnd);
+  tabEl.dataset.layoutEpoch = String(layoutEpoch);
+
+  return { element: tabEl, tabEndX, actualTabWidth };
+};
+
+export const underlineOffsetFromLineTop = (line: Line, fallbackFontSize = 16): number => {
+  const missingMetrics = line.ascent === 0 && line.descent === 0;
+  const fontSize = Number.isFinite(fallbackFontSize) && fallbackFontSize > 0 ? fallbackFontSize : 16;
+  const ascent = missingMetrics ? fontSize * 0.8 : line.ascent;
+  const descent = missingMetrics ? fontSize * 0.2 : line.descent;
+  const halfLeading = Math.max(0, (line.lineHeight - ascent - descent) / 2);
+  const baselineFromTop = halfLeading + ascent;
+  const underlineGap = Math.min(descent, line.lineHeight * 0.08);
+  return baselineFromTop + underlineGap;
+};
+
+const applyTabUnderlineBorder = (tabEl: HTMLElement, run: Extract<Run, { kind: 'tab' }>): void => {
+  const border = underlineBorderForRun(run);
+  if (!border) return;
+  tabEl.style.borderBottom = border;
+};

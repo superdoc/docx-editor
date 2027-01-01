@@ -1,0 +1,731 @@
+import type { TablePresetId } from '../tables/table-style-presets.js';
+import type { SelectionTarget } from './address.js';
+import type {
+  BlockNodeAddress,
+  TableAddress,
+  TableCellAddress,
+  TableOrCellAddress,
+  TableOrRowAddress,
+  TableRowAddress,
+} from './base.js';
+import type { ReceiptFailure, ReceiptInsert, ReceiptSuccess } from './receipt.js';
+
+/**
+ * Locates a table by either a resolved block address or a raw node ID.
+ * Used as the base locator for table-scoped operations.
+ */
+export interface TableLocator {
+  target?: TableAddress;
+  nodeId?: string;
+}
+
+/**
+ * Locates a table row. Identical shape to {@link TableLocator} when the
+ * target/nodeId already points at a row node.
+ */
+export interface RowLocator {
+  target?: TableRowAddress;
+  nodeId?: string;
+}
+
+/**
+ * Locates a table cell. Identical shape to {@link TableLocator} when the
+ * target/nodeId already points at a cell node.
+ */
+export interface CellLocator {
+  target?: TableCellAddress;
+  nodeId?: string;
+}
+
+/**
+ * Locates either a table or one of its rows.
+ * Used by row operations that support both direct row targets and table+rowIndex mode.
+ */
+export interface TableOrRowLocator {
+  target?: TableOrRowAddress;
+  nodeId?: string;
+}
+
+/**
+ * Locates either a table or one of its cells.
+ * Used by operations that can target the whole table or a specific cell.
+ */
+export interface TableOrCellLocator {
+  target?: TableOrCellAddress;
+  nodeId?: string;
+}
+
+/**
+ * Locates a row by its index within a specific table.
+ * Uses the standard {@link TableLocator} fields (target/nodeId) to identify
+ * the table, plus a positional `rowIndex` to select the row within it.
+ */
+export interface TableScopedRowLocator extends TableLocator {
+  rowIndex: number;
+}
+
+/**
+ * Locates a column by its index within a specific table.
+ * Uses the standard {@link TableLocator} fields (target/nodeId) to identify
+ * the table, plus a positional `columnIndex` to select the column within it.
+ */
+export interface TableScopedColumnLocator extends TableLocator {
+  columnIndex: number;
+}
+
+/**
+ * Locates a cell by row and column index within a specific table.
+ * Uses the standard {@link TableLocator} fields (target/nodeId) to identify
+ * the table, plus positional indices to select the cell within it.
+ */
+export interface TableScopedCellLocator extends TableLocator {
+  rowIndex: number;
+  columnIndex: number;
+}
+
+/**
+ * Defines a rectangular range of cells for merge/unmerge operations.
+ * Uses the standard {@link TableLocator} fields (target/nodeId) to identify
+ * the table, plus start/end coordinates defining the range.
+ */
+export interface MergeRangeLocator extends TableLocator {
+  start: { rowIndex: number; columnIndex: number };
+  end: { rowIndex: number; columnIndex: number };
+}
+
+/**
+ * Where to place a table relative to an existing block in the document.
+ * Shared by `tables.move`'s `destination` and `create.table`'s `at` (see
+ * {@link TableCreateLocation} for the create-only `inParagraph` extension —
+ * moving an existing table in place of a paragraph split isn't supported).
+ */
+export type TableAnchorLocation =
+  | { kind: 'documentStart' }
+  | { kind: 'documentEnd' }
+  | { kind: 'before'; target: BlockNodeAddress }
+  | { kind: 'after'; target: BlockNodeAddress }
+  | { kind: 'before'; nodeId: string }
+  | { kind: 'after'; nodeId: string };
+
+/**
+ * Where to place a newly-created table in the document. Extends
+ * {@link TableAnchorLocation} with a create-only `inParagraph` kind.
+ */
+export type TableCreateLocation =
+  | TableAnchorLocation
+  | {
+      kind: 'inParagraph';
+      target: BlockNodeAddress;
+      offset: number;
+      coordinateSpace?: 'visible' | 'tracked';
+    };
+
+/**
+ * Generic success result for table mutation operations.
+ *
+ * For non-destructive table-targeted mutations, `table` is the canonical
+ * post-mutation table reference. Use `table.nodeId` to target the same table
+ * in subsequent operations: no intermediate `find()` needed.
+ *
+ * `table` is `undefined` for destructive operations (delete, convertToText)
+ * and in rare cases where post-mutation re-resolution fails.
+ */
+export interface TableMutationSuccess {
+  success: true;
+  appliedChangeMode?: 'direct' | 'tracked';
+  table?: TableAddress;
+  trackedChangeRefs?: ReceiptInsert[];
+}
+
+/**
+ * Generic failure result for table mutation operations.
+ */
+export interface TableMutationFailure {
+  success: false;
+  failure: ReceiptFailure;
+}
+
+/**
+ * Discriminated union returned by most table mutation operations.
+ */
+export type TableMutationResult = TableMutationSuccess | TableMutationFailure;
+
+export interface TablePropertyMutationSuccess extends TableMutationSuccess {
+  updated?: ReceiptSuccess['updated'];
+  remappedRefs?: ReceiptSuccess['remappedRefs'];
+}
+
+export type TablePropertyMutationResult = TablePropertyMutationSuccess | TableMutationFailure;
+
+export interface CreateTableInput {
+  rows: number;
+  columns: number;
+  at?: TableCreateLocation;
+}
+
+export interface CreateTableSuccessResult {
+  success: true;
+  appliedChangeMode?: 'direct' | 'tracked';
+  table: TableAddress;
+  trackedChangeRefs?: ReceiptInsert[];
+}
+
+export type CreateTableResult = CreateTableSuccessResult | TableMutationFailure;
+
+export type ConvertFromTextDelimiter = 'tab' | 'comma' | 'paragraph' | { custom: string };
+
+export interface TablesConvertFromTextInput {
+  target?: BlockNodeAddress | SelectionTarget;
+  nodeId?: string;
+  delimiter?: ConvertFromTextDelimiter;
+  columns?: number;
+  inferColumns?: boolean;
+}
+
+export interface TablesMoveInput extends TableLocator {
+  destination: TableAnchorLocation;
+}
+
+export type TablesSplitInput = TableScopedRowLocator;
+
+export interface TablesConvertToTextInput extends TableLocator {
+  delimiter?: 'tab' | 'comma' | 'paragraph';
+}
+
+export type TableAutoFitMode = 'fixedWidth' | 'fitContents' | 'fitWindow';
+export type TableAlignment = 'left' | 'center' | 'right';
+export type TableDirection = 'ltr' | 'rtl';
+export type TablePreferredWidthType = 'auto' | 'dxa' | 'pct';
+export type TablePreferredWidthReadType = TablePreferredWidthType;
+
+export interface TableRowWidthSpec {
+  value: number;
+  type: TablePreferredWidthType;
+}
+
+export interface TablesSetLayoutInput extends TableLocator {
+  /**
+   * Preferred table width, in the unit set by `preferredWidthType`: `dxa` counts twentieths of a point
+   * (1440 is 1 inch), `pct` counts fiftieths of 1% (5000 is 100%). Ignored when `autoFitMode` is `fitWindow`.
+   */
+  preferredWidth?: number;
+  /**
+   * Unit of `preferredWidth`. Defaults to `dxa`.
+   *
+   * - `auto` writes `<w:tblW w:w="0" w:type="auto"/>` and takes no
+   *   `preferredWidth`, allowing fixed-layout tables whose overall width
+   *   remains automatic while column widths are authored separately.
+   * - `dxa` writes a width in twentieths of a point.
+   * - `pct` writes a width in fiftieths of 1% (5000 is 100%).
+   *
+   * When omitted, existing adapter behavior determines the fallback width encoding.
+   */
+  preferredWidthType?: TablePreferredWidthType;
+  alignment?: TableAlignment;
+  /**
+   * Left indent of the table from the text margin, in points, from -1584 to 1584 (22 inches either way). Negative
+   * values move the table into the margin.
+   * `0` removes the table's own indent, or writes an explicit zero when its table style sets one.
+   * `null` removes the table's own indent so the indent from its table style, or the default table style, applies
+   * again.
+   */
+  leftIndentPt?: number | null;
+  autoFitMode?: TableAutoFitMode;
+  tableDirection?: TableDirection;
+}
+
+export type RowInsertPosition = 'above' | 'below';
+
+type DirectRowTargetLocator = { target: TableRowAddress; nodeId?: never };
+
+export type TablesInsertRowInput =
+  | (TableScopedRowLocator & { position: RowInsertPosition; count?: number })
+  | (DirectRowTargetLocator & { position: RowInsertPosition; count?: number })
+  | (TableLocator & { rowIndex?: never; position?: RowInsertPosition; count?: number });
+
+export type TablesDeleteRowInput = DirectRowTargetLocator | TableScopedRowLocator;
+
+export type TableRowMoveDestination =
+  | { kind: 'first' }
+  | { kind: 'last' }
+  | { kind: 'before'; rowIndex: number }
+  | { kind: 'after'; rowIndex: number }
+  | { kind: 'before'; target: TableRowAddress }
+  | { kind: 'after'; target: TableRowAddress }
+  | { kind: 'before'; nodeId: string }
+  | { kind: 'after'; nodeId: string };
+
+export type TablesMoveRowInput = (DirectRowTargetLocator | TableScopedRowLocator) & {
+  destination: TableRowMoveDestination;
+};
+
+export type TablesSetRowHeightInput =
+  | (TableScopedRowLocator & { heightPt: number; rule?: 'atLeast' | 'exact' | 'auto' })
+  | (DirectRowTargetLocator & { heightPt: number; rule?: 'atLeast' | 'exact' | 'auto' });
+
+/** Uses {@link TableLocator} directly as input. */
+export type TablesDistributeRowsInput = TableLocator;
+
+export type TablesSetRowOptionsInput =
+  | (TableScopedRowLocator & {
+      allowBreakAcrossPages?: boolean;
+      repeatHeader?: boolean;
+      gridBefore?: number;
+      wBefore?: TableRowWidthSpec;
+      gridAfter?: number;
+      wAfter?: TableRowWidthSpec;
+    })
+  | (DirectRowTargetLocator & {
+      allowBreakAcrossPages?: boolean;
+      repeatHeader?: boolean;
+      gridBefore?: number;
+      wBefore?: TableRowWidthSpec;
+      gridAfter?: number;
+      wAfter?: TableRowWidthSpec;
+    });
+
+/**
+ * Column insertion position.
+ * - `left` / `right` insert relative to `columnIndex`.
+ * - `first` / `last` are shortcuts: insert at column 0 or after the last column.
+ * - When `columnIndex` is omitted with `left` / `right`, behavior matches
+ *   `first` / `last` (LLM-friendly: "right" without a target column means
+ *   "rightmost").
+ */
+export type ColumnInsertPosition = 'left' | 'right' | 'first' | 'last';
+
+export type TablesInsertColumnInput =
+  | (TableScopedColumnLocator & { position: 'left' | 'right'; count?: number })
+  | (TableLocator & { position: ColumnInsertPosition; columnIndex?: never; count?: number });
+
+export type TablesDeleteColumnInput = TableScopedColumnLocator;
+
+export interface TablesSetColumnWidthInput extends TableScopedColumnLocator {
+  widthPt: number;
+}
+
+export interface TablesDistributeColumnsInput extends TableLocator {
+  columnRange?: { start: number; end: number };
+}
+
+/**
+ * Column move destination. Unlike {@link TableRowMoveDestination}, there is
+ * no `target`/`nodeId` form — columns have no stable node-id address today
+ * (only a positional `columnIndex`), so a move destination is always
+ * expressed by index.
+ */
+export type TableColumnMoveDestination =
+  | { kind: 'first' }
+  | { kind: 'last' }
+  | { kind: 'before'; columnIndex: number }
+  | { kind: 'after'; columnIndex: number };
+
+export type TablesMoveColumnInput = TableScopedColumnLocator & {
+  destination: TableColumnMoveDestination;
+};
+
+export type CellInsertMode = 'shiftRight' | 'shiftDown';
+export type CellDeleteMode = 'shiftLeft' | 'shiftUp';
+
+export interface TablesInsertCellInput extends CellLocator {
+  mode: CellInsertMode;
+}
+
+export interface TablesDeleteCellInput extends CellLocator {
+  mode: CellDeleteMode;
+}
+
+export type TablesMergeCellsInput = MergeRangeLocator & { keepAllContent?: boolean };
+
+export type TablesUnmergeCellsInput = CellLocator | TableScopedCellLocator;
+
+export interface TablesSplitCellInput extends CellLocator {
+  rows: number;
+  columns: number;
+}
+
+export interface TablesSetCellPropertiesInput extends CellLocator {
+  preferredWidthPt?: number;
+  preferredWidthType?: TablePreferredWidthType;
+  verticalAlign?: 'top' | 'center' | 'bottom';
+  wrapText?: boolean;
+  fitText?: boolean;
+}
+
+/**
+ * Replace the text content of a single cell with a single paragraph holding
+ * `text` (plain text only). Accepts either a direct cell locator or a
+ * table-scoped locator (table + rowIndex + columnIndex). Cell properties
+ * (vAlign, shading, borders, colspan/rowspan) are preserved.
+ */
+export type TablesSetCellTextInput = (CellLocator & { text: string }) | (TableScopedCellLocator & { text: string });
+
+export type SortDirection = 'ascending' | 'descending';
+export type SortType = 'text' | 'number' | 'date';
+
+export interface TablesSortKey {
+  columnIndex: number;
+  direction: SortDirection;
+  type: SortType;
+}
+
+export interface TablesSortInput extends TableLocator {
+  keys: [TablesSortKey, ...TablesSortKey[]];
+  skipHeaderRows?: number;
+}
+
+export interface TablesSetAltTextInput extends TableLocator {
+  title?: string;
+  description?: string;
+}
+
+export interface TablesSetStyleInput extends TableLocator {
+  styleId?: string;
+}
+
+export type TablesClearStyleInput = TableLocator;
+
+export type TableStyleOptionFlag =
+  | 'headerRow'
+  | 'lastRow'
+  | 'totalRow'
+  | 'firstColumn'
+  | 'lastColumn'
+  | 'bandedRows'
+  | 'bandedColumns';
+
+export interface TablesSetStyleOptionInput extends TableLocator {
+  flag: TableStyleOptionFlag;
+  enabled: boolean;
+}
+
+/** Border spec for a single edge. Values are raw OOXML (line style, color). */
+export interface TableBorderSpec {
+  /** Raw OOXML `ST_Border` value (e.g., `single`, `double`, `dotted`). */
+  lineStyle: string;
+  /** Border weight in points. Must be positive (0 is rejected). */
+  lineWeightPt: number;
+  /** Uppercase hex without `#` (e.g., `000000`), or `auto`. */
+  color: string;
+}
+
+export interface TableMargins {
+  topPt: number;
+  rightPt: number;
+  bottomPt: number;
+  leftPt: number;
+}
+
+/** Omitted flag = leave unchanged. */
+export interface TableStyleOptionsPatch {
+  headerRow?: boolean;
+  lastRow?: boolean;
+  /** @deprecated Use `lastRow` instead. */
+  totalRow?: boolean;
+  firstColumn?: boolean;
+  lastColumn?: boolean;
+  bandedRows?: boolean;
+  bandedColumns?: boolean;
+}
+
+/**
+ * Per-edge border patch for writes.
+ * - `null` = clear this edge (write explicit "no border")
+ * - Omitted = leave this edge unchanged
+ */
+export interface TableBorderPatch {
+  top?: TableBorderSpec | null;
+  bottom?: TableBorderSpec | null;
+  left?: TableBorderSpec | null;
+  right?: TableBorderSpec | null;
+  insideH?: TableBorderSpec | null;
+  insideV?: TableBorderSpec | null;
+}
+
+/** Absent key = no direct formatting for this flag. */
+export interface TableStyleOptionsState {
+  headerRow?: boolean;
+  lastRow?: boolean;
+  firstColumn?: boolean;
+  lastColumn?: boolean;
+  bandedRows?: boolean;
+  bandedColumns?: boolean;
+}
+
+/**
+ * Three states per edge:
+ * - Absent key = no direct formatting on this edge
+ * - `null` = explicit direct clear (overrides style-inherited borders)
+ * - `TableBorderSpec` = explicit direct border spec
+ */
+export interface TableBorderState {
+  top?: TableBorderSpec | null;
+  bottom?: TableBorderSpec | null;
+  left?: TableBorderSpec | null;
+  right?: TableBorderSpec | null;
+  insideH?: TableBorderSpec | null;
+  insideV?: TableBorderSpec | null;
+}
+
+/** Absent key = no direct formatting for this side. */
+export interface TableMarginsState {
+  topPt?: number;
+  rightPt?: number;
+  bottomPt?: number;
+  leftPt?: number;
+}
+
+/**
+ * Apply a table style and/or style options in one call.
+ * At least one of `styleId` or `styleOptions` is required.
+ */
+export interface TablesApplyStyleInput extends TableLocator {
+  /** Table style ID. Not validated against the style catalog. */
+  styleId?: string;
+  /** Style option flags to merge into `tblLook`. Omitted flags are left unchanged. */
+  styleOptions?: TableStyleOptionsPatch;
+}
+
+/** Target set for the `applyTo` mode of `setBorders`. */
+export type TableBorderApplyTo =
+  | 'all'
+  | 'outside'
+  | 'inside'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+  | 'insideH'
+  | 'insideV';
+
+/**
+ * Set borders on a table. Two modes:
+ * - `applyTo`: apply one border spec (or `null` to clear) to a named target set
+ * - `edges`: apply a per-edge patch
+ */
+export type TablesSetBordersInput =
+  | (TableLocator & {
+      mode: 'applyTo';
+      applyTo: TableBorderApplyTo;
+      border: TableBorderSpec | null;
+    })
+  | (TableLocator & {
+      mode: 'edges';
+      edges: TableBorderPatch;
+    });
+
+/**
+ * Set table-level default cell margins and/or cell spacing.
+ * At least one of `defaultCellMargins` or `cellSpacingPt` is required.
+ */
+export interface TablesSetTableOptionsInput extends TableLocator {
+  /** All four sides required when present. */
+  defaultCellMargins?: TableMargins;
+  /** Non-negative number, or `null` to clear. */
+  cellSpacingPt?: number | null;
+}
+
+export type TablePresetName = TablePresetId;
+
+export interface TablesApplyPresetInput extends TableLocator {
+  preset: TablePresetName;
+  accentColor?: string;
+  styleOptions?: TableStyleOptionsPatch;
+}
+
+export type BorderEdge = 'top' | 'bottom' | 'left' | 'right' | 'insideH' | 'insideV' | 'diagonalDown' | 'diagonalUp';
+
+export interface TablesSetBorderInput {
+  target?: TableOrCellAddress;
+  nodeId?: string;
+  edge: BorderEdge;
+  lineStyle: string;
+  lineWeightPt: number;
+  color: string;
+}
+
+export interface TablesClearBorderInput {
+  target?: TableOrCellAddress;
+  nodeId?: string;
+  edge: BorderEdge;
+}
+
+export type BorderPreset = 'box' | 'all' | 'none' | 'grid' | 'custom';
+
+export interface TablesApplyBorderPresetInput extends TableLocator {
+  preset: BorderPreset;
+}
+
+export interface TablesSetShadingInput {
+  target?: TableOrCellAddress;
+  nodeId?: string;
+  /** Hex color (no `#`), `'auto'`, or `null` to clear (delegates to clearShading). */
+  color: string | null;
+}
+
+export interface TablesClearShadingInput {
+  target?: TableOrCellAddress;
+  nodeId?: string;
+}
+
+export interface TablesSetTablePaddingInput extends TableLocator {
+  topPt: number;
+  rightPt: number;
+  bottomPt: number;
+  leftPt: number;
+}
+
+export interface TablesSetCellPaddingInput extends CellLocator {
+  topPt?: number;
+  rightPt?: number;
+  bottomPt?: number;
+  leftPt?: number;
+}
+
+export interface TablesSetCellSpacingInput extends TableLocator {
+  spacingPt: number;
+}
+
+export type TablesClearCellSpacingInput = TableLocator;
+
+/** Input for `tables.getStyles`: document-level query, no locator needed. */
+export type TablesGetStylesInput = Record<string, never>;
+
+/** Per-style metadata returned by `tables.getStyles`. */
+export interface TableStyleInfo {
+  id: string;
+  name: string | null;
+  basedOn: string | null;
+  isDefault: boolean;
+  isCustom: boolean;
+  uiPriority: number | null;
+  hidden: boolean;
+  quickFormat: boolean;
+  conditionalRegions: string[];
+}
+
+/** Output for `tables.getStyles`. */
+export interface TablesGetStylesOutput {
+  explicitDefaultStyleId: string | null;
+  effectiveDefaultStyleId: string | null;
+  effectiveDefaultSource: string;
+  styles: TableStyleInfo[];
+}
+
+/** Input for `tables.setDefaultStyle`. */
+export interface TablesSetDefaultStyleInput {
+  styleId: string;
+}
+
+/** Input for `tables.clearDefaultStyle`. */
+export type TablesClearDefaultStyleInput = Record<string, never>;
+
+/** Input for `tables.get`: locates a single table. */
+export type TablesGetInput = TableLocator;
+
+/** Output for `tables.get`: table structure with stable refs. */
+export interface TablesGetOutput {
+  nodeId: string;
+  address: TableAddress;
+  rows: number;
+  columns: number;
+}
+
+/** Input for `tables.getCells`: locates a table and optionally filters cells. */
+export interface TablesGetCellsInput extends TableLocator {
+  /** Optional row filter. */
+  rowIndex?: number;
+  /** Optional column filter. */
+  columnIndex?: number;
+}
+
+/** Per-cell info with stable ref for write handoff. */
+export interface TableCellInfo {
+  /** First paragraph in this cell, when the engine exposes paragraph identities. */
+  firstParagraphNodeId?: string;
+  /** Shorthand cell identifier: convenient for logging, Map keys, and display. */
+  nodeId: string;
+  /** Mutation-ready address: pass directly as `target` in follow-up cell operations. */
+  address: TableCellAddress;
+  rowIndex: number;
+  columnIndex: number;
+  colspan: number;
+  rowspan: number;
+}
+
+/** Output for `tables.getCells`. */
+export interface TablesGetCellsOutput {
+  nodeId: string;
+  address: TableAddress;
+  cells: TableCellInfo[];
+}
+
+/** Input for `tables.getProperties`: locates a single table. */
+export interface TablesGetPropertiesInput extends TableLocator {
+  /** Include `resolved` values that apply after the table style and the default table style. Default false. */
+  includeResolved?: boolean;
+}
+
+/** Values of `tables.getProperties` after inheritance. Present with `includeResolved`. */
+export interface TablesGetPropertiesResolved {
+  /**
+   * Left indent in points that applies to the table: its own `tblInd`, else the indent from its table style
+   * (following `basedOn`), else `0`. A table that names no table style, or one the document does not define, uses
+   * the default table style. A `tblInd` of its own with a `w:type` other than `dxa` (such as `pct`) counts as `0`,
+   * and a style indent counts only as a plain number of twentieths of a point with `w:type="dxa"`, matching where
+   * SuperDoc draws the table.
+   *
+   * This is the value stored in the document, not where Word draws the left border. In documents with
+   * `compatibilityMode` below 15, Word measures the indent to the text of the first cell, so the border sits further
+   * left by the left cell margin.
+   */
+  leftIndentPt: number;
+}
+
+/**
+ * Output for `tables.getProperties`: table layout/style metadata.
+ *
+ * All fields reflect **direct formatting only**. Properties inherited from
+ * the table style are not included: use `styleId` and `styleOptions` to
+ * determine which style is active, and `includeResolved` for the values in
+ * `resolved`.
+ */
+export interface TablesGetPropertiesOutput {
+  nodeId: string;
+  address: TableAddress;
+  rows?: Array<{
+    rowIndex: number;
+    heightPt?: number;
+    heightRule?: 'atLeast' | 'exact' | 'auto';
+  }>;
+  columns?: Array<{
+    columnIndex: number;
+    widthPt?: number;
+  }>;
+  styleId?: string;
+  alignment?: TableAlignment;
+  direction?: TableDirection;
+  /**
+   * Table preferred width in twips (1/1440 of an inch, 1/20 of a point).
+   * Only present for `fixedWidth` tables. Absent when `autoFitMode` is `fitWindow`.
+   */
+  preferredWidth?: number;
+  /** The encoded OOXML width type when direct table width formatting is present. */
+  preferredWidthType?: TablePreferredWidthReadType;
+  autoFitMode?: TableAutoFitMode;
+  /** Absent when `tblLook` has no direct formatting. Only explicitly stored flags are emitted. */
+  styleOptions?: TableStyleOptionsState;
+  /** Absent when no direct border formatting exists. Three states per edge (see `TableBorderState`). */
+  borders?: TableBorderState;
+  /** Default cell margins in points. Only sides with explicit direct formatting are included. */
+  defaultCellMargins?: TableMarginsState;
+  /** Cell spacing in points. `0` is explicit; absent = no direct formatting. */
+  cellSpacingPt?: number;
+  /**
+   * The table's own left indent (`tblInd`) in points, measured from the text margin. Absent when the table has no
+   * `tblInd` of its own, even when its table style sets one; use `resolved.leftIndentPt` for the indent that applies.
+   */
+  leftIndentPt?: number;
+  /** Values after inheritance from the table style and the default table style. Present with `includeResolved`. */
+  resolved?: TablesGetPropertiesResolved;
+}

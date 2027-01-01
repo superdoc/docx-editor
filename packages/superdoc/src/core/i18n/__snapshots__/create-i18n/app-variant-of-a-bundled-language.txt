@@ -1,0 +1,9 @@
+options: {"locale":"pt-PT","translations":{"pt-PT":{"toolbar.bold":"Negrito (PT)"},"pt-BR":{"toolbar.italic":"Itálico (BR)"}}}
+locale: pt-PT
+lang: pt-PT
+lookup toolbar.bold: Negrito (PT)
+lookup toolbar.italic: Itálico (BR)
+lookup contextMenu.copy: Copiar
+lookup tableProperties.title: Propriedades da Tabela
+warnings:
+  [SuperDoc] translations["pt-PT"] has no text for "toolbar.italic", "contextMenu.copy", "tableProperties.title"; showing the pt-BR text.

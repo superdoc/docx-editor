@@ -1,0 +1,307 @@
+---
+title: Core action reference
+navTitle: Action reference
+description: The arguments, selectors, placements, and receipts behind superdoc_inspect and superdoc_perform_action.
+---
+
+{/* Media decision: none. This is a lookup page; the operation lifecycle is drawn in the Document API mental model. */}
+
+The `core` preset advertises two tools. `superdoc_inspect` reads a deterministic snapshot. `superdoc_perform_action` runs one named action with flat arguments and returns a receipt. This page documents both from the action registry in `@superdoc/sdk`, and the same definitions are served over MCP under `MCP_PRESET=core`.
+
+The [full preset](/agents/build/full-preset) advertises the same two tools, adds four helper actions to `superdoc_perform_action`, and adds two tools for the rest of the Document API.
+
+The registry changes across SDK releases without changing the preset id. Pin the SDK version when your integration depends on a specific action set, and read the advertised schema after upgrading:
+
+```ts
+import { getToolCatalog } from '@superdoc/sdk';
+
+const catalog = await getToolCatalog('core');
+const performAction = catalog.tools.find((tool) => tool.toolName === 'superdoc_perform_action');
+console.log(performAction?.inputSchema);
+```
+
+## superdoc_inspect
+
+Every argument is optional. Prefer the narrowest call that answers the question, because the result lives in conversation history for the rest of the run.
+
+| Argument                                                        | Effect                                                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `countsOnly`                                                    | Return counts only. The cheapest orientation call                                                           |
+| `includeDomains`                                                | Limit the snapshot to the listed domains                                                                    |
+| `blockNodeTypes`                                                | Only blocks of these node types, for example `["heading"]`                                                  |
+| `findText`, `findLimit`                                         | Scan the whole document server-side, report matching blocks, and center the block window on the first match |
+| `blockOffset`, `blockLimit`                                     | A contiguous window of blocks. Ordinals are absolute, so windows line up across calls                       |
+| `omitEmptyBlocks`, `dropTextPreview`, `blockTextLimit`          | Trim the payload of a reading pass                                                                          |
+| `includeListItemRuns`, `listItemRunsLimit`                      | Inline formatting runs on list items. On by default; pass `false` for a pure read                           |
+| `includeBlockRuns`, `blockRunsLimit`                            | Inline formatting runs on body blocks. Off by default. Pair with a narrow block window                      |
+| `includeTableCellRuns`, `tableCellRunsLimit`                    | Inline formatting runs on table cells. Off by default                                                       |
+| `listLimit`, `tableLimit`, `commentLimit`, `trackedChangeLimit` | Cap the entries returned for each domain                                                                    |
+
+Domains: `blocks`, `lists`, `tables`, `comments`, `trackedChanges`, `sections`, `headerFooters`, `styles`, `contentControls`, `fields`, `hyperlinks`, `bookmarks`, `permissionRanges`, `images`.
+
+Every ordinal in a snapshot is 1-based, and selectors accept the same values. Use `findText` to locate a heading or phrase in a long document instead of paging through windows.
+
+## Selectors
+
+Actions that operate on a block take a `selector`. Batch actions take `selectors[]`.
+
+| Selector    | Shape                                                                                   | Use when                                                     |
+| ----------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Node id     | `{ kind: "nodeId", nodeId }`                                                            | You have a `nodeId` from an inspect. The most precise choice |
+| Ordinal     | `{ kind: "ordinal", ordinalKind, value }`                                               | "The third paragraph" or "the second table"                  |
+| Text search | `{ kind: "textSearch", terms: [...], match?, occurrence?, caseSensitive?, nodeTypes? }` | You know the wording but not the position                    |
+| Table cell  | `{ kind: "tableCell", tableOrdinal, rowIndex, columnIndex }`                            | Cell-scoped edits                                            |
+| Relative    | `{ kind: "relative", position: "before" \| "after", target: <selector> }`               | "The paragraph after the heading called X"                   |
+
+`ordinalKind` is one of `blockOrdinal`, `paragraphOrdinal`, `bodyParagraphOrdinal`, `headingOrdinal`, `listOrdinal`, `tableOrdinal`, or `sectionOrdinal`. `match` on a text search is `all` or `any`, and `nodeTypes` narrows to `paragraph`, `heading`, or `listItem`.
+
+## Placement
+
+Actions that insert content take a `placement`:
+
+```json
+{ "at": "document_end" }
+{ "at": "document_start" }
+{ "at": "after", "selector": { "kind": "textSearch", "terms": ["Definitions"] } }
+{ "at": "before", "selector": { "kind": "nodeId", "nodeId": "p42" } }
+```
+
+## changeMode
+
+Actions that accept `changeMode` record the edit as a tracked change when it is `"tracked"` and edit directly otherwise. The tool schema advertises the argument once for the whole tool, so the table below is the place that says which actions honor it. Actions marked **No** do not accept `changeMode` because they manage comments, review decisions, or local undo history rather than creating tracked document edits.
+
+The [safety guide](/agents/operate/safety) explains why a loop that promises reviewable output must enforce this allowlist in code.
+
+## Actions
+
+Arguments marked `?` are optional. Styled text arguments (`texts`, `cellTexts`, `entries`) accept either a plain string or an object with `runs` and `marks` so new content can match its neighbors in the same call.
+
+### Text and structure
+
+| Action              | Arguments                                                         | Tracked | Notes                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `insert_paragraphs` | `texts[]` or `text`, `placement?`, `headingLevel?`                | Yes     | The way to add a paragraph or clause. The first item can become a heading                                                                                                                                                                                                                                                                                                                                      |
+| `insert_heading`    | `text`, `level`, `placement?`                                     | Yes     |                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `replace_text`      | `edits[{ find, replace }]`, `selector?`, `caseSensitive?`         | Yes     | Rewrites the matched span as plain text. Keep spans minimal. Not for appending new sentences                                                                                                                                                                                                                                                                                                                   |
+| `delete_text`       | `finds[]`, `selector?`, `caseSensitive?`                          | Yes     | Deletes text only and leaves the block. Scope with `selector` to delete stray whitespace safely                                                                                                                                                                                                                                                                                                                |
+| `delete_blocks`     | `selectors[]` or `selector`                                       | Yes     | Removes whole paragraphs, headings, or list items, marker included                                                                                                                                                                                                                                                                                                                                             |
+| `append_list`       | `items[]`, `kind?`, `headingText?`, `headingLevel?`, `placement?` | Yes     | Starts a new list. Use `add_list_items` to extend an existing one                                                                                                                                                                                                                                                                                                                                              |
+| `create_table`      | `rows`, `columns`, `cellTexts?`, `placement?`                     | Yes     | In tracked mode the whole insertion is one tracked change                                                                                                                                                                                                                                                                                                                                                      |
+| `rewrite_block`     | `selector`, `text`                                                | Yes     | Replaces a block's text and preserves the run pattern over the unchanged prefix and suffix                                                                                                                                                                                                                                                                                                                     |
+| `fill_placeholders` | `values[]` or `fields[{ label, value }]`                          | Yes     | Literal `[insert]` slots take values in document order and support tracked changes. For `fields`, exact labels can also identify `Label: [insert]` paragraphs. A labeled request never fills an unrelated slot. Fill literal slots separately from Word merge fields. For Word merge fields in the main body, inspect the field instructions and supply exact names and condition inputs in one direct action. |
+| `move_range`        | `fromText`, `toText?`, `afterText` or `beforeText`                | Yes     | Moves a block range or a visual section identified by text. Ranges containing tables, lists, or images are refused                                                                                                                                                                                                                                                                                             |
+
+### Lists and numbering
+
+| Action             | Arguments                                                                                            | Tracked | Notes                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `convert_list`     | `kind`, then `listOrdinal?` or `anchorText?`, or `fromMarker` + `toMarker`, or `fromText` + `toText` | Yes     | Converts lists, clause ranges, or plain paragraphs to a list in place                  |
+| `attach_numbering` | `anchorText` or `nodeId`, `likeMarker`                                                               | Yes     | Numbers a block in the same scheme and level as the sibling rendering `likeMarker`     |
+| `add_list_items`   | `anchorText` or `listOrdinal`, `entries[]` or `items[]`                                              | Yes     | Adds into an existing list and reuses its numbering. `level` is relative to the anchor |
+| `split_list`       | `anchorText`, `restartNumbering?`                                                                    | Yes     | Splits one list into two at an item                                                    |
+
+### History
+
+| Action         | Arguments                | Tracked | Notes                                                                   |
+| -------------- | ------------------------ | ------- | ----------------------------------------------------------------------- |
+| `undo_changes` | `untilMarker?`, `steps?` | No      | Steps history back until the rendered marker reappears, or a step count |
+| `redo_changes` | `steps?`                 | No      | Only valid right after an undo, before any new edit                     |
+
+### Moving text
+
+| Action      | Arguments            | Tracked | Notes                                                                                                               |
+| ----------- | -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `move_text` | `text`, `afterText?` | Yes     | Direct mode requires `afterText`. Tracked mode records a tracked delete at the source and insert at the destination |
+
+### Comments
+
+| Action               | Arguments                                                                     | Tracked | Notes                                                         |
+| -------------------- | ----------------------------------------------------------------------------- | ------- | ------------------------------------------------------------- |
+| `comment_paragraphs` | `commentText`, `scope?`, `excludeBlockQuotes?`                                | No      | One identical comment per paragraph. For broadcast notes only |
+| `add_comments`       | `comments[]`, or `commentText` with `anchorText`, `selector` or `selectors[]` | No      | Batch many targets into `selectors[]` in one call             |
+| `resolve_comments`   | `anchorText?`, `reopen?`                                                      | No      | Omit `anchorText` to resolve every open comment               |
+| `reply_to_comment`   | `commentText`, `anchorText` or `commentId`                                    | No      | Adds a threaded reply rather than a new top-level comment     |
+
+Use `add_comments` through `superdoc_perform_action` for ordinary text or block comments. Broadcast the same note to several blocks in one call:
+
+```json
+{
+  "action": "add_comments",
+  "commentText": "Please verify this section.",
+  "selectors": [
+    { "kind": "nodeId", "nodeId": "<first block id>" },
+    { "kind": "nodeId", "nodeId": "<second block id>" }
+  ]
+}
+```
+
+For review findings, give each comment its own text and an exact quote copied from inspection. Pair a repeated quote with its inspected block ID so the note reaches the intended clause:
+
+```json
+{
+  "action": "add_comments",
+  "comments": [
+    {
+      "commentText": "Define the notice period.",
+      "anchorText": "reasonable notice",
+      "selector": { "kind": "nodeId", "nodeId": "<notice clause block id>" }
+    },
+    {
+      "commentText": "Name the governing jurisdiction.",
+      "anchorText": "applicable law",
+      "selector": { "kind": "nodeId", "nodeId": "<law clause block id>" }
+    }
+  ]
+}
+```
+
+Without a selector, a repeated quote uses the first match in document order. A `textSearch` selector can instead choose a matching block with a one-based `occurrence`, for example `{ "kind": "textSearch", "terms": ["reasonable notice"], "occurrence": 2 }`. If the quote repeats within the same block, use a longer unique quote or an exact text target through the API. `comments[]` has no standalone `occurrence` field.
+
+In the [full preset](/agents/build/full-preset), use `superdoc_api_call` with `operationId: 'doc.comments.create'` when you need a tracked-change anchor, per-comment author, `externalId`, or `metadata`. First call `superdoc_api_search` with `{ "operationId": "doc.comments.create" }` to inspect the supported fields and target shapes. Read a real ID from `doc.trackChanges.list`, then inspect `doc.trackChanges.get`. For a replacement, choose whether the comment refers to the inserted or deleted text and set `target.side` accordingly. The ID alone can be ambiguous, including for independent replacements. For the following example, choose a standalone insertion ID. The compatibility handle returns type `insert`, while an unwrapped V2 handle returns `insertion`. Confirm the inserted text in both `doc.trackChanges.list` and `doc.trackChanges.get` before using that ID.
+
+```json
+{
+  "operationId": "doc.comments.create",
+  "args": {
+    "text": "Please explain this revision.",
+    "target": { "kind": "trackedChange", "trackedChangeId": "<returned change id>", "side": "inserted" },
+    "author": "Legal Reviewer",
+    "externalId": "finding-42",
+    "metadata": { "source": "legal-review" }
+  }
+}
+```
+
+Grouped replacements have a current limit: an inserted-side comment can physically cover both deleted and inserted text even when `trackedChangeLink.side` says `inserted`. Do not present that range as insertion-only. For an insertion-only note, use the verified standalone insertion workflow above. After creating the comment, read its `target` and `anchoredText` back and verify them again after saving. If the range includes the wrong text, stop and report the limitation to the caller before continuing.
+
+Comments are direct edits, including comments on tracked changes. A tracked-only toolkit refuses direct operations unless its policy permits them. See [tracked-only mode](/agents/build/full-preset#tracked-only-mode). Use the returned comment ID for subsequent operations. `externalId` is your integration reference.
+
+### Tracked-change review
+
+| Action                   | Arguments                       | Tracked |
+| ------------------------ | ------------------------------- | ------- |
+| `accept_tracked_changes` | `id?`, `author?`, `changeType?` | No      |
+| `reject_tracked_changes` | `id?`, `author?`, `changeType?` | No      |
+
+Pass one logical change ID as `id: '…'`, or pass an array as `id: ['…', '…']`. Use IDs from the current `superdoc_inspect` tracked changes or `document.trackChanges.list()`. The [Document API example](/document-api/mutation-plans#relocate-a-discussion-and-decide-revisions-together) spells an exact array target `{ kind: 'ids', ids }`. The agent action uses the singular field `id` for both shapes.
+
+An ID array is one atomic decision. A missing ID fails the batch, and repeated IDs resolve once. Re-list after a decision or a failed stale selection. The action refuses an empty ID array and a combination of `id` with `author` or `changeType`.
+
+Use `author` for a case-insensitive match on the author text shown in the tracked-change list. Equal displayed names can match multiple changes. If your application tracks a separate account ID, select the exact change IDs it associates with that account. The optional `changeType` is `insert`, `delete`, `replacement`, or `format`. For a paired replacement, `insert` or `delete` decides just that side and leaves the other side pending. Use `replacement` to decide the pair. Omitting all three selectors decides every pending change.
+
+For a human-reviewed selection, keep the same open document handle and save the `evaluatedRevision` from the list shown to the reviewer alongside the IDs they approve. A change can keep its ID while its content changes. Require a new review after a revision mismatch or after reopening the document.
+
+```ts
+import { createAgentToolkit, type SuperDocDocument } from '@superdoc/sdk';
+
+async function acceptApprovedChanges(
+  document: SuperDocDocument,
+  approvedIds: ReadonlySet<string>,
+  displayedAuthor: string,
+  reviewedRevision: string,
+  offset = 0,
+) {
+  if (approvedIds.size === 0) return;
+
+  const { items, evaluatedRevision } = await document.trackChanges.list({ offset, limit: 100 });
+  if (evaluatedRevision !== reviewedRevision) {
+    throw new Error('The document changed. Review the current list again.');
+  }
+  const ids = items
+    .filter((change) => approvedIds.has(change.id) && change.author === displayedAuthor)
+    .map((change) => change.id);
+
+  if (ids.length !== approvedIds.size) {
+    throw new Error('Review the current list again. An approved change is missing or has a different author.');
+  }
+
+  const { dispatch } = await createAgentToolkit({ provider: 'generic', preset: 'core' });
+  const receipt = await dispatch(
+    document,
+    'superdoc_perform_action',
+    { action: 'accept_tracked_changes', id: ids },
+    { expectedRevision: reviewedRevision },
+  );
+  if (typeof receipt !== 'object' || receipt === null || !('status' in receipt) || receipt.status !== 'ok') {
+    throw new Error('Review decision failed. Inspect the receipt and re-list pending changes before retrying.');
+  }
+  return receipt;
+}
+```
+
+For a selection spanning pages, verify all approved IDs against pages from the same reviewed revision, then send one `id` array with that revision. The example's author comparison is case-sensitive. The built-in `author` selector is case-insensitive.
+
+Exclude both when a person must make the final decision. [Safety](/agents/operate/safety#keep-a-human-in-the-loop) shows the exclusion.
+
+### Formatting
+
+| Action                     | Arguments                                                                                                                                        | Tracked | Notes                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------- |
+| `format_text`              | `targetText`, `targetTexts[]`, or `selector`; `bold?`, `italic?`, `underline?`, `strike?`, `highlight?`, `color?`, `fontSize?`, `caseSensitive?` | Yes     | Applies to every occurrence of the target text                 |
+| `apply_style`              | `selector`, then one of `styleId`, `headingLevel`, or `likeText`                                                                                 | Yes     | `likeText` copies another block's style and effective look     |
+| `format_paragraph`         | `selector`, `alignment`                                                                                                                          | Yes     | Tracked mode records the former alignment as a property change |
+| `set_paragraph_spacing`    | `selector`, `lineSpacing?`, `spaceBefore?`, `spaceAfter?`                                                                                        | Yes     |                                                                |
+| `normalize_body_font_size` | `fontSize`                                                                                                                                       | Yes     | Whole-body font size                                           |
+| `set_font_family`          | `fontFamily`, `selector?` or `targetText`/`targetTexts[]?`, `caseSensitive?`                                                                     | Yes     | Omit every target to set the whole body typeface               |
+| `apply_letter_spacing`     | `selector`, `letterSpacing`                                                                                                                      | Yes     |                                                                |
+
+### Layout, links, and table of contents
+
+| Action              | Arguments                 | Tracked | Notes                                                                    |
+| ------------------- | ------------------------- | ------- | ------------------------------------------------------------------------ |
+| `insert_page_break` | `selector`                | Yes     | Sets a page break before the block instead of inserting empty paragraphs |
+| `add_hyperlink`     | `text`, `url`, `tooltip?` | Yes     | Turns existing text into a link                                          |
+| `insert_toc`        | `title?`, `placement?`    | Yes     |                                                                          |
+
+### Tables
+
+| Action                | Arguments                                                                   | Tracked | Notes                                              |
+| --------------------- | --------------------------------------------------------------------------- | ------- | -------------------------------------------------- |
+| `style_table`         | `tableOrdinal?`, `accentColor?`                                             | Yes     | Accent header, bold first column, banded rows      |
+| `move_table`          | `tableOrdinal?`, `placement`                                                | Yes     | Moves the whole table with its content in one call |
+| `delete_table`        | `tableOrdinal` or `selector`, `expectedText?`                               | Yes     | Explicit target required; no default               |
+| `insert_table_row`    | `tableOrdinal?`, `rowIndex?`, `position?`, `cellTexts?`                     | Yes     |                                                    |
+| `insert_table_column` | `tableOrdinal?`, `columnIndex?`, `position?`, `headerText?` or `cellTexts?` | Yes     |                                                    |
+| `delete_table_row`    | `tableOrdinal?`, `rowIndex`                                                 | Yes     |                                                    |
+| `delete_table_column` | `tableOrdinal?`, `columnIndex`                                              | Yes     |                                                    |
+| `split_table`         | `tableOrdinal?`, `rowIndex`, `separatorText?`                               | Yes     |                                                    |
+
+`tableOrdinal` is 1-based. For `delete_table`, supply an explicit ordinal or a stable table node ID / unique cell-text selector; never omit both. Other table actions allow omitting it when the document contains exactly one table; with several tables the action cannot resolve a target and fails. `rowIndex` and `columnIndex` are 0-based, unlike every ordinal, so `rowIndex: 0` is the first row. The `tableCell` selector uses the same 0-based row and column indices.
+
+Inspect tables before deleting. Copy the intended table's stable ID or distinctive cell text. Every supplied target must agree; text matching multiple tables refuses without a write. The optional `expectedText` is a case-insensitive substring unique to the selected table, not a target by itself.
+
+```ts
+const deletion = {
+  action: 'delete_table',
+  selector: { kind: 'textSearch', terms: ['Delivery schedule'] },
+  expectedText: 'Delivery schedule',
+  changeMode: 'tracked',
+};
+```
+
+## Receipts
+
+Every dispatched action returns a receipt. Reads return a snapshot instead, and argument validation throws before a receipt exists. [Build an agent](/agents/build/build-an-agent#read-the-receipts) explains how a loop should branch on the three cases.
+
+| Field                                | Meaning                                                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `status`                             | `ok`, `partial`, `applied_unverified`, `failed`, or `aborted`. `partial` means some requested edits applied and some did not |
+| `intent`                             | The action name                                                                                                              |
+| `preSnapshot`, `postSnapshot`        | `revision` and `counts` before and after. Differing revisions are the evidence that the document changed                     |
+| `selectedTargets`                    | The selectors that resolved and what they matched                                                                            |
+| `executedOperations`                 | The Document API operations the action ran                                                                                   |
+| `verification`, `verificationPassed` | Post-checks run against a fresh snapshot, and their roll-up                                                                  |
+| `errors[]`                           | `code`, a `message` written for the model, and sometimes a structured `recovery`                                             |
+| `nextStep`, `revertHint`, `note`     | Prose guidance for the model, and a literal undo call when several history steps were dispatched                             |
+
+Actions add their own evidence, such as `editsApplied` and `editsSkipped` on `replace_text`, `formattingMatched` on inserts that copy neighboring formatting, and `addedItems` on `add_list_items`.
+
+Verification checks include `revision-changed`, `block-count-delta`, `comment-count-delta`, `tracked-change-count-delta`, `block-text-contains`, `table-shape`, and `list-item-count`. The standard `revision-changed` check fails when a mutation turns out to be a no-op, so `verificationPassed: false` does not by itself say whether anything changed. Read the snapshots.
+
+## Add your own
+
+`createAgentToolkit` accepts `customActions`, which extend this registry with named verbs of your own that dispatch through the same tool. Their receipts report `succeeded` rather than `ok`. See [Custom actions](/agents/build/custom-actions).
+
+## Not advertised
+
+The core preset's dispatcher routes a few more tool names for direct SDK callers. They are absent from the tool list and the system prompt, and the toolkit's `dispatch` refuses them. `superdoc_execute_code` joins the tool list only with `allowExecuteCode: true`. [Build an agent](/agents/build/build-an-agent#dispatch-only-what-you-advertised) covers both.

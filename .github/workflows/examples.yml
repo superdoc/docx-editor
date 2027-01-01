@@ -1,0 +1,145 @@
+name: Examples
+
+on:
+  workflow_call:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # The workflow also runs as a child of Validate. Including the caller name
+  # keeps that required run from blocking a standalone focused run.
+  group: ${{ github.workflow }}-ci-examples-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      examples: ${{ github.event_name != 'pull_request' || steps.filter.outputs.examples == 'true' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            examples:
+              - '.github/workflows/examples.yml'
+              - '.nvmrc'
+              - 'examples/**'
+              - 'go-links/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'packages/document-api/**'
+              - 'packages/react/**'
+              - 'packages/superdoc/**'
+              - 'packages/sdk/**'
+              - 'scripts/check-examples.mts'
+              - 'scripts/check-examples-dev.mts'
+              - 'scripts/lib/object-guards.mts'
+              - 'scripts/__tests__/check-examples.test.mts'
+              - 'scripts/check-go-links.mts'
+              - 'scripts/__tests__/check-go-links.test.mts'
+              - 'scripts/__tests__/lint-examples.test.mts'
+              - 'vite.config.ts'
+
+  validate:
+    name: CI Examples / validate
+    if: always()
+    needs: detect
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install pinned Rust SDK toolchains
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          rust_sdk_install() {
+            timeout 90 rustup toolchain install "$@" && return
+            echo "::warning::Retrying the Rust $1 toolchain download"
+            timeout 90 rustup toolchain install "$@"
+          }
+          rust_sdk_install 1.96.1 --profile minimal --component rustfmt --component clippy
+          rust_sdk_install 1.85.0 --profile minimal
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Check detection
+        run: test '${{ needs.detect.result }}' = success
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: needs.detect.outputs.examples == 'true'
+        with:
+          package_json_file: package.json
+
+      - name: Setup Node.js
+        if: needs.detect.outputs.examples == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: needs.detect.outputs.examples == 'true'
+        with:
+          bun-version: 1.3.11
+
+      - name: Check permanent example links
+        if: needs.detect.outputs.examples == 'true'
+        env:
+          GO_LINKS_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: pnpm run check:go-links
+
+      - name: Check pnpm configuration
+        if: needs.detect.outputs.examples == 'true'
+        run: pnpm run check:pnpm-config
+
+      - name: Install dependencies
+        if: needs.detect.outputs.examples == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build SuperDoc
+        if: needs.detect.outputs.examples == 'true'
+        run: pnpm --filter superdoc run build:npm
+
+      - name: Build React wrapper
+        if: needs.detect.outputs.examples == 'true'
+        run: pnpm --filter @superdoc/react run build
+
+      - name: Build SDK example dependencies
+        if: needs.detect.outputs.examples == 'true'
+        run: pnpm run generate:all && pnpm --filter @superdoc/sdk run build
+
+      - name: Lint examples against built types
+        if: needs.detect.outputs.examples == 'true'
+        run: node --test scripts/__tests__/lint-examples.test.mts
+
+      - name: Install Chromium
+        if: needs.detect.outputs.examples == 'true'
+        run: pnpm --filter @superdoc-examples/vanilla exec playwright install --with-deps chromium
+
+      - name: Check examples
+        if: needs.detect.outputs.examples == 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: SUPERDOC_CLI_BIN="$PWD/apps/cli/src/index.ts" pnpm run check:examples
+
+      - name: Upload browser traces
+        if: failure() && needs.detect.outputs.examples == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: examples-browser-traces
+          path: examples/*/test-results
+          if-no-files-found: ignore
+          retention-days: 7

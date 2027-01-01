@@ -1,0 +1,25 @@
+---
+title: Bring your own UI
+description: Use SuperDoc as the document engine behind your own editor interface.
+date: '2026-05-01'
+version: 'superdoc@1.31.0'
+cover: /changelog/covers/custom-editor-ui.webp
+---
+
+<Callout>This announcement predates SuperDoc 2.0, so its package names and APIs may no longer apply.</Callout>
+
+`superdoc/ui/react` extended the headless toolbar idea to the rest of the editor. A `SuperDocUIProvider` held the
+instance, and hooks exposed live state for comments, tracked changes, selection, and the document, plus
+`ui.commands.register` for application commands. State and commands followed the active surface across body, header,
+and footer.
+
+`ui.selection.capture()` returned a snapshot that survived focus moving into a comment composer, so a comment could be
+created from the captured range rather than the live selection. Turning off the built-in toolbar and comments UI kept
+comments and tracked changes importing and exporting with the document.
+
+## Current guides
+
+- [Custom UI overview](/editor/custom-ui/overview)
+- [Controller setup](/editor/custom-ui/controller-setup)
+- [Comments](/editor/custom-ui/comments) and [tracked changes](/editor/custom-ui/tracked-changes)
+- [Custom commands](/editor/custom-ui/custom-commands)

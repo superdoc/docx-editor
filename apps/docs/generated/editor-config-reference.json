@@ -1,0 +1,612 @@
+{
+  "id": "editor-config",
+  "name": "Config",
+  "root": "config",
+  "label": "editor config",
+  "syntax": "typed-variable",
+  "groups": [
+    {
+      "id": "essentials",
+      "label": "Essentials"
+    },
+    {
+      "id": "document",
+      "label": "Document"
+    },
+    {
+      "id": "interface",
+      "label": "Interface"
+    },
+    {
+      "id": "behavior",
+      "label": "Behavior"
+    },
+    {
+      "id": "integrations",
+      "label": "Integrations"
+    },
+    {
+      "id": "lifecycle",
+      "label": "Lifecycle"
+    },
+    {
+      "id": "advanced",
+      "label": "Advanced"
+    }
+  ],
+  "fields": [
+    {
+      "name": "superdocId",
+      "type": "string",
+      "required": false,
+      "description": "The ID of the SuperDoc.",
+      "group": "other"
+    },
+    {
+      "name": "selector",
+      "type": "string | HTMLElement",
+      "required": true,
+      "description": "The selector or element to mount the SuperDoc into.",
+      "group": "other"
+    },
+    {
+      "name": "documentMode",
+      "type": "\"editing\" | \"suggesting\" | \"viewing\"",
+      "required": false,
+      "description": "The mode of the document (default: 'editing').",
+      "group": "other"
+    },
+    {
+      "name": "locale",
+      "type": "string | readonly string[]",
+      "required": false,
+      "description": "Language of the built-in interface for this viewer: a BCP 47 tag, or tags in order of preference, as accepted by `Intl` (so `navigator.languages` works). Each tag is matched to a bundled language or a `translations` language by exact tag, then without its region, then by language and script; invalid or unmatched tags are skipped. Bundled languages: `en`, `pt-BR` and `es`. Defaults to `'en'`. The locale belongs to this viewer only. It is not shared with collaborators and never changes the document.",
+      "group": "other"
+    },
+    {
+      "name": "translations",
+      "type": "{ [language in 'en' | 'pt-BR' | 'es']?: { [key in SuperDocStringKey]?: string } } & { [languageTag: string]: { [key in SuperDocStringKey]?: string } | undefined }",
+      "required": false,
+      "description": "Built-in interface strings per language, keyed like `'toolbar.bold'`: `{ 'pt-BR': { 'toolbar.search': 'Buscar no contrato' } }`. A language SuperDoc does not bundle, such as `fr`, becomes one `locale` can choose; its missing strings show the language SuperDoc would otherwise choose for that tag (English for `fr`) and log a warning. For a bundled language, only the entry for the language `locale` resolves to is used; with no `locale`, or when that language cannot load, the `en` entry is used. A string here wins over the bundled language and English; surface options such as `ui.toolbar.strings` still win over it. `{name}` placeholders are filled as in the built-in string, and an `undefined` value keeps the built-in string.",
+      "group": "other"
+    },
+    {
+      "name": "viewing",
+      "type": "{\n  comments?: boolean;\n  trackedChanges?: \"final\" | \"markup\" | \"original\";\n}",
+      "typeName": "ViewingOptions",
+      "required": false,
+      "description": "What review information is shown when `documentMode` is `viewing`.",
+      "group": "other"
+    },
+    {
+      "name": "allowSelectionInViewMode",
+      "type": "boolean",
+      "required": false,
+      "description": "When `documentMode` is `'viewing'`, allow the user to make text selections even though editing is disabled. Defaults to `false`. Forwarded to the underlying editor as `options.allowSelectionInViewMode`.",
+      "group": "other"
+    },
+    {
+      "name": "role",
+      "type": "\"editor\" | \"suggester\" | \"viewer\"",
+      "required": false,
+      "description": "The role of the user in this SuperDoc.",
+      "group": "other"
+    },
+    {
+      "name": "document",
+      "type": "DocumentSource | null",
+      "required": false,
+      "description": "Document to open. Pass a URL, file, byte source, or structured source. Use a structured document carrying `collaboration` for collaboration, or a structured source for other metadata. Omit it to open a blank DOCX.",
+      "group": "other"
+    },
+    {
+      "name": "password",
+      "type": "string",
+      "required": false,
+      "description": "Password for encrypted DOCX files. Forwarded during document load.",
+      "group": "other"
+    },
+    {
+      "name": "documents",
+      "type": "Document[]",
+      "required": false,
+      "description": "Documents to load.",
+      "group": "other"
+    },
+    {
+      "name": "user",
+      "type": "{\n  color?: string;\n  commentIdentity?: null | { providerId: string; userId: string; };\n  id?: null | string;\n  name?: null | string;\n  email?: null | string;\n  image?: null | string;\n  initials?: null | string;\n  claim?: string | (ctx: UserClaimContext) => string | Promise<string>;\n}",
+      "typeName": "AwarenessUser",
+      "required": false,
+      "description": "The current user of this SuperDoc. An explicit `color` overrides the collaboration color SuperDoc would assign. Set `user` to the signed-in person, with a non-empty `name`. SuperDoc trims the name. If you omit `user`, SuperDoc uses `{ id: null, name: 'Default SuperDoc user', email: null }`. If you give it no `name` (left out, `null`, `undefined`, or blank), SuperDoc uses the name `Default SuperDoc user`, keeps any other fields you passed, and logs one console warning. `setUser` follows the same rule. New comments, replies, resolved comments and tracked changes are then credited to `Default SuperDoc user`, collaborators see that name on those comments and changes, and exported DOCX files store it as the comment and tracked-change author. Give each person their own email, or their own name if you don't set emails. People who share an email, or who share a name and have no email, count as one author of tracked changes.",
+      "group": "other"
+    },
+    {
+      "name": "users",
+      "type": "User[]",
+      "required": false,
+      "description": "All users of this SuperDoc (can be used for \"@\"-mentions).",
+      "group": "other"
+    },
+    {
+      "name": "colors",
+      "type": "string[]",
+      "required": false,
+      "description": "Palette used when `user.color` is omitted. Entries use the same color formats as `user.color`.",
+      "group": "other"
+    },
+    {
+      "name": "ui",
+      "type": "false | {\n  toolbar?: false | true | ToolbarConfig;\n  comments?: false | true | CommentsConfig;\n  contextMenu?: false | true | ContextMenuConfig;\n  loading?: boolean;\n  search?: false | true | SearchConfig;\n  linkPopover?: false | true | LinkPopoverConfig;\n  ruler?: false | true | RulerConfig;\n  contentControls?: false | true | ContentControlsConfig;\n  icons?: Readonly<Partial<Record<IconId, string>>>;\n}",
+      "typeName": "false | UIConfig",
+      "required": false,
+      "description": "Which built-in interface SuperDoc renders. Omit it to keep SuperDoc's historical rendering: comments, the context menu, content-control chrome, and mode-aware hyperlink activation are on; search and the ruler are opt-in; and the toolbar renders once it has somewhere to mount. That profile is not symmetrical, and omitting this field reproduces it exactly. Pass `false` when the application owns the interface. SuperDoc then renders no controls, chrome, dialogs, or popovers, while the document, the Document API, and `superdoc.ui` keep working — so a custom UI drives the same commands the built-in one would have. Pass an object to choose per surface. An omitted key keeps that surface's default rather than following its siblings, so `{ comments: false }` disables comments and changes nothing else.",
+      "group": "other"
+    },
+    {
+      "name": "hyperlinks",
+      "type": "false | {\n  onActivate?: (context: HyperlinkActivationContext) => HyperlinkActivationResult | null | undefined;\n}",
+      "typeName": "false | HyperlinksConfig",
+      "required": false,
+      "description": "Hyperlink activation behavior. By default, editable links open the built-in hyperlink editor in Editing or Suggesting mode. In Viewing mode, and for links outside editable text, SuperDoc follows the URL or document anchor. Pass `false` to suppress activation in every mode. A configured `onActivate` handler stays active with `ui: false`, allowing a custom interface to handle hyperlinks.",
+      "group": "other"
+    },
+    {
+      "name": "interaction",
+      "type": "{\n  contentControls?: ContentControlsInteractionConfig;\n  comments?: CommentInteractionConfig;\n  trackedChanges?: TrackChangesInteractionConfig;\n  touch?: TouchInteractionConfig;\n  writingAssistance?: WritingAssistanceConfig;\n}",
+      "typeName": "InteractionConfig",
+      "required": false,
+      "description": "Client-side interaction policy. Independent of `ui`, so it still applies when the application renders its own UI. This is not an authorization boundary.",
+      "group": "other"
+    },
+    {
+      "name": "surfaces",
+      "type": "{\n  resolver?: null | (request: SurfaceRequest) => SurfaceResolution | null | undefined;\n  dialog?: { closeOnEscape?: boolean; closeOnBackdrop?: boolean; maxWidth?: string | number; };\n  floating?: { placement?: SurfaceFloatingPlacement; width?: string | number; maxWidth?: string | number; maxHeight?: string | number; closeOnEscape?: boolean; closeOnOutsidePointerDown?: boolean; autoFocus?: boolean; };\n}",
+      "typeName": "SurfacesConfig",
+      "required": false,
+      "description": "Shared configuration for dialogs and floating overlays, including ones opened through `superdoc.openSurface()`. Stays active under `ui: false`.",
+      "group": "other"
+    },
+    {
+      "name": "modules",
+      "type": "{\n  contentControls?: { chrome?: \"default\" | \"none\"; };\n  comments?: false | { permissionResolver?: PermissionResolver; readOnly?: boolean; allowResolve?: boolean; highlightColors?: { internal?: string; external?: string; activeInternal?: string; activeExternal?: string; }; highlightOpacity?: { active?: number; inactive?: number; }; highlightHoverColor?: string; trackChangeHighlightColors?: { insertBorder?: string; insertBackground?: string; deleteBorder?: string; deleteBackground?: string; formatBorder?: string; }; trackChangeActiveHighlightColors?: { insertBorder?: string; insertBackground?: string; deleteBorder?: string; deleteBackground?: string; formatBorder?: string; }; displayMode?: \"auto\" | \"sidebar\" | \"inline\"; compactMeasurementSelector?: string; compactBreakpointPx?: number; } & Record<string, unknown>;\n  ai?: { apiKey?: string; endpoint?: string; } & Record<string, unknown>;\n  pdf?: { pdfLib: object; workerSrc?: string; setWorker?: boolean; textLayer?: boolean; outputScale?: number; } & Record<string, unknown>;\n  collaboration?: CollaborationConfig;\n  toolbar?: false | true | { selector?: string; excludeItems?: string[]; groups?: Record<string, string[]>; icons?: Record<string, unknown>; texts?: Record<string, string>; fonts?: Array<FontConfig | ToolbarFontOption>; hideButtons?: boolean; responsiveToContainer?: boolean; customButtons?: Array<Record<string, unknown>>; showFormattingMarksButton?: boolean; showTableOfContentsButton?: boolean; } & Record<string, unknown>;\n  links?: { popoverResolver?: LinkPopoverResolver; } & Record<string, unknown>;\n  contextMenu?: ContextMenuConfig;\n  slashMenu?: ContextMenuConfig;\n  surfaces?: SurfacesModuleConfig;\n  trackChanges?: TrackChangesModuleConfig;\n  whiteboard?: false | { enabled?: boolean; };\n}",
+      "typeName": "Modules",
+      "required": false,
+      "description": "Modules to load.",
+      "group": "other"
+    },
+    {
+      "name": "permissionResolver",
+      "type": "(params: {\n  permission: string;\n  role: string;\n  isInternal: boolean;\n  defaultDecision: boolean;\n  comment: null | object;\n  trackedChange: null | object;\n  currentUser: null | User;\n  superdoc: null | SuperDocClass;\n}) => boolean | undefined",
+      "typeName": "PermissionResolver",
+      "required": false,
+      "description": "Customize client-side permission decisions. This is not an authorization boundary. When both resolver spellings are present, this field takes precedence over the deprecated `modules.comments.permissionResolver` field.",
+      "group": "other"
+    },
+    {
+      "name": "fieldContext",
+      "type": "{\n  fileName?: null | string;\n  fullPath?: null | string;\n  currentUser?: null | { name?: string | null; initials?: string | null; address?: string | null; };\n}",
+      "typeName": "{ fileName?: string | null; fullPath?: string | null; currentUser?: { name?: string | null; initials?: string | null; address?: string | null; } | null; }",
+      "required": false,
+      "description": "Default V2 field values for one initial document. For multiple documents, set Document.fieldContext on each entry.",
+      "group": "other"
+    },
+    {
+      "name": "fieldUpdatePolicy",
+      "type": "\"refreshOnOpen\"",
+      "required": false,
+      "description": "Refresh supported unlocked V2 fields on local editable open. Omission preserves imported caches.",
+      "group": "other"
+    },
+    {
+      "name": "uiDisplayFallbackFont",
+      "type": "string",
+      "required": false,
+      "description": "The font-family to use for all SuperDoc UI surfaces (toolbar, comments UI, dropdowns, tooltips, etc.). This ensures consistent typography across the entire application and helps match your application's design system. The value should be a valid CSS font-family string. Example (system fonts): uiDisplayFallbackFont: '-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif' Example (custom font): uiDisplayFallbackFont: '\"Inter\", Arial, sans-serif'",
+      "group": "other"
+    },
+    {
+      "name": "theme",
+      "type": "string | {\n  className: string;\n  portalTarget?: string | HTMLElement;\n}",
+      "typeName": "string | ThemeScopeConfig",
+      "required": false,
+      "description": "Theme owned by this instance. Pass a theme class, such as the value returned by `createTheme()` or `sd-theme-word`, or `{ className, portalTarget }`. SuperDoc applies it to the Editor, the external toolbar, the comments list, and the root that receives this instance's dialogs, menus, and tooltips, so two instances on one page can use different themes without a class on `<html>`. Omit it to keep page-wide theming.",
+      "group": "other"
+    },
+    {
+      "name": "appearance",
+      "type": "\"dark\" | \"light\" | \"system\"",
+      "required": false,
+      "description": "Light or dark interface for this instance. `dark` applies the `sd-theme-dark` preset, `light` keeps the default colors, and `system` follows the operating system's `prefers-color-scheme` and switches live. Each value also sets CSS `color-scheme` on the Editor, its toolbar, comments list, and floating surfaces, so native controls and scrollbars match. Document pages, text, and DOCX content keep their own colors. Omit it to keep the default look with no `color-scheme` change. Change it later with `setAppearance()`.",
+      "group": "other"
+    },
+    {
+      "name": "isDev",
+      "type": "boolean",
+      "required": false,
+      "description": "Whether the SuperDoc is in development mode.",
+      "group": "other"
+    },
+    {
+      "name": "layoutEngineOptions",
+      "type": "{\n  flowMode?: \"paginated\" | \"semantic\";\n  trackedChanges?: object;\n  virtualization?: { enabled?: boolean; window?: number; overscan?: number; };\n  showBookmarks?: boolean;\n  showFormattingMarks?: boolean;\n  paintHud?: boolean;\n}",
+      "typeName": "SuperDocLayoutEngineOptions",
+      "required": false,
+      "description": "Layout engine overrides passed through to DocumentRendererRuntime (page size, margins, virtualization, zoom, debug label, etc.).",
+      "group": "other"
+    },
+    {
+      "name": "onEditorCreate",
+      "type": "(params: {\n  editor: Editor;\n}) => void",
+      "typeName": "(params: SuperDocEditorPayload) => void",
+      "required": false,
+      "description": "Callback after an editor is created. Receives a wrapper carrying the editor.",
+      "group": "other"
+    },
+    {
+      "name": "onSourceComplete",
+      "type": "() => void",
+      "required": false,
+      "description": "Callback when the v2 document source reaches source-complete posture and diff.capture is safe to call.",
+      "group": "other"
+    },
+    {
+      "name": "onSourceSignalsComplete",
+      "type": "() => void",
+      "required": false,
+      "description": "Callback when v2 source signals finish building (fires after onSourceComplete; diff.capture is synchronously safe).",
+      "group": "other"
+    },
+    {
+      "name": "onContentError",
+      "type": "(params: {\n  error: unknown;\n  editor: Editor;\n  documentId: string;\n  file: null | Blob | File;\n}) => void",
+      "typeName": "(params: SuperDocContentErrorPayload) => void",
+      "required": false,
+      "description": "Called when the editor cannot read or update document content.",
+      "group": "other"
+    },
+    {
+      "name": "onReady",
+      "type": "(params: {\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocReadyPayload) => void",
+      "required": false,
+      "description": "Callback when the SuperDoc is ready. Receives a wrapper carrying the live SuperDoc instance.",
+      "group": "other"
+    },
+    {
+      "name": "onCommentsUpdate",
+      "type": "(params: {\n  type: string;\n  comment?: null | Comment;\n  changes?: ({ key: string; commentId: string; fileId?: string | null; value?: undefined; previousValue?: undefined; } | { key: \"text\"; value: string; commentId?: undefined; fileId?: undefined; previousValue?: undefined; } | { key: \"isInternal\"; value: boolean; previousValue: boolean; commentId?: undefined; fileId?: undefined; } | { key: \"resolvedTime\"; value: null; commentId?: undefined; fileId?: undefined; previousValue?: undefined; })[];\n  rejected?: true;\n  reason?: string;\n  committed?: true;\n  code?: string;\n  detail?: unknown;\n  pendingSelection?: null | SelectionInfo;\n}) => void",
+      "typeName": "(params: SuperDocCommentsUpdatePayload) => void",
+      "required": false,
+      "description": "Callback when comments are updated.",
+      "group": "other"
+    },
+    {
+      "name": "onTrackedChangeBubbleAccept",
+      "type": "(comment: {\n  id?: string;\n  commentId?: string;\n  text?: string;\n  resolved?: boolean;\n}, editor: Editor | null) => void",
+      "typeName": "(comment: Comment, editor: Editor | null) => void",
+      "required": false,
+      "description": "Called when someone accepts a tracked change from its bubble in the comments sidebar. Receives the tracked-change comment and the active editor. In SuperDoc 2 it runs after the accept is applied.",
+      "group": "other"
+    },
+    {
+      "name": "onTrackedChangeBubbleReject",
+      "type": "(comment: {\n  id?: string;\n  commentId?: string;\n  text?: string;\n  resolved?: boolean;\n}, editor: Editor | null) => void",
+      "typeName": "(comment: Comment, editor: Editor | null) => void",
+      "required": false,
+      "description": "Called when someone rejects a tracked change from its bubble in the comments sidebar. Receives the tracked-change comment and the active editor. In SuperDoc 2 it runs after the reject is applied.",
+      "group": "other"
+    },
+    {
+      "name": "onAwarenessUpdate",
+      "type": "(params: {\n  states: AwarenessState[];\n  added: number[];\n  removed: number[];\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocAwarenessUpdatePayload) => void",
+      "required": false,
+      "description": "Callback when awareness is updated.",
+      "group": "other"
+    },
+    {
+      "name": "onLocked",
+      "type": "(params: {\n  isLocked: boolean;\n  lockedBy: null | User;\n}) => void",
+      "typeName": "(params: SuperDocLockedPayload) => void",
+      "required": false,
+      "description": "Callback when the SuperDoc is locked or unlocked.",
+      "group": "other"
+    },
+    {
+      "name": "onPdfDocumentReady",
+      "type": "() => void",
+      "required": false,
+      "description": "Callback when the PDF document is ready.",
+      "group": "other"
+    },
+    {
+      "name": "onSidebarToggle",
+      "type": "(isOpened: boolean) => void",
+      "required": false,
+      "description": "Callback when the sidebar is toggled.",
+      "group": "other"
+    },
+    {
+      "name": "onCollaborationReady",
+      "type": "(params: {\n  editor: Editor;\n}) => void",
+      "typeName": "(params: SuperDocEditorPayload) => void",
+      "required": false,
+      "description": "Callback when collaboration is ready. Receives a wrapper carrying the editor.",
+      "group": "other"
+    },
+    {
+      "name": "onCollaborationSessionChange",
+      "type": "(params: {\n  session: null | SuperDocCollaborationSessionState;\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocCollaborationSessionChangePayload) => void",
+      "required": false,
+      "description": "",
+      "group": "other"
+    },
+    {
+      "name": "collaborationRecoveryKey",
+      "type": "string",
+      "required": false,
+      "description": "Opt in to browser DOCX recovery after the collaboration server rejects an oversized change. Supply an opaque key specific to the current account and room. Use a different key when either changes.",
+      "group": "other"
+    },
+    {
+      "name": "onCollaborationConnectionChange",
+      "type": "(params: {\n  documentId: string;\n  state: \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  previousState: null | \"connecting\" | \"degraded\" | \"failed\" | \"synced\";\n  kind: \"failed\" | \"initial\" | \"lost\" | \"reconnecting\" | \"recovered\";\n  detail: null | string;\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocCollaborationConnectionChangePayload) => void",
+      "required": false,
+      "description": "Callback when the v2 collaboration connection is lost, retries, recovers, or fails.",
+      "group": "other"
+    },
+    {
+      "name": "onEditorUpdate",
+      "type": "(params: {\n  editor?: Editor;\n  sourceEditor?: Editor;\n  surface: \"body\" | \"footer\" | \"header\";\n  headerId: null | string;\n  sectionType: null | string;\n  isRemote: boolean;\n}) => void",
+      "typeName": "(params: EditorUpdateEvent) => void",
+      "required": false,
+      "description": "Callback when document is updated.",
+      "group": "other"
+    },
+    {
+      "name": "onTrackedChangesBulkDecision",
+      "type": "(params: {\n  documentId: null | string;\n  decision: \"accept\" | \"reject\";\n  requestedCount: number;\n  successfulCount: number;\n  permissionDeniedCount: number;\n}) => void",
+      "typeName": "(params: SuperDocTrackedChangesBulkDecisionPayload) => void",
+      "required": false,
+      "description": "Callback after an Accept All or Reject All tracked-change decision.",
+      "group": "other"
+    },
+    {
+      "name": "onTrackedChangesRestored",
+      "type": "(params: {\n  documentId: null | string;\n  cause: \"redo\" | \"undo\";\n  changes: SuperDocRestoredTrackedChange[];\n}) => void",
+      "typeName": "(params: SuperDocTrackedChangesRestoredPayload) => void",
+      "required": false,
+      "description": "Callback when a local Undo or Redo brings back one or more tracked changes.",
+      "group": "other"
+    },
+    {
+      "name": "diagnostics",
+      "type": "{\n  history?: import(\"./diagnostics.js\").InteractionHistoryConfig;\n}",
+      "typeName": "DiagnosticsConfig",
+      "required": false,
+      "description": "Configure bounded in-memory Interaction History for browser debugging.",
+      "group": "other"
+    },
+    {
+      "name": "onException",
+      "type": "(params: SuperDocExceptionPayload) => void",
+      "required": false,
+      "description": "Callback when SuperDoc emits an `exception` event. The payload is a union of runtime shapes (store init, restore failure, editor lifecycle, built-in toolbar, hyperlink activation, structured diagnostic). Narrow with `'stage' in params` (store init), `'code' in params` (editor), `'itemName' in params` (toolbar), `'source' in params` (hyperlink), or `'diagnosticCode' in params` (structured diagnostic) before reading shape-specific fields. A structured diagnostic (`SuperDocExceptionDiagnosticPayload`, `diagnosticCode` one of `PARSE_ERROR` | `RENDER_ERROR` | `UNSUPPORTED_FEATURE` | `PERFORMANCE_ERROR`) can accompany a legacy exception payload. SuperDoc filters unsupported internal records. For translated package and readiness records, it emits at most one structured diagnostic for each `(documentId, generation, internalCode)` tuple. It also suppresses a generic boot diagnostic when a more specific package diagnostic describes the same failure. A single incident can therefore raise 0..N structured diagnostics. The `unzip`, `parse`, `render`, and `export` stages are populated today; `layout` is reserved for future coverage.",
+      "group": "other"
+    },
+    {
+      "name": "onCommentsListChange",
+      "type": "(params: {\n  isRendered: boolean;\n}) => void",
+      "typeName": "(params: SuperDocCommentsListChangePayload) => void",
+      "required": false,
+      "description": "Called when the built-in comments list is rendered or removed.",
+      "group": "other"
+    },
+    {
+      "name": "onPaginationUpdate",
+      "type": "(params: {\n  totalPages: number;\n  superdoc: SuperDocClass;\n}) => void",
+      "typeName": "(params: SuperDocPaginationUpdatePayload) => void",
+      "required": false,
+      "description": "Called after each pagination layout pass with the current page count.",
+      "group": "other"
+    },
+    {
+      "name": "onViewportChange",
+      "type": "(params: {\n  availableWidth: number;\n  documentWidth: number;\n  fitZoom: number;\n}) => void",
+      "typeName": "(params: SuperDocViewportChangePayload) => void",
+      "required": false,
+      "description": "Callback when the implied fit changes (rounded fit zoom or base page width); pixel-level width jitter does not fire it, and `getViewportMetrics()` always reads latest. Registered before the first emit.",
+      "group": "other"
+    },
+    {
+      "name": "onPageMarginsChange",
+      "type": "(params: {\n  documentId: string;\n  editorVersion: 2;\n  sectionId: string;\n  sectionIndex: number;\n  side: \"left\" | \"right\";\n  value: number;\n  pageMargins: { top?: number; right?: number; bottom?: number; left?: number; };\n}) => void",
+      "typeName": "(params: SuperDocPageMarginsChangePayload) => void",
+      "required": false,
+      "description": "Callback after a ruler drag changes the active section's left or right page margin.",
+      "group": "other"
+    },
+    {
+      "name": "extensions",
+      "type": "SuperDocExtension<Record<string, unknown>>[]",
+      "required": false,
+      "description": "SuperDoc v2 extensions created with `defineSuperDocExtension`. These extensions activate without an `editorVersion` or `editorIntegration` selector. Each extension owns isolated storage, named events, commands, anchors, and render-only decorations, and mutates the document exclusively through the guarded Document API (`ctx.doc.*`). This is the v2 replacement for the v1/ProseMirror `editorExtensions` path; the two are not interchangeable. Extension arrays are mount-time config: changing the array reference requires a remount to take effect.",
+      "group": "other"
+    },
+    {
+      "name": "isInternal",
+      "type": "boolean",
+      "required": false,
+      "description": "Whether the current user is internal. This affects comment visibility, new-comment metadata, and the default permission decision. It is not an authorization boundary.",
+      "group": "other"
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "required": false,
+      "description": "Fallback filename for `export()` when `exportedName` is omitted.",
+      "group": "other"
+    },
+    {
+      "name": "trackChanges",
+      "type": "{\n  enabled?: boolean;\n  replacementMode?: \"grouped\" | \"separate\";\n  authorColors?: TrackChangesAuthorColorsConfig;\n  semanticColors?: TrackChangesSemanticColorsConfig;\n  visible?: boolean;\n}",
+      "typeName": "TrackChangesConfig",
+      "required": false,
+      "description": "Configure replacement review and tracked-change colors. Use `viewing.trackedChanges` to choose what a viewer sees and `interaction.trackedChanges` to allow or prevent review decisions.",
+      "group": "other"
+    },
+    {
+      "name": "isLocked",
+      "type": "boolean",
+      "required": false,
+      "description": "Initial shared lock metadata. This value does not make the document read-only. Use `documentMode` or interaction policy to restrict editing in the client.",
+      "group": "other"
+    },
+    {
+      "name": "handleImageUpload",
+      "type": "(file: {\n  lastModified: number;\n  name: string;\n  webkitRelativePath: string;\n  size: number;\n  type: string;\n  arrayBuffer: () => Promise<ArrayBuffer>;\n  bytes: () => Promise<Uint8Array<ArrayBuffer>>;\n  slice: (start: number | undefined, end: number | undefined, contentType: string | undefined) => Blob;\n  stream: () => ReadableStream<Uint8Array<ArrayBuffer>>;\n  text: () => Promise<string>;\n}) => Promise<string>",
+      "typeName": "(file: globalThis.File) => Promise<string>",
+      "required": false,
+      "description": "The function to handle image uploads.",
+      "group": "other"
+    },
+    {
+      "name": "lockedBy",
+      "type": "{\n  commentIdentity?: null | { providerId: string; userId: string; };\n  id?: null | string;\n  name?: null | string;\n  email?: null | string;\n  image?: null | string;\n  initials?: null | string;\n  color?: string;\n  claim?: string | (ctx: UserClaimContext) => string | Promise<string>;\n}",
+      "typeName": "User",
+      "required": false,
+      "description": "User associated with the initial shared lock metadata.",
+      "group": "other"
+    },
+    {
+      "name": "keyboardShortcuts",
+      "type": "KeyboardShortcutsConfig",
+      "required": false,
+      "description": "Disable or rebind built-in keyboard shortcuts for this instance at startup.",
+      "group": "other"
+    },
+    {
+      "name": "isDebug",
+      "type": "boolean",
+      "required": false,
+      "description": "Whether to enable debug mode.",
+      "group": "other"
+    },
+    {
+      "name": "viewOptions",
+      "type": "{\n  layout?: \"print\" | \"web\";\n}",
+      "typeName": "ViewOptions",
+      "required": false,
+      "description": "Document view options (OOXML ST_View compatible).",
+      "group": "other"
+    },
+    {
+      "name": "contained",
+      "type": "boolean",
+      "required": false,
+      "description": "Enable contained mode for fixed-height container embedding. SuperDoc supports two layout modes, and the host element's height requirement differs between them: - Natural (default, `false`): the Editor grows to the document's full height and the page scrolls. The host needs no height. Setting one does not constrain the document or enable internal scrolling, because SuperDoc leaves overflow visible in this mode, though application CSS on the host can still clip what is drawn. - Contained (`true`): SuperDoc propagates `height: 100%` through its DOM tree and scrolls the document internally, so multi-page documents stay inside the host. This mode requires the host to have a definite height (for example `height: 400px`); without one there is nothing for the percentage heights to resolve against. A toolbar mounted through `Config.toolbar` or `modules.toolbar.selector` is never part of this calculation. Placed as a sibling of the host, its height adds to the host's: a 400px host with a 40px toolbar occupies 440px in total. Placed inside the host, it consumes part of the 400px instead.",
+      "group": "other"
+    },
+    {
+      "name": "cspNonce",
+      "type": "string",
+      "required": false,
+      "description": "Content Security Policy nonce for SuperDoc runtime styles. Editors that share a document must use the same nonce.",
+      "group": "other"
+    },
+    {
+      "name": "licenseKey",
+      "type": "string",
+      "required": false,
+      "description": "Client-visible license identity sent with document-open telemetry.",
+      "group": "other"
+    },
+    {
+      "name": "telemetry",
+      "type": "{\n  enabled: boolean;\n  endpoint?: string;\n  metadata?: Record<string, unknown>;\n  licenseKey?: string;\n}",
+      "typeName": "SuperDocTelemetryConfig",
+      "required": false,
+      "description": "Document-open telemetry settings. Enabled by default.",
+      "group": "other"
+    },
+    {
+      "name": "proofing",
+      "type": "ProofingConfig",
+      "required": false,
+      "description": "Proofing / spellcheck configuration.",
+      "group": "other"
+    },
+    {
+      "name": "fonts",
+      "type": "{\n  bundled?: \"baseline\" | \"full\" | false | true | string[] | Record<string, unknown>;\n  families?: FontFamilyConfig[];\n  map?: Record<string, string>;\n  assetBaseUrl?: string;\n  resolveAssetUrl?: (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n  assetUrl?: string | (context: import(\"@superdoc/font-system\").FontAssetUrlContext) => string;\n}",
+      "typeName": "FontsConfig",
+      "required": false,
+      "description": "Font system configuration. The reviewed fallback pack ships in the optional `@superdoc/fonts` package: pass `superdocFonts` (bundler) or the `SuperDocFonts` global from its `superdoc-fonts.min.js` browser build (CDN). To self-host, set `fonts.assetBaseUrl` (e.g. `/fonts/` or a CDN URL) or `fonts.resolveAssetUrl` for signed/versioned hosting. Core ships no document families, so with none configured the toolbar shows the baseline and documents render with system fonts. It does ship one built-in face: a core-symbol provider requested whenever the document contains symbol or dingbat glyphs it covers, such as the • bullet, even with no `fonts` configuration.",
+      "group": "other"
+    },
+    {
+      "name": "workerUrls",
+      "type": "{\n  document?: string | URL;\n  collaboration?: string | URL;\n  reviewIndex?: string | URL;\n}",
+      "typeName": "V2WorkerUrlsConfig",
+      "required": false,
+      "description": "Worker URLs. Only `collaboration` is used: the provider-extension collaboration worker for `providerType: 'extension'`. `document` and `reviewIndex` are accepted and ignored because the editor runs on the page.",
+      "group": "other"
+    },
+    {
+      "name": "workerStartupTimeoutMs",
+      "type": "number",
+      "required": false,
+      "description": "Budget for the provider-extension collaboration worker (`workerUrls.collaboration`, `providerType: 'extension'`) to start up and send its first response, in milliseconds. Defaults to the collaboration `syncTimeoutMs`, or 30000. Worker load errors are reported immediately and do not wait for this budget. Ignored by the built-in providers and by documents opened without collaboration, which start no worker.",
+      "group": "other"
+    },
+    {
+      "name": "changes",
+      "type": "{\n  retainRecords?: number;\n  retainBytes?: number;\n}",
+      "typeName": "ChangesConfig",
+      "required": false,
+      "description": "Retention of attributed change records read through `activeEditor.doc.changes`.",
+      "group": "other"
+    },
+    {
+      "name": "useLayoutEngine",
+      "type": "boolean",
+      "required": false,
+      "description": "Whether `layoutEngineOptions` are passed when a DOCX editor opens. Set to `false` to omit `layoutEngineOptions` and use CSS fallback styling for the initial non-default zoom. This does not select a different DOCX renderer. `viewOptions.layout` separately selects print or web layout.",
+      "group": "other"
+    },
+    {
+      "name": "zoom",
+      "type": "{\n  initial?: number;\n  mode?: \"fit-width\" | \"manual\";\n  fitWidth?: SuperDocFitWidthOptions;\n}",
+      "typeName": "SuperDocZoomConfig",
+      "required": false,
+      "description": "Zoom behavior: the initial zoom level and optional fit-width policy. See `SuperDocZoomConfig`.",
+      "group": "other"
+    },
+    {
+      "name": "measurementUnit",
+      "type": "\"cm\" | \"in\"",
+      "required": false,
+      "description": "Starting measurement unit for rulers and measurement fields (Word's \"measurement units\" preference). Defaults to `'in'` (Word's en-US default). Change it at runtime with `setMeasurementUnit()`. See `SuperDocMeasurementUnit`.",
+      "group": "other"
+    },
+    {
+      "name": "onPageCountKnown",
+      "type": "(payload: {\n  pageCount: number;\n  generation: number;\n}) => void",
+      "typeName": "(payload: SuperDocPageCountKnownPayload) => void",
+      "required": false,
+      "description": "Experimental callback fired when paginated layout changes the page count. Runs before paint. `generation` identifies the layout pass. Does not fire in web layout.",
+      "group": "other"
+    },
+    {
+      "name": "onFontsChanged",
+      "type": "(payload: {\n  source?: \"config-change\" | \"diagnostic-settle\" | \"initial\" | \"late-load\" | \"render-change\";\n  loadSummary?: null | FontLoadSummary;\n  report?: FontResolutionRecord[];\n  missingFonts?: string[];\n  documentFonts?: string[];\n  documentFontOptions?: DocumentFontOption[];\n}) => void",
+      "typeName": "(payload: FontsChangedPayload) => void",
+      "required": false,
+      "description": "Called after initial font resolution and whenever substitution or font availability changes. The payload includes the current report, missing fonts, load summary, and the reason for the update. Use `superdoc.fonts.onReport()` for the same subscription at runtime.",
+      "group": "other"
+    }
+  ]
+}

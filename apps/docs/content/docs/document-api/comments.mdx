@@ -1,0 +1,76 @@
+---
+title: Create and resolve comment threads
+navTitle: Comments
+description: Anchor a DOCX comment to document content, add a reply, and resolve the thread.
+---
+
+Comments are document content. Use the Document API when code needs to create, inspect, update, or delete a thread without driving the built-in comments interface.
+
+This guide creates one anchored thread, adds a reply, and resolves it. The operations work against an open document in the Editor and through supported headless clients.
+
+## Run the complete workflow
+
+Copy the [tracked-changes fixture](/fixtures/tracked-changes.docx) to your app's public directory as `contract.docx`, then run this browser example:
+
+<include>../../../snippets/document-api/comment-thread.ts</include>
+
+The example deliberately re-lists comments between mutations. Each mutation advances the document revision, so the next operation uses a current `expectedRevision`.
+
+## Anchor the root comment
+
+A root comment needs text and a document target. A text query returns a `SelectionTarget` that can be passed directly to `comments.create()`.
+
+Do not derive the target from the rendered DOM or from `highlightRange`. DOM positions belong to layout. `highlightRange` describes the displayed snippet. The query target addresses document content.
+
+Browser selections returned by `editor.doc.selection.current()` include an opaque `captureState` on both `target` and `selectionTarget`. Pass the complete target unchanged to `comments.create()`, including when handing it to an SDK session in the same collaboration room. The call refuses with `PRECONDITION_FAILED` if the shared document state has changed or cannot be verified. Capture again after a refusal. Any intervening room mutation can invalidate a capture, including unrelated edits and comment changes.
+
+This capture check distinguishes identical text occurrences and refuses after deletion or replacement, even when the visible text is restored. It reads shared state without writing to the room, so a read-only browser can capture a selection. A standalone browser capture is valid only in its original session.
+
+Manually constructed numeric targets and targets captured by older versions have no capture proof and continue to address current coordinates. `expectedText` adds a text equality assertion; it cannot establish the identity of repeated text. For server-resolved targets, keep the exact target and its `evaluatedRevision`, and pass that revision as `expectedRevision` in the same session.
+
+On success, the creation receipt includes the new thread ID. Keep that ID for replies and later lifecycle changes.
+
+To record mentions, pass `metadata: { mentions: [{ name, email }] }`. The built-in comments UI uses the same field. See
+[Mentions](/editor/comment-mentions) for reading mentions and sending notifications.
+
+## Comments in headers and footers
+
+SuperDoc can attach a comment to text in a header or footer. Saving and reopening the DOCX in SuperDoc preserves the thread and its text range.
+
+Microsoft Word prevents reviewers from adding comments in headers and footers. When Word saves a document with a SuperDoc header or footer comment, it keeps the text and removes the comment. To keep a thread through a Word save, anchor it to text in the main body.
+
+## Add replies without another target
+
+A reply belongs to an existing thread. Pass `parentCommentId` and text. Do not pass the root target again.
+
+The reply is another document mutation. Inspect its receipt before resolving the thread or saving the file.
+
+## Move a thread
+
+Pass the root comment ID and a new supported document target to `comments.patch({ commentId, target })`.
+The root and its descendants move together, retaining their identities, contents, metadata and resolved state.
+Use a zero-length text range when the destination is a point. Independent reply relocation is rejected.
+
+Relocation is an explicit document edit. Accepting or rejecting a revision still follows its normal comment-cleanup rules;
+it does not automatically relocate or resolve a discussion. Inspect each mutation receipt and use current revision guards.
+
+## Resolve or reopen the thread
+
+`comments.patch()` changes exactly one comment field per call. Set `status: 'resolved'` to resolve the root thread. Set `status: 'active'` in a later call to reopen it.
+
+List with `includeResolved: true` when the application needs to show both states. A resolved thread remains in the DOCX unless it is explicitly deleted.
+
+Use [comments in the built-in UI](/editor/built-in-ui/comments) for the standard human workflow. Use [a custom comments UI](/editor/custom-ui/comments) when your application owns the thread list and navigation.
+
+## Follow comments through HTML or Markdown
+
+Detailed HTML and Markdown projections include one annotation record per in-scope comment. A discontinuous comment keeps
+one public ID and can have several source or output ranges. The record is `partiallyEmitted` when only some segments
+survive the chosen scope.
+
+Review mode also affects anchors. A comment attached only to inserted content is `omitted` in the original view; one
+attached only to deleted content is `omitted` in the final view. An omitted record has no output range and reports why.
+Do not search nearby serialized text and invent a replacement anchor. Use the record's tracked `sourceTarget` when it is
+available, keep it with the projection's `evaluatedRevision`, and reproject after a mutation.
+
+See [Project HTML and Markdown](/document-api/output-projections) for the source-map and citation round-trip contract.

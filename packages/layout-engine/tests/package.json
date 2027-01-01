@@ -1,0 +1,24 @@
+{
+  "name": "@superdoc/layout-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node ../../../scripts/test-package-command.mts vp test run",
+    "test:memory": "NODE_OPTIONS=--expose-gc node ../../../scripts/test-package-command.mts vp test run src/memory-profile.test.ts --pool forks --no-file-parallelism",
+    "test:parity": "node ../../../scripts/test-package-command.mts vp test run --grep 'Parity'",
+    "test:integration": "node ../../../scripts/test-package-command.mts vp test run --grep 'Integration'"
+  },
+  "dependencies": {
+    "@superdoc/layout-engine": "workspace:*",
+    "@superdoc/measuring-dom": "workspace:*",
+    "@superdoc/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "catalog:",
+    "jsdom": "catalog:",
+    "tsx": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  }
+}

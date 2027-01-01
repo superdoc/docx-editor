@@ -1,0 +1,312 @@
+---
+title: Record who changed what
+navTitle: Record changes
+description: Read attributed change records from a collaboration room, and learn what your server does to keep them.
+---
+
+SuperDoc turns each edit a session sees into a **change record**: who made it, when, which paragraph it touched, and what text or formatting changed. You read records through the Document API, in the browser or from the Node.js, Python and Rust SDKs.
+
+Each session keeps a bounded window of recent records. Copy records into your application store to keep a permanent history.
+
+## Try it
+
+You need a collaboration room that SuperDoc editors join, and the [Node.js SDK](/agents/automation/node-sdk).
+
+### 1. Give each editor an actor id
+
+Records name an author only when the editing session has one. Add `user.id` to each editor's `SuperDoc` configuration:
+
+```ts
+const superdoc = new SuperDoc({
+  selector: '#editor',
+  document: { url: '/contract.docx', collaboration },
+  user: { id: 'alex', name: 'Alex', email: 'alex@example.com' },
+});
+```
+
+### 2. Print records from the room
+
+Save this script as `print-changes.ts`. It joins the room, waits for edits, and prints who made each one:
+
+<include>../../../../snippets/headless/print-changes.ts</include>
+
+Run it against your room, then edit the document in a browser:
+
+```bash
+OBSERVER_TOKEN=... COLLAB_URL=wss://collab.example.com DOCUMENT_ID=contract-123 npx tsx print-changes.ts
+```
+
+Each line shows the time, the actor id, and the kinds of change in one record. The script stops after ten polls of up to 30 seconds each.
+
+## What SuperDoc does and what your server does
+
+| Job                           | SuperDoc                                                                                             | Your application or server                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Say who is editing            | Publishes the actor id you set into the room, with an optional claim.                                | Authenticates users, issues tokens and claims, and decides who joins.                                    |
+| Turn edits into records       | Each session records the edits it sees and keeps the last 1,000 records or 8 MiB.                    | Runs an [observer](/editor/collaboration/copy-records-to-your-own-store) that copies records out.        |
+| Keep history                  | Returns record ids, cursors, snapshots, Yjs state vectors and, on request, each record's Yjs update. | Stores records, ignores duplicate ids, schedules snapshots, and sets retention and backups.              |
+| Attribute updates on a server | Writes each client's identity and a timestamp into the room's `meta` map.                            | [Reads those keys](/editor/collaboration/read-authorship-on-your-server) if it does not run an observer. |
+| Trust the author              | Copies a claim into the room and onto records. Never verifies it.                                    | [Verifies claims](/editor/collaboration/verify-claims) and stores the result.                            |
+| Timeline, replay and restore  | Provides capture primitives; no built-in application timeline or replay/restore workflow.            | Builds them from stored records and snapshots.                                                           |
+
+## What a record holds
+
+A session produces one record for each Yjs update it applies or sends that changes story content, comments, tracked changes or bookmarks. An update with no change SuperDoc can describe produces no record. This record is one edit by Alex, seen by another session (values are illustrative):
+
+```json
+{
+  "id": "9c1e4b7a2f60d38e5b1a7c42",
+  "seq": 12,
+  "revision": "48",
+  "origin": "remote",
+  "actor": { "id": "alex", "name": "Alex", "email": "alex@example.com" },
+  "actorType": "human",
+  "cause": "user",
+  "provenance": "declared",
+  "at": { "declared": "2026-11-05T10:15:02.114Z", "observed": "2026-11-05T10:15:02.391Z" },
+  "session": { "id": "5b0f2c1e-8d7a-4f3b-9e21-6c4a0d8b7f13", "clientId": 2841734019 },
+  "changes": [
+    {
+      "kind": "text",
+      "story": { "kind": "story", "storyType": "body" },
+      "blockId": "p-12",
+      "range": { "start": 31, "end": 45 },
+      "inserted": "within 30 days",
+      "deleted": ""
+    }
+  ]
+}
+```
+
+| Field                     | Meaning                                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                      | Computed from the Yjs update. Sessions that receive the same update compute the same id.                                                  |
+| `seq`                     | Starts at 1 and grows by one for each record in this session.                                                                             |
+| `revision`                | The document revision after the change, as `doc.info` and receipts report it.                                                             |
+| `origin`                  | `local` for edits made in this session, `remote` for edits from other clients.                                                            |
+| `actor`                   | The primary author: `{ id, name?, email?, claim? }`. `id` is `null` when the author declared none.                                        |
+| `contributors`            | The clients that wrote content in the record. Present only when there is more than one.                                                   |
+| `actorType`               | `human` for supported SuperDoc UI edits, `code` for public API calls, or `null`.                                                          |
+| `cause`                   | The kind of action: `user`, `api`, `undo`, `redo`, or `null`.                                                                             |
+| `provenance`              | How the actor was found: `authored`, `declared`, `relayed` or `unknown`. See below.                                                       |
+| `at`                      | `declared` is the writing client's clock, or `null`. `observed` is this session's clock.                                                  |
+| `session`                 | `id` is the writing SuperDoc session, or `null`. `clientId` is its Yjs client id.                                                         |
+| `changeTag`               | The `changeTag` your application passed in the Document API call's options, when there is one.                                            |
+| `changes`                 | What changed. Each entry has a `kind`: `text`, `format`, `paragraph`, `split`, `merge`, `move`, `create`, `remove`, `table` or `sidecar`. |
+| `actions`                 | Explicit comment and suggestion decisions. An action can include its own reviewer and the prior item.                                     |
+| `omittedActions`          | Number of known missing decisions in this record. Present when any were omitted.                                                          |
+| `actionsIncomplete`       | Some decisions or their prior snapshots could not be retained or verified.                                                                |
+| `reviewHistory`           | Prior comment threads or proposals removed by an edit, and the snapshots restored on undo.                                                |
+| `omittedReviewHistory`    | Number of known missing review-history occurrences in this record.                                                                        |
+| `reviewHistoryIncomplete` | A complete set of review-history occurrences could not be established.                                                                    |
+| `update`                  | The Yjs update behind the record, base64 encoded. Only with `includeUpdate: true`.                                                        |
+
+Suggestions stay [tracked changes](/editor/track-changes); a record describes the edit that created, accepted or rejected one.
+
+`provenance` says where the actor came from:
+
+- `authored`: this session made the edit and has an actor id.
+- `declared`: another client made the edit, and the actor is that client's declaration in the room.
+- `relayed`: content from more than one client arrived in one update, for example after a reconnect. `actor` is the client that wrote the most content, and `contributors` lists every client that wrote content.
+- `unknown`: no actor id is available.
+
+## What each change describes
+
+Every change except `sidecar` names its `story`: the body (`{ kind: 'story', storyType: 'body' }`), a header or footer part (`storyType: 'headerFooterPart'` with `refId`), a footnote or endnote (`storyType: 'footnote'` or `'endnote'` with `noteId`), or a text box (`storyType: 'textbox'` with `textboxId`).
+
+| `kind`      | What it reports                                                                                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`      | The paragraph's `blockId`, the `range` of the inserted text, and the `inserted` and `deleted` strings.                                                                                                                                                                                       |
+| `format`    | A formatted `range` and its `attributes`.                                                                                                                                                                                                                                                    |
+| `paragraph` | Changed paragraph `properties`, including `inlineObjects` such as images and fields.                                                                                                                                                                                                         |
+| `split`     | A paragraph split at `offset` into `blockId` and `tailBlockId`.                                                                                                                                                                                                                              |
+| `merge`     | `mergedBlockId` joined into `blockId`.                                                                                                                                                                                                                                                       |
+| `move`      | A paragraph that changed position, with the paragraph it now follows in `afterBlockId`. A paragraph rewritten in place is reported as `text` and `paragraph` changes, not as a move.                                                                                                         |
+| `create`    | A new paragraph and its `text`, including paragraphs created by a paste and paragraphs in footnotes and endnotes.                                                                                                                                                                            |
+| `remove`    | A removed paragraph and the `text` it had.                                                                                                                                                                                                                                                   |
+| `table`     | A table's structure changed. `tableId` is the public table id. `detail` lists what `changed` (for example `rowsInserted`, `cellsMerged`, `width`, `tableCreated`), row, column and cell counts before and after, the affected `blockIds`, and `previousTableId` when the table's id changed. |
+| `sidecar`   | The ids of the comments, tracked changes or bookmarks an edit affected (`affects` and `ids`). Tracked formatting and its acceptance also carry a tracked-change sidecar.                                                                                                                     |
+
+Changing the page settings of the document's last section is reported as a `paragraph` change on the last body paragraph, with the section's markup in `properties.sectPr`.
+
+### Review actions
+
+A Changes record can carry an `actions` array when someone resolves or reopens a comment, or accepts or rejects a suggestion. Bulk review with `target: { kind: 'all' }` records one action per decided item, subject to the feed's retention limits.
+
+| Action field     | Meaning                                                                                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`, `action` | `comment` with `resolve` or `reopen`, or `trackedChange` with `accept` or `reject`.                                                                               |
+| `targetId`       | Public id of the comment or suggestion.                                                                                                                           |
+| `changeType`     | Suggestion type when known.                                                                                                                                       |
+| `actor`, `at`    | Who made the decision and its declared and observed times. `actor.id` can be `null` when the reviewer is unknown.                                                 |
+| `changeTag`      | The tag the application supplied with the decision, when present.                                                                                                 |
+| `before`         | The prior comment or complete proposal, when captured.                                                                                                            |
+| `scope`          | For a partial review, `target` identifies the story and the decided segments in the `tracked` coordinate space. `side` identifies the selected side when present. |
+
+If Bob rejects Alice's suggestion to insert “net 30 days,” `action.actor` names Bob, `action.before.author` names Alice, and `action.before.insertedText` preserves the proposed words. For a comment, the original author is in `action.before.creatorName`. Resolve carries the open comment and reopen carries the resolved comment when those snapshots are available.
+
+For a partial review, `before` describes the original proposal and `scope.target.segments` identifies what was decided. A retained historical snapshot can include more text than the default `trackChanges.get` or `trackChanges.list` preview.
+
+#### Tell your actions from other people's
+
+`record.origin` tells you whether the record is local or remote to the session reading it. Use each `action.actor.id` to identify the reviewer, especially when one record represents changes from several actors.
+
+#### Missing actions
+
+`omittedActions` counts known missing decisions. `actionsIncomplete` signals that the feed could not account for every decision or its full prior snapshot. When only the snapshot is missing, the action can still appear without `before`.
+
+### Removed comments and suggestions
+
+When an edit removes annotated text, including when table cells are cleared or removed, a record can include `reviewHistory`. Each occurrence carries the comment thread with its replies and prior anchor, or the suggestion with its prior target and text. For a tracked deletion, `change.deletedText` contains the words originally marked for deletion.
+
+The occurrence's `actor` and `at` describe the removal or restoration. The snapshot still names the original authors. Use each occurrence's actor when several changes arrive together. An unknown actor has no id, and an unknown declared time is `null`.
+
+`action` distinguishes `removed` from `restored` on undo. Redo can produce a new removal. A removal caused by accepting or rejecting a suggestion uses `reason: 'review-decision'` when it removes a separate comment thread or suggestion. For example, rejecting a proposed table row can remove another author's pending text suggestion inside that row. The row decision is recorded in `actions` and the nested proposal appears in `reviewHistory` under the same reviewer.
+
+Save each full Changes record with its cursor in your application store. Use record ids to deduplicate retries. `omittedReviewHistory` counts known missing occurrences. `reviewHistoryIncomplete` signals that the writer or receiver could not establish a complete set, even when the count is unknown. An oversized historical snapshot can be left out as a whole. The edit remains applied, and the session's usual cursor and retention limits still apply. When an omitted snapshot's prior anchor is unavailable, a block or story filter can include a record with just the gap details. See the [Node observer and activity projection](/editor/collaboration/copy-records-to-your-own-store#keep-removed-review-history) for a storage example and upgrade guidance.
+
+### Oversized records
+
+A single record is capped at 64 KiB or the session's `retainBytes`, whichever is larger. When an edit is bigger, for example a very large paste, the record keeps as much text as fits and adds one more `paragraph` change with `properties.truncated`:
+
+```json
+{ "truncated": { "omittedCharacters": 182340, "omittedChanges": 0, "update": true } }
+```
+
+`omittedCharacters` and `omittedChanges` count what was left out. `update: true` means the record also has no `update`, even with `includeUpdate`. The room itself is unaffected; take a snapshot when you need the full state.
+
+## Capture state after a review removal
+
+Capture a full snapshot when your application needs the current room state as a checkpoint. Save the prior review payload alone when that meets your needs. `changes.snapshot({ includeState: true })` returns `state` (a base64 Yjs update), `stateVector`, `revision`, `cursor`, `lastChangeId` and `at`. Store the entire result with the triggering record or event. Treat it as sensitive document data.
+
+A callback after a deletion captures the state **after** that operation, possibly with later edits already applied. It cannot capture the earlier state retroactively. If you require a checkpoint immediately before an application-owned `comments.delete` or `trackChanges.decide`, await a snapshot before invoking the mutation and persist the successful receipt and a second snapshot afterwards. Other collaborators can edit between these calls. Use the snapshot's revision and cursor as its boundary.
+
+This recipe is for SuperDoc 2. Connect these browser callbacks when creating SuperDoc 2 and treat them as removal and checkpoint signals. In v1 mode, bubble accept/reject callbacks replace the built-in decision, so copying these capture-only handlers would stop those decisions from applying. Use Changes records to build the activity timeline.
+
+```ts
+let captures = Promise.resolve();
+function queueCapture(signal: unknown) {
+  // Keep persistence failures visible and keep later captures running.
+  captures = captures
+    .then(async () => {
+      const doc = superdoc.activeEditor?.doc;
+      if (!doc) throw new Error('The document is no longer available');
+      const snapshot = await doc.changes.snapshot({ includeState: true });
+      await saveToYourStore({ signal, snapshot });
+    })
+    .catch(reportCaptureFailure);
+}
+
+const superdoc = new SuperDoc({
+  selector: '#editor',
+  document: { url: '/contract.docx', collaboration },
+  onCommentsUpdate(event) {
+    if (event.type === 'deleted' && !event.rejected) {
+      queueCapture({ kind: 'comment-removed', comment: event.comment, changes: event.changes });
+    }
+  },
+  onTrackedChangeBubbleAccept(comment) {
+    queueCapture({ kind: 'suggestion-accepted', comment });
+  },
+  onTrackedChangeBubbleReject(comment) {
+    queueCapture({ kind: 'suggestion-rejected', comment });
+  },
+  onTrackedChangesBulkDecision(event) {
+    if (event.successfulCount > 0) queueCapture({ kind: 'bulk-review', ...event });
+  },
+});
+```
+
+`saveToYourStore` and `reportCaptureFailure` are your application's persistence and error reporting functions. Flush `captures` before disposing the editor. This queue waits for each earlier save before requesting the next snapshot, so a later checkpoint can describe a revision after the triggering event. In multi-document integrations bind the capture to the document that produced the event; the example assumes one document. Persist only the signal fields your retention policy permits.
+
+In SuperDoc 2 a successful `deleted` comment event follows removal and carries the removed comment. It can follow a sidebar deletion or a mounted API edit that removes annotated content. The event alone does not identify the removal cause. A refused action has `rejected: true`. Skip it when recording successful removals.
+
+In SuperDoc 2, bubble accept/reject callbacks run after the decision. In v1 mode, those callbacks replace the built-in decision. The bubble callbacks cover sidebar bubble actions. The bulk callback covers built-in bulk review. These callbacks do not provide a universal subscription for every Document API call or every remote edit.
+
+For API-owned mutations capture around the awaited operation. Use these events to request checkpoints. Do not append a second activity entry for a removal already represented by Changes. For a room-wide feed run an [observer](/editor/collaboration/copy-records-to-your-own-store), inspect new `actions` and removed `reviewHistory`, and snapshot when those records meet your checkpoint policy. A direct `comments.delete` does not add `reviewHistory`. Save the comment/thread before your API call if you need its earlier contents.
+
+Choose the smallest capture that meets your needs.
+
+| Need                                                                          | Capture                                                                                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Show a decided proposal and reviewer                                          | The action's `before`, `actor`, `at`, decision and any `scope`.                                                              |
+| Show review items removed by deleting annotated content                       | `reviewHistory`, including its prior anchor and original authors.                                                            |
+| Request a checkpoint after a comment disappears                               | A successful `deleted` event. It can overlap with `reviewHistory`. Persist payload details only when your policy needs them. |
+| Checkpoint the whole room for application-owned historical viewing or restore | A persisted `changes.snapshot({ includeState: true })`, with records and visible gaps.                                       |
+
+Snapshots and updates are capture primitives. Your application owns retention, historical viewing, replay ordering, and the policy and workflow for [restoring a shared document](/editor/version-history#restore-shared-documents-separately). Applying old Yjs state to a live room merges updates with the live room. It does not rewind the room. A later snapshot also cannot recover review details that were already omitted from the feed. Keep `actionsIncomplete`, `reviewHistoryIncomplete`, omission counts and `truncated` visible.
+
+Do not disable server garbage collection just to read change records or take current full-state snapshots. Keeping deleted Yjs structures indefinitely makes rooms grow, uses more storage and synchronization bandwidth, and can slow opening. Historical Yjs snapshot reconstruction that depends on deleted structures needs an explicit retention design, compatible server/client GC settings and validation of that replay path. Persisted full-state checkpoints and selected review payloads let many applications keep GC enabled. A snapshot taken after removal is still a post-removal checkpoint, regardless of GC settings.
+
+<Callout variant='info' title='Verify writer and observer support'>
+  `actions`, `before` and `reviewHistory` require a runtime that implements those fields on both the writing and
+  observing sides. Package versions can differ between editor and SDK releases. A successful `changes.snapshot` call
+  alone does not establish review-history support. Verify accept, reject and removal records on the exact versions you
+  deploy.
+</Callout>
+
+## Set an identity
+
+- Browser: set `user.id` in the `SuperDoc` configuration, next to `name` and `email`.
+- SDKs: pass `userId` in the `doc.open` request, next to `userName` and `userEmail`.
+- CLI: pass `--user-id` to `open`.
+
+SuperDoc never derives an identity from a name, an email, a cursor color or a session id.
+
+Without an actor id, editing, saving and collaboration work as before. Each editing client still writes its two attribution keys into the room's `meta` map, with `actorId: null`. Its records carry `actor: { id: null }` and `provenance: 'unknown'`, and `changes.list` reports `identity: 'missing'`, so the gap is visible.
+
+To let your server check that an actor id is genuine, attach a signed claim. See [Verify claims](/editor/collaboration/verify-claims).
+
+## Read records in the browser
+
+Every `changes` operation returns a promise:
+
+<include>../../../../snippets/editor/record-changes.ts</include>
+
+| Operation          | Returns                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes.list`     | Records oldest first, with `cursor`, `truncated`, `identity` and `collaboration`.                                                            |
+| `changes.get`      | One record by `id`, or `null`.                                                                                                               |
+| `changes.resolve`  | The last `limit` records for a block, following the paragraphs it was split from or merged with, and the `lineage` of block ids it followed. |
+| `changes.actors`   | The room's client table: Yjs client id, actor id, name, email, session id, declaration time and claim.                                       |
+| `changes.snapshot` | The current revision, cursor, last change id, Yjs state vector, time, and with `includeState` the full state.                                |
+
+`changes.list` accepts `after` (a cursor), `limit` (1 to 1,000, default 100), `story`, `blockId`, `actorId`, `includeUpdate` and `waitMs` (0 to 30,000). `changes.resolve` and `changes.list({ blockId })` follow splits and merges only through records the session still holds. These are reads. A session with a read-only connection can call them.
+
+`superdoc.ui.document.onChange` reports a collaborator's edit with `cause: 'remote'`. That change carries the records behind it in `records`, oldest first, when the session recorded them. For edits made in this editor, read `doc.changes.list`.
+
+When a collaborator accepts a settled temporary preview, its commit callback carries the accepted program's changes with the recorded author and record identity. This callback projection excludes superseded preview versions; the raw `doc.changes.list` window still retains their original records. The session's retention and size limits apply. A partial callback includes `paragraph.properties.truncated` with the omitted character and change counts described above. If matching attribution is unavailable or cannot be verified, the ordinary remote notification still fires without inventing records. Quiet preview callbacks require a receiving runtime that understands display attribution; older receivers and mixed or unmarked updates keep ordinary delivery.
+
+## Which sessions record
+
+- A session in a collaboration room records its own edits and the edits it receives. `changes.list` reports `collaboration: true`.
+- A session that is not in a room records its own edits, reports `collaboration: false`, and writes no attribution keys.
+- A session with a read-only connection records the edits it receives and writes nothing to the room.
+
+<Callout variant='warning' title='Records are a window, not a store'>
+  Each session keeps 1,000 records or 8 MiB, whichever comes first. The size includes record payloads and captured updates. The oldest
+  records are dropped first, and `truncated: true` tells you records you asked for are gone. In the browser, set
+  `changes: { retainRecords, retainBytes }` to change the limits. In an SDK, pass `changesRetainRecords` and
+  `changesRetainBytes` to `doc.open`. These limits apply to the activity feed. Editing continues when a decision or its
+  prior snapshot exceeds the history budget. Recent review information can arrive after a reconnect, and an observer can miss edits while it is offline.
+</Callout>
+
+## Limits
+
+These are current limits. Plan your history around them.
+
+- Your application owns permanent history, its timeline and replay, and any workflow that restores a live room.
+- An observer can miss edits while disconnected. A new session can receive recent retained review information from the room. Use a snapshot to read the current state and mark any missing interval in your application history.
+- Records are not authentication. A claim is copied, never verified, and `actorType: 'human'` does not prove a person acted.
+- `at.declared` comes from the writing client's clock. For an edit from another client, it is the time of that client's latest timestamp in the room, which can be up to about 10 seconds before the edit.
+- Edits from a client that was idle for more than 30 days may have no author. See [Remove stale keys](/editor/collaboration/read-authorship-on-your-server#remove-stale-keys).
+- Edits from SuperDoc versions without change records have no author. See [Rooms with older SuperDoc versions](/editor/collaboration/read-authorship-on-your-server#rooms-with-older-superdoc-versions).
+- Table structure changes inside footnotes and endnotes are left out of records.
+- When SuperDoc deletes text in a follow-up transaction while another transaction is finishing, the author's record and its peers' records for that edit can differ.
+
+## Next steps
+
+- [Copy records to your own store](/editor/collaboration/copy-records-to-your-own-store) with an observer.
+- [Read authorship on your own server](/editor/collaboration/read-authorship-on-your-server) without running SuperDoc there.
+- [Verify claims](/editor/collaboration/verify-claims) so you can trust who a record names.
+- Read the [Document API reference](/document-api/reference) for every `changes` operation.

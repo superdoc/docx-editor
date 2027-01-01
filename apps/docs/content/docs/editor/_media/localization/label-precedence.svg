@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="372" viewBox="0 0 760 372" role="img" aria-labelledby="title desc">
+  <title id="title">Which value SuperDoc shows for a built-in label</title>
+  <desc id="desc">SuperDoc checks four sources in order and shows the first value that is set: the surface's own option, such as ui.toolbar.strings; then translations for the chosen language; then the language pack chosen from locale; then English.</desc>
+  <rect width="760" height="372" rx="14" fill="#FAFAFA"/>
+  <g font-family="Inter, Arial, sans-serif" fill="#212121">
+    <text x="40" y="44" font-size="14" fill="#5A5A61">FOR EACH LABEL, THE FIRST VALUE THAT IS SET WINS</text>
+    <rect x="40" y="64" width="600" height="58" rx="9" fill="#EEF4FF" stroke="#1355FF"/>
+    <text x="68" y="99" font-size="18" font-weight="700" fill="#1355FF">1</text>
+    <text x="96" y="91" font-size="17" font-weight="600">Surface option</text>
+    <text x="96" y="111" font-size="14" font-family="JetBrains Mono, Menlo, monospace" fill="#5A5A61">ui.toolbar.strings · ui.search.strings</text>
+    <rect x="40" y="134" width="600" height="58" rx="9" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <text x="68" y="169" font-size="18" font-weight="700" fill="#1355FF">2</text>
+    <text x="96" y="161" font-size="16" font-weight="600" font-family="JetBrains Mono, Menlo, monospace">translations</text>
+    <text x="96" y="181" font-size="14" fill="#5A5A61">Your text for the chosen language</text>
+    <rect x="40" y="204" width="600" height="58" rx="9" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <text x="68" y="239" font-size="18" font-weight="700" fill="#1355FF">3</text>
+    <text x="96" y="231" font-size="17" font-weight="600">Language pack</text>
+    <text x="96" y="251" font-size="14" fill="#5A5A61">Chosen from locale, such as pt-BR</text>
+    <rect x="40" y="274" width="600" height="58" rx="9" fill="#FFFFFF" stroke="#DBDBDB"/>
+    <text x="68" y="309" font-size="18" font-weight="700" fill="#1355FF">4</text>
+    <text x="96" y="301" font-size="17" font-weight="600">English</text>
+    <text x="96" y="321" font-size="14" fill="#5A5A61">The fallback for any label without a value</text>
+    <path d="M680 72v252m-7-9 7 9 7-9" fill="none" stroke="#1355FF" stroke-width="2"/>
+    <text x="700" y="186" font-size="14" fill="#5A5A61" transform="rotate(90 700 186)" text-anchor="middle">checked in order</text>
+  </g>
+</svg>

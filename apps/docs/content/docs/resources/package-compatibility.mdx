@@ -1,0 +1,68 @@
+---
+title: Package compatibility
+navTitle: Package compatibility
+description: Understand how SuperDoc declares and changes npm peer dependency compatibility, and why it installs Vue.
+---
+
+SuperDoc changes compatibility ranges when an integration or its tested support changes, not on a fixed schedule. The `peerDependencies` and `peerDependenciesMeta` fields in each published package are the machine-readable requirements for that release.
+
+`@superdoc/react` uses the `superdoc` editor installed in your application. You can upgrade the editor independently as long as the new version satisfies the wrapper's `superdoc` peer range. If the editor version falls outside that range, choose a compatible wrapper before upgrading.
+
+## Why peer dependencies are different
+
+A peer dependency is supplied by the application that installs SuperDoc. It lets SuperDoc and the application share a framework or integration runtime instead of installing unrelated copies. React, Yjs, PDF.js, and collaboration providers are examples of dependencies that can participate in this contract.
+
+A regular dependency is selected as part of SuperDoc's package tree. Updating one can still affect bundle size, security review, or runtime behavior, but it does not normally require the application to provide a matching version.
+
+## Required and optional peers
+
+A required peer must be available at a version accepted by the published range. Package managers can warn or fail when the application cannot provide one.
+
+An optional peer is not needed to install the package or use unrelated features. The application must provide a compatible version when it uses the integration that depends on that peer.
+
+Inspect the requirements for the version you install:
+
+```bash
+npm view superdoc@latest peerDependencies peerDependenciesMeta
+npm view @superdoc/react@latest peerDependencies
+```
+
+Framework adapters and other published `@superdoc/*` packages declare their own peer requirements in the same fields.
+
+## How changes are released
+
+Authored peer dependency changes receive manual review in addition to automated package checks.
+
+| Change                                                                   | Release policy              |
+| ------------------------------------------------------------------------ | --------------------------- |
+| Widen a tested range                                                     | Minor release               |
+| Add an optional peer                                                     | Minor release               |
+| Change a peer from required to optional                                  | Minor release               |
+| Narrow a range or stop accepting a previously supported version          | Breaking release            |
+| Add a required peer                                                      | Breaking release            |
+| Change a peer from optional to required                                  | Breaking release            |
+| Remove or replace a peer contract                                        | Breaking release            |
+| Synchronize a release-managed exact peer to its coordinated core release | Coordinated package release |
+
+Except for the coordinated version-only synchronization above, breaking peer changes require a major package release, release notes, and migration guidance. A security issue can require a faster compatibility change; when that happens, the release notes identify the affected versions and the required upgrade.
+
+Before widening a range, validate the additional versions. Narrow a range only when SuperDoc can no longer support the removed versions safely.
+
+## Why SuperDoc uses Vue
+
+SuperDoc uses Vue internally to render the Editor's built-in toolbar, comments, dialogs, and editing overlays. The
+document engine does not use Vue. That engine handles DOCX import and export, layout, rendering, editing, the Document
+API, collaboration, and the Node SDK.
+
+You don't write, import, or mount Vue. In React, use `@superdoc/react` from the [Quickstart](/editor/quickstart), or
+build your own controls with the hooks in `superdoc/ui/react`. Those hooks wrap `superdoc.ui`, a framework-independent
+controller that plain JavaScript can also use. See [Build a custom UI](/editor/custom-ui/overview).
+
+`vue` is a regular dependency of `superdoc`, so your package manager installs it and your bundler includes it. Vue runs
+whenever the Editor runs in the browser, including with `ui: false`. It adds about 50 KB gzipped. The
+[CDN build](/editor/quickstart#try-it-without-a-build-step) includes Vue in its script.
+
+If your app also uses Vue, for example with `@superdoc/vue`, keep your app's `vue` at or above the version
+`superdoc` requires, currently `^3.5.46`. Upgrade both in the same change so your package manager resolves one Vue
+runtime. An older app Vue gets its own copy, and `superdoc/ui/vue` subscriptions then outlive the components that
+created them.
